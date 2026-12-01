@@ -3,7 +3,7 @@ import {
   HotelRateSchema,
   HotelRateStatus,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/pricing/v1/pricing_pb.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { defaultStay, nightsBetween, toHotelPrice } from "./pricing";
 
 describe("defaultStay", () => {

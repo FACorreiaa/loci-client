@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 const capture = vi.fn();
 vi.mock("~/lib/analytics", () => ({ capture: (...a: unknown[]) => capture(...a) }));

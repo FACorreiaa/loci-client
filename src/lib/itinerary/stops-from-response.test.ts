@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { stopsFromCityResponse } from "./createItineraryStream";
 
 const place = (name: string) => ({ id: name, name, latitude: 1, longitude: 1 }) as any;

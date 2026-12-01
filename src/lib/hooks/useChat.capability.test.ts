@@ -4,7 +4,7 @@
 // on useChat can draw the card and say so; a plain stream-service call, the
 // kind the dashboard search box makes, does not, so the server answers it as
 // it always has.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { streamChat } = vi.hoisted(() => ({ streamChat: vi.fn() }));
 

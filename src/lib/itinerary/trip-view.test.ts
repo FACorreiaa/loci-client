@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Trip, TripStop } from "@/lib/api/trips";
 import type { ItineraryStop } from "./createItineraryStream";
 import { findTripStop, mergeTripIntoStops, normalizeName, orderAfterNudge } from "./trip-view";

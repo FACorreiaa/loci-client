@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { dayCentroid, distanceKm, pickDaySuggestions } from "./day-suggestions";
 
 const lisbon = { latitude: 38.7139, longitude: -9.1335 };

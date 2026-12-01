@@ -49,7 +49,12 @@ export default function ProfilePreferencesSync() {
   createEffect(
     on(
       () =>
-        [theme.designTheme(), theme.colorMode(), language.language(), auth.isAuthenticated()] as const,
+        [
+          theme.designTheme(),
+          theme.colorMode(),
+          language.language(),
+          auth.isAuthenticated(),
+        ] as const,
       () => {
         if (!auth.isAuthenticated()) return;
 

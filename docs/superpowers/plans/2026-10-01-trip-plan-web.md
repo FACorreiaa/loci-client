@@ -3,10 +3,12 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** On the web, a traveller can plan a trip from both directions:
+
 - **By hand, in a Plan panel on the trip page:** set dates, pick a hotel per city by stars, and build and save flight searches.
 - **From chat, opened from that trip:** the agent's proposals appear as cards the traveller confirms or dismisses.
 
 **Architecture:**
+
 - **Trip model.** `Trip` gains `startDate`, `endDate`, `stays` and `flights`, mapped from proto v5.35+. Five `detailMutation` hooks call the new TripService RPCs.
 - **`TripPlanPanel` on `/trips/[id]`.** It takes an injectable `PlanApi`, like `WatchProposalCard` takes `WatchApi`:
   - hotels come from the existing `FavoritesService.GetNearbyHotels`, star-filtered in the browser, at the city's coordinates from `TripDay.cityLat/cityLon`;
@@ -45,12 +47,14 @@
 ## File map
 
 **New files:**
+
 - `src/lib/api/trip-plan.ts`: the plan RPCs, star filter and city coordinates
 - `src/lib/api/trip-actions.ts`: Apply/Dismiss
 - `src/components/trip/TripPlanPanel.tsx`
 - `src/components/chat/TripActionCard.tsx`
 
 **Modified files:**
+
 - `scripts/buf-update.mjs`, `package.json`, `pnpm-lock.yaml`
 - `src/lib/api/trips.ts`: the Trip model
 - `src/lib/streaming/chatStream.ts`: the event and `tripId`
@@ -60,6 +64,7 @@
 - `src/components/trip/TripHero.tsx`
 
 **Tests:**
+
 - `src/lib/api/trip-plan.test.ts`
 - `src/lib/streaming/chatStream.test.ts` (append)
 - `src/components/trip/TripPlanPanel.test.ts`
@@ -72,11 +77,19 @@
 - [ ] **Step 1:** In `scripts/buf-update.mjs`, change `REQUIRED` to include `"loci/chat"`:
 
 ```js
-const REQUIRED = ["loci/memory", "loci/apikey", "loci/trip", "loci/auth", "loci/calendar", "loci/gastronomy", "loci/chat"];
+const REQUIRED = [
+  "loci/memory",
+  "loci/apikey",
+  "loci/trip",
+  "loci/auth",
+  "loci/calendar",
+  "loci/gastronomy",
+  "loci/chat",
+];
 ```
 
 - [ ] **Step 2:** Run `pnpm install --frozen-lockfile=false && pnpm buf-update`.
-Expected: `package.json` pins a version dated 2026-10-01 at 12:20 UTC or later. Then confirm the types exist:
+      Expected: `package.json` pins a version dated 2026-10-01 at 12:20 UTC or later. Then confirm the types exist:
 
 ```bash
 grep -c ActionProposal node_modules/@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.d.ts
@@ -86,7 +99,7 @@ grep -c SetTripDatesRequest node_modules/@buf/loci_loci-proto.bufbuild_es/loci/t
 Expected: both counts are non-zero.
 
 - [ ] **Step 3:** Run `pnpm typecheck && pnpm test`.
-Expected: everything passes. A new proto version adds fields only.
+      Expected: everything passes. A new proto version adds fields only.
 
 - [ ] **Step 4:** Commit: `git add scripts/buf-update.mjs package.json pnpm-lock.yaml && git commit -m "chore(deps): loci-proto with trip plans and chat trip actions"`
 
@@ -95,10 +108,12 @@ Expected: everything passes. A new proto version adds fields only.
 ### Task 2: Trip model and plan RPC hooks
 
 **Files:**
+
 - Modify `src/lib/api/trips.ts`.
 - Create `src/lib/api/trip-plan.ts` and `src/lib/api/trip-plan.test.ts`.
 
 **Interfaces:**
+
 - Produces:
   - Types `TripStay { cityName; poiId?; name; starRating?; checkIn?; checkOut?; bookingUrl? }`, `FlightPlace { name; iata? }`, `FlightLink { provider; label; url }` and `TripFlight { id; origin; destination; departDate; returnDate?; passengers; cabin: FlightCabinName; links; carrier?; flightNo?; priceText?; notes? }`, all exported from `trips.ts`.
   - `Trip` gains `startDate?`, `endDate?` (YYYY-MM-DD), `stays: TripStay[]` and `flights: TripFlight[]`.
@@ -123,22 +138,48 @@ describe("mapTrip plan fields", () => {
   it("maps dates, stays and flights", () => {
     const t = mapTrip(
       create(TripDraftSchema, {
-        id: "t1", title: "Lisbon", cityName: "Lisbon", version: 3n,
-        startDate: "2026-11-12", endDate: "2026-11-15",
-        stays: [{ cityName: "Lisbon", name: "Hotel Avenida", starRating: "4", bookingUrl: "https://a.example" }],
-        flights: [{
-          id: "f1", origin: { name: "New York", iata: "JFK" }, destination: { name: "Lisbon" },
-          departDate: "2026-11-12", passengers: 2, cabin: FlightCabin.BUSINESS,
-          links: [{ provider: "google_flights", label: "Google Flights", url: "https://g.example" }],
-        }],
+        id: "t1",
+        title: "Lisbon",
+        cityName: "Lisbon",
+        version: 3n,
+        startDate: "2026-11-12",
+        endDate: "2026-11-15",
+        stays: [
+          {
+            cityName: "Lisbon",
+            name: "Hotel Avenida",
+            starRating: "4",
+            bookingUrl: "https://a.example",
+          },
+        ],
+        flights: [
+          {
+            id: "f1",
+            origin: { name: "New York", iata: "JFK" },
+            destination: { name: "Lisbon" },
+            departDate: "2026-11-12",
+            passengers: 2,
+            cabin: FlightCabin.BUSINESS,
+            links: [
+              { provider: "google_flights", label: "Google Flights", url: "https://g.example" },
+            ],
+          },
+        ],
       }),
     );
     expect(t.startDate).toBe("2026-11-12");
     expect(t.endDate).toBe("2026-11-15");
-    expect(t.stays[0]).toMatchObject({ cityName: "Lisbon", name: "Hotel Avenida", starRating: "4" });
+    expect(t.stays[0]).toMatchObject({
+      cityName: "Lisbon",
+      name: "Hotel Avenida",
+      starRating: "4",
+    });
     expect(t.flights[0]).toMatchObject({
-      id: "f1", origin: { name: "New York", iata: "JFK" }, destination: { name: "Lisbon" },
-      passengers: 2, cabin: "business",
+      id: "f1",
+      origin: { name: "New York", iata: "JFK" },
+      destination: { name: "Lisbon" },
+      passengers: 2,
+      cabin: "business",
     });
     expect(t.flights[0].destination.iata).toBeUndefined();
     expect(t.flights[0].links[0].url).toBe("https://g.example");
@@ -176,9 +217,14 @@ describe("stars", () => {
 
 describe("cityCoords", () => {
   it("takes the first day in that city that has coordinates", () => {
-    const trip = { cityName: "Lisbon", days: [
-      { cityName: "Lisbon" }, { cityName: "Porto", cityLat: 41.1, cityLon: -8.6 }, { cityName: "", cityLat: 38.7, cityLon: -9.1 },
-    ] } as any;
+    const trip = {
+      cityName: "Lisbon",
+      days: [
+        { cityName: "Lisbon" },
+        { cityName: "Porto", cityLat: 41.1, cityLon: -8.6 },
+        { cityName: "", cityLat: 38.7, cityLon: -9.1 },
+      ],
+    } as any;
     expect(cityCoords(trip, "Porto")).toEqual({ lat: 41.1, lon: -8.6 });
     expect(cityCoords(trip, "lisbon")).toEqual({ lat: 38.7, lon: -9.1 }); // empty day city = primary city
     expect(cityCoords(trip, "Faro")).toBeUndefined();
@@ -194,7 +240,7 @@ describe("cabin", () => {
 ```
 
 - [ ] **Step 2:** Run `pnpm exec vitest run src/lib/api/trip-plan.test.ts`.
-Expected: FAIL, because `./trip-plan` doesn't exist and `t.startDate` is undefined.
+      Expected: FAIL, because `./trip-plan` doesn't exist and `t.startDate` is undefined.
 
 - [ ] **Step 3: Implement.** In `trips.ts`, add the types next to `TripLeg`:
 
@@ -341,22 +387,39 @@ export interface FlightSearch {
 
 export const cabinFromName = (name: FlightCabinName | undefined): FlightCabin => {
   switch (name) {
-    case "economy": return FlightCabin.ECONOMY;
-    case "premium_economy": return FlightCabin.PREMIUM_ECONOMY;
-    case "business": return FlightCabin.BUSINESS;
-    case "first": return FlightCabin.FIRST;
-    default: return FlightCabin.UNSPECIFIED;
+    case "economy":
+      return FlightCabin.ECONOMY;
+    case "premium_economy":
+      return FlightCabin.PREMIUM_ECONOMY;
+    case "business":
+      return FlightCabin.BUSINESS;
+    case "first":
+      return FlightCabin.FIRST;
+    default:
+      return FlightCabin.UNSPECIFIED;
   }
 };
 
-const place = (p: FlightPlace) => ({ name: p.name.trim(), iata: p.iata?.trim().toUpperCase() || undefined });
+const place = (p: FlightPlace) => ({
+  name: p.name.trim(),
+  iata: p.iata?.trim().toUpperCase() || undefined,
+});
 
 /** The plan calls the panel makes. Components take this so tests can fake it. */
 export interface PlanApi {
-  setDates(tripId: string, start: string, end: string, baseVersion: bigint): Promise<ProtoTripDraft>;
+  setDates(
+    tripId: string,
+    start: string,
+    end: string,
+    baseVersion: bigint,
+  ): Promise<ProtoTripDraft>;
   setStay(tripId: string, stay: TripStay, baseVersion: bigint): Promise<ProtoTripDraft>;
   clearStay(tripId: string, cityName: string, baseVersion: bigint): Promise<ProtoTripDraft>;
-  addFlight(tripId: string, f: FlightSearch & { notes?: string }, baseVersion: bigint): Promise<ProtoTripDraft>;
+  addFlight(
+    tripId: string,
+    f: FlightSearch & { notes?: string },
+    baseVersion: bigint,
+  ): Promise<ProtoTripDraft>;
   removeFlight(tripId: string, flightId: string, baseVersion: bigint): Promise<ProtoTripDraft>;
   buildLinks(f: FlightSearch): Promise<FlightLink[]>;
   hotelsNear(lat: number, lon: number): Promise<HotelDetailedInfo[]>;
@@ -364,7 +427,9 @@ export interface PlanApi {
 
 export const planApi: PlanApi = {
   setDates: (tripId, startDate, endDate, baseVersion) =>
-    tripClient.setTripDates(create(SetTripDatesRequestSchema, { tripId, startDate, endDate, baseVersion })),
+    tripClient.setTripDates(
+      create(SetTripDatesRequestSchema, { tripId, startDate, endDate, baseVersion }),
+    ),
   setStay: (tripId, s, baseVersion) =>
     tripClient.setStay(
       create(SetStayRequestSchema, {
@@ -473,19 +538,24 @@ Also add to `trips.ts`, after `useReplaceStop`, the five hooks built on `detailM
 ```ts
 export const useSetTripDates = () =>
   detailMutation((i: { tripId: string; start: string; end: string; baseVersion: bigint }) =>
-    planApi.setDates(i.tripId, i.start, i.end, i.baseVersion));
+    planApi.setDates(i.tripId, i.start, i.end, i.baseVersion),
+  );
 export const useSetStay = () =>
   detailMutation((i: { tripId: string; stay: TripStay; baseVersion: bigint }) =>
-    planApi.setStay(i.tripId, i.stay, i.baseVersion));
+    planApi.setStay(i.tripId, i.stay, i.baseVersion),
+  );
 export const useClearStay = () =>
   detailMutation((i: { tripId: string; cityName: string; baseVersion: bigint }) =>
-    planApi.clearStay(i.tripId, i.cityName, i.baseVersion));
+    planApi.clearStay(i.tripId, i.cityName, i.baseVersion),
+  );
 export const useAddFlight = () =>
   detailMutation((i: { tripId: string; flight: FlightSearch; baseVersion: bigint }) =>
-    planApi.addFlight(i.tripId, i.flight, i.baseVersion));
+    planApi.addFlight(i.tripId, i.flight, i.baseVersion),
+  );
 export const useRemoveFlight = () =>
   detailMutation((i: { tripId: string; flightId: string; baseVersion: bigint }) =>
-    planApi.removeFlight(i.tripId, i.flightId, i.baseVersion));
+    planApi.removeFlight(i.tripId, i.flightId, i.baseVersion),
+  );
 ```
 
 Add `import { planApi, type FlightSearch } from "./trip-plan";` to `trips.ts`. `trip-plan.ts` imports only types from `trips.ts`, so there is no runtime cycle.
@@ -493,7 +563,7 @@ Add `import { planApi, type FlightSearch } from "./trip-plan";` to `trips.ts`. `
 Check the favorites import path with `ls node_modules/@buf/loci_loci-proto.bufbuild_es/loci/favorites/`. If it isn't `v1/favorites_pb.js`, use what `src/lib/api/hotels.ts` imports.
 
 - [ ] **Step 4:** Run `pnpm exec vitest run src/lib/api/trip-plan.test.ts && pnpm typecheck`.
-Expected: PASS.
+      Expected: PASS.
 
 - [ ] **Step 5:** Format and commit:
 
@@ -508,10 +578,12 @@ git commit -m "feat(trips): dates, stays and flights on the trip model, and plan
 ### Task 3: TripPlanPanel
 
 **Files:**
+
 - Create `src/components/trip/TripPlanPanel.tsx`.
 - Test in `src/components/trip/TripPlanPanel.test.ts`.
 
 **Interfaces:**
+
 - Consumes `PlanApi`, `planApi`, `hotelsWithStars`, `cityCoords`, `tripCities` and `mapTrip`.
 - Produces a default export `TripPlanPanel(props: { trip: Trip; onUpdated: (t: Trip) => void; onConflict: () => void; api?: PlanApi })`.
   - It calls the API directly, not the hooks, so tests can inject a fake, as `WatchProposalCard` does.
@@ -534,25 +606,56 @@ import type { Trip } from "~/lib/api/trips";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.innerHTML = ""; });
+afterEach(() => {
+  dispose?.();
+  document.body.innerHTML = "";
+});
 
 const trip = (over: Partial<Trip> = {}): Trip => ({
-  id: "t1", userId: "u", cityName: "Lisbon", title: "Lisbon", version: 3n,
-  constraints: { pace: 0 as any, interests: [] }, createdAt: "", updatedAt: "",
+  id: "t1",
+  userId: "u",
+  cityName: "Lisbon",
+  title: "Lisbon",
+  version: 3n,
+  constraints: { pace: 0 as any, interests: [] },
+  createdAt: "",
+  updatedAt: "",
   days: [{ id: "d1", dayNumber: 1, stops: [], cityLat: 38.72, cityLon: -9.14 }],
-  stays: [], flights: [], ...over,
+  stays: [],
+  flights: [],
+  ...over,
 });
 
 const fakeApi = (over: Partial<PlanApi> = {}): PlanApi => ({
-  setDates: vi.fn(async () => create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n, startDate: "2026-11-12", endDate: "2026-11-15" })),
+  setDates: vi.fn(async () =>
+    create(TripDraftSchema, {
+      id: "t1",
+      title: "Lisbon",
+      version: 4n,
+      startDate: "2026-11-12",
+      endDate: "2026-11-15",
+    }),
+  ),
   setStay: vi.fn(async () => create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n })),
-  clearStay: vi.fn(), addFlight: vi.fn(async () => create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n })),
+  clearStay: vi.fn(),
+  addFlight: vi.fn(async () => create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n })),
   removeFlight: vi.fn(),
-  buildLinks: vi.fn(async () => [{ provider: "google_flights", label: "Google Flights", url: "https://g.example" }]),
-  hotelsNear: vi.fn(async () => [
-    { id: "h1", name: "Hotel Avenida", star_rating: 4, rating: 4.2, website: "https://a.example" },
-    { id: "h2", name: "Palace", star_rating: 5, rating: 4.8 },
-  ] as any),
+  buildLinks: vi.fn(async () => [
+    { provider: "google_flights", label: "Google Flights", url: "https://g.example" },
+  ]),
+  hotelsNear: vi.fn(
+    async () =>
+      [
+        {
+          id: "h1",
+          name: "Hotel Avenida",
+          star_rating: 4,
+          rating: 4.2,
+          website: "https://a.example",
+        },
+        { id: "h2", name: "Palace", star_rating: 5, rating: 4.8 },
+      ] as any,
+  ),
   ...over,
 });
 
@@ -586,7 +689,11 @@ describe("TripPlanPanel", () => {
   });
 
   it("a stale version is a conflict, not an error", async () => {
-    const api = fakeApi({ setDates: vi.fn(async () => { throw new ConnectError("trip version conflict", Code.FailedPrecondition); }) });
+    const api = fakeApi({
+      setDates: vi.fn(async () => {
+        throw new ConnectError("trip version conflict", Code.FailedPrecondition);
+      }),
+    });
     const onConflict = vi.fn();
     const host = mount({ trip: trip(), onUpdated: vi.fn(), onConflict, api });
     input(host, "plan-start", "2026-11-12");
@@ -600,7 +707,9 @@ describe("TripPlanPanel", () => {
     const api = fakeApi();
     const host = mount({ trip: trip(), onUpdated: vi.fn(), onConflict: vi.fn(), api });
     (host.querySelector('[data-testid="plan-stars-Lisbon"]') as HTMLSelectElement).value = "4";
-    host.querySelector('[data-testid="plan-stars-Lisbon"]')!.dispatchEvent(new Event("change", { bubbles: true }));
+    host
+      .querySelector('[data-testid="plan-stars-Lisbon"]')!
+      .dispatchEvent(new Event("change", { bubbles: true }));
     click(host, "plan-find-Lisbon");
     await flush();
     expect(api.hotelsNear).toHaveBeenCalledWith(38.72, -9.14);
@@ -609,12 +718,25 @@ describe("TripPlanPanel", () => {
     (picks[0] as HTMLElement).click();
     await flush();
     expect(api.setStay).toHaveBeenCalledWith(
-      "t1", expect.objectContaining({ cityName: "Lisbon", name: "Hotel Avenida", starRating: "4", poiId: "h1" }), 3n);
+      "t1",
+      expect.objectContaining({
+        cityName: "Lisbon",
+        name: "Hotel Avenida",
+        starRating: "4",
+        poiId: "h1",
+      }),
+      3n,
+    );
   });
 
   it("a city with no coordinates says so instead of searching", () => {
     const api = fakeApi();
-    const host = mount({ trip: trip({ days: [{ id: "d1", dayNumber: 1, stops: [] }] }), onUpdated: vi.fn(), onConflict: vi.fn(), api });
+    const host = mount({
+      trip: trip({ days: [{ id: "d1", dayNumber: 1, stops: [] }] }),
+      onUpdated: vi.fn(),
+      onConflict: vi.fn(),
+      api,
+    });
     expect(host.querySelector('[data-testid="plan-find-Lisbon"]')).toBeNull();
     expect(host.textContent).toContain("can't search hotels");
   });
@@ -631,13 +753,21 @@ describe("TripPlanPanel", () => {
     click(host, "plan-save-flight");
     await flush();
     expect(api.addFlight).toHaveBeenCalledWith(
-      "t1", expect.objectContaining({ origin: { name: "New York" }, destination: { name: "Lisbon" }, departDate: "2026-11-12", passengers: 1 }), 3n);
+      "t1",
+      expect.objectContaining({
+        origin: { name: "New York" },
+        destination: { name: "Lisbon" },
+        departDate: "2026-11-12",
+        passengers: 1,
+      }),
+      3n,
+    );
   });
 });
 ```
 
 - [ ] **Step 2:** Run `pnpm exec vitest run src/components/trip/TripPlanPanel.test.ts`.
-Expected: FAIL (no module).
+      Expected: FAIL (no module).
 
 - [ ] **Step 3: Implement** `src/components/trip/TripPlanPanel.tsx`:
 
@@ -687,7 +817,8 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
       props.onUpdated(mapTrip(await fn()));
     } catch (err) {
       if (err instanceof ConnectError && err.code === Code.FailedPrecondition) props.onConflict();
-      else setError(err instanceof ConnectError ? err.rawMessage : "Something went wrong. Try again.");
+      else
+        setError(err instanceof ConnectError ? err.rawMessage : "Something went wrong. Try again.");
     } finally {
       setBusy(false);
     }
@@ -756,23 +887,45 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
     }
   };
   const saveFlight = () =>
-    run(() => api().addFlight(props.trip.id, search(), props.trip.version)).then(() => setLinks([]));
+    run(() => api().addFlight(props.trip.id, search(), props.trip.version)).then(() =>
+      setLinks([]),
+    );
 
   return (
     <section class="loci-card mb-6 p-4 sm:p-5" aria-label="Trip plan" data-testid="trip-plan">
       <h2 class="font-display text-lg font-semibold">Plan</h2>
       <Show when={error()}>
-        <p role="alert" class="mt-2 text-sm text-destructive">{error()}</p>
+        <p role="alert" class="mt-2 text-sm text-destructive">
+          {error()}
+        </p>
       </Show>
 
       {/* Dates */}
       <div class="mt-4">
         <p class={label}>Dates</p>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <input type="date" class={field} data-testid="plan-start" value={start()} onInput={(e) => setStart(e.currentTarget.value)} />
+          <input
+            type="date"
+            class={field}
+            data-testid="plan-start"
+            value={start()}
+            onInput={(e) => setStart(e.currentTarget.value)}
+          />
           <span class="text-sm text-muted-foreground">to</span>
-          <input type="date" class={field} data-testid="plan-end" value={end()} min={start()} onInput={(e) => setEnd(e.currentTarget.value)} />
-          <Button size="sm" data-testid="plan-save-dates" disabled={busy() || !start() || !end() || end() < start()} onClick={saveDates}>
+          <input
+            type="date"
+            class={field}
+            data-testid="plan-end"
+            value={end()}
+            min={start()}
+            onInput={(e) => setEnd(e.currentTarget.value)}
+          />
+          <Button
+            size="sm"
+            data-testid="plan-save-dates"
+            disabled={busy() || !start() || !end() || end() < start()}
+            onClick={saveDates}
+          >
             Save dates
           </Button>
         </div>
@@ -786,7 +939,10 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
             <div class="mt-2 rounded-xl border border-border px-3 py-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-sm font-medium">{city}</span>
-                <Show when={stayFor(city)} fallback={<span class="text-xs text-muted-foreground">No hotel yet</span>}>
+                <Show
+                  when={stayFor(city)}
+                  fallback={<span class="text-xs text-muted-foreground">No hotel yet</span>}
+                >
                   {(s) => (
                     <span class="text-sm">
                       {s().name}
@@ -797,20 +953,31 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
               </div>
               <Show
                 when={cityCoords(props.trip, city)}
-                fallback={<p class="mt-1 text-xs text-muted-foreground">We can't search hotels in {city}: the trip has no map position for it yet.</p>}
+                fallback={
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    We can't search hotels in {city}: the trip has no map position for it yet.
+                  </p>
+                }
               >
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                   <select
                     class={field}
                     data-testid={`plan-stars-${city}`}
-                    onChange={(e) => setStars({ ...stars(), [city]: Number(e.currentTarget.value) })}
+                    onChange={(e) =>
+                      setStars({ ...stars(), [city]: Number(e.currentTarget.value) })
+                    }
                   >
                     <option value="0">Any stars</option>
                     <option value="3">3★</option>
                     <option value="4">4★</option>
                     <option value="5">5★</option>
                   </select>
-                  <Button size="sm" variant="outline" data-testid={`plan-find-${city}`} onClick={() => findHotels(city)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid={`plan-find-${city}`}
+                    onClick={() => findHotels(city)}
+                  >
                     Find hotels
                   </Button>
                 </div>
@@ -851,13 +1018,24 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
               </span>
               <span class="flex flex-wrap gap-2">
                 <For each={f.links}>
-                  {(l) => <a class="text-primary underline-offset-2 hover:underline" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>}
+                  {(l) => (
+                    <a
+                      class="text-primary underline-offset-2 hover:underline"
+                      href={l.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {l.label}
+                    </a>
+                  )}
                 </For>
                 <button
                   type="button"
                   class="text-xs text-muted-foreground hover:text-destructive"
                   disabled={busy()}
-                  onClick={() => run(() => api().removeFlight(props.trip.id, f.id, props.trip.version))}
+                  onClick={() =>
+                    run(() => api().removeFlight(props.trip.id, f.id, props.trip.version))
+                  }
                 >
                   Remove
                 </button>
@@ -866,12 +1044,49 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
           )}
         </For>
         <div class="mt-2 grid gap-2 sm:grid-cols-2">
-          <input class={field} placeholder="From (city or airport)" data-testid="plan-from" value={from()} onInput={(e) => setFrom(e.currentTarget.value)} />
-          <input class={field} placeholder="To" data-testid="plan-to" value={to()} onInput={(e) => setTo(e.currentTarget.value)} />
-          <input type="date" class={field} data-testid="plan-depart" value={depart()} onInput={(e) => setDepart(e.currentTarget.value)} />
-          <input type="date" class={field} data-testid="plan-return" value={ret()} min={depart()} onInput={(e) => setRet(e.currentTarget.value)} />
-          <input type="number" min="1" max="9" class={field} aria-label="Travellers" value={pax()} onInput={(e) => setPax(Math.min(9, Math.max(1, Number(e.currentTarget.value) || 1)))} />
-          <select class={field} aria-label="Cabin" onChange={(e) => setCabin(e.currentTarget.value as FlightCabinName | "")}>
+          <input
+            class={field}
+            placeholder="From (city or airport)"
+            data-testid="plan-from"
+            value={from()}
+            onInput={(e) => setFrom(e.currentTarget.value)}
+          />
+          <input
+            class={field}
+            placeholder="To"
+            data-testid="plan-to"
+            value={to()}
+            onInput={(e) => setTo(e.currentTarget.value)}
+          />
+          <input
+            type="date"
+            class={field}
+            data-testid="plan-depart"
+            value={depart()}
+            onInput={(e) => setDepart(e.currentTarget.value)}
+          />
+          <input
+            type="date"
+            class={field}
+            data-testid="plan-return"
+            value={ret()}
+            min={depart()}
+            onInput={(e) => setRet(e.currentTarget.value)}
+          />
+          <input
+            type="number"
+            min="1"
+            max="9"
+            class={field}
+            aria-label="Travellers"
+            value={pax()}
+            onInput={(e) => setPax(Math.min(9, Math.max(1, Number(e.currentTarget.value) || 1)))}
+          />
+          <select
+            class={field}
+            aria-label="Cabin"
+            onChange={(e) => setCabin(e.currentTarget.value as FlightCabinName | "")}
+          >
             <option value="">Any cabin</option>
             <option value="economy">Economy</option>
             <option value="premium_economy">Premium economy</option>
@@ -880,11 +1095,26 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
           </select>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" data-testid="plan-links" disabled={!ready()} onClick={buildLinks}>
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="plan-links"
+            disabled={!ready()}
+            onClick={buildLinks}
+          >
             Search flights
           </Button>
           <For each={links()}>
-            {(l) => <a class="text-sm text-primary underline-offset-2 hover:underline" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>}
+            {(l) => (
+              <a
+                class="text-sm text-primary underline-offset-2 hover:underline"
+                href={l.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {l.label}
+              </a>
+            )}
           </For>
           <Show when={links().length > 0}>
             <Button size="sm" data-testid="plan-save-flight" disabled={busy()} onClick={saveFlight}>
@@ -892,7 +1122,9 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
             </Button>
           </Show>
         </div>
-        <p class="mt-1 text-xs text-muted-foreground">Prices are on the airline sites; Loci only saves your search.</p>
+        <p class="mt-1 text-xs text-muted-foreground">
+          Prices are on the airline sites; Loci only saves your search.
+        </p>
       </div>
     </section>
   );
@@ -902,11 +1134,12 @@ export default TripPlanPanel;
 ```
 
 Before Step 4, check two things:
+
 - **The `Button` import path:** `grep -rn 'from "~/ui/button"' src | head -1` confirms it.
 - **`font-display`:** `grep -n "font-display" src/styles/*.css`. If the class doesn't exist, use the heading class `TripPreferences` uses.
 
 - [ ] **Step 4:** Run `pnpm exec vitest run src/components/trip/TripPlanPanel.test.ts && pnpm typecheck`.
-Expected: PASS.
+      Expected: PASS.
 
 - [ ] **Step 5:** Format the two files and commit them: `feat(trips): Plan panel — dates, a stay per city by stars, flight searches`.
 
@@ -923,7 +1156,10 @@ Expected: PASS.
   <TripPlanPanel
     trip={t}
     onUpdated={(updated) => queryClient.setQueryData(tripKeys.detail(updated.id), updated)}
-    onConflict={() => { setConflict(true); tripQuery.refetch(); }}
+    onConflict={() => {
+      setConflict(true);
+      tripQuery.refetch();
+    }}
   />
 </Show>
 ```
@@ -946,7 +1182,7 @@ Import `TripPlanPanel`, `tripKeys` and `useQueryClient` from `@tanstack/solid-qu
 Import `A` from `@solidjs/router` and `MessageCircle` from `lucide-solid`.
 
 - [ ] **Step 3:** Run `pnpm typecheck && pnpm test`.
-Expected: PASS.
+      Expected: PASS.
 
 - [ ] **Step 4:** Format the two files and commit: `feat(trips): Plan panel on the trip page, and a way into chat about the trip`.
 
@@ -955,10 +1191,12 @@ Expected: PASS.
 ### Task 5: The stream carries the trip and its proposals
 
 **Files:**
+
 - Modify `src/lib/streaming/chatStream.ts`.
 - Test: append to `src/lib/streaming/chatStream.test.ts`.
 
 **Interfaces:**
+
 - Produces:
   - `LociStreamEvent` member `{ kind: "action_proposal"; proposal: ActionProposal }`, where `ActionProposal` is the proto type re-exported.
   - `ChatStreamParams.tripId?: string`.
@@ -970,7 +1208,10 @@ describe("trip actions", () => {
   it("maps an action_proposal payload", () => {
     const ev = create(StreamEventSchema, {
       eventId: "e1",
-      payload: { case: "actionProposal", value: { proposal: { id: "p1", tripId: "t1", summary: "Set dates" } } },
+      payload: {
+        case: "actionProposal",
+        value: { proposal: { id: "p1", tripId: "t1", summary: "Set dates" } },
+      },
     });
     const out = mapEvent(ev); // use the module's exported mapper as the other tests do
     expect(out).toMatchObject({ kind: "action_proposal", eventId: "e1" });
@@ -991,7 +1232,7 @@ describe("trip actions", () => {
 ```
 
 - [ ] **Step 2:** Run `pnpm exec vitest run src/lib/streaming/chatStream.test.ts`.
-Expected: the three new tests FAIL.
+      Expected: the three new tests FAIL.
 
 - [ ] **Step 3: Implement.**
   - Add to the `LociStreamEvent` union:
@@ -1012,7 +1253,7 @@ Expected: the three new tests FAIL.
   - Import `type ActionProposal` from `chat_pb.js` and re-export it (`export type { ActionProposal }`).
 
 - [ ] **Step 4:** Run `pnpm exec vitest run src/lib/streaming/ && pnpm typecheck`.
-Expected: PASS. `streaming-service.ts`'s `project()` ignores kinds it doesn't handle; confirm that typecheck doesn't flag an exhaustive switch there. If it does, add `case "action_proposal": break;` with the comment `// chat renders these as cards (useChat onEvent)`.
+      Expected: PASS. `streaming-service.ts`'s `project()` ignores kinds it doesn't handle; confirm that typecheck doesn't flag an exhaustive switch there. If it does, add `case "action_proposal": break;` with the comment `// chat renders these as cards (useChat onEvent)`.
 
 - [ ] **Step 5:** Commit: `feat(chat): stream trip_id and action proposals`.
 
@@ -1021,10 +1262,12 @@ Expected: PASS. `streaming-service.ts`'s `project()` ignores kinds it doesn't ha
 ### Task 6: TripActionCard and the Apply/Dismiss API
 
 **Files:**
+
 - Create `src/lib/api/trip-actions.ts` and `src/components/chat/TripActionCard.tsx`.
 - Test in `src/components/chat/TripActionCard.test.ts`.
 
 **Interfaces:**
+
 - Produces:
   - `interface TripActionApi { apply(proposalId: string, optionIndex: number | undefined, baseVersion: bigint): Promise<{ trip?: ProtoTripDraft; confirmation?: ConversationMessage }>; dismiss(proposalId: string): Promise<void> }`, and `tripActionApi`.
   - `TripActionCard(props: { proposal: ActionProposal; baseVersion: bigint; onApplied(trip: Trip | undefined, confirmation?: ConversationMessage): void; onDismissed(): void; api?: TripActionApi })`.
@@ -1046,23 +1289,40 @@ import type { TripActionApi } from "~/lib/api/trip-actions";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 let dispose: (() => void) | undefined;
-afterEach(() => { dispose?.(); document.body.innerHTML = ""; });
+afterEach(() => {
+  dispose?.();
+  document.body.innerHTML = "";
+});
 
 const hotels = create(ActionProposalSchema, {
-  id: "p1", tripId: "t1", summary: "4★ hotels in Lisbon: pick one to stay at.",
-  action: { kind: { case: "searchHotels", value: { cityName: "Lisbon", minStars: 4, maxStars: 4 } } },
+  id: "p1",
+  tripId: "t1",
+  summary: "4★ hotels in Lisbon: pick one to stay at.",
+  action: {
+    kind: { case: "searchHotels", value: { cityName: "Lisbon", minStars: 4, maxStars: 4 } },
+  },
   options: [
-    { label: "Hotel Avenida · 4★", choice: { case: "stay", value: { cityName: "Lisbon", name: "Hotel Avenida" } } },
-    { label: "Lisboa Plaza · 4★", choice: { case: "stay", value: { cityName: "Lisbon", name: "Lisboa Plaza" } } },
+    {
+      label: "Hotel Avenida · 4★",
+      choice: { case: "stay", value: { cityName: "Lisbon", name: "Hotel Avenida" } },
+    },
+    {
+      label: "Lisboa Plaza · 4★",
+      choice: { case: "stay", value: { cityName: "Lisbon", name: "Lisboa Plaza" } },
+    },
   ],
 });
 const dates = create(ActionProposalSchema, {
-  id: "p2", tripId: "t1", summary: "Set the trip's dates to 12 Nov – 17 Nov 2026.",
+  id: "p2",
+  tripId: "t1",
+  summary: "Set the trip's dates to 12 Nov – 17 Nov 2026.",
   action: { kind: { case: "setDates", value: { startDate: "2026-11-12", endDate: "2026-11-17" } } },
 });
 
 const api = (over: Partial<TripActionApi> = {}): TripActionApi => ({
-  apply: vi.fn(async () => ({ trip: create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n }) })),
+  apply: vi.fn(async () => ({
+    trip: create(TripDraftSchema, { id: "t1", title: "Lisbon", version: 4n }),
+  })),
   dismiss: vi.fn(async () => {}),
   ...over,
 });
@@ -1078,7 +1338,13 @@ describe("TripActionCard", () => {
   it("a pick-one card applies the chosen option with the trip's version", async () => {
     const a = api();
     const onApplied = vi.fn();
-    const host = mount({ proposal: hotels, baseVersion: 3n, onApplied, onDismissed: vi.fn(), api: a });
+    const host = mount({
+      proposal: hotels,
+      baseVersion: 3n,
+      onApplied,
+      onDismissed: vi.fn(),
+      api: a,
+    });
     expect(host.textContent).toContain("4★ hotels in Lisbon");
     (host.querySelectorAll('[data-testid="trip-action-option"]')[1] as HTMLElement).click();
     await flush();
@@ -1088,26 +1354,50 @@ describe("TripActionCard", () => {
 
   it("a write card confirms with no option", async () => {
     const a = api();
-    const host = mount({ proposal: dates, baseVersion: 3n, onApplied: vi.fn(), onDismissed: vi.fn(), api: a });
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      api: a,
+    });
     (host.querySelector('[data-testid="trip-action-confirm"]') as HTMLElement).click();
     await flush();
     expect(a.apply).toHaveBeenCalledWith("p2", undefined, 3n);
   });
 
   it("a stale trip keeps the card and says why", async () => {
-    const a = api({ apply: vi.fn(async () => { throw new ConnectError("trip version conflict", Code.FailedPrecondition); }) });
+    const a = api({
+      apply: vi.fn(async () => {
+        throw new ConnectError("trip version conflict", Code.FailedPrecondition);
+      }),
+    });
     const onApplied = vi.fn();
-    const host = mount({ proposal: dates, baseVersion: 3n, onApplied, onDismissed: vi.fn(), api: a });
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied,
+      onDismissed: vi.fn(),
+      api: a,
+    });
     (host.querySelector('[data-testid="trip-action-confirm"]') as HTMLElement).click();
     await flush();
     expect(onApplied).not.toHaveBeenCalled();
-    expect(host.querySelector('[data-testid="trip-action-error"]')?.textContent).toContain("changed");
+    expect(host.querySelector('[data-testid="trip-action-error"]')?.textContent).toContain(
+      "changed",
+    );
   });
 
   it("Not now dismisses on the server", async () => {
     const a = api();
     const onDismissed = vi.fn();
-    const host = mount({ proposal: dates, baseVersion: 3n, onApplied: vi.fn(), onDismissed, api: a });
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed,
+      api: a,
+    });
     (host.querySelector('[data-testid="trip-action-dismiss"]') as HTMLElement).click();
     await flush();
     expect(a.dismiss).toHaveBeenCalledWith("p2");
@@ -1115,8 +1405,18 @@ describe("TripActionCard", () => {
   });
 
   it("a pick-one card with no options has nothing to confirm", () => {
-    const empty = create(ActionProposalSchema, { ...hotels, options: [], summary: "No 5★ hotels found near Lisbon." });
-    const host = mount({ proposal: empty, baseVersion: 3n, onApplied: vi.fn(), onDismissed: vi.fn(), api: api() });
+    const empty = create(ActionProposalSchema, {
+      ...hotels,
+      options: [],
+      summary: "No 5★ hotels found near Lisbon.",
+    });
+    const host = mount({
+      proposal: empty,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      api: api(),
+    });
     expect(host.querySelector('[data-testid="trip-action-confirm"]')).toBeNull();
     expect(host.querySelector('[data-testid="trip-action-option"]')).toBeNull();
   });
@@ -1124,7 +1424,7 @@ describe("TripActionCard", () => {
 ```
 
 - [ ] **Step 2:** Run `pnpm exec vitest run src/components/chat/TripActionCard.test.ts`.
-Expected: FAIL (no module).
+      Expected: FAIL (no module).
 
 - [ ] **Step 3: Implement** `src/lib/api/trip-actions.ts`:
 
@@ -1188,7 +1488,10 @@ Implement `src/components/chat/TripActionCard.tsx`:
 
 ```tsx
 import { For, Show, createSignal, type Component } from "solid-js";
-import type { ActionProposal, ConversationMessage } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
+import type {
+  ActionProposal,
+  ConversationMessage,
+} from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { mapTrip, type Trip } from "~/lib/api/trips";
 import { tripActionApi, tripActionErrorMessage, type TripActionApi } from "~/lib/api/trip-actions";
 import { ProactiveCaption } from "./ProactiveCaption";
@@ -1239,13 +1542,17 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
     props.onDismissed();
   };
 
-  const pill = "h-9 rounded-full px-4 text-sm disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const pill =
+    "h-9 rounded-full px-4 text-sm disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
     <div class="flex justify-start" data-testid="trip-action">
       <div class="max-w-[94%] min-w-0 sm:max-w-[440px]">
         <ProactiveCaption label="Trip planner" />
-        <section aria-label="Proposed trip change" class="rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]">
+        <section
+          aria-label="Proposed trip change"
+          class="rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]"
+        >
           <p class="text-[15px] font-semibold leading-snug">{props.proposal.summary}</p>
 
           <Show when={pickOne()}>
@@ -1262,7 +1569,9 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
                     >
                       <span class="font-medium">{o.label}</span>
                       <Show when={o.detail}>
-                        <span class="block text-[12px] text-[var(--muse-text-secondary)]">{o.detail}</span>
+                        <span class="block text-[12px] text-[var(--muse-text-secondary)]">
+                          {o.detail}
+                        </span>
                       </Show>
                     </button>
                   </li>
@@ -1271,20 +1580,45 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
             </ul>
           </Show>
 
-          <Show when={kind() === "searchFlights" && props.proposal.options[0]?.choice.case === "flight"}>
+          <Show
+            when={kind() === "searchFlights" && props.proposal.options[0]?.choice.case === "flight"}
+          >
             <div class="mt-2 flex flex-wrap gap-2">
-              <For each={props.proposal.options[0]?.choice.case === "flight" ? props.proposal.options[0].choice.value.links : []}>
-                {(l) => <a class="text-sm underline underline-offset-2" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>}
+              <For
+                each={
+                  props.proposal.options[0]?.choice.case === "flight"
+                    ? props.proposal.options[0].choice.value.links
+                    : []
+                }
+              >
+                {(l) => (
+                  <a
+                    class="text-sm underline underline-offset-2"
+                    href={l.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {l.label}
+                  </a>
+                )}
               </For>
             </div>
           </Show>
 
           <Show when={error()}>
-            <p role="alert" class="mt-2 text-[13px] text-destructive" data-testid="trip-action-error">{error()}</p>
+            <p
+              role="alert"
+              class="mt-2 text-[13px] text-destructive"
+              data-testid="trip-action-error"
+            >
+              {error()}
+            </p>
           </Show>
 
           <div class="mt-3 flex flex-wrap gap-2">
-            <Show when={!pickOne() && (kind() !== "searchFlights" || props.proposal.options.length > 0)}>
+            <Show
+              when={!pickOne() && (kind() !== "searchFlights" || props.proposal.options.length > 0)}
+            >
               <button
                 type="button"
                 data-testid="trip-action-confirm"
@@ -1315,7 +1649,7 @@ export default TripActionCard;
 ```
 
 - [ ] **Step 4:** Run `pnpm exec vitest run src/components/chat/TripActionCard.test.ts && pnpm typecheck`.
-Expected: PASS.
+      Expected: PASS.
 
 - [ ] **Step 5:** Format the files and commit: `feat(chat): trip action cards — confirm or dismiss what the planner proposes`.
 
@@ -1326,6 +1660,7 @@ Expected: PASS.
 **Files:** `src/lib/hooks/useChat.ts` and `src/routes/chat/index.tsx`.
 
 **Interfaces:**
+
 - `useChat(opts?: { tripId?: () => string | undefined })`.
 - `ChatMessage.type` gains `"trip-action"`, with `tripAction?: ActionProposal`.
 - `useChat` returns `applyTripAction(messageId, trip, confirmation)` and `dismissTripAction(messageId)`.
@@ -1353,6 +1688,7 @@ Expected: PASS.
     ```
 
     Reset `proposedThisTurn = 0` at the start of `sendMessage`, before either stream starts.
+
   - **Turn wording.** In `finalizeStream`, when `proposedThisTurn > 0`, patch the placeholder instead of announcing results:
 
     ```ts
@@ -1368,11 +1704,16 @@ Expected: PASS.
     ```
 
     Put this after the session bookkeeping and before the existing `patchMessage`.
+
   - **Add** the two actions, and return them from the hook:
 
     ```ts
     /** ApplyTripAction succeeded: the card gives way to the confirmation. */
-    const applyTripAction = (messageId: string, trip: Trip | undefined, confirmation?: ConversationMessage) => {
+    const applyTripAction = (
+      messageId: string,
+      trip: Trip | undefined,
+      confirmation?: ConversationMessage,
+    ) => {
       if (trip) queryClient.setQueryData(tripKeys.detail(trip.id), trip);
       setMessages((prev) => {
         const rest = prev.filter((m) => m.id !== messageId);
@@ -1394,8 +1735,15 @@ Expected: PASS.
     ```tsx
     <Show when={tripQuery.data}>
       {(t) => (
-        <div class="mx-auto mb-3 max-w-3xl rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm" data-testid="chat-trip-banner">
-          Planning <A href={`/trips/${t().id}`} class="font-medium underline-offset-2 hover:underline">{t().title}</A>. Ask for dates, hotels, more days or flights.
+        <div
+          class="mx-auto mb-3 max-w-3xl rounded-xl border border-primary/30 bg-primary/5 px-4 py-2 text-sm"
+          data-testid="chat-trip-banner"
+        >
+          Planning{" "}
+          <A href={`/trips/${t().id}`} class="font-medium underline-offset-2 hover:underline">
+            {t().title}
+          </A>
+          . Ask for dates, hotels, more days or flights.
         </div>
       )}
     </Show>
@@ -1423,7 +1771,7 @@ Expected: PASS.
   - `useTrip` must accept `undefined` and stay idle. Its signature is `useTrip(id: () => string | undefined)`; check that it sets `enabled: !!id()`, and add that if it doesn't.
 
 - [ ] **Step 3:** Run `pnpm typecheck && pnpm test && pnpm lint`.
-Expected: PASS, with lint reporting no new warnings in touched files.
+      Expected: PASS, with lint reporting no new warnings in touched files.
 
 - [ ] **Step 4:** Format the touched files and commit: `feat(chat): chat about a trip — proposals as cards, applied to the trip`.
 
@@ -1432,7 +1780,7 @@ Expected: PASS, with lint reporting no new warnings in touched files.
 ### Task 8: Ship and prove
 
 - [ ] **Step 1:** Run `pnpm build`.
-Expected: success.
+      Expected: success.
 - [ ] **Step 2:** Open the PR. After CI is green, merge it.
 - [ ] **Step 3:** Check the live bundle.
   - Wait for the Workers deploy.

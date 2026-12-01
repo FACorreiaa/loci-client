@@ -5,7 +5,7 @@
 
 import { render } from "solid-js/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import TripProposals from "./TripProposals";
 import type { TripProposal } from "~/lib/api/trip-proposals";
 

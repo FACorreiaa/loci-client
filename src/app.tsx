@@ -1,5 +1,5 @@
 import { Router, useLocation } from "@solidjs/router";
-import { FileRoutes } from "@solidjs/start/router";
+import { routes } from "./routes";
 import { createMemo, Show, Suspense } from "solid-js";
 import { hasOwnSocialImage, isChromeless } from "~/lib/chromeless-routes";
 import { Meta, MetaProvider } from "@solidjs/meta";
@@ -149,7 +149,7 @@ export default function App() {
                   );
                 }}
               >
-                <FileRoutes />
+                {routes}
               </Router>
             </GlobalErrorBoundary>
           </LanguageProvider>

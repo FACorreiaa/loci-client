@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { legIds, legKey, type LegIdentity } from "./leg-id";
 
 const leg = (from: string, to: string, day?: string, tripId = "t1"): LegIdentity => ({

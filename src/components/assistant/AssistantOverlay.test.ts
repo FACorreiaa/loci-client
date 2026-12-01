@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("@/lib/api", () => ({ chatService: {} }));
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 import { createComponent } from "solid-js";
@@ -180,7 +180,7 @@ describe("AssistantOverlay", () => {
 
   it("points at the chat when it is switched off", async () => {
     mount(() =>
-      // eslint-disable-next-line require-yield
+      // oxlint-disable-next-line require-yield
       (async function* () {
         throw new ConnectError("off", Code.Unimplemented);
       })(),

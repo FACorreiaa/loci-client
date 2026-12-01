@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";

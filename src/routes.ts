@@ -1,0 +1,39 @@
+import { lazy, type Component } from "solid-js";
+import type { RouteDefinition } from "@solidjs/router";
+
+const modules = import.meta.glob<{ default: Component }>("./routes/**/*.tsx");
+
+/**
+ * Converts a file path under `./routes/` into a `@solidjs/router` path pattern:
+ * - `./routes/index.tsx` -> `/`
+ * - `./routes/boards/index.tsx` -> `/boards`
+ * - `./routes/boards/[slug]/[postId].tsx` -> `/boards/:slug/:postId`
+ * - `./routes/[...404].tsx` -> `*404`
+ */
+function filePathToRoutePath(filePath: string): string {
+  const rel = filePath
+    .replace(/^\.\/routes\//, "")
+    .replace(/\.tsx$/, "")
+    .replace(/(^|\/)index$/, "");
+
+  if (!rel) return "/";
+
+  const segments = rel.split("/").map((seg) => {
+    const catchAll = seg.match(/^\[\.\.\.(.+)\]$/);
+    if (catchAll) return `*${catchAll[1]}`;
+    const param = seg.match(/^\[(.+)\]$/);
+    if (param) return `:${param[1]}`;
+    return seg;
+  });
+
+  const joined = segments.join("/");
+  return joined.startsWith("*") ? joined : `/${joined}`;
+}
+
+export const routes: RouteDefinition[] = Object.entries(modules)
+  // `[...500].tsx` is an error page rather than a URL route; `*404` handles unmatched paths.
+  .filter(([filePath]) => !filePath.endsWith("/[...500].tsx"))
+  .map(([filePath, loader]) => ({
+    path: filePathToRoutePath(filePath),
+    component: lazy(loader),
+  }));

@@ -12,15 +12,15 @@ removed then; it is in git history before this change.
 
 Measured from the approved art, not picked. Dark is the flagship appearance.
 
-| Token | Dark | Light | Where it goes |
-|---|---|---|---|
-| Obsidian / cream ground | `#11161D` | `#FBF6EF` | App ground, icon tile, splash |
-| Graphite / card | `#1B222D` | `#FFFFFF` | Surfaces |
-| Foreground | `#F7F2EA` | `#151B23` | Text, the wordmark's letters |
-| Signal coral (primary) | `#F47B5E` | `#B8452E` | Actions, selection, the i-dot |
-| Lantern (warm) | `#FBB97D` | `#9B5B17` | Discovery, in-season, achievements |
-| Holo (cool) | `#7A9CC2` | `#3F6A93` | Info, spatial data, routes |
-| Brand gradient | `#F9A47C → #F68667 → #E8735D → #D2645A → #C25A52` | same | The mark only — never text |
+| Token                   | Dark                                              | Light     | Where it goes                      |
+| ----------------------- | ------------------------------------------------- | --------- | ---------------------------------- |
+| Obsidian / cream ground | `#11161D`                                         | `#FBF6EF` | App ground, icon tile, splash      |
+| Graphite / card         | `#1B222D`                                         | `#FFFFFF` | Surfaces                           |
+| Foreground              | `#F7F2EA`                                         | `#151B23` | Text, the wordmark's letters       |
+| Signal coral (primary)  | `#F47B5E`                                         | `#B8452E` | Actions, selection, the i-dot      |
+| Lantern (warm)          | `#FBB97D`                                         | `#9B5B17` | Discovery, in-season, achievements |
+| Holo (cool)             | `#7A9CC2`                                         | `#3F6A93` | Info, spatial data, routes         |
+| Brand gradient          | `#F9A47C → #F68667 → #E8735D → #D2645A → #C25A52` | same      | The mark only — never text         |
 
 **Bright coral is never text on a light ground** (`#F47B5E` on cream is ~2.5:1).
 In light mode actions and coral text take the deep coral `#B8452E` (~5.0:1 on
@@ -33,23 +33,23 @@ UI, **Space Mono** for coordinates and kickers.
 
 ## Which file do I use?
 
-| Surface | File |
-|---|---|
-| iOS app icon (App Store, 1024) | `icon-1024.png` (light/any), plus `icon-dark.svg` and `icon-tinted.svg` for the dark and tinted variants |
-| iOS home screen / `apple-touch-icon` | `icon-180.png` |
-| Android adaptive icon foreground+background | `mark.svg` on `#11161D` (see note) |
-| Android / PWA launcher | `icon-512.png`, `icon-192.png` |
-| Web favicon | `../../favicon.svg`, `../../favicon.ico` |
-| Browser tab PNG fallback | `icon-32.png`, `icon-16.png` |
-| In-app header, buttons, avatars | `src/components/brand/Logo.tsx` (`LociMark`, `LociLogo`), `Lockup.tsx` (`LociLockup`) |
-| Horizontal logo, dark ground | `logo-on-dark.svg` (cream letters) |
-| Horizontal logo, light ground | `logo-on-light.svg` (ink letters) |
-| One-colour print, embossing, stamps | `logo-mono.svg`, `mark-mono.svg` (`currentColor`) |
-| Vertical lockup with "EXPLORE YOUR WAY" | `lockup-on-dark.svg`, `lockup-on-light.svg` |
-| Mark alone | `mark.svg` |
-| Social card (Open Graph / Twitter) | `og-image.png` (1200×630) — built by `tools/brand/make-og-card.py` |
-| Empty states, onboarding | `src/components/brand/Mascot.tsx` (web), `mascot.png` (native) |
-| Landing hero scene | `../hero/explore-scene-{640,936}.{avif,webp}` — a crop of the approved art |
+| Surface                                     | File                                                                                                     |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| iOS app icon (App Store, 1024)              | `icon-1024.png` (light/any), plus `icon-dark.svg` and `icon-tinted.svg` for the dark and tinted variants |
+| iOS home screen / `apple-touch-icon`        | `icon-180.png`                                                                                           |
+| Android adaptive icon foreground+background | `mark.svg` on `#11161D` (see note)                                                                       |
+| Android / PWA launcher                      | `icon-512.png`, `icon-192.png`                                                                           |
+| Web favicon                                 | `../../favicon.svg`, `../../favicon.ico`                                                                 |
+| Browser tab PNG fallback                    | `icon-32.png`, `icon-16.png`                                                                             |
+| In-app header, buttons, avatars             | `src/components/brand/Logo.tsx` (`LociMark`, `LociLogo`), `Lockup.tsx` (`LociLockup`)                    |
+| Horizontal logo, dark ground                | `logo-on-dark.svg` (cream letters)                                                                       |
+| Horizontal logo, light ground               | `logo-on-light.svg` (ink letters)                                                                        |
+| One-colour print, embossing, stamps         | `logo-mono.svg`, `mark-mono.svg` (`currentColor`)                                                        |
+| Vertical lockup with "EXPLORE YOUR WAY"     | `lockup-on-dark.svg`, `lockup-on-light.svg`                                                              |
+| Mark alone                                  | `mark.svg`                                                                                               |
+| Social card (Open Graph / Twitter)          | `og-image.png` (1200×630) — built by `tools/brand/make-og-card.py`                                       |
+| Empty states, onboarding                    | `src/components/brand/Mascot.tsx` (web), `mascot.png` (native)                                           |
+| Landing hero scene                          | `../hero/explore-scene-{640,936}.{avif,webp}` — a crop of the approved art                               |
 
 ### Format rules
 
@@ -89,13 +89,13 @@ Every shape in the logo set is traced from that raster. They are close, measured
 approximations of the approved art — **not** the designer's master files, and not
 identical to them. If a vector master turns up, it replaces these.
 
-| Shape | Method | IoU vs the art |
-|---|---|---|
-| Pin silhouette | potrace on a binary colour mask, 4× upsample; head hole fitted as a true `<circle>` | **0.998** |
-| Dunes / road | colour mask (rows ≥ 700, dilated into the silhouette), potrace, clipped to the pin | **0.995** |
-| "Loci" letters | rebuilt from geometric primitives with parameters found by IoU search | **0.983** |
-| i-dot | fitted circle | — |
-| "EXPLORE YOUR WAY" | set in Outfit wght 300 and outlined (fonttools), tracked to match | not measured |
+| Shape              | Method                                                                              | IoU vs the art |
+| ------------------ | ----------------------------------------------------------------------------------- | -------------- |
+| Pin silhouette     | potrace on a binary colour mask, 4× upsample; head hole fitted as a true `<circle>` | **0.998**      |
+| Dunes / road       | colour mask (rows ≥ 700, dilated into the silhouette), potrace, clipped to the pin  | **0.995**      |
+| "Loci" letters     | rebuilt from geometric primitives with parameters found by IoU search               | **0.983**      |
+| i-dot              | fitted circle                                                                       | —              |
+| "EXPLORE YOUR WAY" | set in Outfit wght 300 and outlined (fonttools), tracked to match                   | not measured   |
 
 The letters are geometric on purpose: the raw potrace of the wordmark measured
 0.994 but wobbled along every straight edge; the geometric rebuild gives up 1%
@@ -124,18 +124,18 @@ be generated from the art as reference and approved one by one). Until then,
 every state falls back to the existing standing figure, `mascot.webp`, which is
 the same character in its earlier outfit:
 
-| State | Used for | Asset today |
-|---|---|---|
-| `idle` | default | `mascot.webp` |
-| `welcome` | sign-in, onboarding | `mascot.webp` (fallback) |
-| `searching` | route loading | `mascot.webp` (fallback) — `PageLoading` keeps its spinner until this pose exists |
-| `thinking` | chat working | `mascot.webp` (fallback) |
-| `discovering` | new place found | `mascot.webp` (fallback) |
-| `navigating` | walking a day | `mascot.webp` (fallback) |
-| `success` | saved, completed | `mascot.webp` (fallback) |
-| `empty` | empty lists, saved, trips | `mascot.webp` (fallback) |
-| `error` | 404, error boundary | `mascot.webp` (fallback) |
-| `offline` | offline route | `mascot.webp` (fallback) |
+| State         | Used for                  | Asset today                                                                       |
+| ------------- | ------------------------- | --------------------------------------------------------------------------------- |
+| `idle`        | default                   | `mascot.webp`                                                                     |
+| `welcome`     | sign-in, onboarding       | `mascot.webp` (fallback)                                                          |
+| `searching`   | route loading             | `mascot.webp` (fallback) — `PageLoading` keeps its spinner until this pose exists |
+| `thinking`    | chat working              | `mascot.webp` (fallback)                                                          |
+| `discovering` | new place found           | `mascot.webp` (fallback)                                                          |
+| `navigating`  | walking a day             | `mascot.webp` (fallback)                                                          |
+| `success`     | saved, completed          | `mascot.webp` (fallback)                                                          |
+| `empty`       | empty lists, saved, trips | `mascot.webp` (fallback)                                                          |
+| `error`       | 404, error boundary       | `mascot.webp` (fallback)                                                          |
+| `offline`     | offline route             | `mascot.webp` (fallback)                                                          |
 
 Adding a pose is one line in `POSES` in `src/components/brand/Mascot.tsx`. New
 poses go in `mascot/{state}.webp` (+ `-sm`), matted with
@@ -151,7 +151,7 @@ surface. Surfaces that want a shadow draw their own — the three.js hero does.
 Separating the figure from that shadow needed the **chroma ratio**, not
 saturation: a cast shadow is the cream ground scaled toward black, so it keeps
 the ground's low chroma-to-luminance ratio (~0.24) while its absolute saturation
-(~47) sits *above* the mascot's dimmest parts. Boots read 0.55 and the lit head
+(~47) sits _above_ the mascot's dimmest parts. Boots read 0.55 and the lit head
 0.51, so the ratio splits them where saturation cannot. The held map is
 grey-blue paper with lower chroma still, so it is reclaimed separately from a
 background-residual mask, cut through the empty band that happens to sit between

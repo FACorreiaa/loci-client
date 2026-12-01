@@ -1,4 +1,4 @@
 {
-  "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}": ["oxlint --fix", "oxfmt --write"],
-  "*.json": ["oxfmt --write"]
+  "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}": ["vp lint --quiet", "vp fmt --write"],
+  "*.json": ["vp fmt --write"]
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect } from "vite-plus/test";
 
 import { groupStopsByDay, unlockedStops, lockedDayCount } from "@/lib/trip-kit";
 import { stopsFromCityResponse } from "@/lib/itinerary/createItineraryStream";

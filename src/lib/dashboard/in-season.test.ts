@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildInSeasonItems, marqueeDurationSeconds, needsMarquee } from "./in-season";
 import type { SeasonalPick } from "./seasons";
 

@@ -7,7 +7,7 @@
  * `onAuthEstablished` hands back a no-op. That is precisely the failure mode
  * these tests exist to catch, so they need a real DOM.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   notifyAuthEstablished,
   notifyAuthExpired,

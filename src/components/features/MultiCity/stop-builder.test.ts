@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { addStop, moveStop, removeStop, setNights } from "./stop-builder";
 
 describe("stop builder", () => {

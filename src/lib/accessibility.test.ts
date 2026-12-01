@@ -2,7 +2,7 @@
 // notes and walks built from them are claims a traveller may rely on to get
 // through a door. These tests pin what goes on the wire, when, and how sure
 // each claim is allowed to look.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { create } from "@bufbuild/protobuf";
 import { timestampNow } from "@bufbuild/protobuf/wkt";
 import {

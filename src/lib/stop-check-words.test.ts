@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { describeCheck } from "./stop-check-words";
 import type { StopCheck } from "./stop-check";
 

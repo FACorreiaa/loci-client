@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { formatDistance, formatPrice, type Units } from "./locale";
 
 // These mirror exactly what LocaleContext derives from a profile. The context

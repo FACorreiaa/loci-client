@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { missingPlaceSearchFilters, NEARBY_CITY } from "./missing-place-search";
 
 describe("missingPlaceSearchFilters", () => {

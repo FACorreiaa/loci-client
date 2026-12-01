@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fixtures from "./mascot3d/mascot-motion.fixtures.json";
 import {
   MASCOT_MOTION,

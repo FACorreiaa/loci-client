@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { ContextEntityType } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import { contextFromPath } from "./context";
 

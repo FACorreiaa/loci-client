@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PACK_THEMES, PACK_THEME_META, monthsLabel, priceLabel, themeLabel } from "./themes";
 
 describe("pack themes", () => {

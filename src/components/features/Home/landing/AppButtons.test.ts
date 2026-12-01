@@ -2,7 +2,7 @@
 
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import AppButtons, {
   IOS_APP_STORE_URL,
   StoreBadge,

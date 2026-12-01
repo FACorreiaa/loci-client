@@ -1,5 +1,5 @@
 // The hotel comparison payload, and the capability that asks for it.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 const { streamChat } = vi.hoisted(() => ({ streamChat: vi.fn() }));
 

@@ -3,7 +3,7 @@ import {
   SharedContentSchema,
   ShareContentType,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/share/share_pb.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { describeSharedContent, sharedContentPage } from "./shared-content";
 
 const list = create(SharedContentSchema, {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi } from "vite-plus/test";
 import { create } from "@bufbuild/protobuf";
 import { POIDetailedInfoSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/poi/poi_pb.js";
 import {

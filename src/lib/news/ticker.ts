@@ -37,11 +37,18 @@ export const timeAgo = (iso: string, now: Date): string => {
 /** Regional-indicator flag for an alpha-2 code; empty when unknown. */
 export const flagFor = (code: string): string => {
   if (!/^[A-Za-z]{2}$/.test(code)) return "";
-  return String.fromCodePoint(...code.toUpperCase().split("").map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  return String.fromCodePoint(
+    ...code
+      .toUpperCase()
+      .split("")
+      .map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
+  );
 };
 
 /** Items grouped in the order the server selected the countries. */
-export const groupByCountry = (data: NewsTickerData): { code: string; items: NewsTickerItem[] }[] => {
+export const groupByCountry = (
+  data: NewsTickerData,
+): { code: string; items: NewsTickerItem[] }[] => {
   const groups = new Map<string, NewsTickerItem[]>();
   for (const code of data.countryCodes) groups.set(code, []);
   for (const it of data.items) {
@@ -49,7 +56,9 @@ export const groupByCountry = (data: NewsTickerData): { code: string; items: New
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(it);
   }
-  return [...groups.entries()].filter(([, items]) => items.length > 0).map(([code, items]) => ({ code, items }));
+  return [...groups.entries()]
+    .filter(([, items]) => items.length > 0)
+    .map(([code, items]) => ({ code, items }));
 };
 
 const SNAPSHOT_KEY = "loci-news-ticker-snapshot";
@@ -60,7 +69,9 @@ export interface NewsSnapshot {
 }
 
 /** Last ticker the browser saw, so the desk paints something offline. */
-export const loadSnapshot = (storage: Pick<Storage, "getItem"> | undefined): NewsSnapshot | undefined => {
+export const loadSnapshot = (
+  storage: Pick<Storage, "getItem"> | undefined,
+): NewsSnapshot | undefined => {
   try {
     const raw = storage?.getItem(SNAPSHOT_KEY);
     if (!raw) return undefined;
@@ -72,9 +83,16 @@ export const loadSnapshot = (storage: Pick<Storage, "getItem"> | undefined): New
   }
 };
 
-export const saveSnapshot = (storage: Pick<Storage, "setItem"> | undefined, data: NewsTickerData, now: Date): void => {
+export const saveSnapshot = (
+  storage: Pick<Storage, "setItem"> | undefined,
+  data: NewsTickerData,
+  now: Date,
+): void => {
   try {
-    storage?.setItem(SNAPSHOT_KEY, JSON.stringify({ savedAt: now.toISOString(), data } satisfies NewsSnapshot));
+    storage?.setItem(
+      SNAPSHOT_KEY,
+      JSON.stringify({ savedAt: now.toISOString(), data } satisfies NewsSnapshot),
+    );
   } catch {
     // Quota or private mode: the band simply has no offline fallback.
   }

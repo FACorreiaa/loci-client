@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PURCHASE_POLL_MAX, PURCHASE_POLL_MS, purchasePollInterval } from "./purchase-poll";
 
 const detail = (owned: boolean, lockedDayCount: number) => ({ pack: { owned }, lockedDayCount });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { RecommendationTrace } from "~/lib/api/recommendations";
 import { outcomeEvent, resultKey, visibleResults, withoutDismissed } from "./outcome";
 

@@ -33,7 +33,7 @@ declare global {
 }
 
 // JSX namespace for SolidJS
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// oxlint-disable-next-line @typescript-eslint/no-unused-vars
 declare namespace JSX {
   interface IntrinsicElements {
     [elemName: string]: unknown;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { mergeSavedItineraries, savedItineraryHref } from "./saved-itineraries";
 import type { OfflineItinerary } from "./itinerary-offline-store";
 

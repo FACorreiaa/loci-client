@@ -5,7 +5,7 @@
  * fake-indexeddb to provide a full in-memory implementation.
  */
 import "fake-indexeddb/auto";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vite-plus/test";
 import {
   saveItineraryOffline,
   getOfflineItinerary,

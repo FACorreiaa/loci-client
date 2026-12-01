@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { formatTripDates, parseTripDate } from "./trip-format";
 import type { TripDay } from "~/lib/api/trips";
 

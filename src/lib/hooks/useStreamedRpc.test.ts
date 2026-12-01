@@ -5,7 +5,7 @@
 // it client-side with no toast. It now runs on the shared service, which
 // outlives the page and lists the run like every other.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createRoot } from "solid-js";
 import type { LociStreamEvent } from "../streaming/chatStream";
 

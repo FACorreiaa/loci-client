@@ -14,7 +14,7 @@
  */
 if (typeof window !== "undefined" && typeof window.localStorage === "undefined") {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    // oxlint-disable-next-line @typescript-eslint/no-require-imports
     const { Window } = require("happy-dom");
     const hdWindow = new Window({ url: "http://localhost" });
     Object.defineProperty(globalThis, "localStorage", {

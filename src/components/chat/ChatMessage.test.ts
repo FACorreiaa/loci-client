@@ -2,7 +2,7 @@
 
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ChatMessage as ChatMessageType } from "~/lib/hooks/useChat";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";

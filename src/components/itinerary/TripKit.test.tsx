@@ -4,7 +4,7 @@
 // .ics that comes out of Add to calendar.
 
 import { render } from "solid-js/web";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import TripKit from "./TripKit";
 import type { TripStop } from "~/lib/trip-kit";
 

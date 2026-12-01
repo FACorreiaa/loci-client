@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { APIError } from "./api";
 import { shouldRetryMutation, shouldRetryQuery } from "./query-client";

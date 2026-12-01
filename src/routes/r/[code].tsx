@@ -1,32 +1,26 @@
 import { Show, createEffect } from "solid-js";
-import { isServer } from "solid-js/web";
 import { Title, Meta } from "@solidjs/meta";
-import { A, createAsync, useParams } from "@solidjs/router";
+import { A, useParams } from "@solidjs/router";
 import { Loader2 } from "lucide-solid";
 import StoryPlayer from "~/components/recap/StoryPlayer";
 import { Button } from "~/ui/button";
 import { useSharedRecap } from "~/lib/api/recap";
-import { fetchSharedRecapMeta, recapImageUrl, recapName, recapSharePath } from "~/lib/recap/recap";
+import { recapImageUrl, recapName, recapSharePath } from "~/lib/recap/recap";
 import { SHARE_HOME_URL } from "~/lib/share";
 import { capture } from "~/lib/analytics";
 
 const API_BASE_URL = import.meta.env.VITE_CONNECT_BASE_URL || "http://localhost:8000";
+const DEFAULT_DESCRIPTION = "A trip, told in cards. Plan your own with Loci.";
 
 /**
  * A recap (a trip's or a year's) opened from its share link. Works signed out, and shows only
  * the public view: cities and counts, no places, dates or friends.
+ * Link-preview crawlers get server-injected OG tags from worker.ts.
  */
 export default function SharedRecapPage() {
   const params = useParams<{ code: string }>();
   const query = useSharedRecap(() => params.code);
   const recap = () => (query.isSuccess ? query.data : undefined);
-
-  // Only the server needs this: link previews read the server-rendered head.
-  // deferStream holds the first flush until it resolves (capped at 2.5s).
-  const meta = createAsync(
-    async () => (isServer ? fetchSharedRecapMeta(API_BASE_URL, params.code) : undefined),
-    { deferStream: true },
-  );
 
   let opened = false;
   createEffect(() => {
@@ -36,17 +30,16 @@ export default function SharedRecapPage() {
     }
   });
 
-  const title = () => meta()?.title ?? (recap() ? recapName(recap()!) : "A trip recap");
-  const description = () =>
-    meta()?.description ?? "A trip, told in cards. Plan your own with Loci.";
-  const image = () => meta()?.image ?? recapImageUrl(API_BASE_URL, params.code, "og");
+  const title = () => (recap() ? recapName(recap()!) : "A trip recap");
+  const description = DEFAULT_DESCRIPTION;
+  const image = () => recapImageUrl(API_BASE_URL, params.code, "og");
 
   return (
     <main class="min-h-[70vh]">
       <Title>{`${title()} · Loci`}</Title>
-      <Meta name="description" content={description()} />
+      <Meta name="description" content={description} />
       <Meta property="og:title" content={title()} />
-      <Meta property="og:description" content={description()} />
+      <Meta property="og:description" content={description} />
       <Meta property="og:url" content={`${SHARE_HOME_URL}${recapSharePath(params.code)}`} />
       <Meta property="og:image" content={image()} />
       <Meta property="og:image:width" content="1200" />

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { routeKey, stepSessionKey, type SessionKeyState } from "./session-key";
 
 // Walks a sequence of URL states through the rule, adopting where a page's

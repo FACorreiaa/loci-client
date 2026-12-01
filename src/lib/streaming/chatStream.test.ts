@@ -1,7 +1,7 @@
 // The 4th concurrent search is refused with ResourceExhausted and a message
 // written for people. It used to be reworded as "AI service is busy. Please
 // try again in 60 seconds." and marked retryable, so the cap was never shown.
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 
 const { streamChat } = vi.hoisted(() => ({ streamChat: vi.fn() }));

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SEASONAL_PICKS, monthLabel, picksForMonth, promptFor } from "./seasons";
 
 describe("SEASONAL_PICKS", () => {

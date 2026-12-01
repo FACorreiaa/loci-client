@@ -2,7 +2,7 @@
 //
 // The Find flights sheet as a traveller uses it: destination resolved and
 // shown, origin picked from autocomplete, links built, clicks counted.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 const capture = vi.fn();
 vi.mock("~/lib/analytics", () => ({ capture: (...a: unknown[]) => capture(...a) }));

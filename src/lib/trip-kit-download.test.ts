@@ -3,7 +3,7 @@
 // downloadCalendarForTrip reaches document and URL.createObjectURL, neither of
 // which exists in the default node environment.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { downloadCalendarForTrip, type TripStop } from "./trip-kit";
 
 const stops: TripStop[] = [

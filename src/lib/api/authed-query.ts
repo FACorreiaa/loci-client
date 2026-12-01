@@ -37,7 +37,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/solid-query";
 const renderingOnServer = () => typeof window === "undefined";
 
 export const useAppQuery: typeof useQuery = ((...args: unknown[]) => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   const anyUseQuery = useQuery as any;
 
   if (!renderingOnServer()) return anyUseQuery(...args);
@@ -47,7 +47,7 @@ export const useAppQuery: typeof useQuery = ((...args: unknown[]) => {
   // means call sites still get a genuine TanStack result with all of its
   // reactivity wiring intact — only the fetch is skipped. The resource
   // resolves, so Suspense closes and the response can finish.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   const optionsFn = args[0] as () => Record<string, any>;
   return anyUseQuery(
     () => {
@@ -84,12 +84,12 @@ export const useAppQuery: typeof useQuery = ((...args: unknown[]) => {
  * page. Its single page is `null`, so callers must skip null pages.
  */
 export const useAppInfiniteQuery: typeof useInfiniteQuery = ((...args: unknown[]) => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   const anyUseInfiniteQuery = useInfiniteQuery as any;
 
   if (!renderingOnServer()) return anyUseInfiniteQuery(...args);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
   const optionsFn = args[0] as () => Record<string, any>;
   return anyUseInfiniteQuery(
     () => {

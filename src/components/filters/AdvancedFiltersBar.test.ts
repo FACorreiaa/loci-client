@@ -2,7 +2,7 @@
 //
 // Access is free on every plan: a traveller who needs step-free places must
 // never meet a paywall to ask for them. The other filters stay Pro.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ADVANCED_FILTERS,
   advancedFilterPromptSuffix,

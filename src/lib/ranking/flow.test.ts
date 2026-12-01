@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { afterAnswer, comparePrompt, doneMessage, groupByCity, type RankedPlaceView } from "./flow";
 
 const place = (over: Partial<RankedPlaceView>): RankedPlaceView => ({

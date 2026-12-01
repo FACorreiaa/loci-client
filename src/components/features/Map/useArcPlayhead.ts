@@ -64,7 +64,7 @@ export const useArcPlayhead = (opts: ArcPlayheadOptions) => {
 
   const clear = () => {
     const map = opts.map();
-    const source = map?.getSource(SOURCE_GLOBE_MARKER) as mapboxgl.GeoJSONSource | undefined;
+    const source = map?.getSource<mapboxgl.GeoJSONSource>(SOURCE_GLOBE_MARKER);
     source?.setData({ type: "FeatureCollection", features: [] });
   };
 

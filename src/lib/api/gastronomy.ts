@@ -40,28 +40,24 @@ export const mapCityGastronomy = (g?: ProtoCityGastronomy): CityGastronomy | und
     overview: g.overview,
     culinary_traditions: [...g.culinaryTraditions],
     dining_tips: [...g.diningTips],
-    dishes: g.dishes.map(
-      (d): GastronomyDish => ({
-        name: d.name,
-        local_name: d.localName,
-        description: d.description,
-        category: toCategory(d.category),
-        is_signature: d.isSignature,
-        tags: [...d.tags],
-        places: d.places.map(
-          (p): GastronomyPlace => ({
-            name: p.name,
-            neighborhood: p.neighborhood,
-            address: p.address,
-            why_famous: p.whyFamous,
-            price_range: p.priceRange,
-            latitude: p.latitude,
-            longitude: p.longitude,
-            website: p.website || undefined,
-          }),
-        ),
-      }),
-    ),
+    dishes: g.dishes.map((d): GastronomyDish => ({
+      name: d.name,
+      local_name: d.localName,
+      description: d.description,
+      category: toCategory(d.category),
+      is_signature: d.isSignature,
+      tags: [...d.tags],
+      places: d.places.map((p): GastronomyPlace => ({
+        name: p.name,
+        neighborhood: p.neighborhood,
+        address: p.address,
+        why_famous: p.whyFamous,
+        price_range: p.priceRange,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        website: p.website || undefined,
+      })),
+    })),
   };
 };
 

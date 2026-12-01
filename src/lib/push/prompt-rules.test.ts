@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { shouldOfferPush } from "./prompt-rules";
 
 const DAY = 86_400_000;

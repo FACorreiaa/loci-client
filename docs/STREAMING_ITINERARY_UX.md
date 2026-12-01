@@ -14,11 +14,11 @@ travel feel. All new UI is token-driven so it themes across `classic` / `modern`
 
 ## 1. The three phases → three visual states
 
-| Backend phase | Arrives | UI state | What the user sees |
-|---|---|---|---|
-| 1 · Skeleton (text-only) | <500ms | `skeleton` → `enriching` | Real day-plan text **instantly**: names, categories, blurbs, durations. Image slots shimmer. |
-| 2 · Enrichment (`place_id` + `image_url` per item) | streamed, 0.5–3s | `enriching` | Each card's photo + rating chip pops in independently, with a one-shot accent bloom. Progress rail counts `n/total`. |
-| 3 · Done | 3–5s | `done` | Rail collapses to a quiet "Itinerary ready · N stops". |
+| Backend phase                                      | Arrives          | UI state                 | What the user sees                                                                                                   |
+| -------------------------------------------------- | ---------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 1 · Skeleton (text-only)                           | <500ms           | `skeleton` → `enriching` | Real day-plan text **instantly**: names, categories, blurbs, durations. Image slots shimmer.                         |
+| 2 · Enrichment (`place_id` + `image_url` per item) | streamed, 0.5–3s | `enriching`              | Each card's photo + rating chip pops in independently, with a one-shot accent bloom. Progress rail counts `n/total`. |
+| 3 · Done                                           | 3–5s             | `done`                   | Rail collapses to a quiet "Itinerary ready · N stops".                                                               |
 
 The app feels instant because **phase 1 paints a complete, readable itinerary**.
 Images are progressive enhancement, never a blocker.
@@ -44,12 +44,14 @@ Wired into `src/routes/itinerary/index.tsx`.
 ## 3. How each brief requirement is met
 
 ### Skeleton screen (shimmer placeholders)
+
 `StopCardSkeleton` mirrors `StopCard`'s **exact geometry** (88/112px image tile +
 text lines) so the skeleton→real swap shifts nothing. Shimmer is a token-based
 `::after` sweep (`.shimmer` in `editorial.css`) that reads on light and dark.
 Before any skeleton text arrives we render `skeletonCount` (default 5) rows.
 
 ### Patching enrichment chunks without jank
+
 The engine holds stops in a Solid `createStore`. One chunk =
 `setState("stops", i, patch)` — mutates that row's proxy **in place**. The array
 ref and every other row ref are unchanged, so `<For>` recreates nothing; only the
@@ -58,7 +60,9 @@ anti-jank mechanism. Match is by stable `key` (`place_id` once known, else
 `slug-index`), so out-of-order chunks land on the right card.
 
 ### Image loading strategy
+
 `ProgressiveImage` does all five:
+
 1. **Lazy** — `IntersectionObserver` (300px rootMargin); nothing fetched off-screen.
 2. **LQIP placeholder** — deterministic hue-from-seed gradient, instant, stable, no CLS.
 3. **Blur-up** — real image preloaded via `new Image()` + `.decode()`, then fades + un-scales in.
@@ -67,12 +71,14 @@ anti-jank mechanism. Match is by stable `key` (`place_id` once known, else
    frame shimmers, then loads the instant `src` arrives. No remount.
 
 ### Optimistic UI
+
 Phase 1 itself is the optimism: a full itinerary renders before any place is
 verified. Favoriting / saving should apply locally first and reconcile on ack
 (see Lists below). The rating chip and photo are additive — their absence never
 blanks the card.
 
 ### Smooth skeleton → enriched transition
+
 - `.pi-img` opacity+scale blur-up (`transform: scale(1.04)→1`, 0.5/0.7s ease).
 - `.enrich-bloom` — one-shot accent ring on the false→true `enriched` edge (fired
   once via `createEffect(on(..., { defer:true }))`).
@@ -80,6 +86,7 @@ blanks the card.
 - All wrapped in `@media (prefers-reduced-motion: reduce)`.
 
 ### List performance (the FlatList/LazyColumn equivalent)
+
 - Solid `<For>` is keyed by reference and never re-diffs unchanged rows — the
   cheapest possible list update model for streaming patches.
 - Images are lazy + async-decoded, off the render path.
@@ -121,16 +128,19 @@ changes** when phasing ships — just swap the adapter memo for `consumeSSE`.
 ## 5. Broad pass — applying the editorial system to the other views
 
 One shared rhythm everywhere: `SectionHeader` (kicker + tight title) + `.editorial-card`
-+ semantic tokens (`bg-card`, `text-muted-foreground`, `bg-primary`, `text-accent`,
-`border-border`). Replace every hardcoded `bg-white` / `text-gray-*` / `from-[#hex]`
-/ `focus:ring-blue-500` with tokens (as done in Settings).
+
+- semantic tokens (`bg-card`, `text-muted-foreground`, `bg-primary`, `text-accent`,
+  `border-border`). Replace every hardcoded `bg-white` / `text-gray-*` / `from-[#hex]`
+  / `focus:ring-blue-500` with tokens (as done in Settings).
 
 ### Settings — DONE
+
 Hero gradient, tab nav, cards, inputs, completion bar all tokenized to
 primary/accent/card/foreground. Space Grotesk headings via global theme. No
 hardcoded hex or gray-scale slop remains.
 
 ### Discover (`routes/discover.tsx`, `components/results/*`)
+
 - Top: `SectionHeader kicker="Tonight in {city}" title="..."`.
 - Results grids (`RestaurantResults`/`HotelResults`/`ActivityResults`): swap their
   card shells to `.editorial-card` and their images to `ProgressiveImage` — they get
@@ -138,17 +148,20 @@ hardcoded hex or gray-scale slop remains.
 - The existing `Skeleton*Card` components → restyle with `.shimmer` for one skeleton language.
 
 ### Lists / Favorites / Bookmarks (`routes/lists`, `favorites`, `bookmarks`, `recents`)
+
 - Reuse `StopCard` for saved POIs (it's already a clean POI row).
 - **Optimistic favorite/save:** flip the local store immediately, fire the mutation,
   roll back on error + toast. The heart never waits on the network.
 - Empty states: `SectionHeader` + a single illustrative `.editorial-card` CTA, not a bare string.
 
 ### Profile (`routes/profile.tsx`, `profiles/`)
+
 - Reuse the Settings hero pattern (now tokenized) for the profile banner.
 - Stats as `.editorial-card` tiles; sections led by `SectionHeader` kickers
   ("Trips", "Saved", "Reviews").
 
 ### Chat (`components/chat/*`, `components/streaming/*`)
+
 - `StreamingResponse.tsx` currently dumps raw JSON into a `<pre>` — replace its render
   with `ItineraryStreamView` fed by `createItineraryStream` so chat-initiated
   itineraries get the exact same editorial streaming experience as the itinerary route.
@@ -157,6 +170,7 @@ hardcoded hex or gray-scale slop remains.
 ---
 
 ## 6. Mobile specifics
+
 - Touch targets ≥44px (stamps, chips, buttons already sized).
 - `text-wrap: balance/pretty` on titles/leads for clean ragged edges on narrow screens.
 - Cards are horizontal (image-left) for fast vertical scanning + small image payloads.

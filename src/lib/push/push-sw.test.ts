@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 // Plain script, not a module: it attaches to globalThis and, under vitest, to module.exports.
 import pushSw from "../../../public/push-sw.js";
 

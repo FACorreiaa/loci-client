@@ -44,7 +44,13 @@ export const SEASONAL_PICKS: SeasonalPick[] = [
   },
   // March
   { city: "Kyoto", countryCode: "JP", months: [3, 4], hook: "early blossom", emoji: "🌸", days: 5 },
-  { city: "Lisbon", countryCode: "PT", months: [3, 4], hook: "the first spring light", emoji: "☀️" },
+  {
+    city: "Lisbon",
+    countryCode: "PT",
+    months: [3, 4],
+    hook: "the first spring light",
+    emoji: "☀️",
+  },
   { city: "Dublin", countryCode: "IE", months: [3], hook: "St Patrick's week", emoji: "☘️" },
   { city: "Rome", countryCode: "IT", months: [3, 4, 10], hook: "shoulder season", emoji: "🏛️" },
   // April

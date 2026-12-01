@@ -17,22 +17,22 @@ down to reveal the map behind it.
 **Recommendation: MapKit**, unless the design later demands the exact same
 basemap on both platforms.
 
-| | MapKit | Mapbox Maps SDK for iOS |
-|---|---|---|
-| Cost | Free, generous limits | Billed per monthly active user |
-| Binary size | System framework, ~0 added | ~5–10 MB added |
-| Geodesic polylines | **`MKGeodesicPolyline`, built in** | Must densify by hand, as the web does |
-| Satellite imagery | `.hybrid` / `.hybridFlyover` | Standard Satellite |
-| Style parity with web | No | Yes |
-| Globe view | `MKMapView` is not a globe; it is a flat/3D map | True globe projection |
+|                       | MapKit                                          | Mapbox Maps SDK for iOS               |
+| --------------------- | ----------------------------------------------- | ------------------------------------- |
+| Cost                  | Free, generous limits                           | Billed per monthly active user        |
+| Binary size           | System framework, ~0 added                      | ~5–10 MB added                        |
+| Geodesic polylines    | **`MKGeodesicPolyline`, built in**              | Must densify by hand, as the web does |
+| Satellite imagery     | `.hybrid` / `.hybridFlyover`                    | Standard Satellite                    |
+| Style parity with web | No                                              | Yes                                   |
+| Globe view            | `MKMapView` is not a globe; it is a flat/3D map | True globe projection                 |
 
 The parity question is the real decision, and it is worth being blunt about it:
 **iOS cannot reproduce the web "planet in space" framing with MapKit.** MapKit
 has no globe projection. If the whole-planet view is the point, that is the one
 argument for taking the Mapbox SDK's cost and binary size.
 
-If the native product is really the *itinerary* (which the "My Plan" screenshots
-suggest) rather than the *global view*, MapKit is the right call and the globe
+If the native product is really the _itinerary_ (which the "My Plan" screenshots
+suggest) rather than the _global view_, MapKit is the right call and the globe
 stays a web-only surface.
 
 ## 2. `MKGeodesicPolyline` — where iOS is simpler than the web
@@ -40,7 +40,7 @@ stays a web-only surface.
 The web implementation hand-rolls a spherical-linear-interpolation great circle
 (`src/components/features/Map/geo.ts`, `greatCircle`) with ~1 vertex per 2° of
 arc, plus an antimeridian unwrap pass, because Mapbox GL JS interpolates line
-vertices in *projected* space — a two-point Lisbon→Tokyo LineString renders as a
+vertices in _projected_ space — a two-point Lisbon→Tokyo LineString renders as a
 straight chord rather than a geodesic.
 
 `MKGeodesicPolyline(coordinates:count:)` does all of that in the framework. It
@@ -50,7 +50,7 @@ also handles the antimeridian correctly.
 to work around a web renderer limitation that does not exist on iOS. Porting it
 would be carrying a workaround to a platform that never had the problem.
 
-What *should* be shared is the distance definition: `haversineKm` in `geo.ts` and
+What _should_ be shared is the distance definition: `haversineKm` in `geo.ts` and
 `HaversineKm` in `internal/domain/travelhistory` agree, so a leg's label matches
 its curve. iOS should use `CLLocation.distance(from:)` and verify it agrees to
 within a kilometre, rather than assuming.
@@ -58,7 +58,7 @@ within a kilometre, rather than assuming.
 ## 3. City nodes and labels
 
 The web uses Mapbox symbol layers with a 9-slice stretchable pill image, because
-DOM markers only *fade* behind the globe rather than clipping, and 20–60 of them
+DOM markers only _fade_ behind the globe rather than clipping, and 20–60 of them
 are a per-frame transform cost.
 
 On iOS:
@@ -103,14 +103,14 @@ Pause the display link on `scenePhase != .active`.
 
 ## 5. SwiftUI layout
 
-| Web element | iOS equivalent |
-|---|---|
-| Left icon rail (`GlobeRail.tsx`) | `TabView` tab bar — Guide / Plan, per the screenshots |
-| Statistics rail (`StatsRail.tsx`) | A `Section` in the sheet's detent, not a fixed side rail |
+| Web element                                | iOS equivalent                                                        |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| Left icon rail (`GlobeRail.tsx`)           | `TabView` tab bar — Guide / Plan, per the screenshots                 |
+| Statistics rail (`StatsRail.tsx`)          | A `Section` in the sheet's detent, not a fixed side rail              |
 | Activities drawer (`ActivitiesDrawer.tsx`) | `.presentationDetents([.height(120), .medium, .large])` on a `.sheet` |
-| Coordinate readout (`CoordReadout.tsx`) | Monospaced `Text` with `.monospacedDigit()` |
-| 3D/2D toggle (`GlobeControls.tsx`) | `Picker(.segmented)` — or omit, if MapKit has no globe to toggle from |
-| Mini-map PiP (`MiniMap.tsx`) | Omit. iOS has the whole screen; a locator inside a locator is noise |
+| Coordinate readout (`CoordReadout.tsx`)    | Monospaced `Text` with `.monospacedDigit()`                           |
+| 3D/2D toggle (`GlobeControls.tsx`)         | `Picker(.segmented)` — or omit, if MapKit has no globe to toggle from |
+| Mini-map PiP (`MiniMap.tsx`)               | Omit. iOS has the whole screen; a locator inside a locator is noise   |
 
 The drag-down-to-reveal-map interaction in the screenshots is exactly what
 `presentationDetents` provides natively, with `.presentationBackgroundInteraction(.enabled)`

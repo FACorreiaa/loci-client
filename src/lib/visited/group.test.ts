@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { VisitedPlace } from "~/lib/api/travel-history";
 import { groupVisitsByCity, withoutVisit } from "./group";
 

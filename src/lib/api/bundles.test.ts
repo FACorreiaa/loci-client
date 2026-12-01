@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("../connect-transport", () => ({ transport: {} }));
 // Pulls in the router, which reads window at import.

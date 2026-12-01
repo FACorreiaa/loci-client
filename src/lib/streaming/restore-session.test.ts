@@ -4,7 +4,7 @@
 // default node environment. Without this header every assertion below would
 // throw rather than run — the same trap the auth-events tests hit.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { COMPLETED_SESSION_KEY, hasListContent, readCompletedSession } from "./restore-session";
 
 describe("hasListContent", () => {

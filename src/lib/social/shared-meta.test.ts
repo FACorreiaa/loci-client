@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { fetchSharedTripMeta, sharedTripImageUrl, sharedTripMeta } from "./shared-meta";
 
 describe("sharedTripMeta", () => {

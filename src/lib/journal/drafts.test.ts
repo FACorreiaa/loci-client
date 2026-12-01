@@ -1,5 +1,5 @@
 import { createRoot } from "solid-js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { createDiaryDrafts } from "./drafts";
 
 describe("createDiaryDrafts", () => {

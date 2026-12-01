@@ -3,7 +3,7 @@
 // streamingService writes the completed session to sessionStorage, so this
 // needs a DOM-ish environment for the same reason restore-session.test does.
 
-import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vite-plus/test";
 import type { LociStreamEvent } from "./streaming/chatStream";
 
 // One controllable reader per test. Events are pushed in; the generator yields

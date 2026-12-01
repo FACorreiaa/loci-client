@@ -8,7 +8,7 @@
 // streamChatEvents, feed it a fixed list of events, and assert on what lands
 // in completed-sessions storage.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { LociStreamEvent } from "../streaming/chatStream";
 
 let events: LociStreamEvent[] = [];

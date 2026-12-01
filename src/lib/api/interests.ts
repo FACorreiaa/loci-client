@@ -28,21 +28,19 @@ export const useInterests = () => {
       const request = create(GetInterestsRequestSchema, { activeOnly: false });
       const response = await interestClient.getInterests(request);
 
-      return response.interests.map(
-        (interest): Interest => ({
-          id: interest.id,
-          name: interest.name,
-          description: interest.description ?? null,
-          active: interest.active ?? true,
-          source: interest.source === "global" ? "global" : "custom",
-          created_at: interest.createdAt
-            ? new Date(Number(interest.createdAt.seconds) * 1000).toISOString()
-            : "",
-          updated_at: interest.updatedAt
-            ? new Date(Number(interest.updatedAt.seconds) * 1000).toISOString()
-            : null,
-        }),
-      );
+      return response.interests.map((interest): Interest => ({
+        id: interest.id,
+        name: interest.name,
+        description: interest.description ?? null,
+        active: interest.active ?? true,
+        source: interest.source === "global" ? "global" : "custom",
+        created_at: interest.createdAt
+          ? new Date(Number(interest.createdAt.seconds) * 1000).toISOString()
+          : "",
+        updated_at: interest.updatedAt
+          ? new Date(Number(interest.updatedAt.seconds) * 1000).toISOString()
+          : null,
+      }));
     },
     staleTime: 15 * 60 * 1000, // 15 minutes - interests don't change often
   }));

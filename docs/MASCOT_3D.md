@@ -4,17 +4,17 @@ In production since 2026-11-13 (owner's call; planned as a beta-only experiment)
 
 ## Pieces
 
-| Piece | Where | Notes |
-|---|---|---|
-| Model build | `tools/brand/mascot_3d.py` | Stdlib Python. The hero sculpt gives the eye boxes, the web sculpt gives every triangle. Writes `mascot.glb` (quantised), `Mascot.usdz` and `mascot-rig.json` to `tools/brand/out/mascot-3d/` (git-ignored). The GLB is byte-stable across reruns; the USDZ is not (`usdzip` stamps it). |
-| Motion data | `design/mascot-motion.json` | Canonical. Breath, glow pulse, blink, look-at. Offsets from the rest pose, in mascot heights. |
-| Rig | `design/mascot-rig.json` | Script output, formatted. After a rebuild: `cp tools/brand/out/mascot-3d/mascot-rig.json design/ && pnpm exec oxfmt --write design/mascot-rig.json`, then copy to the clients. |
-| Shared fixtures | `design/mascot-motion.fixtures.json` | `{fn, args, expect}` cases computed once from the spec. Both clients' tests iterate this file. |
-| Copies | `src/lib/mascot3d/*.json`, `loci-ios/loci/loci/Resources/Mascot3D/*.json` | `pnpm brand:guard` (here) and `scripts/mascot-motion-guard.sh` (iOS) fail CI on drift. Fix with `cp design/<file> <copy>`. |
-| Pure driver | `src/lib/mascot-motion.ts`, iOS `Core/Theme/MascotMotion.swift` | Time in, values out. No renderer import. Rotation order YXZ on both. |
-| Renderer | `src/lib/mascot3d/scene.ts` | **The only module that imports `three`** (`pnpm brand:guard`). Also hosts the older 2.5D plane used by `MascotScene`. |
-| Component | `src/components/brand/Mascot3D.tsx`, loaded through `Mascot3DSlot.tsx` | Still first, canvas after its first drawn frame. |
-| Still | `public/images/brand/mascot-3d-still{,-sm}.webp` | Rendered by `node tools/brand/mascot-still.mjs` with `scene.ts` itself at the rest pose (t = 0, look centred, eyes open), so the swap to the canvas changes nothing on screen. Rerun after every model cut or lighting change. |
+| Piece           | Where                                                                     | Notes                                                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model build     | `tools/brand/mascot_3d.py`                                                | Stdlib Python. The hero sculpt gives the eye boxes, the web sculpt gives every triangle. Writes `mascot.glb` (quantised), `Mascot.usdz` and `mascot-rig.json` to `tools/brand/out/mascot-3d/` (git-ignored). The GLB is byte-stable across reruns; the USDZ is not (`usdzip` stamps it). |
+| Motion data     | `design/mascot-motion.json`                                               | Canonical. Breath, glow pulse, blink, look-at. Offsets from the rest pose, in mascot heights.                                                                                                                                                                                            |
+| Rig             | `design/mascot-rig.json`                                                  | Script output, formatted. After a rebuild: `cp tools/brand/out/mascot-3d/mascot-rig.json design/ && pnpm exec oxfmt --write design/mascot-rig.json`, then copy to the clients.                                                                                                           |
+| Shared fixtures | `design/mascot-motion.fixtures.json`                                      | `{fn, args, expect}` cases computed once from the spec. Both clients' tests iterate this file.                                                                                                                                                                                           |
+| Copies          | `src/lib/mascot3d/*.json`, `loci-ios/loci/loci/Resources/Mascot3D/*.json` | `pnpm brand:guard` (here) and `scripts/mascot-motion-guard.sh` (iOS) fail CI on drift. Fix with `cp design/<file> <copy>`.                                                                                                                                                               |
+| Pure driver     | `src/lib/mascot-motion.ts`, iOS `Core/Theme/MascotMotion.swift`           | Time in, values out. No renderer import. Rotation order YXZ on both.                                                                                                                                                                                                                     |
+| Renderer        | `src/lib/mascot3d/scene.ts`                                               | **The only module that imports `three`** (`pnpm brand:guard`). Also hosts the older 2.5D plane used by `MascotScene`.                                                                                                                                                                    |
+| Component       | `src/components/brand/Mascot3D.tsx`, loaded through `Mascot3DSlot.tsx`    | Still first, canvas after its first drawn frame.                                                                                                                                                                                                                                         |
+| Still           | `public/images/brand/mascot-3d-still{,-sm}.webp`                          | Rendered by `node tools/brand/mascot-still.mjs` with `scene.ts` itself at the rest pose (t = 0, look centred, eyes open), so the swap to the canvas changes nothing on screen. Rerun after every model cut or lighting change.                                                           |
 
 ## Web gating
 
@@ -52,13 +52,13 @@ Every server-rendered request in a local `vite dev` takes about 49 s when the Po
 
 Web, `vite dev` with the model URL set, sign-in at 1280 px, headless Chrome (SwiftShader) driven over CDP:
 
-| Case | Canvas | Model fetched | Result |
-|---|---|---|---|
-| Normal | 1 | yes | live after the first frame |
-| `prefers-reduced-motion: reduce` | 0 | no | still |
-| Save-Data on | 0 | no | still |
-| WebGL disabled | 0 | no | still |
-| Model URL 404 | 0 | tried | still |
+| Case                             | Canvas | Model fetched | Result                     |
+| -------------------------------- | ------ | ------------- | -------------------------- |
+| Normal                           | 1      | yes           | live after the first frame |
+| `prefers-reduced-motion: reduce` | 0      | no            | still                      |
+| Save-Data on                     | 0      | no            | still                      |
+| WebGL disabled                   | 0      | no            | still                      |
+| Model URL 404                    | 0      | tried         | still                      |
 
 In a real Chrome, earlier: the swap is seamless, the pointer is followed, exactly one canvas on the landing page, and the loop pauses off-screen (rAF calls halved).
 

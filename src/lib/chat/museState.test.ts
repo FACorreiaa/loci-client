@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   MUSE_CELEBRATE_MS,
   MUSE_FAILED_MS,

@@ -16,7 +16,7 @@
       "./src/types/global.d.ts",
       "node",
       "geojson",
-      "@solidjs/start/env"
+      "vite/client"
     ],
     "isolatedModules": true,
     "paths": {

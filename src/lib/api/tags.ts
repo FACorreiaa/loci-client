@@ -28,22 +28,20 @@ export const useTags = () => {
       const request = create(GetTagsRequestSchema, {});
       const response = await tagsClient.getTags(request);
 
-      return response.tags.map(
-        (tag): PersonalTag => ({
-          id: tag.id,
-          name: tag.name,
-          tag_type: tag.tagType,
-          description: tag.description ?? null,
-          source: (tag.source === "global" ? "global" : "personal") as "global" | "personal" | null,
-          active: tag.active ?? true,
-          created_at: tag.createdAt
-            ? new Date(Number(tag.createdAt.seconds) * 1000).toISOString()
-            : "",
-          updated_at: tag.updatedAt
-            ? new Date(Number(tag.updatedAt.seconds) * 1000).toISOString()
-            : null,
-        }),
-      );
+      return response.tags.map((tag): PersonalTag => ({
+        id: tag.id,
+        name: tag.name,
+        tag_type: tag.tagType,
+        description: tag.description ?? null,
+        source: (tag.source === "global" ? "global" : "personal") as "global" | "personal" | null,
+        active: tag.active ?? true,
+        created_at: tag.createdAt
+          ? new Date(Number(tag.createdAt.seconds) * 1000).toISOString()
+          : "",
+        updated_at: tag.updatedAt
+          ? new Date(Number(tag.updatedAt.seconds) * 1000).toISOString()
+          : null,
+      }));
     },
     staleTime: 15 * 60 * 1000,
   }));

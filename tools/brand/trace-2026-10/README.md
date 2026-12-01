@@ -31,19 +31,19 @@ hole, no road: the road is illegible below 32 px).
 
 Needs `potrace` and `uv run --with pillow --with numpy --with scipy`.
 
-| Step | Script | Produces |
-|---|---|---|
-| Crop the logo, 4× upsample, binary masks | `masks.py <src> <outdir>` | `pin_up.png`, `fg.pbm` |
-| Fit the head hole as a true circle, re-cut | `circle.py` | `circle.txt`, `fg2.pbm` |
-| Dunes (rows ≥ 700, dilate 4 ∩ silhouette) | `sand.py`, `stops.py` | `sand.pbm`, gradient stops |
-| Trace | `potrace -t 80 -a 1.1 -O 0.6 -u 10 --flat -b svg` | `fg.svg`, `sand.svg`, `coral.svg` |
-| Bake coordinates (x' = .1x − 168, y' = −.1y + 1023) | `bake.py` | `fg.d`, `sand.d` |
-| Wordmark masks, i-dot circle | `word.py <src>`, `word2.py` | `letters.pbm`, `dot.txt`, `dotc.txt` |
-| Geometric letters by IoU search (o, L) | `measure.py`, `fit_o.py`, `fit_L.py` | `L.d` |
-| Assemble the letters | `geo.py` | `letters-geo.d` |
-| Favicon silhouette (convex hull + hole) | `pinfit.py` | `pin.txt`, `hull.d` |
-| Tagline outlined from Outfit wght 300 | `tagline.py <Outfit-VF.ttf> 300` | `tagline.d` |
-| Write every SVG | `build.py` | `out/*.svg` |
+| Step                                                | Script                                            | Produces                             |
+| --------------------------------------------------- | ------------------------------------------------- | ------------------------------------ |
+| Crop the logo, 4× upsample, binary masks            | `masks.py <src> <outdir>`                         | `pin_up.png`, `fg.pbm`               |
+| Fit the head hole as a true circle, re-cut          | `circle.py`                                       | `circle.txt`, `fg2.pbm`              |
+| Dunes (rows ≥ 700, dilate 4 ∩ silhouette)           | `sand.py`, `stops.py`                             | `sand.pbm`, gradient stops           |
+| Trace                                               | `potrace -t 80 -a 1.1 -O 0.6 -u 10 --flat -b svg` | `fg.svg`, `sand.svg`, `coral.svg`    |
+| Bake coordinates (x' = .1x − 168, y' = −.1y + 1023) | `bake.py`                                         | `fg.d`, `sand.d`                     |
+| Wordmark masks, i-dot circle                        | `word.py <src>`, `word2.py`                       | `letters.pbm`, `dot.txt`, `dotc.txt` |
+| Geometric letters by IoU search (o, L)              | `measure.py`, `fit_o.py`, `fit_L.py`              | `L.d`                                |
+| Assemble the letters                                | `geo.py`                                          | `letters-geo.d`                      |
+| Favicon silhouette (convex hull + hole)             | `pinfit.py`                                       | `pin.txt`, `hull.d`                  |
+| Tagline outlined from Outfit wght 300               | `tagline.py <Outfit-VF.ttf> 300`                  | `tagline.d`                          |
+| Write every SVG                                     | `build.py`                                        | `out/*.svg`                          |
 
 The coral layer excludes the dune interior (dilated 6 px into it) and the dunes
 are clipped to the silhouette, so anti-aliased edges never show a seam where the

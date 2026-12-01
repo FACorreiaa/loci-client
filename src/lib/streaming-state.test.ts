@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { getStreamingSession, setStreamingSession, updateStreamingData } from "./streaming-state";
 import { persistActiveSession, readActiveSessions } from "./streaming/live-stream-store";
 

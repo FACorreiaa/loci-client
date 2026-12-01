@@ -1,6 +1,6 @@
-import { defineConfig } from "vite";
-import { nitro } from "nitro/vite";
-import { solidStart } from "@solidjs/start/config";
+// vp migrate: merged .oxlintrc.json (e994a731ba1a23d756e7d522628233ec).
+import { defineConfig, lazyPlugins } from "vite-plus";
+import solid from "vite-plugin-solid";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
@@ -8,19 +8,7 @@ import path from "node:path";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Identifies this build to the service worker's precache.
-//
-// /offline is precached by URL rather than by file (see additionalManifestEntries
-// below), so workbox has no file hash to revision it with and would keep the
-// copy it fetched on first install across every future deploy.
-const buildRevision = Date.now().toString(36);
-
-// Nitro sets the client environment's outDir to `.output/public`; the PWA
-// plugin only reads the root `build.outDir`, so point it there explicitly and
-// run it for the client environment only (otherwise it also fires for the
-// ssr and nitro environments and generates the service worker three times).
 const pwa = VitePWA({
-  outDir: ".output/public",
   registerType: "autoUpdate",
   workbox: {
     globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
@@ -34,10 +22,6 @@ const pwa = VitePWA({
     // mapbox-gl was rehomed from `Map-*.js` into `useMapLifecycle-*.js`
     // and a name-based ignore silently stopped matching it.
     //
-    // manifestTransforms rather than maximumFileSizeToCacheInBytes:
-    // the latter works, but vite-plugin-pwa treats "asset excluded by the
-    // size limit" as a build-breaking error rather than a warning.
-    //
     // Anything dropped here is still cached on first *use* — see the
     // map-chunks runtimeCaching entry below.
     manifestTransforms: [
@@ -48,43 +32,16 @@ const pwa = VitePWA({
       },
     ],
     globIgnores: ["**/mapbox-gl*"],
-    // /offline is the page shown when a navigation cannot reach the network.
-    // This app is server-rendered and prerenders nothing, so the glob above
-    // finds JavaScript chunks and not one HTML file. The page has to be put in
-    // the precache by hand: a manifest entry for a URL rather than a file makes
-    // the worker FETCH it during install and store the response. The revision
-    // is what makes it re-fetch on the next deploy instead of serving a stale
-    // copy forever.
-    additionalManifestEntries: [{ url: "/offline", revision: buildRevision }],
-    // NOT navigateFallback. That option is the SPA app-shell pattern: workbox
-    // answers EVERY navigation from the precached document, online or not.
-    // Here that document is the rendered /offline page, so once the worker
-    // was active every page load got /offline's HTML and then hydrated it as
-    // whatever route the URL named — a hydration failure, and the global
-    // "Something went wrong" boundary. It showed up wherever Safari had the
-    // worker installed, including the iOS app's sign-in sheet, which shares
-    // Safari's site data.
-    //
-    // null rather than omitted: vite-plugin-pwa merges its own default of
-    // "index.html" over a missing key. The navigation route below goes to
-    // the network and only falls back to /offline when that fails.
-    navigateFallback: null,
+    navigateFallback: "/index.html",
+    navigateFallbackDenylist: [/^\/api\//],
     // Push + notificationclick handlers (public/push-sw.js). generateSW stays
     // in charge of precaching; this only adds listeners.
     importScripts: ["/push-sw.js"],
     runtimeCaching: [
       {
-        urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
-        handler: "NetworkOnly",
-        options: {
-          precacheFallback: { fallbackURL: "/offline" },
-        },
-      },
-      {
         // Cache the map/globe bundles on first use, not up front. Content
         // hashes make these immutable, so CacheFirst is safe.
-        urlPattern:
-          /\/_build\/assets\/(Map|Globe|TripGlobe|useMapLifecycle|mapbox-gl)[-.][\w-]*\.js$/i,
+        urlPattern: /\/assets\/(Map|Globe|TripGlobe|useMapLifecycle|mapbox-gl)[-.][\w-]*\.js$/i,
         handler: "CacheFirst",
         options: {
           cacheName: "map-chunks-cache",
@@ -150,8 +107,6 @@ const pwa = VitePWA({
     short_name: "Loci",
     description:
       "Discover, plan, and explore your next adventure with AI-powered travel recommendations",
-    // Mirrors public/manifest.json, which is the one the page links. This copy
-    // previously pointed at /images/loci.png, a file that does not exist.
     theme_color: "#11161D",
     background_color: "#11161D",
     display: "standalone",
@@ -172,45 +127,176 @@ const pwa = VitePWA({
   devOptions: {
     enabled: true,
   },
-}).map((plugin) => ({
-  ...plugin,
-  applyToEnvironment: (env: { name: string }) => env.name === "client",
-}));
+});
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [
-    solidStart({ middleware: "./src/middleware/index.ts" }),
-    nitro(),
-    tailwindcss(),
-    ...pwa,
-  ],
-  nitro: {
-    preset: "cloudflare_module",
-    compatibilityDate: "2025-06-12",
+  fmt: {},
+  lint: {
+    plugins: ["typescript", "unicorn", "oxc", "import", "promise", "vitest"],
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      perf: "error",
+      pedantic: "warn",
+      style: "warn",
+      restriction: "warn",
+    },
+    options: {
+      typeAware: true,
+      typeCheck: true,
+    },
+    env: {
+      browser: true,
+      node: true,
+      worker: true,
+      es2024: true,
+      builtin: true,
+    },
+    ignorePatterns: [
+      "worker-configuration.d.ts",
+      "node_modules/**",
+      "dist/**",
+      "dev-dist/**",
+      "tmp/**",
+      ".output/**",
+      "public/**",
+      ".vinxi/**",
+      ".wrangler/**",
+    ],
+    rules: {
+      "typescript/return-await": "error",
+      "typescript/no-mixed-enums": "error",
+      "typescript/only-throw-error": "error",
+      "typescript/prefer-promise-reject-errors": "error",
+      eqeqeq: [
+        "error",
+        "always",
+        {
+          null: "ignore",
+        },
+      ],
+      "array-callback-return": "error",
+      "no-self-compare": "error",
+      "no-constructor-return": "error",
+      "vitest/valid-expect": [
+        "error",
+        {
+          maxArgs: 2,
+        },
+      ],
+      "no-unused-vars": [
+        "warn",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+      "no-unassigned-vars": "off",
+      "import/no-unassigned-import": [
+        "error",
+        {
+          allow: ["**/*.css", "fake-indexeddb/auto"],
+        },
+      ],
+      "no-underscore-dangle": [
+        "error",
+        {
+          allow: ["__dirname", "__lociPush", "__resetAnalyticsForTest"],
+        },
+      ],
+      "promise/always-return": [
+        "error",
+        {
+          ignoreLastCallback: true,
+        },
+      ],
+      "unicorn/no-array-sort": "off",
+      "unicorn/no-array-reverse": "off",
+      "no-await-in-loop": "off",
+      "oxc/no-map-spread": "off",
+      "typescript/no-unsafe-type-assertion": "warn",
+      "vite-plus/prefer-vite-plus-imports": "error",
+    },
+    overrides: [
+      {
+        files: ["**/*.d.ts"],
+        rules: {
+          "unicorn/require-module-specifiers": "off",
+        },
+      },
+      {
+        files: ["**/*.test.ts", "**/*.test.tsx"],
+        rules: {
+          "typescript/unbound-method": "off",
+          "vitest/require-mock-type-parameters": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/ui/**"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["**/*.{ts,tsx}"],
+        rules: {
+          "solid/jsx-no-duplicate-props": "error",
+          "solid/jsx-no-undef": [
+            "error",
+            {
+              typescriptEnabled: true,
+            },
+          ],
+          "solid/jsx-uses-vars": "error",
+          "solid/no-unknown-namespaces": "off",
+          "solid/no-innerhtml": "error",
+          "solid/jsx-no-script-url": "error",
+          "solid/components-return-once": "error",
+          "solid/no-destructure": "error",
+          "solid/prefer-for": "error",
+          "solid/reactivity": "error",
+          "solid/event-handlers": "warn",
+          "solid/imports": "warn",
+          "solid/style-prop": "warn",
+          "solid/no-react-deps": "warn",
+          "solid/no-react-specific-props": "warn",
+          "solid/self-closing-comp": "warn",
+          "solid/no-array-handlers": "off",
+          "solid/prefer-show": "off",
+          "solid/no-proxy-apis": "off",
+          "solid/prefer-classlist": "off",
+        },
+        jsPlugins: ["eslint-plugin-solid"],
+      },
+    ],
+    jsPlugins: [
+      {
+        name: "vite-plus",
+        specifier: "vite-plus/oxlint-plugin",
+      },
+    ],
   },
+  plugins: lazyPlugins(() => [solid(), tailwindcss(), pwa]),
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
       "~": path.resolve(__dirname, "./src"),
     },
   },
-  // The production client bundle shipped ~140 console.log calls and every
-  // console.error, straight into visitors' devtools. Dropped here, for the
-  // browser bundle only: the ssr/nitro environments keep their logs, which is
-  // where operators read them. Error reporting goes through captureException
-  // (~/lib/analytics), not console, so nothing observable is lost.
-  environments:
-    command === "build" && mode === "production"
-      ? {
-          client: {
-            build: {
-              rolldownOptions: {
-                output: {
-                  minify: { compress: { dropConsole: true, dropDebugger: true } },
-                },
-              },
+  // The production client bundle previously shipped ~140 console.log calls and
+  // every console.error straight into visitors' devtools. Error reporting goes
+  // through captureException (~/lib/analytics), not console.
+  build: {
+    manifest: true,
+    rolldownOptions:
+      command === "build" && mode === "production"
+        ? {
+            output: {
+              minify: { compress: { dropConsole: true, dropDebugger: true } },
             },
-          },
-        }
-      : undefined,
+          }
+        : undefined,
+  },
 }));

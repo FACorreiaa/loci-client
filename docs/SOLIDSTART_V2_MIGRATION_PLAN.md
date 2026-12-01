@@ -98,7 +98,7 @@ export default defineConfig(({ mode }) => {
       }),
       tailwindcss() as any,
       // ensureHtmlShell — re-evaluate; may be unnecessary on native Vite (see Risk #2)
-      VitePWA({ /* …copy registerType/workbox/manifest/devOptions verbatim… */ }),
+      VitePWA({/* …copy registerType/workbox/manifest/devOptions verbatim… */}),
     ],
     resolve: {
       alias: {
@@ -282,7 +282,7 @@ Two more found by driving headless Chrome (DevTools protocol) against `wrangler 
   while the app pinned `^1.9.14`, so pnpm installed both. SSR rendered fine, but the client
   threw `Cannot read properties of null (reading 'push')` inside `solid-js/web`, then every
   context lookup failed (`useAuth must be used within an AuthProvider`, `<MetaProvider />
-should be in the tree`, `No QueryClient set`) and links did full reloads. Fix: `solid-js`
+  should be in the tree`, `No QueryClient set`) and links did full reloads. Fix: `solid-js`
   → `^1.9.15` so the lockfile holds one copy. Check `grep '^  solid-js@' pnpm-lock.yaml`
   after any future `@solidjs/start` bump.
 - **`posthog-node` autocapture 500s on workerd.** `enableExceptionAutocapture: true` calls

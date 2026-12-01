@@ -4,7 +4,7 @@
 // where the page can act on it, and it says which state the plan is in.
 
 import { render } from "solid-js/web";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ActionToolbar } from "./ActionToolbar";
 
 let host: HTMLDivElement;

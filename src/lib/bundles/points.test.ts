@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { pointsFromDays, type DayLike } from "./points";
 
 const stop = (name: string, lat?: number, lon?: number) => ({

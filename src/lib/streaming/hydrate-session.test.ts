@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 vi.mock("~/lib/api/llm", () => ({
   getSessionList: vi.fn(async () => ({ city: { city: "Crete" }, pois: [{ name: "Knossos" }] })),

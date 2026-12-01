@@ -3,7 +3,7 @@
 // lazyChunk reads sessionStorage and calls location.reload, neither of which
 // exists in the default node environment.
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { isChunkLoadFailure, lazyChunk, RELOAD_KEY } from "./lazyChunk";
 
 // The message Chrome produced for the deploy that prompted this: the asset

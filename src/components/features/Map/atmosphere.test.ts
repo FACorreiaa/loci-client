@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { apply3DConfig, SOURCE_TERRAIN_DEM } from "./atmosphere";
 
 /**

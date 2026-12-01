@@ -2,7 +2,7 @@
 // anything else, or Safari/Firefox silently and permanently deny the prompt
 // because the click's user-activation window has already expired by the
 // time it's asked (see the doc comment on enablePush in push-client.ts).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const { mockGetPushConfig, mockRegisterPushDevice, mockUnregisterPushDevice } = vi.hoisted(() => ({
   mockGetPushConfig: vi.fn(),

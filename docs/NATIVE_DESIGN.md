@@ -14,39 +14,39 @@ appearance and what the app shows with nothing saved.
 
 ### Light
 
-| Token             | HSL         | sRGB      | Use                          |
-| ----------------- | ----------- | --------- | ---------------------------- |
-| `background`      | 35 60% 96%  | `#FBF6EF` | Screen base (cream)          |
-| `foreground`      | 214 25% 11% | `#151B23` | Primary text (ink)           |
-| `card`            | 0 0% 100%   | `#FFFFFF` | Surfaces                     |
-| `primary`         | 10 60% 45%  | `#B8452E` | Actions, selection; white label |
-| `secondary`       | 35 40% 91%  | `#F1EADF` | Chips, inactive fills        |
-| `muted`           | 35 41% 92%  | `#F3ECE2` | Subtle fills                 |
-| `mutedForeground` | 215 12% 40% | `#5A6472` | Secondary text               |
-| `accent`          | 12 87% 66%  | `#F47B5D` | Fills and marks only, never text |
+| Token             | HSL         | sRGB      | Use                                |
+| ----------------- | ----------- | --------- | ---------------------------------- |
+| `background`      | 35 60% 96%  | `#FBF6EF` | Screen base (cream)                |
+| `foreground`      | 214 25% 11% | `#151B23` | Primary text (ink)                 |
+| `card`            | 0 0% 100%   | `#FFFFFF` | Surfaces                           |
+| `primary`         | 10 60% 45%  | `#B8452E` | Actions, selection; white label    |
+| `secondary`       | 35 40% 91%  | `#F1EADF` | Chips, inactive fills              |
+| `muted`           | 35 41% 92%  | `#F3ECE2` | Subtle fills                       |
+| `mutedForeground` | 215 12% 40% | `#5A6472` | Secondary text                     |
+| `accent`          | 12 87% 66%  | `#F47B5D` | Fills and marks only, never text   |
 | `lantern`         | 31 74% 35%  | `#9B5B17` | Discovery, in-season, achievements |
-| `holo`            | 209 40% 41% | `#3F6A92` | Info, spatial data, routes   |
-| `success`         | 150 59% 30% | `#1F7A4D` | Confirmations                |
-| `destructive`     | 2 63% 43%   | `#B32D29` | Errors                       |
-| `border`          | 34 30% 85%  | `#E4DACD` | 1px edges                    |
+| `holo`            | 209 40% 41% | `#3F6A92` | Info, spatial data, routes         |
+| `success`         | 150 59% 30% | `#1F7A4D` | Confirmations                      |
+| `destructive`     | 2 63% 43%   | `#B32D29` | Errors                             |
+| `border`          | 34 30% 85%  | `#E4DACD` | 1px edges                          |
 
 ### Dark
 
-| Token             | HSL         | sRGB      | Use                          |
-| ----------------- | ----------- | --------- | ---------------------------- |
-| `background`      | 215 26% 9%  | `#11161D` | Screen base (obsidian)       |
-| `foreground`      | 37 45% 94%  | `#F7F1E9` | Primary text (cream)         |
-| `card`            | 215 25% 14% | `#1B222D` | Surfaces (graphite)          |
+| Token             | HSL         | sRGB      | Use                                |
+| ----------------- | ----------- | --------- | ---------------------------------- |
+| `background`      | 215 26% 9%  | `#11161D` | Screen base (obsidian)             |
+| `foreground`      | 37 45% 94%  | `#F7F1E9` | Primary text (cream)               |
+| `card`            | 215 25% 14% | `#1B222D` | Surfaces (graphite)                |
 | `primary`         | 12 87% 66%  | `#F47B5D` | Actions, selection; obsidian label |
-| `secondary`       | 213 23% 18% | `#232D38` | Chips, raised fills (steel)  |
-| `muted`           | 215 24% 15% | `#1D252F` | Subtle fills                 |
-| `mutedForeground` | 213 12% 68% | `#A4ACB7` | Secondary text               |
-| `accent`          | 19 90% 74%  | `#F8A781` | Peach highlight              |
+| `secondary`       | 213 23% 18% | `#232D38` | Chips, raised fills (steel)        |
+| `muted`           | 215 24% 15% | `#1D252F` | Subtle fills                       |
+| `mutedForeground` | 213 12% 68% | `#A4ACB7` | Secondary text                     |
+| `accent`          | 19 90% 74%  | `#F8A781` | Peach highlight                    |
 | `lantern`         | 29 94% 74%  | `#FBBB7E` | Discovery, in-season, achievements |
-| `holo`            | 212 37% 62% | `#7A9CC2` | Info, spatial data, routes   |
-| `success`         | 150 43% 51% | `#4CB882` | Confirmations                |
-| `destructive`     | 2 83% 65%   | `#F0615C` | Errors                       |
-| `border`          | 214 21% 21% | `#2A3441` | 1px edges                    |
+| `holo`            | 212 37% 62% | `#7A9CC2` | Info, spatial data, routes         |
+| `success`         | 150 43% 51% | `#4CB882` | Confirmations                      |
+| `destructive`     | 2 83% 65%   | `#F0615C` | Errors                             |
+| `border`          | 214 21% 21% | `#2A3441` | 1px edges                          |
 
 Brand gradient (the mark only, never text or button fills):
 `#F9A47C → #F68667 → #E8735D → #D2645A → #C25A52`, top to bottom.
@@ -107,14 +107,14 @@ Elevation: **flat + 1px border**. Shadow only for floating island panels and nav
 
 ## 4. Motion
 
-| Name              | Duration | Curve                                | Use                |
-| ----------------- | -------- | ------------------------------------ | ------------------ |
-| `resultArrive`    | 400ms    | ease-out (0.16, 1, 0.3, 1)           | List/card stagger  |
-| `selectionSettle` | 250ms    | ease-out (0.22, 1, 0.36, 1)          | Map↔list selection |
-| `routeDraw`       | 800ms    | linear opacity                       | Route line appear  |
-| `sheetPresent`    | 320ms    | spring (iOS) / `FastOutSlowInEasing` | Bottom sheet, chat |
+| Name              | Duration | Curve                                | Use                     |
+| ----------------- | -------- | ------------------------------------ | ----------------------- |
+| `resultArrive`    | 400ms    | ease-out (0.16, 1, 0.3, 1)           | List/card stagger       |
+| `selectionSettle` | 250ms    | ease-out (0.22, 1, 0.36, 1)          | Map↔list selection      |
+| `routeDraw`       | 800ms    | linear opacity                       | Route line appear       |
+| `sheetPresent`    | 320ms    | spring (iOS) / `FastOutSlowInEasing` | Bottom sheet, chat      |
 | `mascotIdle`      | 4s loop  | ease-in-out, 2pt bob                 | Mascot on empty/welcome |
-| `press`           | 150ms    | scale 0.98                           | Buttons, cards     |
+| `press`           | 150ms    | scale 0.98                           | Buttons, cards          |
 
 **Reduce Motion:** disable stagger, route draw, scale press and the mascot bob; keep opacity fades ≤200ms.
 

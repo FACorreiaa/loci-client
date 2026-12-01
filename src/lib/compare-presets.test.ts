@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { COMPARE_PRESETS, presetInput, type ComparePreset } from "./compare-presets";
 
 // Wednesday 16 Sep 2026, noon local.

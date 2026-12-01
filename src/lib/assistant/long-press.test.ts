@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createLongPress } from "./long-press";
 
 const down = (x = 0, y = 0, button = 0) => ({ button, clientX: x, clientY: y }) as PointerEvent;

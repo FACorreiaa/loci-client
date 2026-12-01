@@ -5,7 +5,7 @@
 // no checks draws none of them.
 
 import { render } from "solid-js/web";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import ItineraryStreamView from "./ItineraryStreamView";
 import type { ItineraryStop } from "~/lib/itinerary/createItineraryStream";
 

@@ -63,7 +63,7 @@ The stack prioritizes performance, personalization, SEO, and developer experienc
   - _Rationale:_ Modern SSR frameworks for SEO and performance.
 - **AI / Recommendation Engine:**
 
-Direct Google Gemini API integration via `google/generative-ai-go` SDK.** \* *Rationale:* Leverage latest models (e.g., Gemini 1.5 Pro) for deep personalization via rich prompts and function calling to access PostgreSQL data (e.g., nearby POIs from PostGIS). \* **Vector Embeddings:\*\* PostgreSQL with `pgvector` extension for semantic search and advanced recommendations.
+Direct Google Gemini API integration via `google/generative-ai-go` SDK.** \* _Rationale:_ Leverage latest models (e.g., Gemini 1.5 Pro) for deep personalization via rich prompts and function calling to access PostgreSQL data (e.g., nearby POIs from PostGIS). \* **Vector Embeddings:\*\* PostgreSQL with `pgvector` extension for semantic search and advanced recommendations.
 
 - **API Layer:** Primary **HTTP/REST API**.
   - _Rationale:_ Simplicity for frontend integration and broad compatibility. gRPC considered for future backend-to-backend needs.

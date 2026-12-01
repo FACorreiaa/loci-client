@@ -24,6 +24,7 @@ Extract all non-view logic into a hook, compose the view from the existing
 `components/chat/*`. Target: route file drops from ~1521 to ~150 lines (just wiring).
 
 ### 1.1 `src/lib/hooks/useChat.ts` (new)
+
 Owns: `messages`, `currentMessage`, `isLoading`, `sessionId`, `streamingSession`,
 `streamProgress`, `activeProfile`, `expandedResults`, and the actions
 `sendMessage` / `startNewSession` / `continueExistingSession` / `newChat` /
@@ -33,7 +34,9 @@ Reuse `detectDomain`, `domainToContextType`, `createStreamingSession`,
 `sendUnifiedChatMessageStream`, `streamingService` (already imported in the route).
 
 ### 1.2 Compose the view
+
 Replace the inline JSX with the existing components:
+
 - `ChatHeader` (`components/chat/ChatHeader.tsx`) — already matches the inline header; wire `activeProfile`, `sessionId`, `onNewChat`.
 - `ChatInput` (`components/chat/ChatInput.tsx`) — already uses the `ui/textarea` primitive; swap the deprecated inline `<textarea onKeyPress>`.
 - `ChatQuickPrompts` — replace the inline quick-prompt grid.
@@ -41,6 +44,7 @@ Replace the inline JSX with the existing components:
 - New `src/components/chat/ChatMessage.tsx` — extract `renderMessage` + the streaming-data card (`renderStreamingResults`) into a real component (props: `message`, `expanded`, `onToggle`, `onItemClick`).
 
 ### 1.3 Route shell
+
 `src/routes/chat/index.tsx` becomes: instantiate `useChat()`, render the decorative
 shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
 `<DetailedItemModal/>`. No business logic.
@@ -60,6 +64,7 @@ shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
 ## Part 3 — Functional fixes
 
 ### 3.1 Live streaming text + auto-scroll + Stop
+
 - Render **partial** assistant text as it streams. Today an assistant message is only
   pushed in `onComplete`; `onProgress` only updates a label. Push a placeholder
   assistant message on send and patch its `content`/`streamingData` from `onProgress`
@@ -70,10 +75,11 @@ shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
 - **Stop button**: expose an `AbortController` from `streamingService.startStream`
   (or wrap it); Stop aborts the stream, finalizes the partial message, clears loading.
 - **Don't re-typewriter history**: `TypingAnimation` re-runs on every render and
-  retypes loaded/old messages. Only animate the *latest* streaming assistant message;
+  retypes loaded/old messages. Only animate the _latest_ streaming assistant message;
   render all others as static text. Add an `animate` prop to `ChatMessage`.
 
 ### 3.2 Real profiles + dead buttons
+
 - The selector lists 4 hardcoded profiles (`solo/foodie/family/culture`) and
   `activeProfile` is cosmetic — the backend always uses `useDefaultSearchProfile().id`.
   Wire the selector to the real profiles list (the profiles API, same source as
@@ -84,9 +90,10 @@ shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
   or remove them if out of scope.
 
 ### 3.3 Fix history wipe + dead REST load
+
 - **History wipe**: `onMount` removes `localChatSessions` (route line ~176) on every
   entry, so the local fallback list is destroyed before `sessions()` reads it. Remove
-  that `removeItem` — only clear the *streaming* keys on mount, never the session list.
+  that `removeItem` — only clear the _streaming_ keys on mount, never the session list.
 - **Dead REST**: `loadSession` fetches
   `${API_BASE_URL}/llm/prompt-response/chat/sessions/details/${id}` — a REST endpoint
   removed in the recent "delete REST API endpoints" commit. The `getChatSessions`
@@ -95,6 +102,7 @@ shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
   delete the `fetch` branch + the manual `Authorization` header.
 
 ### 3.4 Markdown + cleanup
+
 - **Markdown**: assistant content is `whitespace-pre-wrap` and `formatMessageContent`
   regex-mangles JSON into prose. Add a markdown renderer
   (`solid-markdown`, or `marked` + `dompurify`) and render assistant text through it.
@@ -125,6 +133,7 @@ shell + `<ChatSidebar/>`, `<ChatHeader/>`, message list, `<ChatInput/>`,
 7. `npx tsgo --noEmit` clean; `npx oxlint src/routes/chat src/components/chat src/lib/hooks/useChat.ts` clean.
 
 ## Risks / notes
+
 - Live-streaming partials depend on `streamingService.onProgress` exposing incremental
   text; if it only emits structured data (not token text), live render is limited to
   the results card + progress — confirm during 3.1 and adjust.

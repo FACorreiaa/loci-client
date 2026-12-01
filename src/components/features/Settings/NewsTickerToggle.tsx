@@ -16,8 +16,8 @@ export default function NewsTickerToggle() {
           <div>
             <h3 class="text-sm font-medium text-foreground">Breaking news on your desk</h3>
             <p class="mt-1 text-xs text-muted-foreground">
-              Headlines for your home country, your next destination and places you have been. From publishers'
-              own feeds; links open the publisher.
+              Headlines for your home country, your next destination and places you have been. From
+              publishers' own feeds; links open the publisher.
             </p>
           </div>
         </div>

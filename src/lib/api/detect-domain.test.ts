@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { detectDomain } from "./llm";
 
 // detectDomain decides which page a search lands on, so getting it wrong sends

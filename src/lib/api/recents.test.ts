@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 // recents.ts pulls in the router (via useAuthGate) and the live transport;
 // neither is exercised by fetchRecentInteractions, and the router touches

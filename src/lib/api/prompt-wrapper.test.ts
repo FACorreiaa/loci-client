@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { stripPromptWrapper } from "./prompt-wrapper";
 
 // The server persists the user turn as the prompt it built, not what the user

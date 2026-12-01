@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { flagFor, groupByCountry, loadSnapshot, saveSnapshot, timeAgo, type NewsTickerData } from "./ticker";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  flagFor,
+  groupByCountry,
+  loadSnapshot,
+  saveSnapshot,
+  timeAgo,
+  type NewsTickerData,
+} from "./ticker";
 
 const now = new Date("2026-09-17T12:00:00Z");
 
@@ -27,9 +34,30 @@ const data: NewsTickerData = {
   stale: false,
   countryCodes: ["PT", "ES"],
   items: [
-    { id: "a", title: "A", url: "https://x/a", source: "S", publishedAt: "2026-09-17T11:00:00Z", countryCode: "ES" },
-    { id: "b", title: "B", url: "https://x/b", source: "S", publishedAt: "2026-09-17T10:00:00Z", countryCode: "PT" },
-    { id: "c", title: "C", url: "https://x/c", source: "S", publishedAt: "2026-09-17T09:00:00Z", countryCode: "" },
+    {
+      id: "a",
+      title: "A",
+      url: "https://x/a",
+      source: "S",
+      publishedAt: "2026-09-17T11:00:00Z",
+      countryCode: "ES",
+    },
+    {
+      id: "b",
+      title: "B",
+      url: "https://x/b",
+      source: "S",
+      publishedAt: "2026-09-17T10:00:00Z",
+      countryCode: "PT",
+    },
+    {
+      id: "c",
+      title: "C",
+      url: "https://x/c",
+      source: "S",
+      publishedAt: "2026-09-17T09:00:00Z",
+      countryCode: "",
+    },
   ],
 };
 
@@ -44,7 +72,10 @@ describe("groupByCountry", () => {
 describe("snapshot", () => {
   it("round-trips through storage and tolerates garbage", () => {
     const store = new Map<string, string>();
-    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
     expect(loadSnapshot(storage)).toBeUndefined();
     saveSnapshot(storage, data, now);
     expect(loadSnapshot(storage)?.data.items).toHaveLength(3);

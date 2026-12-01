@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 vi.mock("../connect-transport", () => ({ transport: {} }));
 import { QueryClient } from "@tanstack/solid-query";
 import { rememberTrip, tripKeys, type Trip } from "./trips";

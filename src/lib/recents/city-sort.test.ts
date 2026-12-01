@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { compareCities } from "./city-sort";
 
 const city = (name: string, last: string, count: number) => ({

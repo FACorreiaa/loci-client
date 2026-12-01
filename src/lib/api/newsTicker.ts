@@ -60,7 +60,9 @@ export const useSetNewsTickerEnabled = () => {
   const queryClient = useQueryClient();
   return useMutation(() => ({
     mutationFn: async (enabled: boolean) => {
-      const res = await client.setNewsTickerEnabled(create(SetNewsTickerEnabledRequestSchema, { enabled }));
+      const res = await client.setNewsTickerEnabled(
+        create(SetNewsTickerEnabledRequestSchema, { enabled }),
+      );
       return res.enabled;
     },
     onSuccess: () => {

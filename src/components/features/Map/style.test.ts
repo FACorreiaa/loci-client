@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MAPBOX_STYLES } from "~/lib/theme-colors";
 import { DEFAULT_MAP_STYLE } from "./constants";
 import { lightPresetFor, resolveMapStyle } from "./style";

@@ -1,9 +1,10 @@
 // @refresh reload
 /// <reference types="vite-plugin-pwa/client" />
-import { mount, StartClient } from "@solidjs/start/client";
+import { render } from "solid-js/web";
 import { registerSW } from "virtual:pwa-register";
+import App from "./app";
 
-mount(() => <StartClient />, document.getElementById("app")!);
+render(() => <App />, document.getElementById("app")!);
 
 // Register service worker
 if ("serviceWorker" in navigator) {

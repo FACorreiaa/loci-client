@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { telegramDeepLink } from "./messaging";
 
 // The deep link has one job: produce the message the server parses. Telegram

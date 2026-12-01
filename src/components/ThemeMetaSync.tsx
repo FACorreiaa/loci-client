@@ -23,7 +23,10 @@ export default function ThemeMetaSync() {
 
     const color = readThemeColorFromDocument();
     setMetaContent("theme-color", color);
-    setMetaContent("apple-mobile-web-app-status-bar-style", theme.isDark() ? "black-translucent" : "default");
+    setMetaContent(
+      "apple-mobile-web-app-status-bar-style",
+      theme.isDark() ? "black-translucent" : "default",
+    );
   });
 
   return null;

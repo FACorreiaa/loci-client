@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createRoot } from "solid-js";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -82,7 +82,7 @@ describe("createAssistantSession", () => {
 
   it("says when the feature is off", async () => {
     const { session } = setup(() => {
-      // eslint-disable-next-line require-yield
+      // oxlint-disable-next-line require-yield
       return (async function* () {
         throw new ConnectError("off", Code.Unimplemented);
       })();

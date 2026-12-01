@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { AlertKind } from "@buf/loci_loci-proto.bufbuild_es/loci/localcontext/localcontext_pb.js";
 import type { LocalAlert } from "~/lib/api/localContext";
 import { LAYER_SIGNAL_HALO, SOURCE_SIGNALS } from "../constants";

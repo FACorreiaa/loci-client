@@ -21,13 +21,13 @@ import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const pub = path.join(root, ".output/public");
+const pub = path.join(root, "dist");
 const manifestPath = path.join(pub, ".vite/manifest.json");
 const budgetPath = path.join(root, "size-budget.json");
 const HEADROOM = 1.03;
 
 if (!existsSync(manifestPath)) {
-  console.error("no .output/public/.vite/manifest.json — run `vite build` first");
+  console.error("no dist/.vite/manifest.json — run `vite build` first");
   process.exit(1);
 }
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -47,13 +47,13 @@ function closure(key, seen = new Set()) {
   return seen;
 }
 
-const entryKey = "src/entry-client.tsx";
+const entryKey = "index.html";
 if (!manifest[entryKey]) {
   console.error(`manifest has no ${entryKey}`);
   process.exit(1);
 }
 const routeName = (key) => {
-  const m = key.match(/^src\/routes\/(.+)\.tsx\?pick=/);
+  const m = key.match(/^src\/routes\/(.+)\.tsx$/);
   if (!m) return null;
   const p = m[1].replace(/(^|\/)index$/, "");
   return "/" + p;
@@ -74,7 +74,7 @@ const walk = (dir) =>
         ? [path.join(dir, d.name)]
         : [],
   );
-for (const file of walk(path.join(pub, "_build")))
+for (const file of walk(path.join(pub, "assets")))
   figures.totalJs += gzipOf(path.relative(pub, file));
 
 if (process.argv.includes("--json")) {

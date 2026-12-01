@@ -71,7 +71,7 @@ export function isChunkLoadFailure(error: unknown): boolean {
  */
 // The constraint mirrors solid-js `lazy` exactly, props included: narrowing it
 // here would reject components this is meant to wrap.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// oxlint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyChunk<T extends Component<any>>(loader: () => Promise<{ default: T }>) {
   return lazy<T>(() =>
     loader().catch((error: unknown) => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vite-plus/test";
 import { authAPI } from "./api";
 // import { create } from '@bufbuild/protobuf';
 // import { LoginRequestSchema, ValidateSessionRequestSchema } from '@buf/loci_loci-proto.bufbuild_es/proto/lociauth_pb.js';

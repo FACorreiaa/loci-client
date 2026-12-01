@@ -5,7 +5,7 @@
 
 import { createSignal } from "solid-js";
 import { render } from "solid-js/web";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import AccessibilityNeedsSection from "./AccessibilityNeedsSection";
 import {
   accessibilityFormFor,

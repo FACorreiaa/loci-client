@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { derivePushDeviceNotice, PUSH_DEVICE_MESSAGES } from "./use-push-device";
 
 describe("derivePushDeviceNotice", () => {

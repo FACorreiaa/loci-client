@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { createRoot, createSignal } from "solid-js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useTypedText } from "./useTypedText";
 
 // Effects flush when the root's synchronous body ends, so the hook is set up
