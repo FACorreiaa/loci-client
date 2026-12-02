@@ -5,7 +5,7 @@
 // with it:
 //
 //   - `createStreamingSession` seeds `data: {}`, an empty object is truthy,
-//     and the guard was `if (!data)`. A stream that produced no structured
+//     and the guard was `if (!data)`. A stream that yielded no structured
 //     result still counted as a successful restore, so nothing was in flight,
 //     no error was set, and the panel shimmered forever.
 //   - a session id that matched nothing in storage fell through to a bare

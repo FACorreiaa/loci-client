@@ -38,7 +38,7 @@ export interface DayLike {
  * Collect every stop that has a position, in visiting order.
  *
  * The server hydrates a stop's stored position into `poi`, because TripStop
- * itself carries no coordinates. A stop the generator produced without one has
+ * itself carries no coordinates. A stop the generator made without one has
  * no `poi` at all rather than 0,0 — which is a real place in the Atlantic and
  * would pass a null check — so absence is the signal to skip it.
  *

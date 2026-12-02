@@ -1,4 +1,4 @@
-import { createStore } from "solid-js";
+import { createStore, onFlush } from "solid-js";
 import { DomainType } from "../api/types";
 import { getProgressForEventType } from "../utils/chatUtils";
 import { parseStreamError } from "../errors";
@@ -77,6 +77,13 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
     streamedData: null,
   });
 
+  // Shallow-merge a patch into the state: the store's setter takes a draft.
+  const patchState = (patch: Partial<ChatRPCState>) => {
+    setState((d) => {
+      Object.assign(d, patch);
+    });
+  };
+
   // This hook's in-flight stream. A new startStream on the same instance
   // supersedes it (/nearme re-searches on a distance change); leaving the page
   // does not, so a search keeps running after you navigate away.
@@ -94,7 +101,7 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
     inflight = ctrl;
 
     // Reset state for new chat
-    setState({
+    patchState({
       isConnected: true,
       isStreaming: true,
       error: null,
@@ -111,9 +118,12 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
     let sessionId = "";
     let domain: DomainType = "general";
     let runCity = "";
+    // What `state.streamedData` holds for this run. Writes to the store are
+    // staged, so the completion below works from this, not from a read back.
+    let streamed: any = null;
 
     try {
-      setState({ currentStep: "Processing request...", progress: 10 });
+      patchState({ currentStep: "Processing request...", progress: 10 });
 
       // Single canonical reader, resumed across dropped connections: a
       // transport failure after `start` reconnects with the session id and
@@ -130,7 +140,7 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
         },
         ctrl.signal,
       )) {
-        // Superseded: its events (including the error an abort produces)
+        // Superseded: its events (including the error an abort raises)
         // belong to nobody now, and must not overwrite the new run's state.
         if (ctrl.signal.aborted) break;
         switch (event.kind) {
@@ -155,8 +165,18 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
               // This page shows the run whatever url the server names later.
               hostPath: here.split("?")[0] + `?sessionId=${encodeURIComponent(sessionId)}`,
             });
-            if (sessionId) options.onStart?.(sessionId, runCity);
             handleProgress("start");
+            if (sessionId) {
+              const id = sessionId;
+              const city = runCity;
+              // The page answers by writing the id into its URL. A navigation
+              // holds every write made in the same frame until it settles;
+              // the page is told once this frame's writes have landed, so the
+              // run's listing and progress are not held with it.
+              onFlush(() => {
+                if (!ctrl.signal.aborted) options.onStart?.(id, city);
+              });
+            }
             break;
           }
 
@@ -171,7 +191,8 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
 
           case "city_data": {
             const data = { general_city_data: event.city };
-            setState({ streamedData: data });
+            streamed = data;
+            patchState({ streamedData: data });
             upsertRun(sessionId, { data });
             handleProgress("city_data", data);
             break;
@@ -182,7 +203,8 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
           case "restaurants":
           case "activities": {
             const data = toStreamData(event);
-            setState({ streamedData: data });
+            streamed = data;
+            patchState({ streamedData: data });
             upsertRun(sessionId, { data });
             handleProgress(event.kind === "general_pois" ? "nearby" : event.kind, data);
             break;
@@ -190,7 +212,8 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
 
           case "itinerary": {
             const data = event.cityResponse;
-            setState({ streamedData: data });
+            streamed = data;
+            patchState({ streamedData: data });
             upsertRun(sessionId, { data });
             handleProgress("itinerary", data);
             break;
@@ -198,10 +221,10 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
 
           case "complete": {
             const hasExistingData =
-              state.streamedData?.points_of_interest?.length > 0 ||
-              state.streamedData?.hotels?.length > 0 ||
-              state.streamedData?.restaurants?.length > 0 ||
-              state.streamedData?.activities?.length > 0;
+              streamed?.points_of_interest?.length > 0 ||
+              streamed?.hotels?.length > 0 ||
+              streamed?.restaurants?.length > 0 ||
+              streamed?.activities?.length > 0;
 
             // A resume that found the server's buffer gone: the result is
             // not on the stream, and what arrived before the drop is partial.
@@ -211,18 +234,15 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
               : null;
             if (ctrl.signal.aborted) break;
             const data = fromSession ?? event.result ?? null;
-            setState({
+            streamed = fromSession ? fromSession : hasExistingData ? streamed : (data ?? streamed);
+            patchState({
               isStreaming: false,
               isConnected: false,
               progress: 100,
               currentStep: "Complete!",
-              streamedData: fromSession
-                ? fromSession
-                : hasExistingData
-                  ? state.streamedData
-                  : (data ?? state.streamedData),
+              streamedData: streamed,
             });
-            options.onComplete?.(state.streamedData || data);
+            options.onComplete?.(streamed || data);
 
             upsertRun(sessionId, {
               phase: "complete",
@@ -232,8 +252,8 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
             // no data event ever arrived) is not worth caching — it would
             // make a later restore read back as a successful, empty result.
             // hydrateSession already cached what it loaded.
-            if (!event.loadFromSession && responseHasContent(state.streamedData)) {
-              saveCompletedSession(sessionId, { sessionId, data: state.streamedData });
+            if (!event.loadFromSession && responseHasContent(streamed)) {
+              saveCompletedSession(sessionId, { sessionId, data: streamed });
             }
 
             if (event.navigation && options.onRedirect) {
@@ -255,7 +275,7 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
 
       const parsedError = parseStreamError(err.message || String(err));
 
-      setState({
+      patchState({
         error: parsedError.userMessage,
         isStreaming: false,
         isConnected: false,
@@ -277,13 +297,13 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
     if (type === "nearby") {
       console.log("[useChatRPC] nearby event received:", data);
       console.log("[useChatRPC] nearby points_of_interest:", data?.points_of_interest);
-      setState({
+      patchState({
         currentStep: progressInfo.message,
         progress: progressInfo.progress,
         streamedData: data, // Update streamedData with nearby POIs
       });
     } else {
-      setState({
+      patchState({
         currentStep: progressInfo.message,
         progress: progressInfo.progress,
       });
@@ -300,7 +320,7 @@ export function useChatRPC(options: UseChatRPCOptions = {}) {
   // stream failure uses. The routes previously had no way to do this, so those
   // cases fell through to a bare `return` and rendered an empty panel.
   const setError = (message: string) => {
-    setState({
+    patchState({
       error: message,
       isStreaming: false,
       isConnected: false,

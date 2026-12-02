@@ -24,7 +24,7 @@ afterEach(() => {
 // The bug this channel exists for.
 //
 // isAuthenticated() is derived from AuthContext's in-memory `user` signal, and
-// only three things ever set it: onMount (page load), establishSession (called
+// only three things ever set it: the provider mounting (page load), establishSession (called
 // by login and MFA), and the `storage` event — which by specification never
 // fires in the tab that wrote the value.
 //

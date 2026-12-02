@@ -1,4 +1,4 @@
-import { createEffect, createSignal, on, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 
 const reducedMotion = () =>
   typeof window !== "undefined" &&
@@ -33,26 +33,36 @@ export function useTypedText(
     timer = undefined;
   };
 
+  // What is on screen, as last written: `text()` lags a staged write.
+  let shown = "";
+  const show = (value: string) => {
+    shown = value;
+    setText(value);
+  };
+
   createEffect(
-    on(source, (next) => {
+    () => source(),
+    (next) => {
       stop();
       const full = next ?? "";
+      // `live()` is read here, when new text lands, and not tracked: a run
+      // that finishes mid-sentence must not snap the rest of it into place.
       if (!full || !live() || reducedMotion()) {
-        setText(full);
+        show(full);
         return;
       }
       // Continue from a common prefix rather than restarting: the summary can
       // be re-sent unchanged when a later event carries the same aggregate.
       let i = 0;
-      const cur = text();
+      const cur = shown;
       while (i < cur.length && i < full.length && cur[i] === full[i]) i++;
-      setText(full.slice(0, i));
+      show(full.slice(0, i));
       timer = setInterval(() => {
         i = Math.min(full.length, i + charsPerTick);
-        setText(full.slice(0, i));
+        show(full.slice(0, i));
         if (i >= full.length) stop();
       }, tickMs);
-    }),
+    },
   );
 
   onCleanup(stop);

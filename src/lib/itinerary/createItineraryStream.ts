@@ -8,14 +8,14 @@
    Phase 3  done         stream closed.
 
    Solid note: we hold stops in a `createStore`. Patching a single
-   field (`setState("stops", i, "imageUrl", url)`) mutates that row's
-   proxy *in place*. The array reference and every other row reference
+   field in the setter's draft (`d.stops[i].imageUrl = url`) mutates that
+   row's proxy *in place*. The array reference and every other row reference
    stay identical, so <For> does NOT recreate any DOM — only the
    fine-grained accessor for that one field updates. That is the whole
    trick behind jank-free enrichment.
    ============================================================ */
 
-import { createStore, produce } from "solid-js";
+import { createStore } from "solid-js";
 import type { StopCheck } from "~/lib/stop-check";
 import type { AiCityResponse, POIDetailedInfo, POIImageCredit } from "@/lib/api/types";
 import { routeRef, type AccessibilityNote } from "@/lib/accessibility";
@@ -113,6 +113,14 @@ const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
+/** Which stop a patch is for, in the list handed in; -1 when it names none. */
+const indexForPatch = (stops: ItineraryStop[], p: EnrichPayload): number => {
+  if (typeof p.index === "number") return p.index;
+  if (p.key) return stops.findIndex((s) => s.key === p.key);
+  if (p.placeId) return stops.findIndex((s) => s.placeId === p.placeId);
+  return -1;
+};
+
 export function createItineraryStream() {
   const [state, setState] = createStore<ItineraryState>({
     phase: "idle",
@@ -122,6 +130,11 @@ export function createItineraryStream() {
     enrichedCount: 0,
     error: undefined,
   });
+
+  // The phase as last written. `state.phase` lags a staged write, so the
+  // end-of-stream check below reads this instead.
+  let phaseNow: StreamPhase = "idle";
+  const hasEnded = () => phaseNow === "error" || phaseNow === "done";
 
   /** Phase 1 — lay down the text skeleton. Instant paint. */
   const setSkeleton = (payload: SkeletonPayload) => {
@@ -136,63 +149,66 @@ export function createItineraryStream() {
       distance: s.distance,
       enriched: false,
     }));
-    setState(
-      produce((d) => {
-        d.title = payload.title ?? d.title;
-        d.summary = payload.summary ?? d.summary;
-        d.stops = stops;
-        d.enrichedCount = 0;
-        d.phase = "enriching";
-        d.error = undefined;
-      }),
-    );
+    phaseNow = "enriching";
+    setState((d) => {
+      d.title = payload.title ?? d.title;
+      d.summary = payload.summary ?? d.summary;
+      d.stops = stops;
+      d.enrichedCount = 0;
+      d.phase = "enriching";
+      d.error = undefined;
+    });
   };
 
-  const indexForPatch = (p: EnrichPayload): number => {
-    if (typeof p.index === "number") return p.index;
-    if (p.key) return state.stops.findIndex((s) => s.key === p.key);
-    if (p.placeId) return state.stops.findIndex((s) => s.placeId === p.placeId);
-    return -1;
-  };
-
-  /** Phase 2 — patch one stop in place. The only mutation per chunk. */
+  /**
+   * Phase 2 — patch one stop in place. The only mutation per chunk.
+   *
+   * The lookup and the count happen inside the write. Writes are staged, so
+   * `state.stops` read out here is the list as last flushed: a skeleton and
+   * its first enrich events often share one network chunk, and looked up
+   * outside the write those would find no stops and be dropped.
+   */
   const enrich = (p: EnrichPayload) => {
-    const i = indexForPatch(p);
-    if (i < 0 || i >= state.stops.length) return;
-    const wasEnriched = state.stops[i].enriched;
-    setState("stops", i, (prev) => ({
-      ...prev,
-      placeId: p.placeId ?? prev.placeId,
-      imageUrl: p.imageUrl ?? prev.imageUrl,
-      rating: p.rating ?? prev.rating,
-      failed: p.failed ?? prev.failed,
-      enriched: true,
-    }));
-    if (!wasEnriched) setState("enrichedCount", (n) => n + 1);
+    setState((d) => {
+      const i = indexForPatch(d.stops, p);
+      if (i < 0 || i >= d.stops.length) return;
+      const stop = d.stops[i];
+      if (!stop.enriched) d.enrichedCount += 1;
+      if (p.placeId != null) stop.placeId = p.placeId;
+      if (p.imageUrl != null) stop.imageUrl = p.imageUrl;
+      if (p.rating != null) stop.rating = p.rating;
+      if (p.failed != null) stop.failed = p.failed;
+      stop.enriched = true;
+    });
   };
 
   /** Phase 3 — close out. */
-  const done = () => setState("phase", "done");
+  const done = () => {
+    phaseNow = "done";
+    setState((d) => {
+      d.phase = "done";
+    });
+  };
 
-  const fail = (message: string) =>
-    setState(
-      produce((d) => {
-        d.phase = "error";
-        d.error = message;
-      }),
-    );
+  const fail = (message: string) => {
+    phaseNow = "error";
+    setState((d) => {
+      d.phase = "error";
+      d.error = message;
+    });
+  };
 
-  const reset = () =>
-    setState(
-      produce((d) => {
-        d.phase = "idle";
-        d.title = "";
-        d.summary = "";
-        d.stops = [];
-        d.enrichedCount = 0;
-        d.error = undefined;
-      }),
-    );
+  const reset = () => {
+    phaseNow = "idle";
+    setState((d) => {
+      d.phase = "idle";
+      d.title = "";
+      d.summary = "";
+      d.stops = [];
+      d.enrichedCount = 0;
+      d.error = undefined;
+    });
+  };
 
   const handle = (evt: any) => {
     switch (evt.type) {
@@ -244,7 +260,10 @@ export function createItineraryStream() {
   --------------------------------------------------------------- */
   const consumeSSE = async (response: Response, signal?: AbortSignal) => {
     if (!response.body) throw new Error("Response has no body");
-    setState("phase", "skeleton");
+    phaseNow = "skeleton";
+    setState((d) => {
+      d.phase = "skeleton";
+    });
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
@@ -269,7 +288,7 @@ export function createItineraryStream() {
           }
         }
       }
-      if (state.phase !== "error" && state.phase !== "done") done();
+      if (!hasEnded()) done();
     } catch (err: any) {
       if (err?.name !== "AbortError") fail(err?.message ?? "Stream failed");
     } finally {

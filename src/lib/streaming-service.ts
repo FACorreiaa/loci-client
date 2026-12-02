@@ -26,11 +26,11 @@ import {
 import { streamWithReconnect } from "./streaming/reconnect";
 import {
   clearActiveSession,
-  liveRuns,
   persistActiveSession,
   removeRun,
   upsertRun,
   type LiveStream,
+  type RunPatch,
 } from "./streaming/live-stream-store";
 import { COMPLETED_SESSION_KEY } from "./streaming/restore-session";
 import { responseHasContent } from "./streaming/response-content";
@@ -71,6 +71,11 @@ interface Run {
   query: string;
   aborted: boolean;
   started: boolean;
+  // The store entry's resume token and creation time, kept here as well: the
+  // store's writes are staged, so reading them back from it within the event
+  // that wrote them returns the previous event's values.
+  lastEventId: string;
+  startedAt: number;
 }
 
 export const newRequestId = (): string => {
@@ -101,6 +106,8 @@ export class StreamingChatService {
       query: params.message,
       aborted: false,
       started: false,
+      lastEventId: params.resumeToken ?? "",
+      startedAt: Date.now(),
     };
     this.runs.set(run.requestId, run);
 
@@ -117,9 +124,9 @@ export class StreamingChatService {
         // something to show while the server replays.
         data: responseHasContent(manager.session.data) ? manager.session.data : null,
         error: null,
-        lastEventId: params.resumeToken ?? "",
+        lastEventId: run.lastEventId,
         tokenCount: 0,
-        startedAt: Date.now(),
+        startedAt: run.startedAt,
         source: "service",
         url: getDomainRoute(manager.session.domain, run.sessionId, manager.session.city),
         ...(manager.hostPath ? { hostPath: manager.hostPath } : {}),
@@ -141,8 +148,24 @@ export class StreamingChatService {
     }
   }
 
+  /**
+   * Whether a run for this session is being read right now. Answered from the
+   * service's own bookkeeping, so it is true from the moment startStream
+   * returns, before the live store has flushed the run's entry.
+   */
+  public isRunning(sessionId: string): boolean {
+    if (!sessionId) return false;
+    for (const run of this.runs.values()) {
+      const s = run.manager.session;
+      // Stopped, finished and failed runs linger here until their reader
+      // returns; none of them is a stream a page could bind to.
+      if (run.sessionId === sessionId && !run.aborted && !s.isComplete && !s.error) return true;
+    }
+    return false;
+  }
+
   /** Patch this run's store entry, once it has a session id to key it by. */
-  private live(run: Run, patch: Partial<LiveStream>): void {
+  private live(run: Run, patch: RunPatch): void {
     if (run.sessionId) upsertRun(run.sessionId, patch);
   }
 
@@ -184,16 +207,15 @@ export class StreamingChatService {
     // disk, and the next reload announced the same run again.
     const finished = extra.phase === "complete" || extra.phase === "error";
     if (run.sessionId && !finished) {
-      const entry = liveRuns[run.sessionId];
       persistActiveSession({
         sessionId: run.sessionId,
         requestId: run.requestId,
         profileId: run.profileId,
-        lastEventId: entry?.lastEventId ?? "",
+        lastEventId: run.lastEventId,
         query: run.query,
         domain: s.domain,
         city: s.city ?? "",
-        startedAt: entry?.startedAt ?? Date.now(),
+        startedAt: run.startedAt,
         data: s.data ?? null,
         ...(s.route ? { route: s.route, stops: s.stops } : {}),
       });
@@ -205,8 +227,15 @@ export class StreamingChatService {
     const mgr = run.manager;
     const isCity = mgr.session.domain === "general" || mgr.session.domain === "itinerary";
     // `start` names the run; key it first so its own event id is recorded.
-    if (event.kind === "start" && event.sessionId) run.sessionId = event.sessionId;
-    if (event.eventId) this.live(run, { lastEventId: event.eventId });
+    if (event.kind === "start" && event.sessionId) {
+      // A newly named run's entry is created now; a resume keeps its own time.
+      if (run.sessionId !== event.sessionId) run.startedAt = Date.now();
+      run.sessionId = event.sessionId;
+    }
+    if (event.eventId) {
+      run.lastEventId = event.eventId;
+      this.live(run, { lastEventId: event.eventId });
+    }
     mgr.onEvent?.(event);
 
     if (event.kind === "route") {
@@ -243,7 +272,7 @@ export class StreamingChatService {
           query: run.query,
           ...(mgr.hostPath ? { hostPath: mgr.hostPath } : {}),
           // A resume keeps the time its entry was created with.
-          startedAt: liveRuns[run.sessionId]?.startedAt ?? Date.now(),
+          startedAt: run.startedAt,
         });
         if (!run.started) {
           run.started = true;
@@ -257,7 +286,8 @@ export class StreamingChatService {
         // Incremental text is never rendered: three workers stream JSON
         // fragments into one channel with no part label. It only proves the
         // server is still writing.
-        this.live(run, { tokenCount: (liveRuns[run.sessionId]?.tokenCount ?? 0) + 1 });
+        // Counted inside the write: two tokens in one frame must count two.
+        this.live(run, (entry) => ({ tokenCount: entry.tokenCount + 1 }));
         mgr.onProgress(mgr.session);
         break;
 

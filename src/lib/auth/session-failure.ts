@@ -6,7 +6,7 @@ import { ConnectError, Code } from "@connectrpc/connect";
  * Only an `Unauthenticated` response does. Everything else - the API being
  * down, a cold start, a network blip, a CORS misconfiguration - is transient.
  *
- * This distinction is the whole bug: `AuthProvider.onMount` used to treat any
+ * This distinction is the whole bug: `AuthProvider`, as it mounted, used to treat any
  * thrown error as a dead session and call `clearAuthToken()`, so a momentarily
  * unreachable server destroyed perfectly valid tokens and the user was signed
  * out by the act of refreshing the page.

@@ -46,7 +46,7 @@ vi.mock("~/lib/api/trips", () => ({
   tripKeys: { detail: (id: string) => ["trips", "detail", id], list: () => ["trips", "list"] },
 }));
 
-import { createRoot } from "solid-js";
+import { createRoot, flush as flushWrites } from "solid-js";
 import { create } from "@bufbuild/protobuf";
 import {
   ClientCapability,
@@ -84,6 +84,8 @@ describe("who asks for hotel comparison reports", () => {
     streamChat.mockReturnValue(complete());
     const chat = mountChat();
     chat.setCurrentMessage("which of these two hotels should I book?");
+    // sendMessage reads the composer back from its signal.
+    flushWrites();
     await chat.sendMessage();
     await flush();
     expect(streamChat).toHaveBeenCalledTimes(1);
@@ -94,6 +96,7 @@ describe("who asks for hotel comparison reports", () => {
     streamChat.mockReturnValue(complete());
     const chat = mountChat({ tripId: () => "trip-1", embedded: true });
     chat.setCurrentMessage("compare these for my trip");
+    flushWrites();
     await chat.sendMessage();
     await flush();
     expect(sentRequest().tripId).toBe("trip-1");

@@ -3,6 +3,7 @@
 // streamingService writes the completed session to sessionStorage, so this
 // needs a DOM-ish environment for the same reason restore-session.test does.
 
+import { flush } from "solid-js";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vite-plus/test";
 import type { LociStreamEvent } from "./streaming/chatStream";
 
@@ -65,7 +66,14 @@ vi.mock("./streaming/chatStream", () => {
 });
 
 import { streamingService, createStreamingSession } from "./streaming-service";
-import { liveRuns, readActiveSessions, removeRun } from "./streaming/live-stream-store";
+import {
+  liveRuns,
+  persistActiveSession,
+  readActiveSession,
+  readActiveSessions,
+  removeRun,
+} from "./streaming/live-stream-store";
+import { resumeAllLive, resumeLiveSession } from "./streaming/resume-live";
 import { COMPLETED_SESSION_KEY, readCompletedSession } from "./streaming/restore-session";
 import { reconnectPolicy, reconnectPolicyDefaults, settleEvent } from "./streaming/reconnect";
 
@@ -114,6 +122,7 @@ beforeEach(async () => {
   streamingService.cleanup();
   await tick();
   for (const id of Object.keys(liveRuns)) removeRun(id);
+  flush();
   sessionStorage.clear();
   currentFeed = null;
   calls = [];
@@ -154,6 +163,72 @@ describe("streamingService → live store", () => {
     feed.push({ kind: "progress", stage: "x" });
     await tick();
     expect(manager.onStart).toHaveBeenCalledTimes(1);
+  });
+
+  // The store's writes are staged. The service used to write an entry and
+  // read it straight back. A flush runs between two events of a chunk, so this
+  // first test guards the count end to end; the same-frame case is pinned by
+  // the function-patch test in live-stream-store.test.ts and by the resume
+  // token test below.
+  it("counts every token when several arrive in one network chunk", async () => {
+    const { feed } = start();
+    feed.push({ kind: "start", sessionId: "s1", domain: "itinerary" });
+    feed.push({ kind: "token", text: "a" });
+    feed.push({ kind: "token", text: "b" });
+    feed.push({ kind: "partial", text: "c" });
+    feed.push(itineraryEvent());
+    await tick();
+
+    expect(liveRuns.s1.tokenCount).toBe(3);
+    // Nothing else of the chunk was dropped on the way.
+    expect(liveRuns.s1.phase).toBe("streaming");
+    expect((liveRuns.s1.data as any)?.general_city_data?.city).toBe("Funchal");
+  });
+
+  it("saves each event's own id as the resume token, starting with `start`", async () => {
+    const { feed } = start();
+    feed.push({ kind: "start", sessionId: "s1", domain: "itinerary", eventId: "e1" });
+    await tick();
+    // Read back from the store inside the event that wrote it, this was "".
+    expect(readActiveSession("s1")?.lastEventId).toBe("e1");
+    expect(liveRuns.s1.lastEventId).toBe("e1");
+
+    feed.push({ ...itineraryEvent(), eventId: "e2" });
+    feed.push({ kind: "progress", stage: "x", eventId: "e3" });
+    feed.push({ ...itineraryEvent(), eventId: "e4" });
+    await tick();
+    expect(readActiveSession("s1")?.lastEventId).toBe("e4");
+    expect(liveRuns.s1.lastEventId).toBe("e4");
+  });
+
+  it("keeps one creation time for the entry and its resume envelope", async () => {
+    const { feed } = start();
+    feed.push({ kind: "start", sessionId: "s1", domain: "itinerary", eventId: "e1" });
+    feed.push({ ...itineraryEvent(), eventId: "e2" });
+    await tick();
+    expect(readActiveSession("s1")?.startedAt).toBe(liveRuns.s1.startedAt);
+  });
+
+  it("starts one stream when a run is resumed twice before the store has flushed", async () => {
+    // What a reload does: RunWatcher resumes every interrupted run while the
+    // result page, mounting in the same frame, resumes its own.
+    persistActiveSession({
+      sessionId: "r1",
+      requestId: "req-r1",
+      lastEventId: "e7",
+      query: "Dinner in Porto",
+      domain: "dining",
+      city: "Porto",
+      startedAt: 1,
+    });
+
+    expect(resumeAllLive()).toEqual(["r1"]);
+    expect(resumeLiveSession("r1")).toBe(true);
+    await tick();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sessionId).toBe("r1");
+    expect(liveRuns.r1.phase).toBe("connecting");
   });
 
   it("mirrors structured data into the store as it arrives", async () => {
@@ -276,6 +351,7 @@ describe("streamingService → live store", () => {
       { message: "Dinner in Porto", sessionId: "r1", resumeToken: "e7" },
       { session, onProgress: vi.fn(), onComplete: vi.fn(), onError: vi.fn() },
     );
+    flush();
 
     expect(liveRuns.r1.phase).toBe("connecting");
     expect(liveRuns.r1.lastEventId).toBe("e7");

@@ -31,7 +31,7 @@ export function onAuthExpired(handler: () => void): () => void {
  *
  * This channel is why signing up with Google used to leave you on the landing
  * page until you refreshed. `isAuthenticated()` is derived from AuthContext's
- * in-memory `user` signal, and only three things set it: onMount (page load
+ * in-memory `user` signal, and only three things set it: the provider mounting (page load
  * only), `establishSession` (login and MFA), and the `storage` event — which by
  * specification never fires in the tab that wrote the value. The OAuth
  * mutations write tokens and stop, so tokens existed while `user` was still

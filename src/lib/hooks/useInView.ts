@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, type Accessor } from "solid-js";
+import { createSignal, onSettled, type Accessor } from "solid-js";
 
 /**
  * prefersReducedMotion reads the OS setting once on the client. Returns false
@@ -21,10 +21,11 @@ export function useInView(options?: IntersectionObserverInit): {
   const [inView, setInView] = createSignal(false);
   let el: Element | undefined;
 
-  onMount(() => {
+  // Runs once the component has settled, so the ref below has been called.
+  onSettled(() => {
     if (prefersReducedMotion() || typeof IntersectionObserver === "undefined") {
       setInView(true);
-      return;
+      return undefined;
     }
     const observer = new IntersectionObserver(
       (entries) => {
@@ -38,7 +39,7 @@ export function useInView(options?: IntersectionObserverInit): {
       options ?? { rootMargin: "0px 0px -20% 0px", threshold: 0.15 },
     );
     if (el) observer.observe(el);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   return {

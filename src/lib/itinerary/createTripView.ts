@@ -12,7 +12,7 @@
    Suspense and blanks the whole page.
    ============================================================ */
 
-import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import {
   fetchTrip,
@@ -125,7 +125,17 @@ export function createTripView(opts: TripViewOptions) {
     }
   };
 
-  createEffect(on([opts.enabled, opts.tripId, opts.sessionId], () => void load()));
+  // What to load, as one string: the effect runs whenever its compute does,
+  // and the memo is what keeps an unchanged answer from loading again.
+  const target = createMemo(
+    () => `${opts.enabled() ? 1 : 0}|${opts.tripId() ?? ""}|${opts.sessionId() ?? ""}`,
+  );
+  createEffect(
+    () => target(),
+    () => {
+      void load();
+    },
+  );
 
   const onVisible = () => {
     if (document.visibilityState === "visible" && trip() && !busy()) void load();
@@ -138,13 +148,13 @@ export function createTripView(opts: TripViewOptions) {
 
   // Someone else may have changed the trip while this tab was in the
   // background: a co-planner, the trip editor in another tab, Telegram.
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("online", onOnline);
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
-    });
+    };
   });
 
   /**

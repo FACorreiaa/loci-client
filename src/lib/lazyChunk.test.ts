@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { isChunkLoadFailure, lazyChunk, RELOAD_KEY } from "./lazyChunk";
 
-// The message Chrome produced for the deploy that prompted this: the asset
+// The message Chrome gave for the deploy that prompted this: the asset
 // host answered a missing chunk with the SPA fallback rather than a 404.
 const MIME_ERROR = new TypeError(
   "Failed to load module script: Expected a JavaScript-or-Wasm module script " +

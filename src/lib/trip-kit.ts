@@ -349,7 +349,7 @@ function parseDurationMinutes(timeToSpend?: string): number {
  * parts keeps the day the one they picked.
  *
  * Returns null for anything that is not a real date, so a half-typed input
- * cannot silently produce an Invalid Date and an .ics full of NaN.
+ * cannot silently yield an Invalid Date and an .ics full of NaN.
  */
 export function parseLocalDate(value: string, dayStartHour: number): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
