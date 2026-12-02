@@ -20,12 +20,14 @@ export function useSavedItems() {
   const favoritesQuery = useFavoritesList({ enabled: () => isAuthenticated() });
   const itinerariesQuery = useAllUserItineraries({ enabled: () => isAuthenticated() });
 
-  // Kept trips and deleted ones (whose twin bookmarks stay hidden) are asked
-  // for only on a server that tracks trips, and only the caller's own: every
-  // row action is owner-only.
+  // Kept trips, and drafts and deleted ones (never listed, but their twin
+  // bookmarks and device copies stay hidden: a trip moved to drafts must not
+  // reappear under Older saves), are asked for only on a server that tracks
+  // trips, and only the caller's own: every row action is owner-only.
   const tracking = useTripTracking();
   const wantTrips = () => isAuthenticated() && tracking() === "new";
   const keptQuery = useTrips({ filter: "kept", includeMember: false, enabled: wantTrips });
+  const draftsQuery = useTrips({ filter: "drafts", includeMember: false, enabled: wantTrips });
   const deletedQuery = useTrips({ filter: "deleted", includeMember: false, enabled: wantTrips });
 
   // Device copies do not need an account, and must still list when signed out.
@@ -66,8 +68,12 @@ export function useSavedItems() {
       const today = itinerariesToSaved(mergeSavedItineraries(offline(), cloud()));
       return sortSaved([...places, ...today]);
     }
-    const deleted = deletedQuery.isSuccess ? (deletedQuery.data ?? []) : [];
-    const { trips, older } = composeTripRows(keptTrips(), deleted, offline(), cloud());
+    // Known but not listed. Until either query is in, it hides nothing.
+    const hidden = [
+      ...(deletedQuery.isSuccess ? (deletedQuery.data ?? []) : []),
+      ...(draftsQuery.isSuccess ? (draftsQuery.data ?? []) : []),
+    ];
+    const { trips, older } = composeTripRows(keptTrips(), hidden, offline(), cloud());
     // Older saves trail every kept row, whatever their dates.
     return [
       ...sortSaved([...places, ...trips]),
