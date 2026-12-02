@@ -211,6 +211,37 @@ describe("createReorderQueue", () => {
     expect(h.queue.order("d1")).toEqual(["c", "a", "x", "b"]);
   });
 
+  it("keeps a newer trip that arrived during a save over the save's older answer", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    h.queue.drop("d1", ["b", "a", "c"]);
+    await h.tick();
+    // Read elsewhere while the save is out, and already ahead of what the save will answer.
+    h.queue.serverChanged(trip(8, { d1: ["b", "a", "c", "x"] }));
+    await h.calls[0].answer(trip(4, { d1: ["b", "a", "c"] }));
+
+    expect(h.queue.order("d1")).toEqual(["b", "a", "c", "x"]);
+    expect(h.trips).toEqual([]);
+    h.queue.drop("d1", ["x", "b", "a", "c"]);
+    await h.tick();
+    expect(h.calls[1].input).toMatchObject({ baseVersion: 8n });
+  });
+
+  it("keeps a newer trip that arrived during the refetch after a conflict", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    h.queue.drop("d1", ["c", "a", "b"]);
+    await h.tick();
+    await h.calls[0].fail(new Conflict());
+    h.queue.serverChanged(trip(12, { d1: ["a", "b", "c", "y"] }));
+    await h.calls[1].answer(trip(9, { d1: ["a", "b", "c"] }));
+
+    expect(h.trips).toEqual([]);
+    // y follows c on the server, so it follows c in the replayed order.
+    expect(h.calls[2].input).toMatchObject({
+      orderedStopIds: ["c", "y", "a", "b"],
+      baseVersion: 12n,
+    });
+  });
+
   it("on a conflict refetches, re-applies the wanted order once and saves again", async () => {
     const h = setup(trip(3, { d1: ["a", "b", "c", "d"] }));
     h.queue.drop("d1", ["d", "a", "b", "c"]);

@@ -195,6 +195,17 @@ export function createReorderQueue<T extends QueueTrip>(
   };
 
   /**
+   * Takes on a trip the server answered with, unless a newer one has arrived
+   * meanwhile (`serverChanged` during the call): the higher version is the
+   * truth, and an older answer is neither kept nor passed on.
+   */
+  const take = (trip: T, taken: T[]) => {
+    if (trip.version <= server.version) return;
+    server = trip;
+    taken.push(trip);
+  };
+
+  /**
    * Saves one change; on a conflict, refetches and tries once more. Never
    * throws: it answers with the trips the server sent and, when the change was
    * given up on, why.
@@ -209,14 +220,10 @@ export function createReorderQueue<T extends QueueTrip>(
       } catch (err) {
         if (!deps.isConflict(err)) throw err;
         problem = "conflict";
-        server = await deps.fetchTrip(server.id);
-        trips.push(server);
+        take(await deps.fetchTrip(server.id), trips);
         saved = await save(op);
       }
-      if (saved !== server) {
-        server = saved;
-        trips.push(saved);
-      }
+      take(saved, trips);
       return { trips };
     } catch {
       return { trips, problem };
