@@ -12,6 +12,8 @@ import {
   Sparkles,
 } from "~/ui/icons";
 import FavoriteButton from "~/components/shared/FavoriteButton";
+import AddToTripButton from "~/components/trip/AddToTripButton";
+import { toTripPoi } from "~/lib/trips/to-trip-poi";
 import { CategoryIcon } from "~/components/shared/CategoryIcon";
 import WhyThisStop from "~/components/poi/WhyThisStop";
 import { deriveWhyThis } from "~/lib/why-this";
@@ -250,6 +252,13 @@ export default function ItineraryResults(props: ItineraryResultsProps) {
                         recommendationTrace={poi.recommendation_trace}
                         poiId={poi.id}
                       />
+                      <Show when={toTripPoi(poi)}>
+                        {(tripPoi) => (
+                          <span onClick={(e) => e.stopPropagation()}>
+                            <AddToTripButton poi={tripPoi()} size="sm" />
+                          </span>
+                        )}
+                      </Show>
 
                       {/* Share Button */}
                       <button

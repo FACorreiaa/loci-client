@@ -12,6 +12,8 @@ import {
 import { lazyChunk } from "~/lib/lazyChunk";
 import ProgressiveImage from "~/components/itinerary/ProgressiveImage";
 import FavoriteButton from "~/components/shared/FavoriteButton";
+import AddToTripButton from "~/components/trip/AddToTripButton";
+import { toTripPoi } from "~/lib/trips/to-trip-poi";
 import AddToListButton from "~/components/lists/AddToListButton";
 import { ShareMenu } from "~/components/ShareMenu";
 import BeenHereButton from "~/components/visited/BeenHereButton";
@@ -308,6 +310,9 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                     <div class="flex items-center gap-2 shrink-0">
                       <Show when={props.favorite}>
                         {(item) => <FavoriteButton item={item()} size="md" />}
+                      </Show>
+                      <Show when={toTripPoi(p())}>
+                        {(tripPoi) => <AddToTripButton poi={tripPoi()} size="md" />}
                       </Show>
                       <AddToListButton
                         itemId={p().id}
