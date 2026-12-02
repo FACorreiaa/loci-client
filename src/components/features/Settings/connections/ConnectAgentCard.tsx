@@ -1,4 +1,4 @@
-import { For, startTransition, Loading } from "solid-js";
+import { For, Loading } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/ui/tabs";
 import { Skeleton } from "~/ui/skeleton";
@@ -28,20 +28,17 @@ function PanelSkeleton() {
  * Pick an agent, see exactly what to paste, make a key for it.
  *
  * The selected agent lives in `?agent=` so a support answer can link straight
- * to "Settings → Agent connections → Codex". Changing it is wrapped in a
- * transition: the panel's setup query rekeys on the new agent, and without
- * the transition Solid would show the Suspense fallback for the whole panel on
- * every switch instead of keeping the old one until the new one is ready.
+ * to "Settings → Agent connections → Codex". Changing it needs no wrapper:
+ * transitions are built in, and each panel sits under its own <Loading>, so a
+ * panel whose setup query is still pending shows its skeleton, not the page's.
  */
 export function ConnectAgentCard(props: ConnectAgentCardProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const agent = (): ClientKind => agentFromParam(searchParams.agent);
 
   const select = (value: string) => {
-    void startTransition(() => {
-      // replace: switching agents should not fill the back button.
-      setSearchParams({ agent: value }, { replace: true });
-    });
+    // replace: switching agents should not fill the back button.
+    setSearchParams({ agent: value }, { replace: true });
   };
 
   return (

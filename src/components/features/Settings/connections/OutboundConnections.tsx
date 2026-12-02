@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, onFlush } from "solid-js";
 import { AlertTriangle, Plug, TestTube2, Trash2, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
@@ -79,7 +79,9 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
   };
 
   const handleTest = async (name: string) => {
-    setTesting(name);
+    // onFlush: show the row as testing now. The mutation below is an action, and
+    // a plain write in the same frame would be held until it settles.
+    onFlush(() => setTesting(name));
     try {
       const result = await testMutation.mutate(name);
       if (result.ok) {
@@ -242,7 +244,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
                   placeholder={selectedMeta()?.endpointPlaceholder ?? "https://…/mcp"}
                   value={endpoint()}
                   onInput={(e) => setEndpoint(e.currentTarget.value)}
-                  maxLength={500}
+                  maxlength={500}
                 />
               </TextFieldRoot>
             </div>
@@ -267,7 +269,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
                 placeholder="Bearer token, if the server wants one"
                 value={token()}
                 onInput={(e) => setToken(e.currentTarget.value)}
-                maxLength={4096}
+                maxlength={4096}
               />
             </TextFieldRoot>
           </div>

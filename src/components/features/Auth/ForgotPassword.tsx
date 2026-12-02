@@ -1,8 +1,8 @@
 import { Button } from "@/ui/button";
 import { TextField, TextFieldRoot } from "@/ui/textfield";
 import { useNavigate } from "@solidjs/router";
-import { FiCheck } from "solid-icons/fi";
-import { Component, createSignal, Show } from "solid-js";
+import { Check } from "~/ui/icons";
+import { Component, createSignal, Show, onFlush } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { useForgotPasswordMutation } from "~/lib/api/auth-connect";
 import { describeAuthError, neverReachedServer } from "~/lib/auth/auth-errors";
@@ -39,11 +39,17 @@ const ForgotPassword: Component = () => {
 
   const handleSubmit = async (e: Event) => {
     e.preventDefault();
-    setFormError("");
 
     if (!validateEmail(email())) {
+      setFormError("");
       return;
     }
+    // onFlush: the mutation below is an action, and a plain write made in the
+    // same frame would be held until it settles.
+    onFlush(() => {
+      setFormError("");
+      setEmailError("");
+    });
 
     try {
       await forgotPasswordMutation.mutate({ email: email() });
@@ -74,7 +80,7 @@ const ForgotPassword: Component = () => {
         fallback={
           <div class="text-center space-y-4">
             <div class="w-16 h-16 bg-primary/15 rounded-2xl flex items-center justify-center mx-auto border border-primary/30">
-              <FiCheck class="w-8 h-8 text-primary" />
+              <Check class="w-8 h-8 text-primary" />
             </div>
             <h1 class="text-2xl font-bold tracking-tight text-foreground">Check your email</h1>
             <p class="text-muted-foreground">

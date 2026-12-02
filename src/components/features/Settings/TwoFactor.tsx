@@ -1,4 +1,4 @@
-import { createSignal, Show, For, createResource } from "solid-js";
+import { createMemo, createSignal, Loading, Show, For } from "solid-js";
 import { ShieldCheck, ShieldOff, Copy, Check, Download, RefreshCw, KeyRound } from "~/ui/icons";
 import { qrDataUrl as drawQr } from "~/lib/qr";
 import { Button } from "~/ui/button";
@@ -41,23 +41,21 @@ export default function TwoFactor(props: TwoFactorProps) {
   const [regenerateCode, setRegenerateCode] = createSignal("");
   const [showRegenerate, setShowRegenerate] = createSignal(false);
 
-  // Guarded read: `.data` suspends while pending and the only <Suspense> is
+  // Guarded read: `.data` suspends while pending and the only loading boundary is
   // around the router outlet, so an unguarded read blanks the whole route.
   const status = () => (statusQuery.isSuccess ? statusQuery.data : undefined);
 
   // The QR is rendered locally from the otpauth URI. Sending the URI to an
   // external chart service would hand the TOTP secret to a third party.
-  const [qrDataUrl] = createResource(
-    () => enrollment()?.provisioningUri,
-    async (uri) => {
-      try {
-        return await drawQr(uri, 220);
-      } catch {
-        // Manual entry of the secret still works, so a QR failure is not fatal.
-        return null;
-      }
-    },
-  );
+  // An async computation, read under the <Loading> beside the manual secret.
+  // Synchronous `null` when there is nothing to draw, so it is only ever
+  // pending while an enrolment is on screen.
+  const qrDataUrl = createMemo(() => {
+    const uri = enrollment()?.provisioningUri;
+    if (!uri) return null;
+    // Manual entry of the secret still works, so a QR failure is not fatal.
+    return drawQr(uri, 220).catch(() => null);
+  });
 
   const handleBegin = async () => {
     try {
@@ -223,24 +221,33 @@ export default function TwoFactor(props: TwoFactorProps) {
             </p>
 
             <div class="flex flex-col sm:flex-row gap-5 mt-4">
-              <Show
-                when={qrDataUrl()}
+              <Loading
                 fallback={
-                  <div class="w-[220px] h-[220px] rounded-lg bg-muted flex items-center justify-center text-sm text-muted-foreground">
-                    Enter the code below manually
-                  </div>
+                  <div
+                    class="w-[220px] h-[220px] rounded-lg bg-muted shrink-0"
+                    aria-busy="true"
+                  />
                 }
               >
-                {(src) => (
-                  <img
-                    src={src()}
-                    alt="QR code for two-factor authentication setup"
-                    width={220}
-                    height={220}
-                    class="rounded-lg bg-card p-2 shrink-0"
-                  />
-                )}
-              </Show>
+                <Show
+                  when={qrDataUrl()}
+                  fallback={
+                    <div class="w-[220px] h-[220px] rounded-lg bg-muted flex items-center justify-center text-sm text-muted-foreground">
+                      Enter the code below manually
+                    </div>
+                  }
+                >
+                  {(src) => (
+                    <img
+                      src={src()}
+                      alt="QR code for two-factor authentication setup"
+                      width={220}
+                      height={220}
+                      class="rounded-lg bg-card p-2 shrink-0"
+                    />
+                  )}
+                </Show>
+              </Loading>
 
               <div class="flex-1 min-w-0 space-y-4">
                 <div>

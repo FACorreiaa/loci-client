@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onFlush, Show } from "solid-js";
 import {
   Plus,
   Edit3,
@@ -117,7 +117,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
   });
 
   // `.data` on a solid-query result suspends while the query is pending, and
-  // the nearest <Suspense> is the one around the whole router outlet — so an
+  // the nearest loading boundary is the one around the whole router outlet — so an
   // unguarded read here swaps the entire settings route for the page spinner.
   // Checking `isPending` first is what keeps that read from happening.
   const profiles = () => (profilesQuery.isPending ? [] : profilesQuery.data || []);
@@ -290,7 +290,9 @@ export default function TravelProfiles(props: TravelProfilesProps) {
       setActiveSection("basic");
       return;
     }
-    setProfileNameError("");
+    // onFlush: the save below is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => setProfileNameError(""));
 
     try {
       const data = formData();

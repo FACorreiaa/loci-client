@@ -1,9 +1,9 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import mapboxgl from "mapbox-gl";
 import { logger } from "~/lib/logger";
 
 export interface MapLifecycleOptions {
-  /** The div the map mounts into. Read once, inside onMount. */
+  /** The div the map mounts into. Read once, after the component has settled. */
   container: () => HTMLDivElement | undefined;
   /** Everything except `container`, which this hook supplies. */
   mapOptions: () => Omit<mapboxgl.MapOptions, "container">;
@@ -34,7 +34,7 @@ export interface MapLifecycleOptions {
   /**
    * The map could not be created: no access token in this build, or Mapbox
    * threw while constructing. The hook never throws — a missing token used to
-   * escape `onMount` and unmount the whole route through the app-level error
+   * escape the mount callback and unmount the whole route through the app-level error
    * boundary, nav and all. Callers render a fallback instead.
    */
   onUnavailable?: (reason: MapUnavailableReason, error?: unknown) => void;
@@ -68,13 +68,16 @@ export function useMapLifecycle(o: MapLifecycleOptions): {
     o.onUnavailable?.(reason, error);
   };
 
-  onMount(() => {
+  // After the tree settles, so the container ref is set and attached. Effects
+  // that push props into the map therefore run before it exists the first
+  // time; `onStyleReady` is what delivers the initial data.
+  onSettled(() => {
     const container = o.container();
-    if (!container) return;
+    if (!container) return undefined;
 
     if (!MAPBOX_TOKEN) {
       fail("missing_token");
-      return;
+      return undefined;
     }
     mapboxgl.accessToken = MAPBOX_TOKEN;
 
@@ -84,7 +87,7 @@ export function useMapLifecycle(o: MapLifecycleOptions): {
     } catch (error) {
       map = undefined;
       fail("init_failed", error);
-      return;
+      return undefined;
     }
 
     // style.load fires once the style (including Standard's imported fragments)
@@ -108,12 +111,11 @@ export function useMapLifecycle(o: MapLifecycleOptions): {
 
     const resizeObserver = new ResizeObserver(() => map && map.resize());
     resizeObserver.observe(container);
-    onCleanup(() => resizeObserver.disconnect());
-  });
-
-  onCleanup(() => {
-    if (map) map.remove();
-    map = undefined;
+    return () => {
+      resizeObserver.disconnect();
+      if (map) map.remove();
+      map = undefined;
+    };
   });
 
   return { map: () => map, unavailable };

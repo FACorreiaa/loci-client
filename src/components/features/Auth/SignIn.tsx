@@ -4,8 +4,9 @@ import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
 import { Checkbox, CheckboxControl, CheckboxLabel } from "~/ui/checkbox";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { Component, createSignal, Show } from "solid-js";
-import { VsEye, VsEyeClosed } from "solid-icons/vs";
+import { Component, createSignal, Show, onFlush } from "solid-js";
+import { Eye } from "~/ui/icons";
+import { EyeClosed } from "./icons";
 import AuthLayout from "~/components/layout/Auth";
 import { useAuth } from "~/contexts/AuthContext";
 import { useGoogleLoginMutation, useAppleLoginMutation } from "~/lib/api/custom-auth";
@@ -107,8 +108,12 @@ const SignIn: Component = () => {
   };
 
   const handleGoogleLogin = async () => {
-    setSocialLoading("google");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("google");
+      clearErrors();
+    });
     try {
       afterAuthNavigate(await googleLoginMutation.mutate());
     } catch (err: unknown) {
@@ -119,8 +124,12 @@ const SignIn: Component = () => {
   };
 
   const handleAppleLogin = async () => {
-    setSocialLoading("apple");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("apple");
+      clearErrors();
+    });
     try {
       afterAuthNavigate(await appleLoginMutation.mutate());
     } catch (err: unknown) {
@@ -332,13 +341,13 @@ const SignIn: Component = () => {
                 type="button"
                 onClick={() => setShowPassword(!showPassword())}
                 aria-label={showPassword() ? "Hide password" : "Show password"}
-                aria-pressed={showPassword()}
+                aria-pressed={showPassword() ? "true" : "false"}
                 class="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 text-muted-foreground hover:text-primary"
               >
                 {showPassword() ? (
-                  <VsEyeClosed class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <EyeClosed class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 ) : (
-                  <VsEye class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <Eye class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 )}
               </Button>
             </div>

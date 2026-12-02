@@ -1,4 +1,4 @@
-import { Show, createEffect, merge, onCleanup } from "solid-js";
+import { Show, createEffect, onCleanup } from "solid-js";
 import type { Point } from "geojson";
 import mapboxgl from "mapbox-gl";
 import { useTheme } from "~/contexts/ThemeContext";
@@ -38,19 +38,19 @@ const setFeatureSelected = (map: mapboxgl.Map, fid: number | null, selected: boo
   }
 };
 
-const MapComponent = (_props: MapComponentProps) => {
-  const props = merge(
-    {
-      style: DEFAULT_MAP_STYLE,
-      showRoutes: true,
-      showAlerts: true,
-      showStops: true,
-      followColorMode: true,
-      enable3D: true,
-      cinematic: false,
-    },
-    _props,
-  );
+const MapComponent = (props: MapComponentProps) => {
+  // Defaults as accessors rather than `merge`: a caller passing an explicit
+  // `undefined` (an optional prop forwarded from its own props) must still get
+  // the default, and `merge` now lets that `undefined` win.
+  const opt = {
+    style: () => props.style ?? DEFAULT_MAP_STYLE,
+    showRoutes: () => props.showRoutes ?? true,
+    showAlerts: () => props.showAlerts ?? true,
+    showStops: () => props.showStops ?? true,
+    followColorMode: () => props.followColorMode ?? true,
+    enable3D: () => props.enable3D ?? true,
+    cinematic: () => props.cinematic ?? false,
+  };
   const theme = useTheme();
   let mapContainer: HTMLDivElement | undefined;
   let activeStyleUrl: string | undefined;
@@ -69,9 +69,9 @@ const MapComponent = (_props: MapComponentProps) => {
 
   const currentStyle = () =>
     resolveMapStyle({
-      style: props.style,
-      enable3D: props.enable3D,
-      followColorMode: props.followColorMode,
+      style: opt.style(),
+      enable3D: opt.enable3D(),
+      followColorMode: opt.followColorMode(),
       isDark: theme.isDark(),
     });
 
@@ -161,16 +161,19 @@ const MapComponent = (_props: MapComponentProps) => {
    * default visibility, which would silently switch a layer the user turned off
    * back on.
    */
-  const applyVisibility = (map: mapboxgl.Map) => {
-    const set = (id: string, visible: boolean) => {
-      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+  const applyVisibility = (
+    map: mapboxgl.Map,
+    visible = { stops: opt.showStops(), routes: opt.showRoutes(), alerts: opt.showAlerts() },
+  ) => {
+    const set = (id: string, shown: boolean) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", shown ? "visible" : "none");
     };
     for (const id of [LAYER_CLUSTERS, LAYER_CLUSTER_COUNT, LAYER_POINTS, LAYER_POINT_NUMBER]) {
-      set(id, props.showStops);
+      set(id, visible.stops);
     }
-    set(LAYER_ROUTES, props.showRoutes);
+    set(LAYER_ROUTES, visible.routes);
     for (const id of [LAYER_SIGNAL_HALO, LAYER_SIGNAL_POINTS]) {
-      set(id, props.showAlerts);
+      set(id, visible.alerts);
     }
   };
 
@@ -244,12 +247,12 @@ const MapComponent = (_props: MapComponentProps) => {
         zoom: props.zoom || 12,
         minZoom: props.minZoom || 2,
         maxZoom: props.maxZoom || 20,
-        pitch: props.pitch ?? (props.enable3D ? (isMobileMap ? 40 : 48) : 0),
-        bearing: props.enable3D ? -18 : 0,
+        pitch: props.pitch ?? (opt.enable3D() ? (isMobileMap ? 40 : 48) : 0),
+        bearing: opt.enable3D() ? -18 : 0,
         // Globe projection for a rounded-earth discovery view; antialias smooths
         // the edges of Standard's 3D buildings (a 3D map always loads Standard —
         // see resolveMapStyle).
-        projection: props.enable3D ? "globe" : "mercator",
+        projection: opt.enable3D() ? "globe" : "mercator",
         antialias: true,
       };
     },
@@ -275,12 +278,12 @@ const MapComponent = (_props: MapComponentProps) => {
       });
     },
     applyConfig: (map) => {
-      if (props.enable3D) apply3DConfig(map, theme.isDark(), { terrain: !isMobileMap });
+      if (opt.enable3D()) apply3DConfig(map, theme.isDark(), { terrain: !isMobileMap });
     },
     ensureLayers,
     onStyleReady: (map) => {
       updateData(props.pointsOfInterest, true);
-      if (props.cinematic) {
+      if (opt.cinematic()) {
         cancelFlyThrough?.();
         cancelFlyThrough = startItineraryFlyThrough(map, props.pointsOfInterest);
       }
@@ -288,63 +291,79 @@ const MapComponent = (_props: MapComponentProps) => {
     onReattach: () => updateData(props.pointsOfInterest, false),
   });
 
+  // The effects below push prop changes into a map that already exists. Each
+  // compute returns plain values and each apply looks the map up itself: the
+  // map is created once the tree has settled, which is after their first run,
+  // and `onStyleReady` covers that first delivery.
+
   // Follow color mode. A 3D map stays on Standard and flips its light preset
   // (day/night) in place — no style reload, so our layers never have to re-attach. Only a
   // flat map swaps between the classic light/dark styles.
-  createEffect(() => {
-    const isDark = theme.isDark();
-    const map = lifecycle.map();
-    if (!map) return;
-    if (props.enable3D) {
-      // Re-runs the whole (idempotent) config so the fog tint follows too.
-      apply3DConfig(map, isDark, { terrain: !isMobileMap });
-      return;
-    }
-    if (!props.followColorMode) return;
-    const nextStyle = currentStyle();
-    if (activeStyleUrl === nextStyle) return;
-    activeStyleUrl = nextStyle;
-    map.setStyle(nextStyle);
-  });
+  createEffect(
+    () => ({
+      isDark: theme.isDark(),
+      enable3D: opt.enable3D(),
+      followColorMode: opt.followColorMode(),
+      nextStyle: currentStyle(),
+    }),
+    ({ isDark, enable3D, followColorMode, nextStyle }) => {
+      const map = lifecycle.map();
+      if (!map) return;
+      if (enable3D) {
+        // Re-runs the whole (idempotent) config so the fog tint follows too.
+        apply3DConfig(map, isDark, { terrain: !isMobileMap });
+        return;
+      }
+      if (!followColorMode) return;
+      if (activeStyleUrl === nextStyle) return;
+      activeStyleUrl = nextStyle;
+      map.setStyle(nextStyle);
+    },
+  );
 
   // React to POI changes — debounced, in-place source update (no churn).
-  createEffect(() => {
-    const pois = props.pointsOfInterest;
-    if (!lifecycle.map()) return;
-    if (updateTimer) clearTimeout(updateTimer);
-    updateTimer = setTimeout(() => {
+  createEffect(
+    () => props.pointsOfInterest,
+    (pois) => {
       if (!lifecycle.map()) return;
-      updateData(Array.isArray(pois) ? pois : [], true);
-    }, 80);
-  });
+      if (updateTimer) clearTimeout(updateTimer);
+      updateTimer = setTimeout(() => {
+        if (!lifecycle.map()) return;
+        updateData(Array.isArray(pois) ? pois : [], true);
+      }, 80);
+    },
+  );
 
   // React to alert changes — in place, and never refit the camera: a hazard
   // appearing must not yank the view away from what the user was looking at.
-  createEffect(() => {
-    const alerts = props.alerts;
-    const map = lifecycle.map();
-    if (!map) return;
-    const source = map.getSource<mapboxgl.GeoJSONSource>(SOURCE_SIGNALS);
-    source?.setData(buildSignalData(alerts ?? []));
-  });
+  createEffect(
+    () => props.alerts,
+    (alerts) => {
+      const map = lifecycle.map();
+      if (!map) return;
+      const source = map.getSource<mapboxgl.GeoJSONSource>(SOURCE_SIGNALS);
+      source?.setData(buildSignalData(alerts ?? []));
+    },
+  );
 
   // React to layer toggles.
-  createEffect(() => {
-    // Touch each flag so the effect tracks all three.
-    void props.showStops;
-    void props.showRoutes;
-    void props.showAlerts;
-    const map = lifecycle.map();
-    if (map) applyVisibility(map);
-  });
+  createEffect(
+    () => ({ stops: opt.showStops(), routes: opt.showRoutes(), alerts: opt.showAlerts() }),
+    (visible) => {
+      const map = lifecycle.map();
+      if (map) applyVisibility(map, visible);
+    },
+  );
 
   // React to external selection (list -> map).
-  createEffect(() => {
-    const sel = props.selectedId;
-    const map = lifecycle.map();
-    if (!map || !map.getSource(SOURCE_POIS)) return;
-    applySelection(sel);
-  });
+  createEffect(
+    () => props.selectedId,
+    (sel) => {
+      const map = lifecycle.map();
+      if (!map || !map.getSource(SOURCE_POIS)) return;
+      applySelection(sel);
+    },
+  );
 
   onCleanup(() => {
     if (updateTimer) clearTimeout(updateTimer);

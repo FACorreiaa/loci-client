@@ -174,7 +174,13 @@ export default function AccessibilityNeedsSection(props: {
             placeholder="Anything else Loci should know"
             aria-describedby="accessibility-notes-count"
             value={needs().notes}
-            onInput={(e) => set("notes", e.currentTarget.value.slice(0, NOTES_LIMIT))}
+            onInput={(e) => {
+              // Write the trimmed text back: an unchanged value does not re-run
+              // the binding, so the box would keep what was cut.
+              const next = e.currentTarget.value.slice(0, NOTES_LIMIT);
+              if (e.currentTarget.value !== next) e.currentTarget.value = next;
+              set("notes", next);
+            }}
           />
           <span
             id="accessibility-notes-count"

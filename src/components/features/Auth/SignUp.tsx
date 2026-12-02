@@ -1,10 +1,10 @@
 import { Button } from "@/ui/button";
 import { TextField, TextFieldRoot } from "@/ui/textfield";
 import { useNavigate } from "@solidjs/router";
-import { Component, createSignal, Show, For, createMemo } from "solid-js";
+import { Component, createSignal, Show, For, createMemo, onFlush } from "solid-js";
 import AuthLayout from "../../layout/Auth";
-import { FiCheck, FiX } from "solid-icons/fi";
-import { VsEyeClosed, VsEye } from "solid-icons/vs";
+import { Check, Eye, X } from "~/ui/icons";
+import { EyeClosed } from "./icons";
 import { useRegisterMutation } from "~/lib/api/auth";
 import { useGoogleLoginMutation, useAppleLoginMutation } from "~/lib/api/custom-auth";
 import { type AuthErrorField, describeAuthError } from "~/lib/auth/auth-errors";
@@ -73,8 +73,12 @@ const SignUp: Component = () => {
   const appleLoginMutation = useAppleLoginMutation();
 
   const handleGoogleLogin = async () => {
-    setSocialLoading("google");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("google");
+      clearErrors();
+    });
     try {
       navigate(await afterSocialSignUp(await googleLoginMutation.mutate()));
     } catch (err: unknown) {
@@ -85,8 +89,12 @@ const SignUp: Component = () => {
   };
 
   const handleAppleLogin = async () => {
-    setSocialLoading("apple");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("apple");
+      clearErrors();
+    });
     try {
       navigate(await afterSocialSignUp(await appleLoginMutation.mutate()));
     } catch (err: unknown) {
@@ -127,6 +135,10 @@ const SignUp: Component = () => {
       setFieldError("confirmPassword");
       return;
     }
+
+    // onFlush: the register mutation is an action, and the clear above is a plain
+    // write in the same frame, which it would hold until it settles. Land it now.
+    onFlush(clearErrors);
 
     try {
       await registerMutation.mutate({
@@ -251,9 +263,9 @@ const SignUp: Component = () => {
               class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
             >
               {showPassword() ? (
-                <VsEyeClosed class="w-4 h-4 sm:w-5 sm:h-5" />
+                <EyeClosed class="w-4 h-4 sm:w-5 sm:h-5" />
               ) : (
-                <VsEye class="w-4 h-4 sm:w-5 sm:h-5" />
+                <Eye class="w-4 h-4 sm:w-5 sm:h-5" />
               )}
             </button>
           </div>
@@ -282,9 +294,9 @@ const SignUp: Component = () => {
               class="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
             >
               {showPassword() ? (
-                <VsEyeClosed class="w-4 h-4 sm:w-5 sm:h-5" />
+                <EyeClosed class="w-4 h-4 sm:w-5 sm:h-5" />
               ) : (
-                <VsEye class="w-4 h-4 sm:w-5 sm:h-5" />
+                <Eye class="w-4 h-4 sm:w-5 sm:h-5" />
               )}
             </button>
           </div>
@@ -302,8 +314,8 @@ const SignUp: Component = () => {
                           : "bg-destructive/10 border border-destructive/30"
                       }`}
                     >
-                      <Show when={req.met} fallback={<FiX class="w-2.5 h-2.5 text-destructive" />}>
-                        <FiCheck class="w-2.5 h-2.5 text-primary" />
+                      <Show when={req.met} fallback={<X class="w-2.5 h-2.5 text-destructive" />}>
+                        <Check class="w-2.5 h-2.5 text-primary" />
                       </Show>
                     </div>
                     <span

@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show, onFlush } from "solid-js";
 import { Trash2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import {
@@ -51,8 +51,12 @@ export function ConnectedAgentsCard(props: ConnectedAgentsCardProps) {
   const keys = () => (keysQuery.isSuccess ? keysQuery.data : []).filter((k) => !k.revokedAt);
 
   const handleRevoke = async (key: ApiKeyView) => {
-    setConfirm(null);
-    setRevokingId(key.id);
+    // onFlush: close the prompt and mark the row now. The mutation below is an
+    // action, and plain writes in the same frame would be held until it settles.
+    onFlush(() => {
+      setConfirm(null);
+      setRevokingId(key.id);
+    });
     try {
       await revoke.mutate(key.id);
       props.onNotification(`“${key.name}” revoked.`, "success");

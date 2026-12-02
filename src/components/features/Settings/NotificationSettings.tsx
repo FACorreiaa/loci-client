@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { onFlush, Show } from "solid-js";
 import { Bell } from "~/ui/icons";
 import {
   useNotificationSettings,
@@ -57,8 +57,11 @@ export default function NotificationSettings(props: {
     }
   };
 
+  // `pushDevice.onToggle` only writes signals. It goes through onFlush wherever
+  // it is called: the save beside it is an action, and a plain write made in
+  // the same frame would be held until that settles.
   const toggleSearchFinished = (value: boolean) => {
-    pushDevice.onToggle(value);
+    onFlush(() => pushDevice.onToggle(value));
     void toggle("searchFinished", value);
   };
 
@@ -117,7 +120,7 @@ export default function NotificationSettings(props: {
             <Checkbox
               checked={settings().friendActivity}
               onChange={(value: boolean) => {
-                pushDevice.onToggle(value);
+                onFlush(() => pushDevice.onToggle(value));
                 void toggle("friendActivity", value);
               }}
               disabled={updateSettings.isPending}
@@ -136,7 +139,7 @@ export default function NotificationSettings(props: {
             <Checkbox
               checked={settings().cheers}
               onChange={(value: boolean) => {
-                pushDevice.onToggle(value);
+                onFlush(() => pushDevice.onToggle(value));
                 void toggle("cheers", value);
               }}
               disabled={updateSettings.isPending}

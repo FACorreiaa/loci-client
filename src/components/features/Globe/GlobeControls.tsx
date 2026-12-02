@@ -36,7 +36,7 @@ export default function GlobeControls(props: GlobeControlsProps) {
         <button
           type="button"
           role="radio"
-          aria-checked={props.projection === "globe"}
+          aria-checked={props.projection === "globe" ? "true" : "false"}
           class={radio(props.projection === "globe")}
           onClick={() => props.onProjection("globe")}
         >
@@ -46,7 +46,7 @@ export default function GlobeControls(props: GlobeControlsProps) {
         <button
           type="button"
           role="radio"
-          aria-checked={props.projection === "mercator"}
+          aria-checked={props.projection === "mercator" ? "true" : "false"}
           class={radio(props.projection === "mercator")}
           onClick={() => props.onProjection("mercator")}
         >

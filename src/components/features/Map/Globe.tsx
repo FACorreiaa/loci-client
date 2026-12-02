@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, merge, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal } from "solid-js";
 import mapboxgl from "mapbox-gl";
 import { useTheme } from "~/contexts/ThemeContext";
 import { applyGlobeAtmosphere, clearGlobeAtmosphere, globeFitZoom } from "./atmosphere";
@@ -81,8 +81,11 @@ const lightPalette: GlobePalette = {
   marker: "#AE3722", // 4.9:1 — the darkest of the three, so it reads first
 };
 
-const GlobeComponent = (_props: GlobeComponentProps) => {
-  const props = merge({ projection: "globe" as const, fitWorld: true }, _props);
+const GlobeComponent = (props: GlobeComponentProps) => {
+  // Accessors rather than `merge`: an explicit `undefined` from a caller must
+  // still fall back to the default, and `merge` now lets it win.
+  const projection = () => props.projection ?? "globe";
+  const fitWorld = () => props.fitWorld ?? true;
   const theme = useTheme();
   let container: HTMLDivElement | undefined;
   const [ready, setReady] = createSignal(false);
@@ -136,7 +139,7 @@ const GlobeComponent = (_props: GlobeComponentProps) => {
     );
     nodeSource.setData(buildNodeData(props.nodes));
 
-    if (fit && !props.fitWorld && props.nodes.length > 0) {
+    if (fit && !fitWorld() && props.nodes.length > 0) {
       try {
         const bounds = new mapboxgl.LngLatBounds();
         props.nodes.forEach((n) => bounds.extend(n.lngLat));
@@ -158,7 +161,7 @@ const GlobeComponent = (_props: GlobeComponentProps) => {
       maxZoom: 16,
       pitch: 0,
       bearing: 0,
-      projection: props.projection,
+      projection: projection(),
       antialias: true,
       // Legally required for Mapbox tiles. Not optional.
       attributionControl: true,
@@ -183,7 +186,7 @@ const GlobeComponent = (_props: GlobeComponentProps) => {
       props.onReady?.(map);
     },
     applyConfig: (map) => {
-      if (props.projection === "globe") applyGlobeAtmosphere(map, theme.isDark());
+      if (projection() === "globe") applyGlobeAtmosphere(map, theme.isDark());
       else clearGlobeAtmosphere(map);
     },
     ensureLayers,
@@ -196,42 +199,50 @@ const GlobeComponent = (_props: GlobeComponentProps) => {
     onReattach: (map) => pushData(map, false),
   });
 
+  // The effects below gate on `ready`, which is what makes them run again once
+  // the map exists: it is created after the tree settles, later than their
+  // first run. Each apply looks the map up itself.
+
   // Data changes.
-  createEffect(() => {
-    // Touch both so the effect re-runs when either changes.
-    void props.nodes;
-    void props.legs;
-    const map = lifecycle.map();
-    if (!map || !ready()) return;
-    pushData(map, false);
-  });
+  createEffect(
+    () => ({ arcs: arcs(), nodes: props.nodes, ready: ready() }),
+    ({ ready: isReady }) => {
+      const map = lifecycle.map();
+      if (!map || !isReady) return;
+      pushData(map, false);
+    },
+  );
 
   // Projection toggle. The atmosphere must be torn down explicitly — space
   // colour and stars are no-ops in mercator, so leaving them makes the
   // background jump silently.
-  createEffect(() => {
-    const projection = props.projection;
-    const map = lifecycle.map();
-    if (!map || !ready()) return;
-    map.setProjection(projection);
-    if (projection === "globe") {
-      applyGlobeAtmosphere(map, theme.isDark());
-    } else {
-      clearGlobeAtmosphere(map);
-      map.setPitch(0);
-    }
-  });
+  createEffect(
+    () => ({ projection: projection(), isDark: theme.isDark(), ready: ready() }),
+    ({ projection: next, isDark, ready: isReady }) => {
+      const map = lifecycle.map();
+      if (!map || !isReady) return;
+      map.setProjection(next);
+      if (next === "globe") {
+        applyGlobeAtmosphere(map, isDark);
+      } else {
+        clearGlobeAtmosphere(map);
+        map.setPitch(0);
+      }
+    },
+  );
 
   // Colour mode. The pill is a raster image, so icon-color cannot tint it —
   // it has to be regenerated and the layers re-pointed at the new palette.
-  createEffect(() => {
-    const isDark = theme.isDark();
-    const map = lifecycle.map();
-    if (!map || !ready()) return;
-    const p = isDark ? darkPalette : lightPalette;
-    ensurePillImage(map, IMAGE_PILL, p.pillFill, p.pillStroke);
-    if (props.projection === "globe") applyGlobeAtmosphere(map, isDark);
-  });
+  createEffect(
+    () => ({ projection: projection(), isDark: theme.isDark(), ready: ready() }),
+    ({ projection: current, isDark, ready: isReady }) => {
+      const map = lifecycle.map();
+      if (!map || !isReady) return;
+      const p = isDark ? darkPalette : lightPalette;
+      ensurePillImage(map, IMAGE_PILL, p.pillFill, p.pillStroke);
+      if (current === "globe") applyGlobeAtmosphere(map, isDark);
+    },
+  );
 
   useArcPlayhead({
     map: () => (ready() ? lifecycle.map() : undefined),
@@ -239,8 +250,6 @@ const GlobeComponent = (_props: GlobeComponentProps) => {
     label: selectedLabel,
     active: () => Boolean(props.selectedLegId),
   });
-
-  onCleanup(() => setReady(false));
 
   return (
     <div class="relative w-full h-full min-h-[320px]">

@@ -65,7 +65,7 @@ export default function ActivityFeed(props: ActivityFeedProps) {
 
           <Show when={props.hasMore}>
             <div class="mt-8 flex justify-center">
-              <Button variant="outline" onClick={props.onLoadMore} disabled={props.isLoadingMore}>
+              <Button variant="outline" onClick={() => props.onLoadMore()} disabled={props.isLoadingMore}>
                 {props.isLoadingMore ? "Loading…" : "Load more"}
               </Button>
             </div>
@@ -81,7 +81,7 @@ function FeedError(props: { onRetry: () => void }) {
     <div class="py-12 text-center">
       <h3 class="mb-2 text-lg font-semibold text-foreground">Could not load your activity</h3>
       <p class="mb-4 text-muted-foreground">The history is still there. This is on our side.</p>
-      <Button onClick={props.onRetry}>Try again</Button>
+      <Button onClick={() => props.onRetry()}>Try again</Button>
     </div>
   );
 }

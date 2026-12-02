@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, For, Show } from "solid-js";
+import { createSignal, onSettled, For, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { ArrowRight, Loader2 } from "~/ui/icons";
 import { useUserLocation } from "~/contexts/LocationContext";
@@ -32,7 +32,7 @@ export default function PublicLandingPage() {
   let railRef: HTMLDivElement | undefined;
   let fillRef: HTMLDivElement | undefined;
 
-  onMount(() => {
+  onSettled(() => {
     const reduce = prefersReducedMotion();
     const marks = Array.from(document.querySelectorAll<HTMLElement>(".route-stop-mark"));
 
@@ -59,14 +59,16 @@ export default function PublicLandingPage() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-    });
+    };
   });
 
-  const runSearch = async () => {
-    const query = message().trim();
+  // `override` is the text a chip just wrote: the signal write is still staged
+  // when the search starts, so reading `message()` there would see the old box.
+  const runSearch = async (override?: string) => {
+    const query = (override ?? message()).trim();
     if (!query) {
       setSearchError("Tell Loci where you're headed first.");
       return;
@@ -135,7 +137,7 @@ export default function PublicLandingPage() {
 
   const prefill = (prompt: string) => {
     setMessage(prompt);
-    void runSearch();
+    void runSearch(prompt);
   };
 
   return (
@@ -181,13 +183,13 @@ export default function PublicLandingPage() {
                   disabled={isLoading()}
                   placeholder="Where to? Try 'three chill days in Lisbon for food and views'"
                   aria-label="Describe your trip"
-                  aria-invalid={searchError() ? true : undefined}
+                  aria-invalid={searchError() ? "true" : undefined}
                   aria-describedby={searchError() ? "landing-search-error" : undefined}
                   class="min-w-0 flex-1 bg-transparent text-[0.98rem] outline-none placeholder:text-muted-foreground"
                 />
                 <button
                   type="button"
-                  onClick={runSearch}
+                  onClick={() => void runSearch()}
                   disabled={isLoading()}
                   aria-label="Plot this trip"
                   class="grid h-10 w-10 flex-none place-items-center rounded-xl bg-primary text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:opacity-60"

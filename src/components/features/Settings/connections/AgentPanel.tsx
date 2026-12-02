@@ -121,7 +121,7 @@ export function AgentPanel(props: AgentPanelProps) {
       <form onSubmit={handleCreate} class="space-y-5 border-t border-border pt-5">
         <TextFieldRoot value={name()} onChange={setName}>
           <TextFieldLabel>Name this connection</TextFieldLabel>
-          <TextField placeholder="Laptop" maxLength={100} autocomplete="off" />
+          <TextField placeholder="Laptop" maxlength={100} autocomplete="off" />
           <TextFieldDescription>
             Name it after the machine it will live on, so you know which one to revoke later.
           </TextFieldDescription>

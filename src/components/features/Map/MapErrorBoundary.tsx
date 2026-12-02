@@ -1,4 +1,4 @@
-import { Errored, Show } from "solid-js";
+import { createEffect, Errored, Show } from "solid-js";
 import { MapPin, RefreshCw } from "~/ui/icons";
 import { captureException } from "~/lib/analytics";
 import { logger } from "~/lib/logger";
@@ -53,13 +53,27 @@ export function MapUnavailable(props: {
 export function MapErrorBoundary(props: { children: JSX.Element; class?: string }): JSX.Element {
   return (
     <Errored
-      fallback={(error, reset) => {
-        logger.error("[map] render failed", error);
-        captureException(error);
-        return <MapUnavailable reason="init_failed" onRetry={reset} class={props.class} />;
-      }}
+      fallback={(error, reset) => (
+        <MapRenderFailed error={error()} onRetry={reset} class={props.class} />
+      )}
     >
       {props.children}
     </Errored>
   );
+}
+
+/** The boundary's fallback. Reporting is an effect so it never runs while rendering. */
+function MapRenderFailed(props: {
+  error: unknown;
+  onRetry: () => void;
+  class?: string;
+}): JSX.Element {
+  createEffect(
+    () => props.error,
+    (error) => {
+      logger.error("[map] render failed", error);
+      captureException(error);
+    },
+  );
+  return <MapUnavailable reason="init_failed" onRetry={props.onRetry} class={props.class} />;
 }

@@ -1,4 +1,4 @@
-import { onMount, Show } from "solid-js";
+import { onSettled, Show } from "solid-js";
 import { Button } from "~/ui/button";
 import { CodeBlock } from "~/ui/code-block";
 import { BrandIcon } from "~/components/brand/agents";
@@ -24,7 +24,9 @@ export function IssuedKeyCard(props: IssuedKeyCardProps) {
         let root: HTMLElement | undefined;
         // The key was made by a card further down the page; bring the reader
         // to it rather than leaving a plaintext secret above the fold unseen.
-        onMount(() => root?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        onSettled(() => {
+          root?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
 
         const scopeLabels = () =>
           issued()

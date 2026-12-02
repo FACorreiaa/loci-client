@@ -24,7 +24,7 @@ export function parseStopsParam(raw: string | undefined): StopInput[] {
       const [name, n] = part.split(":");
       const nights = n ? Number.parseInt(n, 10) : Number.NaN;
       return {
-        cityName: decodeURIComponent(name ?? "").trim(),
+        cityName: (name ?? "").trim(),
         nights: Number.isFinite(nights) && nights > 0 ? nights : undefined,
       };
     })

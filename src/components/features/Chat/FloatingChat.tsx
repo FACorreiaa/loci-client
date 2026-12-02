@@ -1,4 +1,4 @@
-import { Show, Loading, type Component } from "solid-js";
+import { Show, Loading, untrack, type Component } from "solid-js";
 import ChatInterface from "~/components/ui/ChatInterface";
 import { useChatSession } from "~/lib/hooks/useChatSession";
 import { lazyChunk } from "~/lib/lazyChunk";
@@ -51,13 +51,18 @@ const SessionChat: Component<FloatingChatProps> = (props) => {
     isLoading,
     sendChatMessage,
   } = useChatSession({
-    // Read once: the hook tests whether each was given, so they are handed
-    // over as they are rather than wrapped.
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    getStreamingData: props.getStreamingData,
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    setStreamingData: props.setStreamingData,
-    initialSessionId: props.initialSessionId,
+    // Getters, so the hook reads each callback when it uses it rather than
+    // this component reading them once in its body.
+    get getStreamingData() {
+      return props.getStreamingData;
+    },
+    get setStreamingData() {
+      return props.setStreamingData;
+    },
+    // untrack: a deliberate one-time read. This only seeds the hook's session
+    // id; the hook owns it from then on (a follow-up moves it to a new session),
+    // and a later prop value must not pull it back.
+    initialSessionId: untrack(() => props.initialSessionId),
   });
 
   return (

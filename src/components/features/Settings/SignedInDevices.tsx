@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, onFlush } from "solid-js";
 import { Laptop, LogOut } from "~/ui/icons";
 import {
   useSessions,
@@ -44,7 +44,9 @@ export default function SignedInDevices(props: {
   };
 
   const endOthers = async () => {
-    setConfirmingAll(false);
+    // onFlush: close the prompt now. The mutation below is an action, and a
+    // plain write in the same frame would be held until it settles.
+    onFlush(() => setConfirmingAll(false));
     try {
       const result = await revokeOthers.mutate();
       props.onNotification(result.message || "Signed out of your other devices.", "success");

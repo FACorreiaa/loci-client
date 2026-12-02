@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, onFlush } from "solid-js";
 import { CalendarDays } from "~/ui/icons";
 import {
   CalendarProvider,
@@ -27,7 +27,9 @@ export default function ConnectedCalendars() {
   const has = (p: CalendarProvider) => (connections.data ?? []).some((c) => c.provider === p);
 
   const onConnect = async (p: CalendarProvider) => {
-    setError(null);
+    // onFlush: the mutation is an action, and a plain write in the same frame
+    // would be held until it settles.
+    onFlush(() => setError(null));
     try {
       await connect.mutate(p);
     } catch (e) {
@@ -96,7 +98,10 @@ export default function ConnectedCalendars() {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => existing() && disconnect.mutate(existing()!.id)}
+                    onClick={() => {
+                      const connection = existing();
+                      if (connection) disconnect.mutate(connection.id).catch(() => {});
+                    }}
                     disabled={disconnect.isPending}
                   >
                     Disconnect

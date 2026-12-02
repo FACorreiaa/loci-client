@@ -508,7 +508,13 @@ export default function CitiesView() {
               }
             >
               <For each={filteredCities()}>
-                {(city) => (viewMode() === "grid" ? renderGridCard(city) : renderListItem(city))}
+                {(city) => (
+                  // Show, not a ternary in the callback body: that body is not a
+                  // tracking scope, so the choice would freeze at first render.
+                  <Show when={viewMode() === "grid"} fallback={renderListItem(city)}>
+                    {renderGridCard(city)}
+                  </Show>
+                )}
               </For>
             </div>
           </Show>

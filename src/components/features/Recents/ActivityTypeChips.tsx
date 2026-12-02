@@ -40,7 +40,7 @@ export default function ActivityTypeChips(props: ActivityTypeChipsProps) {
           <button
             type="button"
             onClick={() => props.onChange(option.id)}
-            aria-pressed={props.value === option.id}
+            aria-pressed={props.value === option.id ? "true" : "false"}
             class={cn(
               "rounded-full border px-3 py-1.5 text-sm transition-colors",
               props.value === option.id

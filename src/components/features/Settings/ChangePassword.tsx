@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, onFlush } from "solid-js";
 import { Lock } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
@@ -39,8 +39,12 @@ export default function ChangePassword(props: ChangePasswordProps) {
       next.newPassword = "That's the password you already have.";
     }
     if (confirm() !== newPassword()) next.confirm = "These don't match.";
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    const valid = Object.keys(next).length === 0;
+    // When valid the mutation starts in this same frame. It is an action and
+    // would hold a plain write until it settles, so that one goes through onFlush.
+    if (valid) onFlush(() => setErrors(next));
+    else setErrors(next);
+    return valid;
   };
 
   const clear = () => {

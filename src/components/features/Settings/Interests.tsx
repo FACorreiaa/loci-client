@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, onFlush } from "solid-js";
 import { Plus, X, Save, Heart } from "~/ui/icons";
 import { Switch } from "@/ui/switch";
 import type { Interest } from "~/lib/api/types";
@@ -68,7 +68,9 @@ export default function InterestsComponent(props: InterestsUIProps) {
       setNewInterestError("Interest name must be at least 2 characters");
       return;
     }
-    setNewInterestError("");
+    // onFlush: the save below runs a mutation, which is an action, and a plain
+    // write made in the same frame would be held until it settles.
+    onFlush(() => setNewInterestError(""));
 
     try {
       await props.onCreateInterest({
@@ -107,7 +109,9 @@ export default function InterestsComponent(props: InterestsUIProps) {
       setEditInterestError("Interest name must be at least 2 characters");
       return;
     }
-    setEditInterestError("");
+    // onFlush: the save below runs a mutation, which is an action, and a plain
+    // write made in the same frame would be held until it settles.
+    onFlush(() => setEditInterestError(""));
 
     if (interest) {
       try {
@@ -140,7 +144,7 @@ export default function InterestsComponent(props: InterestsUIProps) {
         <h3 class="text-lg font-semibold text-foreground mb-2">Error Loading Interests</h3>
         <p class="text-muted-foreground mb-4">Unable to load interests. Please try again.</p>
         <button
-          onClick={props.onRetry}
+          onClick={() => props.onRetry()}
           class="px-4 py-2 bg-primary hover:opacity-90 text-primary-foreground rounded-lg"
         >
           Retry
