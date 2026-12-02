@@ -20,7 +20,7 @@ import {
  * anything added too early, so we re-ensure rather than assume one-shot setup.
  * Every branch is guarded by an existence check for exactly that reason.
  */
-export const ensurePoiLayers = (map: mapboxgl.Map) => {
+export const ensurePoiLayers = (map: mapboxgl.Map, opts: { cluster?: boolean } = {}) => {
   if (!map.getSource(SOURCE_ROUTES)) {
     map.addSource(SOURCE_ROUTES, {
       type: "geojson",
@@ -31,7 +31,7 @@ export const ensurePoiLayers = (map: mapboxgl.Map) => {
     map.addSource(SOURCE_POIS, {
       type: "geojson",
       data: { type: "FeatureCollection", features: [] },
-      cluster: true,
+      cluster: opts.cluster ?? true,
       clusterRadius: 50,
       clusterMaxZoom: 14,
     });
