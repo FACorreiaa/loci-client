@@ -1151,11 +1151,23 @@ export const tripTracking = {
     mapTrip(await tripClient.restoreTripVersion(create(RestoreTripVersionRequestSchema, i))),
 };
 
-const tracked = <TInput>(fn: (input: TInput) => Promise<Trip>) =>
-  tripMutation(fn, undefined, { tracking: true });
+const tracked = <TInput>(
+  fn: (input: TInput) => Promise<Trip>,
+  afterSuccess?: (trip: Trip, input: TInput) => void,
+) => tripMutation(fn, afterSuccess, { tracking: true });
 
-export const useSetTripKept = () =>
-  tracked((i: { tripId: string; kept: boolean }) => tripTracking.setKept(i.tripId, i.kept));
+/**
+ * Keep or un-keep. Always marks the lists stale: `settleTrip` compares
+ * `savedAt` with the cached detail, and a row toggled from a list may have no
+ * detail cached, so an un-keep would compare undefined with undefined.
+ */
+export const useSetTripKept = () => {
+  const qc = useQueryClient();
+  return tracked(
+    (i: { tripId: string; kept: boolean }) => tripTracking.setKept(i.tripId, i.kept),
+    () => void qc.invalidateQueries({ queryKey: tripKeys.list() }),
+  );
+};
 export const useRenameTrip = () => tracked(tripTracking.rename);
 export const useRestoreDeletedTrip = () => tracked(tripTracking.restoreDeleted);
 export const useAddDay = () => tracked(tripTracking.addDay);

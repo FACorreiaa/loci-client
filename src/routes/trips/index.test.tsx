@@ -82,8 +82,12 @@ const trip = (id: string, over: Record<string, unknown> = {}) =>
 let host: HTMLDivElement;
 let dispose: () => void;
 
+// The app's client keeps data fresh for five minutes; a test client must too,
+// or a refetch that only happens because nothing is cached passes for a fix.
 const mount = () => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const qc = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+  });
   dispose = render(
     () => (
       <QueryClientProvider client={qc}>
@@ -99,10 +103,26 @@ const text = () => host.textContent ?? "";
 const chip = (label: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
 
-const findDelete = () =>
+const findItem = (label: string) =>
   [...document.body.querySelectorAll('[role="menuitem"]')].find(
-    (e) => e.textContent?.trim() === "Delete",
+    (e) => e.textContent?.trim() === label,
   ) as HTMLElement | undefined;
+const findDelete = () => findItem("Delete");
+
+/** Opens the first row's menu and picks `label` the way a keyboard user does. */
+const pickFromMenu = async (label: string) => {
+  const trigger = host.querySelector('[aria-label="Trip actions"]') as HTMLElement;
+  trigger.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+  );
+  await vi.waitFor(() => expect(findItem(label)).toBeDefined());
+  const item = findItem(label)!;
+  item.focus();
+  item.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+  );
+  item.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true, cancelable: true }));
+};
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -192,6 +212,28 @@ describe("My trips", () => {
     expect(toasts[0]).toMatchObject({ title: "Trip deleted", action: { label: "Undo" } });
     await toasts[0].action!.run!();
     expect(restore).toHaveBeenCalledWith("a");
+  });
+
+  it("Move to drafts moves the row from Kept to Drafts", async () => {
+    const setKept = vi.spyOn(tripTracking, "setKept").mockImplementation(async (id, kept) => {
+      expect(kept).toBe(false);
+      const row = h.db.kept.find((t) => (t as Trip).id === id) as Trip;
+      h.db.kept = h.db.kept.filter((t) => t !== row);
+      const draft = { ...row, savedAt: undefined } as Trip;
+      h.db.drafts = [draft, ...h.db.drafts];
+      return draft;
+    });
+    mount();
+    await flush();
+    expect(text()).toContain("Trip a");
+
+    await pickFromMenu("Move to drafts");
+    await vi.waitFor(() => expect(setKept).toHaveBeenCalledWith("a", false));
+    await vi.waitFor(() => expect(text()).not.toContain("Trip a"));
+    expect(text()).toContain("Trip b");
+
+    chip("Drafts")!.click();
+    await vi.waitFor(() => expect(text()).toContain("Trip a"));
   });
 
   it("deleted rows show Restore and the 30-day footer", async () => {
