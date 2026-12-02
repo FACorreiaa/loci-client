@@ -7,7 +7,7 @@ import type {
 import { Dialog as DialogPrimitive } from "@kobalte/core/dialog";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { ParentProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const Dialog = DialogPrimitive;
@@ -22,7 +22,8 @@ type dialogContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const DialogContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dialogContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dialogContentProps, ["class", "children"]);
+  const p = props as dialogContentProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <DialogPrimitive.Portal>
@@ -45,11 +46,11 @@ export const DialogContent = <T extends ValidComponent = "div">(
           // Animations
           "data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95 data-[expanded]:slide-in-from-left-1/2 data-[expanded]:slide-in-from-top-[48%] data-[expanded]:duration-200",
           "data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95 data-[closed]:slide-out-to-left-1/2 data-[closed]:slide-out-to-top-[48%] data-[closed]:duration-200",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
-        {local.children}
+        {p.children}
         <DialogPrimitive.CloseButton
           class={cn(
             "absolute right-4 top-4 rounded-sm p-1",
@@ -83,13 +84,11 @@ type dialogTitleProps<T extends ValidComponent = "h2"> = DialogTitleProps<T> & {
 export const DialogTitle = <T extends ValidComponent = "h2">(
   props: PolymorphicProps<T, dialogTitleProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dialogTitleProps, ["class"]);
+  const p = props as dialogTitleProps;
+  const rest = omit(p, "class");
 
   return (
-    <DialogPrimitive.Title
-      class={cn("text-lg font-semibold text-foreground", local.class)}
-      {...rest}
-    />
+    <DialogPrimitive.Title class={cn("text-lg font-semibold text-foreground", p.class)} {...rest} />
   );
 };
 
@@ -100,30 +99,28 @@ type dialogDescriptionProps<T extends ValidComponent = "p"> = DialogDescriptionP
 export const DialogDescription = <T extends ValidComponent = "p">(
   props: PolymorphicProps<T, dialogDescriptionProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dialogDescriptionProps, ["class"]);
+  const p = props as dialogDescriptionProps;
+  const rest = omit(p, "class");
 
   return (
-    <DialogPrimitive.Description
-      class={cn("text-sm text-muted-foreground", local.class)}
-      {...rest}
-    />
+    <DialogPrimitive.Description class={cn("text-sm text-muted-foreground", p.class)} {...rest} />
   );
 };
 
 export const DialogHeader = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
-    <div class={cn("flex flex-col space-y-2 text-center sm:text-left", local.class)} {...rest} />
+    <div class={cn("flex flex-col space-y-2 text-center sm:text-left", props.class)} {...rest} />
   );
 };
 
 export const DialogFooter = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div
-      class={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", local.class)}
+      class={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", props.class)}
       {...rest}
     />
   );

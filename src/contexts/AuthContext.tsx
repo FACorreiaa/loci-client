@@ -3,8 +3,9 @@ import {
   useContext,
   createSignal,
   createEffect,
-  onCleanup,
-  onMount,
+  createMemo,
+  flush,
+  onSettled,
   Match,
   Show,
   Switch,
@@ -45,7 +46,7 @@ interface User {
 }
 
 /**
- * What a password submission produced.
+ * What a password submission resulted in.
  *
  * A challenged login is a success for the password step and a non-event for the
  * session: no tokens, no user, nothing stored. The caller must collect a code
@@ -164,8 +165,7 @@ export const AuthProvider = (props: AuthProviderProps) => {
     identifyUser(userProfile);
   };
 
-  // Check authentication status on mount
-  onMount(async () => {
+  const restoreSession = async () => {
     console.log("AuthProvider: Initializing authentication state...");
 
     // PWA Hydration Delay: Wait for storage to be available
@@ -216,7 +216,7 @@ export const AuthProvider = (props: AuthProviderProps) => {
     setIsLoading(false);
     setAuthReady(true);
     console.log("AuthProvider: Initialization complete");
-  });
+  };
 
   const retry = () => {
     if (authError() && !user() && getAuthToken()) void retryAuth();
@@ -224,15 +224,13 @@ export const AuthProvider = (props: AuthProviderProps) => {
 
   // Recover from a transient restore failure without making the user re-login:
   // retry when the tab regains focus or the browser comes back online.
-  createEffect(() => {
-    if (typeof window === "undefined") return;
-
+  onSettled(() => {
     window.addEventListener("focus", retry);
     window.addEventListener("online", retry);
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("focus", retry);
       window.removeEventListener("online", retry);
-    });
+    };
   });
 
   const handleStorageChange = async (e: StorageEvent) => {
@@ -257,25 +255,26 @@ export const AuthProvider = (props: AuthProviderProps) => {
   };
 
   // Listen for token changes to handle cross-tab authentication
-  createEffect(() => {
+  onSettled(() => {
     window.addEventListener("storage", handleStorageChange);
-    // onCleanup, not a returned function: Solid ignores an effect's return.
-    onCleanup(() => window.removeEventListener("storage", handleStorageChange));
+    // The returned function is the cleanup: it runs when the provider is disposed.
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
   });
 
   // The other half of the session lifecycle. A token can appear without this
   // provider being told: the OAuth mutations call setAuthToken directly and
   // never touch this context, so `user` stayed null, isAuthenticated() stayed
   // false, and routes/index.tsx rendered the landing page to somebody who had
-  // just signed up. Only a refresh recovered it, because onMount is the one
-  // other path that reads the token and loads the profile.
+  // just signed up. Only a refresh recovered it, because the restore on
+  // first load is the one other path that reads the token and loads the profile.
   //
   // Guarded on `!user()` so it is idempotent: establishSession also calls
   // setAuthToken, and it sets the user itself. The event is delivered a
   // microtask later precisely so that guard is true only when nobody else has
   // claimed the session.
-  createEffect(() => {
-    // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
+  onSettled(() => {
     const off = onAuthEstablished(() => {
       if (user() || !getAuthToken()) return;
       void (async () => {
@@ -295,13 +294,15 @@ export const AuthProvider = (props: AuthProviderProps) => {
         }
       })();
     });
-    onCleanup(off);
+    return () => {
+      off();
+    };
   });
 
   // Soft logout: the Connect transport signals this when a token refresh has
   // genuinely failed. Clear in-memory state and navigate via the router (no
   // full page reload) so we don't drop session/streaming state mid-flow.
-  createEffect(() => {
+  onSettled(() => {
     const off = onAuthExpired(() => {
       clearAuthToken();
       resetIdentity();
@@ -314,7 +315,15 @@ export const AuthProvider = (props: AuthProviderProps) => {
         navigate(`/auth/signin?returnTo=${encodeURIComponent(returnTo)}`);
       }
     });
-    onCleanup(off);
+    return () => {
+      off();
+    };
+  });
+
+  // Restore the session once, on first load. Registered after the listeners
+  // above so an expiry or a sign-in raised during the restore is not missed.
+  onSettled(() => {
+    void restoreSession();
   });
 
   // establishSession stores the tokens, sets the user, and navigates. Shared by
@@ -365,6 +374,11 @@ export const AuthProvider = (props: AuthProviderProps) => {
     setIsLoading(false);
     setAuthError(null);
     setAuthReady(true);
+    // Writes are staged until the next flush, and setAuthToken above already
+    // queued the auth-established event on an earlier microtask than that
+    // flush. Without this the subscriber's `user()` guard still reads null and
+    // fetches the profile a second time for the session established here.
+    flush();
 
     const stored = typeof window !== "undefined" ? sessionStorage.getItem("auth_return_to") : null;
     if (stored) sessionStorage.removeItem("auth_return_to");
@@ -476,18 +490,23 @@ export const ProtectedRoute = (props: ProtectedRouteProps) => {
   const { isAuthenticated, isLoading, authReady } = useAuth();
   const navigate = useNavigate();
 
-  createEffect(() => {
-    // authReady - not isLoading - is the signal that the restore attempt is
-    // over. Redirecting on isLoading alone bounced logged-in users mid-restore.
-    if (authReady() && !isLoading() && !isAuthenticated()) {
+  // authReady - not isLoading - is the signal that the restore attempt is
+  // over. Redirecting on isLoading alone bounced logged-in users mid-restore.
+  // A memo, so the effect below runs only when the decision flips.
+  const mustSignIn = createMemo(() => authReady() && !isLoading() && !isAuthenticated());
+
+  createEffect(
+    () => mustSignIn(),
+    (redirect) => {
+      if (!redirect) return;
       // Remember where they were so sign-in can send them back instead of
       // dumping them on the dashboard (e.g. opening a saved itinerary).
       if (typeof window !== "undefined" && !window.location.pathname.includes("/auth/")) {
         sessionStorage.setItem("auth_return_to", window.location.pathname + window.location.search);
       }
       navigate("/auth/signin", { replace: true });
-    }
-  });
+    },
+  );
 
   // Reactive branches, not early returns: a Solid component body runs once,
   // so an `if` here decided the page on its first render. A direct load (a
@@ -530,11 +549,18 @@ export const PublicRoute = (props: PublicRouteProps) => {
   const { isAuthenticated, isLoading, authReady } = useAuth();
   const navigate = useNavigate();
 
-  createEffect(() => {
-    if (authReady() && !isLoading() && isAuthenticated()) {
-      navigate(props.redirectTo || "/");
-    }
-  });
+  // Undefined while there is nothing to redirect to; a memo, so the effect
+  // below runs only when the target changes.
+  const redirectTarget = createMemo(() =>
+    authReady() && !isLoading() && isAuthenticated() ? props.redirectTo || "/" : undefined,
+  );
+
+  createEffect(
+    () => redirectTarget(),
+    (target) => {
+      if (target) navigate(target);
+    },
+  );
 
   // Reactive for the same reason as ProtectedRoute.
   return (

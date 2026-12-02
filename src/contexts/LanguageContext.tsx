@@ -1,4 +1,4 @@
-import { createContext, useContext, createSignal, onMount } from "solid-js";
+import { createContext, useContext, createSignal, onSettled } from "solid-js";
 import {
   applyDocumentLanguage,
   languageFromLocalStorage,
@@ -42,7 +42,7 @@ export const LanguageProvider = (props: LanguageProviderProps) => {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     const saved = languageFromLocalStorage();
     applyLanguage(saved ?? DEFAULT_LANGUAGE, { persistLocal: false });
   });

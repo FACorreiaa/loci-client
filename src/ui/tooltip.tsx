@@ -2,14 +2,14 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { TooltipContentProps, TooltipRootProps } from "@kobalte/core/tooltip";
 import { Tooltip as TooltipPrimitive } from "@kobalte/core/tooltip";
-import { merge, splitProps } from "solid-js";
+import { merge, omit } from "solid-js";
 import type { ValidComponent } from "@solidjs/web";
 
 export const TooltipTrigger = TooltipPrimitive.Trigger;
 
 export const Tooltip = (props: TooltipRootProps) => {
-  const merge = merge<TooltipRootProps[]>({ gutter: 4, flip: false }, props);
-  return <TooltipPrimitive {...merge} />;
+  const merged = merge<TooltipRootProps[]>({ gutter: 4, flip: false }, props);
+  return <TooltipPrimitive {...merged} />;
 };
 
 type tooltipContentProps<T extends ValidComponent = "div"> = TooltipContentProps<T> & {
@@ -19,7 +19,8 @@ type tooltipContentProps<T extends ValidComponent = "div"> = TooltipContentProps
 export const TooltipContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, tooltipContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as tooltipContentProps, ["class"]);
+  const p = props as tooltipContentProps;
+  const rest = omit(p, "class");
 
   return (
     <TooltipPrimitive.Portal>
@@ -33,7 +34,7 @@ export const TooltipContent = <T extends ValidComponent = "div">(
           // Animations
           "data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95",
           "data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       />

@@ -4,7 +4,7 @@ import { Alert as AlertPrimitive } from "@kobalte/core/alert";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const alertVariants = cva(
@@ -31,7 +31,8 @@ type alertProps<T extends ValidComponent = "div"> = AlertRootProps<T> &
 export const Alert = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, alertProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as alertProps, ["class", "variant"]);
+  const p = props as alertProps;
+  const rest = omit(p, "class", "variant");
 
   return (
     <AlertPrimitive
@@ -39,7 +40,7 @@ export const Alert = <T extends ValidComponent = "div">(
         alertVariants({
           variant: props.variant,
         }),
-        local.class,
+        p.class,
       )}
       {...rest}
     />
@@ -47,13 +48,13 @@ export const Alert = <T extends ValidComponent = "div">(
 };
 
 export const AlertTitle = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
-  return <div class={cn("font-medium leading-5 tracking-tight", local.class)} {...rest} />;
+  return <div class={cn("font-medium leading-5 tracking-tight", props.class)} {...rest} />;
 };
 
 export const AlertDescription = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
-  return <div class={cn("text-sm [&_p]:leading-relaxed", local.class)} {...rest} />;
+  return <div class={cn("text-sm [&_p]:leading-relaxed", props.class)} {...rest} />;
 };

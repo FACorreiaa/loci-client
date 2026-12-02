@@ -9,7 +9,7 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import type { ParentProps } from "solid-js";
-import { merge, splitProps } from "solid-js";
+import { merge, omit } from "solid-js";
 import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const Sheet = DialogPrimitive;
@@ -51,8 +51,9 @@ type sheetContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const SheetContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, sheetContentProps<T>>,
 ) => {
-  const merge = merge<sheetContentProps<T>[]>({ side: "right" }, props);
-  const [local, rest] = splitProps(merge as sheetContentProps, ["class", "children", "side"]);
+  const merged = merge<sheetContentProps<T>[]>({ side: "right" }, props);
+  const p = merged as sheetContentProps;
+  const rest = omit(p, "class", "children", "side");
 
   return (
     <DialogPrimitive.Portal>
@@ -65,11 +66,8 @@ export const SheetContent = <T extends ValidComponent = "div">(
         )}
         {...rest}
       />
-      <DialogPrimitive.Content
-        class={sheetVariants({ side: local.side, class: local.class })}
-        {...rest}
-      >
-        {local.children}
+      <DialogPrimitive.Content class={sheetVariants({ side: p.side, class: p.class })} {...rest}>
+        {p.children}
         <DialogPrimitive.CloseButton
           class={cn(
             "absolute right-4 top-4 rounded-sm p-1",
@@ -102,13 +100,11 @@ type sheetTitleProps<T extends ValidComponent = "h2"> = DialogTitleProps<T> & {
 export const SheetTitle = <T extends ValidComponent = "h2">(
   props: PolymorphicProps<T, sheetTitleProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as sheetTitleProps, ["class"]);
+  const p = props as sheetTitleProps;
+  const rest = omit(p, "class");
 
   return (
-    <DialogPrimitive.Title
-      class={cn("text-lg font-semibold text-foreground", local.class)}
-      {...rest}
-    />
+    <DialogPrimitive.Title class={cn("text-lg font-semibold text-foreground", p.class)} {...rest} />
   );
 };
 
@@ -119,30 +115,28 @@ type sheetDescriptionProps<T extends ValidComponent = "p"> = DialogDescriptionPr
 export const SheetDescription = <T extends ValidComponent = "p">(
   props: PolymorphicProps<T, sheetDescriptionProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as sheetDescriptionProps, ["class"]);
+  const p = props as sheetDescriptionProps;
+  const rest = omit(p, "class");
 
   return (
-    <DialogPrimitive.Description
-      class={cn("text-sm text-muted-foreground", local.class)}
-      {...rest}
-    />
+    <DialogPrimitive.Description class={cn("text-sm text-muted-foreground", p.class)} {...rest} />
   );
 };
 
 export const SheetHeader = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
-    <div class={cn("flex flex-col space-y-2 text-center sm:text-left", local.class)} {...rest} />
+    <div class={cn("flex flex-col space-y-2 text-center sm:text-left", props.class)} {...rest} />
   );
 };
 
 export const SheetFooter = (props: ComponentProps<"div">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div
-      class={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", local.class)}
+      class={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", props.class)}
       {...rest}
     />
   );

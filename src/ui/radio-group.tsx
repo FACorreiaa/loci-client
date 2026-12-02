@@ -3,7 +3,7 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { RadioGroupItemControlProps } from "@kobalte/core/radio-group";
 import { RadioGroup as RadioGroupPrimitive } from "@kobalte/core/radio-group";
 import type { VoidProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ValidComponent } from "@solidjs/web";
 
 export const RadioGroupDescription = RadioGroupPrimitive.Description;
@@ -24,7 +24,8 @@ type radioGroupItemControlProps<T extends ValidComponent = "div"> = VoidProps<
 export const RadioGroupItemControl = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, radioGroupItemControlProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as radioGroupItemControlProps, ["class"]);
+  const p = props as radioGroupItemControlProps;
+  const rest = omit(p, "class");
 
   return (
     <RadioGroupPrimitive.ItemControl
@@ -40,7 +41,7 @@ export const RadioGroupItemControl = <T extends ValidComponent = "div">(
         "data-[checked]:bg-primary/20",
         // Disabled states
         "disabled:cursor-not-allowed disabled:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >

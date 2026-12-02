@@ -3,7 +3,7 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { SelectContentProps, SelectItemProps, SelectTriggerProps } from "@kobalte/core/select";
 import { Select as SelectPrimitive } from "@kobalte/core/select";
 import type { ParentProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ValidComponent } from "@solidjs/web";
 
 export const Select = SelectPrimitive;
@@ -21,16 +21,17 @@ type selectTriggerProps<T extends ValidComponent = "button"> = ParentProps<
 export const SelectTrigger = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, selectTriggerProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as selectTriggerProps, ["class", "children"]);
+  const p = props as selectTriggerProps;
+  const rest = omit(p, "class", "children");
   return (
     <SelectPrimitive.Trigger
       class={cn(
         "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus-visible:ring-1.5 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 transition-shadow",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
-      {local.children}
+      {p.children}
       <SelectPrimitive.Icon
         as="svg"
         xmlns="http://www.w3.org/2000/svg"
@@ -59,13 +60,14 @@ type selectContentProps<T extends ValidComponent = "div"> = SelectContentProps<T
 export const SelectContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, selectContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as selectContentProps, ["class"]);
+  const p = props as selectContentProps;
+  const rest = omit(p, "class");
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         class={cn(
           "relative z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95 data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
@@ -82,12 +84,13 @@ type selectItemProps<T extends ValidComponent = "li"> = ParentProps<
 export const SelectItem = <T extends ValidComponent = "li">(
   props: PolymorphicProps<T, selectItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as selectItemProps, ["class", "children"]);
+  const p = props as selectItemProps;
+  const rest = omit(p, "class", "children");
   return (
     <SelectPrimitive.Item
       class={cn(
         "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
@@ -104,7 +107,7 @@ export const SelectItem = <T extends ValidComponent = "li">(
           <title>Checked</title>
         </svg>
       </SelectPrimitive.ItemIndicator>
-      <SelectPrimitive.ItemLabel>{local.children}</SelectPrimitive.ItemLabel>
+      <SelectPrimitive.ItemLabel>{p.children}</SelectPrimitive.ItemLabel>
     </SelectPrimitive.Item>
   );
 };

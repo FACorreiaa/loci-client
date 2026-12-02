@@ -6,21 +6,22 @@ import type {
 } from "@kobalte/core/accordion";
 import { Accordion as AccordionPrimitive } from "@kobalte/core/accordion";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import { type ParentProps, splitProps } from "solid-js";
+import { type ParentProps, omit } from "solid-js";
 import type { ValidComponent } from "@solidjs/web";
 
 export const Accordion = AccordionPrimitive;
 
-type accordionItemProps<T extends ValidComponent = "div"> = AccordionItemProps<T> & {
+type accordionItemProps<T extends ValidComponent = "div"> = AccordionItemProps & {
   class?: string;
 };
 
 export const AccordionItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, accordionItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as accordionItemProps, ["class"]);
+  const p = props as accordionItemProps;
+  const rest = omit(p, "class");
 
-  return <AccordionPrimitive.Item class={cn("border-b border-border", local.class)} {...rest} />;
+  return <AccordionPrimitive.Item class={cn("border-b border-border", p.class)} {...rest} />;
 };
 
 type accordionTriggerProps<T extends ValidComponent = "button"> = ParentProps<
@@ -32,7 +33,8 @@ type accordionTriggerProps<T extends ValidComponent = "button"> = ParentProps<
 export const AccordionTrigger = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, accordionTriggerProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as accordionTriggerProps, ["class", "children"]);
+  const p = props as accordionTriggerProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <AccordionPrimitive.Header class="flex" as="div">
@@ -44,11 +46,11 @@ export const AccordionTrigger = <T extends ValidComponent = "button">(
           "bg-inherit",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
           "[&[data-expanded]>svg]:rotate-180",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
-        {local.children}
+        {p.children}
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -78,7 +80,8 @@ type accordionContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const AccordionContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, accordionContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as accordionContentProps, ["class", "children"]);
+  const p = props as accordionContentProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <AccordionPrimitive.Content
@@ -86,11 +89,11 @@ export const AccordionContent = <T extends ValidComponent = "div">(
         "animate-accordion-up overflow-hidden text-sm",
         "text-muted-foreground",
         "data-[expanded]:animate-accordion-down",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
-      <div class="pb-4 pt-0">{local.children}</div>
+      <div class="pb-4 pt-0">{p.children}</div>
     </AccordionPrimitive.Content>
   );
 };

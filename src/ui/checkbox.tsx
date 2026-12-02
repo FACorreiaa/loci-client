@@ -3,7 +3,7 @@ import type { CheckboxControlProps } from "@kobalte/core/checkbox";
 import { Checkbox as CheckboxPrimitive } from "@kobalte/core/checkbox";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { VoidProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ValidComponent } from "@solidjs/web";
 
 export const CheckboxLabel = CheckboxPrimitive.Label;
@@ -20,11 +20,8 @@ type checkboxControlProps<T extends ValidComponent = "div"> = VoidProps<
 export const CheckboxControl = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, checkboxControlProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as checkboxControlProps & { "aria-label"?: string }, [
-    "class",
-    "children",
-    "aria-label",
-  ]);
+  const p = props as checkboxControlProps & { "aria-label"?: string };
+  const rest = omit(p, "class", "children", "aria-label");
 
   // The accessible name belongs on the hidden input, not the visual control.
   // Kobalte's Label/Input pairing was observed to leave the input unnamed after
@@ -32,7 +29,7 @@ export const CheckboxControl = <T extends ValidComponent = "div">(
   return (
     <>
       <CheckboxPrimitive.Input
-        aria-label={local["aria-label"]}
+        aria-label={p["aria-label"]}
         class="[&:focus-visible+div]:ring-2 [&:focus-visible+div]:ring-ring [&:focus-visible+div]:ring-offset-2"
       />
       <CheckboxPrimitive.Control
@@ -48,7 +45,7 @@ export const CheckboxControl = <T extends ValidComponent = "div">(
           "data-[checked]:text-primary-foreground",
           // Disabled states
           "data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
-          local.class,
+          p.class,
         )}
         {...rest}
       >

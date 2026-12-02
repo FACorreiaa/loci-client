@@ -1,5 +1,5 @@
 // LocationContext.tsx
-import { createContext, useContext, createSignal, onMount } from "solid-js";
+import { createContext, useContext, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 export interface UserLocation {
@@ -103,7 +103,7 @@ export function LocationProvider(props: LocationProviderProps) {
   };
 
   // Initialize permission status and listen for changes (without auto-requesting)
-  onMount(() => {
+  onSettled(() => {
     if (!isGeolocationSupported) {
       setError("Geolocation is not supported by your browser.");
       return;

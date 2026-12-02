@@ -1,14 +1,14 @@
 import { cn } from "~/lib/utils";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ComponentProps } from "@solidjs/web";
 
 export const Table = (props: ComponentProps<"table">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <div class="w-full overflow-auto">
       <table
-        class={cn("w-full caption-bottom text-sm", "text-foreground", local.class)}
+        class={cn("w-full caption-bottom text-sm", "text-foreground", props.class)}
         {...rest}
       />
     </div>
@@ -16,27 +16,27 @@ export const Table = (props: ComponentProps<"table">) => {
 };
 
 export const TableHeader = (props: ComponentProps<"thead">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
-  return <thead class={cn("[&_tr]:border-b [&_tr]:border-border", local.class)} {...rest} />;
+  return <thead class={cn("[&_tr]:border-b [&_tr]:border-border", props.class)} {...rest} />;
 };
 
 export const TableBody = (props: ComponentProps<"tbody">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
-  return <tbody class={cn("[&_tr:last-child]:border-0", local.class)} {...rest} />;
+  return <tbody class={cn("[&_tr:last-child]:border-0", props.class)} {...rest} />;
 };
 
 export const TableFooter = (props: ComponentProps<"tfoot">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
-    <tfoot class={cn("bg-primary font-medium text-primary-foreground", local.class)} {...rest} />
+    <tfoot class={cn("bg-primary font-medium text-primary-foreground", props.class)} {...rest} />
   );
 };
 
 export const TableRow = (props: ComponentProps<"tr">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <tr
@@ -44,7 +44,7 @@ export const TableRow = (props: ComponentProps<"tr">) => {
         "border-b border-border transition-colors",
         "hover:bg-muted/50",
         "data-[state=selected]:bg-muted",
-        local.class,
+        props.class,
       )}
       {...rest}
     />
@@ -52,7 +52,7 @@ export const TableRow = (props: ComponentProps<"tr">) => {
 };
 
 export const TableHead = (props: ComponentProps<"th">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <th
@@ -60,7 +60,7 @@ export const TableHead = (props: ComponentProps<"th">) => {
         "h-10 px-2 text-left align-middle font-medium",
         "text-muted-foreground",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        local.class,
+        props.class,
       )}
       {...rest}
     />
@@ -68,14 +68,14 @@ export const TableHead = (props: ComponentProps<"th">) => {
 };
 
 export const TableCell = (props: ComponentProps<"td">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <td
       class={cn(
         "p-2 align-middle",
         "[&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        local.class,
+        props.class,
       )}
       {...rest}
     />
@@ -83,7 +83,7 @@ export const TableCell = (props: ComponentProps<"td">) => {
 };
 
 export const TableCaption = (props: ComponentProps<"caption">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
-  return <caption class={cn("mt-4 text-sm text-muted-foreground", local.class)} {...rest} />;
+  return <caption class={cn("mt-4 text-sm text-muted-foreground", props.class)} {...rest} />;
 };

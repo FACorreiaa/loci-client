@@ -13,7 +13,7 @@ import type {
 import { DropdownMenu as DropdownMenuPrimitive } from "@kobalte/core/dropdown-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { ParentProps } from "solid-js";
-import { merge, splitProps } from "solid-js";
+import { merge, omit } from "solid-js";
 import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
@@ -22,8 +22,8 @@ export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 export const DropdownMenu = (props: DropdownMenuRootProps) => {
-  const merge = merge<DropdownMenuRootProps[]>({ gutter: 4, flip: false }, props);
-  return <DropdownMenuPrimitive {...merge} />;
+  const merged = merge<DropdownMenuRootProps[]>({ gutter: 4, flip: false }, props);
+  return <DropdownMenuPrimitive {...merged} />;
 };
 
 type dropdownMenuContentProps<T extends ValidComponent = "div"> = DropdownMenuContentProps<T> & {
@@ -33,7 +33,8 @@ type dropdownMenuContentProps<T extends ValidComponent = "div"> = DropdownMenuCo
 export const DropdownMenuContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuContentProps, ["class"]);
+  const p = props as dropdownMenuContentProps;
+  const rest = omit(p, "class");
 
   return (
     <DropdownMenuPrimitive.Portal>
@@ -47,7 +48,7 @@ export const DropdownMenuContent = <T extends ValidComponent = "div">(
           "data-[expanded]:animate-in data-[closed]:animate-out",
           "data-[closed]:fade-out-0 data-[expanded]:fade-in-0",
           "data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       />
@@ -63,7 +64,8 @@ type dropdownMenuItemProps<T extends ValidComponent = "div"> = DropdownMenuItemP
 export const DropdownMenuItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuItemProps, ["class", "inset"]);
+  const p = props as dropdownMenuItemProps;
+  const rest = omit(p, "class", "inset");
 
   return (
     <DropdownMenuPrimitive.Item
@@ -72,8 +74,8 @@ export const DropdownMenuItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.inset && "pl-8",
-        local.class,
+        p.inset && "pl-8",
+        p.class,
       )}
       {...rest}
     />
@@ -88,14 +90,15 @@ type dropdownMenuGroupLabelProps<T extends ValidComponent = "span"> =
 export const DropdownMenuGroupLabel = <T extends ValidComponent = "span">(
   props: PolymorphicProps<T, dropdownMenuGroupLabelProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuGroupLabelProps, ["class"]);
+  const p = props as dropdownMenuGroupLabelProps;
+  const rest = omit(p, "class");
 
   return (
     <DropdownMenuPrimitive.GroupLabel
       as="div"
       class={cn(
         "px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground",
-        local.class,
+        p.class,
       )}
       {...rest}
     />
@@ -110,12 +113,13 @@ type dropdownMenuItemLabelProps<T extends ValidComponent = "div"> =
 export const DropdownMenuItemLabel = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuItemLabelProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuItemLabelProps, ["class"]);
+  const p = props as dropdownMenuItemLabelProps;
+  const rest = omit(p, "class");
 
   return (
     <DropdownMenuPrimitive.ItemLabel
       as="div"
-      class={cn("px-2 py-1.5 text-sm font-semibold text-foreground", local.class)}
+      class={cn("px-2 py-1.5 text-sm font-semibold text-foreground", p.class)}
       {...rest}
     />
   );
@@ -128,22 +132,20 @@ type dropdownMenuSeparatorProps<T extends ValidComponent = "hr"> = DropdownMenuS
 export const DropdownMenuSeparator = <T extends ValidComponent = "hr">(
   props: PolymorphicProps<T, dropdownMenuSeparatorProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuSeparatorProps, ["class"]);
+  const p = props as dropdownMenuSeparatorProps;
+  const rest = omit(p, "class");
 
   return (
-    <DropdownMenuPrimitive.Separator
-      class={cn("-mx-1 my-1 h-px bg-border", local.class)}
-      {...rest}
-    />
+    <DropdownMenuPrimitive.Separator class={cn("-mx-1 my-1 h-px bg-border", p.class)} {...rest} />
   );
 };
 
 export const DropdownMenuShortcut = (props: ComponentProps<"span">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <span
-      class={cn("ml-auto text-xs tracking-widest text-muted-foreground", local.class)}
+      class={cn("ml-auto text-xs tracking-widest text-muted-foreground", props.class)}
       {...rest}
     />
   );
@@ -158,7 +160,8 @@ type dropdownMenuSubTriggerProps<T extends ValidComponent = "div"> = ParentProps
 export const DropdownMenuSubTrigger = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuSubTriggerProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuSubTriggerProps, ["class", "children"]);
+  const p = props as dropdownMenuSubTriggerProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <DropdownMenuPrimitive.SubTrigger
@@ -166,11 +169,11 @@ export const DropdownMenuSubTrigger = <T extends ValidComponent = "div">(
         "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none",
         "text-popover-foreground",
         "focus:bg-accent data-[expanded]:bg-accent",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
-      {local.children}
+      {p.children}
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="1em"
@@ -200,7 +203,8 @@ type dropdownMenuSubContentProps<T extends ValidComponent = "div"> =
 export const DropdownMenuSubContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuSubContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuSubContentProps, ["class"]);
+  const p = props as dropdownMenuSubContentProps;
+  const rest = omit(p, "class");
 
   return (
     <DropdownMenuPrimitive.Portal>
@@ -213,7 +217,7 @@ export const DropdownMenuSubContent = <T extends ValidComponent = "div">(
           "data-[expanded]:animate-in data-[closed]:animate-out",
           "data-[closed]:fade-out-0 data-[expanded]:fade-in-0",
           "data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       />
@@ -230,7 +234,8 @@ type dropdownMenuCheckboxItemProps<T extends ValidComponent = "div"> = ParentPro
 export const DropdownMenuCheckboxItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuCheckboxItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuCheckboxItemProps, ["class", "children"]);
+  const p = props as dropdownMenuCheckboxItemProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <DropdownMenuPrimitive.CheckboxItem
@@ -239,7 +244,7 @@ export const DropdownMenuCheckboxItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
@@ -256,7 +261,7 @@ export const DropdownMenuCheckboxItem = <T extends ValidComponent = "div">(
           <title>Checkbox</title>
         </svg>
       </DropdownMenuPrimitive.ItemIndicator>
-      {local.children}
+      {p.children}
     </DropdownMenuPrimitive.CheckboxItem>
   );
 };
@@ -270,7 +275,8 @@ type dropdownMenuRadioItemProps<T extends ValidComponent = "div"> = ParentProps<
 export const DropdownMenuRadioItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, dropdownMenuRadioItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as dropdownMenuRadioItemProps, ["class", "children"]);
+  const p = props as dropdownMenuRadioItemProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <DropdownMenuPrimitive.RadioItem
@@ -279,7 +285,7 @@ export const DropdownMenuRadioItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
@@ -296,7 +302,7 @@ export const DropdownMenuRadioItem = <T extends ValidComponent = "div">(
           <title>Radio</title>
         </svg>
       </DropdownMenuPrimitive.ItemIndicator>
-      {local.children}
+      {p.children}
     </DropdownMenuPrimitive.RadioItem>
   );
 };

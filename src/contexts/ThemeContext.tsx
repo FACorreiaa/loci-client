@@ -3,8 +3,7 @@ import {
   useContext,
   createSignal,
   createEffect,
-  onCleanup,
-  onMount,
+  onSettled,
 } from "solid-js";
 import {
   type ColorTheme,
@@ -100,7 +99,7 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     const savedPreference = themePreferenceFromLocalStorage();
     if (savedPreference) {
       applyThemePreference(savedPreference, { persistLocal: false });
@@ -120,14 +119,19 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
 
     mediaQuery.addEventListener("change", handleSystemThemeChange);
 
-    // onCleanup, not a returned function: Solid ignores onMount's return.
-    onCleanup(() => mediaQuery.removeEventListener("change", handleSystemThemeChange));
+    // The returned function is the cleanup: it runs when the provider is disposed.
+    return () => {
+      mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    };
   });
 
-  createEffect(() => {
-    if (!initialized()) return;
-    applyToDocument(isDark(), designTheme());
-  });
+  createEffect(
+    () => ({ ready: initialized(), dark: isDark(), design: designTheme() }),
+    (theme) => {
+      if (!theme.ready) return;
+      applyToDocument(theme.dark, theme.design);
+    },
+  );
 
   const toggleTheme = () => {
     const nextColor: ColorTheme = isDark() ? "light" : "dark";

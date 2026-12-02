@@ -13,7 +13,7 @@ import type {
 import { ContextMenu as ContextMenuPrimitive } from "@kobalte/core/context-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { ParentProps, VoidProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const ContextMenu = ContextMenuPrimitive;
@@ -32,11 +32,8 @@ type contextMenuSubTriggerProps<T extends ValidComponent = "div"> = ParentProps<
 export const ContextMenuSubTrigger = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuSubTriggerProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuSubTriggerProps, [
-    "class",
-    "children",
-    "inset",
-  ]);
+  const p = props as contextMenuSubTriggerProps;
+  const rest = omit(p, "class", "children", "inset");
 
   return (
     <ContextMenuPrimitive.SubTrigger
@@ -45,12 +42,12 @@ export const ContextMenuSubTrigger = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[expanded]:bg-accent data-[expanded]:text-accent-foreground",
-        local.inset && "pl-8",
-        local.class,
+        p.inset && "pl-8",
+        p.class,
       )}
       {...rest}
     >
-      {local.children}
+      {p.children}
       <svg
         xmlns="http://www.w3.org/2000/svg"
         class="ml-auto h-4 w-4 opacity-60"
@@ -78,7 +75,8 @@ type contextMenuSubContentProps<T extends ValidComponent = "div"> =
 export const ContextMenuSubContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuSubContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuSubContentProps, ["class"]);
+  const p = props as contextMenuSubContentProps;
+  const rest = omit(p, "class");
 
   return (
     <ContextMenuPrimitive.Portal>
@@ -91,7 +89,7 @@ export const ContextMenuSubContent = <T extends ValidComponent = "div">(
           "data-[expanded]:animate-in data-[closed]:animate-out",
           "data-[closed]:fade-out-0 data-[expanded]:fade-in-0",
           "data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       />
@@ -106,7 +104,8 @@ type contextMenuContentProps<T extends ValidComponent = "div"> = ContextMenuCont
 export const ContextMenuContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuContentProps, ["class"]);
+  const p = props as contextMenuContentProps;
+  const rest = omit(p, "class");
 
   return (
     <ContextMenuPrimitive.Portal>
@@ -120,7 +119,7 @@ export const ContextMenuContent = <T extends ValidComponent = "div">(
           "data-[expanded]:animate-in data-[closed]:animate-out",
           "data-[closed]:fade-out-0 data-[expanded]:fade-in-0",
           "data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       />
@@ -136,7 +135,8 @@ type contextMenuItemProps<T extends ValidComponent = "div"> = ContextMenuItemPro
 export const ContextMenuItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuItemProps, ["class", "inset"]);
+  const p = props as contextMenuItemProps;
+  const rest = omit(p, "class", "inset");
 
   return (
     <ContextMenuPrimitive.Item
@@ -145,8 +145,8 @@ export const ContextMenuItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.inset && "pl-8",
-        local.class,
+        p.inset && "pl-8",
+        p.class,
       )}
       {...rest}
     />
@@ -162,7 +162,8 @@ type contextMenuCheckboxItemProps<T extends ValidComponent = "div"> = ParentProp
 export const ContextMenuCheckboxItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuCheckboxItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuCheckboxItemProps, ["class", "children"]);
+  const p = props as contextMenuCheckboxItemProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <ContextMenuPrimitive.CheckboxItem
@@ -171,7 +172,7 @@ export const ContextMenuCheckboxItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
@@ -188,7 +189,7 @@ export const ContextMenuCheckboxItem = <T extends ValidComponent = "div">(
           <title>Checkbox</title>
         </svg>
       </ContextMenuPrimitive.ItemIndicator>
-      {local.children}
+      {p.children}
     </ContextMenuPrimitive.CheckboxItem>
   );
 };
@@ -202,7 +203,8 @@ type contextMenuRadioItemProps<T extends ValidComponent = "div"> = ParentProps<
 export const ContextMenuRadioItem = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuRadioItemProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuRadioItemProps, ["class", "children"]);
+  const p = props as contextMenuRadioItemProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <ContextMenuPrimitive.RadioItem
@@ -211,7 +213,7 @@ export const ContextMenuRadioItem = <T extends ValidComponent = "div">(
         "text-popover-foreground",
         "focus:bg-accent focus:text-accent-foreground",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
@@ -228,7 +230,7 @@ export const ContextMenuRadioItem = <T extends ValidComponent = "div">(
           <title>Radio</title>
         </svg>
       </ContextMenuPrimitive.ItemIndicator>
-      {local.children}
+      {p.children}
     </ContextMenuPrimitive.RadioItem>
   );
 };
@@ -241,15 +243,12 @@ type contextMenuItemLabelProps<T extends ValidComponent = "div"> = ContextMenuIt
 export const ContextMenuItemLabel = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, contextMenuItemLabelProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuItemLabelProps, ["class", "inset"]);
+  const p = props as contextMenuItemLabelProps;
+  const rest = omit(p, "class", "inset");
 
   return (
     <ContextMenuPrimitive.ItemLabel
-      class={cn(
-        "px-2 py-1.5 text-sm font-semibold text-foreground",
-        local.inset && "pl-8",
-        local.class,
-      )}
+      class={cn("px-2 py-1.5 text-sm font-semibold text-foreground", p.inset && "pl-8", p.class)}
       {...rest}
     />
   );
@@ -264,7 +263,8 @@ type contextMenuGroupLabelProps<T extends ValidComponent = "span"> =
 export const ContextMenuGroupLabel = <T extends ValidComponent = "span">(
   props: PolymorphicProps<T, contextMenuGroupLabelProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuGroupLabelProps, ["class", "inset"]);
+  const p = props as contextMenuGroupLabelProps;
+  const rest = omit(p, "class", "inset");
 
   return (
     <ContextMenuPrimitive.GroupLabel
@@ -272,8 +272,8 @@ export const ContextMenuGroupLabel = <T extends ValidComponent = "span">(
       class={cn(
         "px-2 py-1.5 text-xs font-semibold uppercase tracking-wider",
         "text-muted-foreground",
-        local.inset && "pl-8",
-        local.class,
+        p.inset && "pl-8",
+        p.class,
       )}
       {...rest}
     />
@@ -289,22 +289,20 @@ type contextMenuSeparatorProps<T extends ValidComponent = "hr"> = VoidProps<
 export const ContextMenuSeparator = <T extends ValidComponent = "hr">(
   props: PolymorphicProps<T, contextMenuSeparatorProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as contextMenuSeparatorProps, ["class"]);
+  const p = props as contextMenuSeparatorProps;
+  const rest = omit(p, "class");
 
   return (
-    <ContextMenuPrimitive.Separator
-      class={cn("-mx-1 my-1 h-px bg-border", local.class)}
-      {...rest}
-    />
+    <ContextMenuPrimitive.Separator class={cn("-mx-1 my-1 h-px bg-border", p.class)} {...rest} />
   );
 };
 
 export const ContextMenuShortcut = (props: ComponentProps<"span">) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <span
-      class={cn("ml-auto text-xs tracking-widest text-muted-foreground", local.class)}
+      class={cn("ml-auto text-xs tracking-widest text-muted-foreground", props.class)}
       {...rest}
     />
   );
