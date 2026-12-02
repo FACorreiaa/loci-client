@@ -4,7 +4,7 @@
 // pin that they do arrive, on the cards they belong to, and that a plan with
 // no checks draws none of them.
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import ItineraryStreamView from "./ItineraryStreamView";
 import type { ItineraryStop } from "~/lib/itinerary/createItineraryStream";

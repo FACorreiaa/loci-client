@@ -1,4 +1,4 @@
-import { Bot } from "lucide-solid";
+import { Bot } from "~/ui/icons";
 import { cn } from "~/lib/utils";
 
 /** Marks a post the server wrote with a model rather than a person. */

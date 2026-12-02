@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { MapPin, Lock, Check } from "lucide-solid";
+import { MapPin, Lock, Check } from "~/ui/icons";
 import type { PackSummary } from "~/lib/api/bundles";
 import { monthsLabel, priceLabel, themeLabel } from "~/lib/bundles/themes";
 
@@ -10,7 +9,7 @@ export default function PackCard(props: { pack: PackSummary }) {
 
   return (
     <li class="loci-card overflow-hidden transition-shadow hover:shadow-md">
-      <A
+      <a
         href={`/packs/${p().slug}`}
         class="block p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -51,7 +50,7 @@ export default function PackCard(props: { pack: PackSummary }) {
             {p().dayCount} {p().dayCount === 1 ? "day" : "days"} · {p().stopCount} stops
           </span>
         </div>
-      </A>
+      </a>
     </li>
   );
 }

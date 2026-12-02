@@ -1,5 +1,5 @@
-import type { JSX } from "solid-js";
 import { MarkArt, WORDMARK_DOT, WORDMARK_LETTERS } from "./Logo";
+import type { JSX } from "@solidjs/web";
 
 // EXPLORE YOUR WAY in Outfit Light, 0.233em tracking, outlined so the lockup
 // never depends on a font being loaded. Kept out of Logo.tsx so the 11KB path

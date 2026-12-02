@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { CheckboxControlProps } from "@kobalte/core/checkbox";
 import { Checkbox as CheckboxPrimitive } from "@kobalte/core/checkbox";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const CheckboxLabel = CheckboxPrimitive.Label;
 export const Checkbox = CheckboxPrimitive;

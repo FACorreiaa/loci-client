@@ -1,10 +1,11 @@
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { SwitchControlProps, SwitchRootProps, SwitchThumbProps } from "@kobalte/core/switch";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 
 import { Switch as SwitchPrimitive } from "@kobalte/core/switch";
 import { splitProps } from "solid-js";
 import { cn } from "~/lib/utils";
+import type { ValidComponent } from "@solidjs/web";
 
 type switchControlProps<T extends ValidComponent = "input"> = VoidProps<
   SwitchControlProps<T> & {

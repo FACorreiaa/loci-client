@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { VolumeX } from "lucide-solid";
+import { VolumeX } from "~/ui/icons";
 import type { Sanction } from "~/lib/api/boards";
 
 const until = (iso: string) =>

@@ -1,7 +1,7 @@
 import { Show, createEffect } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useParams } from "@solidjs/router";
-import { Loader2 } from "lucide-solid";
+import { useParams } from "@solidjs/router";
+import { Loader2 } from "~/ui/icons";
 import StoryPlayer from "~/components/recap/StoryPlayer";
 import { Button } from "~/ui/button";
 import { useSharedRecap } from "~/lib/api/recap";
@@ -58,7 +58,7 @@ export default function SharedRecapPage() {
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
           <h1 class="text-2xl">This recap isn't shared any more</h1>
           <p class="mt-2 text-muted-foreground">The link may have been turned off.</p>
-          <Button as={A} href="/" class="mt-6">
+          <Button as="a" href="/" class="mt-6">
             Plan your own trip
           </Button>
         </section>
@@ -69,9 +69,9 @@ export default function SharedRecapPage() {
           <StoryPlayer
             recap={r}
             outroFooter={
-              <A href="/" class="rc-btn" data-primary style={{ "justify-self": "start" }}>
+              <a href="/" class="rc-btn" data-primary style={{ "justify-self": "start" }}>
                 Plan your own trip
-              </A>
+              </a>
             }
           />
         )}

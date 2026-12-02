@@ -133,7 +133,7 @@ export default function TripComments(props: TripCommentsProps) {
           placeholder={
             stopName(about()) ? `Something about ${stopName(about())}…` : "Write a comment…"
           }
-          maxLength={MAX_COMMENT_LENGTH}
+          maxlength={MAX_COMMENT_LENGTH}
           value={body()}
           onInput={(e) => setBody(e.currentTarget.value)}
           aria-label="Comment"

@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show } from "solid-js";
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +10,7 @@ import {
   Check,
   Undo2,
   SkipForward,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { cn } from "~/cn";
 import { Badge } from "~/ui/badge";
 import { Button, buttonVariants } from "~/ui/button";
@@ -29,6 +29,7 @@ import { CheckStamp } from "~/components/itinerary/LazyCheck";
 import { formatDuration, hhmmToMinutes, minutesToHHMM } from "~/lib/trip-format";
 import type { TripStop } from "~/lib/api/trips";
 import type { RecommendationEventName } from "~/lib/api/recommendations";
+import type { JSX } from "@solidjs/web";
 
 const RATINGS = [1, 2, 3, 4, 5];
 

@@ -1,6 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { A } from "@solidjs/router";
-import { Sparkles } from "lucide-solid";
+import { Sparkles } from "~/ui/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/ui/dialog";
 import { matchLabel, type TasteMatchView } from "~/lib/taste/match";
 
@@ -57,13 +56,13 @@ export default function MatchChip(props: { match: TasteMatchView; name?: string 
               </For>
             </ul>
           </Show>
-          <A
+          <a
             href="/settings?tab=memory"
             class="text-sm font-medium text-accent hover:underline"
             onClick={() => setOpen(false)}
           >
             Not quite? Tell Loci
-          </A>
+          </a>
         </DialogContent>
       </Dialog>
     </>

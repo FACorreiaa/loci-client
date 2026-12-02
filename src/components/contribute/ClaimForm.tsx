@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
-import { CheckCircle2, ShieldCheck } from "lucide-solid";
+import { CheckCircle2, ShieldCheck } from "~/ui/icons";
 import {
   type PlaceFactField,
   type VerificationTask,

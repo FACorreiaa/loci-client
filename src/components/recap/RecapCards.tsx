@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { RecapKind, type Recap, type RecapCard } from "~/lib/api/recap";
 import { evidenceLine, formatKm, initials, routeBasisCaption, trendLabel } from "~/lib/recap/recap";
 import {
@@ -10,6 +10,7 @@ import {
   TripsTimeline,
   YearMap,
 } from "./YearCards";
+import type { JSX } from "@solidjs/web";
 
 /**
  * A number that counts up when the card appears. The server render and the

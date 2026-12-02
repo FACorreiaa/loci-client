@@ -1,6 +1,5 @@
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { ArrowRight, CalendarDays, Compass, MapPin, Plus } from "lucide-solid";
+import { ArrowRight, CalendarDays, Compass, MapPin, Plus } from "~/ui/icons";
 import { useTrips } from "~/lib/api/trips";
 import { Button } from "~/ui/button";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
@@ -26,7 +25,7 @@ export default function TripsList() {
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <A href="/calendar">
+            <a href="/calendar">
               <Button
                 variant="outline"
                 class="gap-2 border-hero-foreground/25 bg-transparent text-hero-foreground hover:bg-hero-foreground/10"
@@ -34,13 +33,13 @@ export default function TripsList() {
                 <CalendarDays class="h-4 w-4" />
                 Calendar
               </Button>
-            </A>
-            <A href="/discover">
+            </a>
+            <a href="/discover">
               <Button class="gap-2 border border-hero-foreground/25 bg-hero-foreground text-background hover:bg-hero-foreground/90">
                 <Plus class="h-4 w-4" />
                 Plan a new trip
               </Button>
-            </A>
+            </a>
           </div>
         </div>
       </section>
@@ -75,9 +74,9 @@ export default function TripsList() {
             Start with a city, a mood, or one place you refuse to miss. Loci will sketch the first
             route and you can make it yours.
           </p>
-          <A href="/discover" class="mt-6 inline-block">
+          <a href="/discover" class="mt-6 inline-block">
             <Button>Find your first stop</Button>
-          </A>
+          </a>
         </section>
       </Show>
 
@@ -85,7 +84,7 @@ export default function TripsList() {
         <For each={trips.data}>
           {(trip, index) => (
             <li>
-              <A
+              <a
                 href={`/trips/${trip.id}`}
                 class="group block min-h-52 overflow-hidden loci-card-interactive rounded-xl"
               >
@@ -120,7 +119,7 @@ export default function TripsList() {
                     </span>
                   </div>
                 </div>
-              </A>
+              </a>
             </li>
           )}
         </For>

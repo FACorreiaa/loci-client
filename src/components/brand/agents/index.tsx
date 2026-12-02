@@ -3,9 +3,9 @@
 // One component per brand, ported from north-web-app; `BrandIcon` maps the
 // strings the rest of the app uses (an API key's `clientKind`, a provider id)
 // onto them so call sites never switch on brand names themselves.
-import { Plug } from "lucide-solid";
+import { Plug } from "~/ui/icons";
 import type { Component } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Dynamic } from "@solidjs/web";
 import Anthropic from "./Anthropic";
 import Claude from "./Claude";
 import Gemini from "./Gemini";

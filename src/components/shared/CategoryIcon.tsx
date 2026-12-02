@@ -10,9 +10,10 @@ import {
   Trees,
   Utensils,
   Waves,
-} from "lucide-solid";
-import type { Component, JSX } from "solid-js";
-import { Dynamic } from "solid-js/web";
+} from "~/ui/icons";
+import type { Component } from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 
 type IconComponent = Component<JSX.SvgSVGAttributes<SVGSVGElement>>;
 

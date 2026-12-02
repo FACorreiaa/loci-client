@@ -8,8 +8,9 @@ import { Dialog as DialogPrimitive } from "@kobalte/core/dialog";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type { ComponentProps, ParentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { merge, splitProps } from "solid-js";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const Sheet = DialogPrimitive;
 export const SheetTrigger = DialogPrimitive.Trigger;
@@ -50,7 +51,7 @@ type sheetContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const SheetContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, sheetContentProps<T>>,
 ) => {
-  const merge = mergeProps<sheetContentProps<T>[]>({ side: "right" }, props);
+  const merge = merge<sheetContentProps<T>[]>({ side: "right" }, props);
   const [local, rest] = splitProps(merge as sheetContentProps, ["class", "children", "side"]);
 
   return (

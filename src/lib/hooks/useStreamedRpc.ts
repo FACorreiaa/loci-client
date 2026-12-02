@@ -11,7 +11,7 @@
 // reload through its resume envelope, and reconnects after a dropped
 // connection (reconnect.ts). This hook only mirrors that run into the store
 // the page renders.
-import { createStore } from "solid-js/store";
+import { createStore } from "solid-js";
 import { createStreamingSession, streamingService } from "@/lib/streaming-service";
 import { upsertRun } from "@/lib/streaming/live-stream-store";
 import { responseHasContent } from "@/lib/streaming/response-content";

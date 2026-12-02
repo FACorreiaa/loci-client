@@ -1,6 +1,7 @@
 import { cn } from "../cn";
-import type { ComponentProps, ParentComponent } from "solid-js";
+import type { ParentComponent } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 
 /**
  * The one card surface.

@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Footprints, TramFront } from "lucide-solid";
+import { Footprints, TramFront } from "~/ui/icons";
 import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { trackStayDirectionsOpened, type StayTransportSource } from "~/lib/hotels/analytics";
 

@@ -1,5 +1,4 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 import { capture } from "~/lib/analytics";
 import { DISCORD_URL } from "~/lib/links";
@@ -76,9 +75,9 @@ export default function Support() {
 
           <p class="text-muted-foreground">
             How we handle your data:{" "}
-            <A class="text-primary underline underline-offset-4" href="/privacy">
+            <a class="text-primary underline underline-offset-4" href="/privacy">
               Privacy policy
-            </A>
+            </a>
             .
           </p>
         </article>

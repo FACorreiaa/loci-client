@@ -1,7 +1,7 @@
 // Where the traveller is standing: today's weather, alerts, and three short
 // headline lists. Only for a real position; absent when there is nothing to say.
 import { For, Show, createMemo } from "solid-js";
-import { TriangleAlert } from "lucide-solid";
+import { TriangleAlert } from "~/ui/icons";
 import { useUserLocation } from "~/contexts/LocationContext";
 import {
   hasAnything,

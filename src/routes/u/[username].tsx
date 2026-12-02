@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useParams } from "@solidjs/router";
-import { Lock, MapPin } from "lucide-solid";
+import { useParams } from "@solidjs/router";
+import { Lock, MapPin } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import FollowButton from "~/components/social/FollowButton";
@@ -50,7 +50,7 @@ export default function UserProfilePage() {
           <p class="mt-2 text-muted-foreground">
             Check the username, or ask them for their invite link.
           </p>
-          <Button as={A} href="/" class="mt-6">
+          <Button as="a" href="/" class="mt-6">
             Go home
           </Button>
         </section>

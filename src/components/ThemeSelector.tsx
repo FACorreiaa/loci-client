@@ -1,4 +1,4 @@
-import { Moon, Sun } from "lucide-solid";
+import { Moon, Sun } from "~/ui/icons";
 import { useTheme } from "~/contexts/ThemeContext";
 
 export default function ThemeSelector() {

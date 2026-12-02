@@ -1,6 +1,6 @@
 import { createSignal, For, Show, createEffect, createMemo, onCleanup, onMount } from "solid-js";
-import { A, useParams, useSearchParams } from "@solidjs/router";
-import { AlertTriangle, Sparkles } from "lucide-solid";
+import { useParams, useSearchParams } from "@solidjs/router";
+import { AlertTriangle, Sparkles } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
 import {
   useTrip,
@@ -449,7 +449,7 @@ export default function TripEditor() {
             />
 
             <Show when={tripHasEnded(t)}>
-              <A
+              <a
                 href={`/recap/trip/${params.id}`}
                 class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
               >
@@ -461,7 +461,7 @@ export default function TripEditor() {
                   </span>
                 </span>
                 <span class="text-sm font-medium text-primary">See it</span>
-              </A>
+              </a>
             </Show>
 
             <TripMembersBar

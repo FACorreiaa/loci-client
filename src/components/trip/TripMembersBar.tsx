@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { Copy, LogOut, MessageSquare, Pencil, Users } from "lucide-solid";
+import { Copy, LogOut, MessageSquare, Pencil, Users } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import {

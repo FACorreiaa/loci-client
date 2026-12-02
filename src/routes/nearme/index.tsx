@@ -2,7 +2,7 @@ import { createSignal, createMemo, Show, onMount, For, onCleanup } from "solid-j
 import { lazyChunk } from "@/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
 import { createSessionKey } from "~/lib/runs/session-key";
-import { MapPin, Navigation, Loader2, AlertCircle, ChevronDown } from "lucide-solid";
+import { MapPin, Navigation, Loader2, AlertCircle, ChevronDown } from "~/ui/icons";
 import { useChatRPC } from "~/lib/hooks/useChatRPC";
 import { hasListContent, readCompletedSession } from "~/lib/streaming/restore-session";
 import { useLiveSession } from "~/lib/streaming/live-stream-store";

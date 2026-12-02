@@ -1,7 +1,7 @@
 import { For, Show, createSignal, createEffect, on, untrack } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { lazyChunk } from "~/lib/lazyChunk";
-import { Loader2, MapPin } from "lucide-solid";
+import { Loader2, MapPin } from "~/ui/icons";
 import {
   ChatHeader,
   ChatInput,
@@ -18,7 +18,7 @@ import { useChat } from "~/lib/hooks/useChat";
 import { getChatSessionSummary } from "~/lib/api/llm";
 import { clearHandoff, pendingHandoff } from "~/lib/assistant/open-state";
 import { tripKeys, useTrip } from "~/lib/api/trips";
-import { A, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 const DetailedItemModal = lazyChunk(() => import("~/components/DetailedItemModal"));
 
 const QUICK_PROMPTS: QuickPrompt[] = [
@@ -217,12 +217,12 @@ export default function ChatPage() {
                   data-testid="chat-trip-banner"
                 >
                   Planning{" "}
-                  <A
+                  <a
                     href={`/trips/${t().id}`}
                     class="font-medium underline-offset-2 hover:underline"
                   >
                     {t().title}
-                  </A>
+                  </a>
                   <Show
                     when={t().owner}
                     fallback={<>. Ask for dates, hotels, places to add or swap, or flights.</>}

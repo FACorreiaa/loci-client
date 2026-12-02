@@ -1,7 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThumbsDown, ThumbsUp } from "lucide-solid";
+import { ThumbsDown, ThumbsUp } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import {
@@ -155,7 +154,7 @@ function ProposalRow(props: TripProposalsProps & { proposal: TripProposal }) {
             <Show
               when={!p().needsPick}
               fallback={
-                <Button as={A} href="/chat" size="sm" variant="outline">
+                <Button as="a" href="/chat" size="sm" variant="outline">
                   Pick in chat
                 </Button>
               }

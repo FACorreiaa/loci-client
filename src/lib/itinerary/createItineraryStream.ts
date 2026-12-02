@@ -15,7 +15,7 @@
    trick behind jank-free enrichment.
    ============================================================ */
 
-import { createStore, produce } from "solid-js/store";
+import { createStore, produce } from "solid-js";
 import type { StopCheck } from "~/lib/stop-check";
 import type { AiCityResponse, POIDetailedInfo, POIImageCredit } from "@/lib/api/types";
 import { routeRef, type AccessibilityNote } from "@/lib/accessibility";

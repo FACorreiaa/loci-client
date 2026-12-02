@@ -9,8 +9,9 @@ import type {
 } from "@kobalte/core/text-field";
 import { TextField as TextFieldPrimitive } from "@kobalte/core/text-field";
 import { cva } from "class-variance-authority";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 type textFieldProps<T extends ValidComponent = "div"> = TextFieldRootProps<T> & {
   class?: string;

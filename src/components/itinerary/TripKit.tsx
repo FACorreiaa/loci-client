@@ -1,14 +1,5 @@
 import { createMemo, createSignal, createEffect, Show, For } from "solid-js";
-import { A } from "@solidjs/router";
-import {
-  CalendarPlus,
-  Crown,
-  Download,
-  MapPinned,
-  Lock,
-  Sparkles,
-  CheckCircle2,
-} from "lucide-solid";
+import { CalendarPlus, Crown, Download, MapPinned, Lock, Sparkles, CheckCircle2 } from "~/ui/icons";
 import {
   FREE_STOPS_PER_DAY,
   allDays,
@@ -546,12 +537,12 @@ export default function TripKit(props: TripKitProps) {
                 </p>
               </div>
             </div>
-            <A
+            <a
               href="/pricing"
               class="inline-flex items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 transition shrink-0"
             >
               Upgrade to Pro
-            </A>
+            </a>
           </div>
         </Show>
 

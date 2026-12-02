@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useParams } from "@solidjs/router";
-import { ArrowUpRight, Loader2 } from "lucide-solid";
+import { useParams } from "@solidjs/router";
+import { ArrowUpRight, Loader2 } from "~/ui/icons";
 import { useSharedContent } from "~/lib/api/share";
 import { describeSharedContent, sharedContentPage } from "~/lib/share/shared-content";
 
@@ -31,9 +31,9 @@ export default function SharedContentPage() {
         <section class="loci-card mx-auto max-w-lg p-8 text-center">
           <h1 class="text-2xl">This link has expired</h1>
           <p class="mt-2 text-muted-foreground">Ask whoever sent it for a fresh one.</p>
-          <A href="/discover" class="mt-6 inline-block text-sm underline">
+          <a href="/discover" class="mt-6 inline-block text-sm underline">
             Discover places instead
-          </A>
+          </a>
         </section>
       </Show>
 
@@ -54,12 +54,12 @@ export default function SharedContentPage() {
             </Show>
             <Show when={page()}>
               {(href) => (
-                <A
+                <a
                   href={href()}
                   class="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   Open it <ArrowUpRight class="h-4 w-4" aria-hidden="true" />
-                </A>
+                </a>
               )}
             </Show>
           </section>

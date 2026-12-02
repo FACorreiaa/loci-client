@@ -1,5 +1,5 @@
 import { Show, For, createSignal } from "solid-js";
-import { User, Check, ChevronDown, Plus } from "lucide-solid";
+import { User, Check, ChevronDown, Plus } from "~/ui/icons";
 import {
   useSearchProfiles,
   useDefaultSearchProfile,
@@ -40,7 +40,7 @@ export default function ProfileQuickSelect() {
     }
 
     try {
-      await setDefaultMutation.mutateAsync(profileId);
+      await setDefaultMutation.mutate(profileId);
       setIsOpen(false);
     } catch (error) {
       console.error("Failed to set default profile:", error);

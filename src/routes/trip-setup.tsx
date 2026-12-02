@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Dynamic } from "@solidjs/web";
 import {
   Accessibility,
   Backpack,
@@ -11,7 +11,7 @@ import {
   Sparkles,
   TrainFront,
   Zap,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { useAuth } from "~/contexts/AuthContext";
 import { useInterests } from "~/lib/api/interests";
@@ -122,9 +122,9 @@ export default function TripSetup() {
         profiles,
       );
       if (save.mode === "update") {
-        await updateMut.mutateAsync({ profileId: save.profileId, data: save.data });
+        await updateMut.mutate({ profileId: save.profileId, data: save.data });
       } else {
-        await createMut.mutateAsync(save.data);
+        await createMut.mutate(save.data);
       }
       navigate(nextPath());
     } catch (error) {

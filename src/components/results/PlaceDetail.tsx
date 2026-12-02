@@ -1,5 +1,4 @@
-import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
-import { A } from "@solidjs/router";
+import { For, Show, createMemo, createSignal } from "solid-js";
 import {
   ArrowLeft,
   Star,
@@ -9,7 +8,7 @@ import {
   Navigation,
   AlertCircle,
   RefreshCw,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import ProgressiveImage from "~/components/itinerary/ProgressiveImage";
 import FavoriteButton from "~/components/shared/FavoriteButton";
@@ -28,6 +27,7 @@ import { isOpenableId } from "~/lib/saved/collect";
 import MatchChip from "~/components/taste/MatchChip";
 import HowWasIt from "~/components/ranking/HowWasIt";
 import type { TasteMatchView } from "~/lib/taste/match";
+import type { JSX } from "@solidjs/web";
 
 const PlaceReviews = lazyChunk(() => import("~/components/reviews/PlaceReviews"));
 
@@ -153,13 +153,13 @@ export default function PlaceDetail(props: PlaceDetailProps) {
   return (
     <div class="min-h-screen bg-background">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <A
+        <a
           href={backHref()}
           class="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 mb-4"
         >
           <ArrowLeft class="w-4 h-4" />
           {backLabel()}
-        </A>
+        </a>
 
         <Show when={props.status.isPending}>
           <div class="flex flex-col lg:flex-row gap-6" aria-busy="true" aria-label="Loading">
@@ -192,9 +192,9 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                 <p class="text-sm text-muted-foreground">
                   It may have been removed, or the link is from a list that has since changed.
                 </p>
-                <A href={backHref()} class="loci-hero__action mx-auto">
+                <a href={backHref()} class="loci-hero__action mx-auto">
                   {backLabel()}
-                </A>
+                </a>
               </div>
             }
           >
@@ -269,11 +269,13 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                         {(src, i) => (
                           <button
                             type="button"
-                            class="aspect-video overflow-hidden rounded-lg border focus:outline-none focus:ring-2 focus:ring-ring"
-                            classList={{
-                              "border-primary": i() === heroIndex(),
-                              "border-border": i() !== heroIndex(),
-                            }}
+                            class={[
+                              "aspect-video overflow-hidden rounded-lg border focus:outline-none focus:ring-2 focus:ring-ring",
+                              {
+                                "border-primary": i() === heroIndex(),
+                                "border-border": i() !== heroIndex(),
+                              },
+                            ]}
                             onClick={() => setHeroIndex(i())}
                             aria-label={`Picture ${i() + 1} of ${p().name}`}
                           >
@@ -398,12 +400,14 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                       role="tab"
                       aria-selected={tab() === t.id}
                       onClick={() => setTab(t.id)}
-                      class="px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors"
-                      classList={{
-                        "border-primary text-primary": tab() === t.id,
-                        "border-transparent text-muted-foreground hover:text-foreground":
-                          tab() !== t.id,
-                      }}
+                      class={[
+                        "px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
+                        {
+                          "border-primary text-primary": tab() === t.id,
+                          "border-transparent text-muted-foreground hover:text-foreground":
+                            tab() !== t.id,
+                        },
+                      ]}
                     >
                       {t.label}
                     </button>
@@ -414,12 +418,14 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                   role="tab"
                   aria-selected={tab() === "location"}
                   onClick={() => setTab("location")}
-                  class="px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors"
-                  classList={{
-                    "border-primary text-primary": tab() === "location",
-                    "border-transparent text-muted-foreground hover:text-foreground":
-                      tab() !== "location",
-                  }}
+                  class={[
+                    "px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
+                    {
+                      "border-primary text-primary": tab() === "location",
+                      "border-transparent text-muted-foreground hover:text-foreground":
+                        tab() !== "location",
+                    },
+                  ]}
                 >
                   Location
                 </button>

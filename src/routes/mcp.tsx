@@ -1,7 +1,6 @@
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
-import { Plug, KeyRound, Terminal, Sparkles, ArrowRight } from "lucide-solid";
+import { Plug, KeyRound, Terminal, Sparkles, ArrowRight } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 
@@ -67,19 +66,19 @@ export default function McpPage() {
                 searches real places, manages your lists, and plans itineraries on your account.
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <A
+                <a
                   href={isAuthenticated() ? "/settings" : "/auth/signup"}
                   class="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-primary-foreground font-medium hover:opacity-90 transition"
                 >
                   {isAuthenticated() ? "Create an API key" : "Get started"}
                   <ArrowRight class="w-4 h-4" />
-                </A>
-                <A
+                </a>
+                <a
                   href="/pricing"
                   class="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-muted/50 transition"
                 >
                   See Pro plans
-                </A>
+                </a>
               </div>
             </div>
           </header>
@@ -160,9 +159,9 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
             </div>
             <p class="text-sm text-muted-foreground">
               Data tools are available on every plan (with a daily limit).{" "}
-              <A href="/pricing" class="text-primary underline underline-offset-2">
+              <a href="/pricing" class="text-primary underline underline-offset-2">
                 Loci Pro
-              </A>{" "}
+              </a>{" "}
               unlocks <code class="text-foreground">plan_itinerary</code> and higher limits.
             </p>
           </section>
@@ -174,13 +173,13 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
               <p class="text-muted-foreground mt-2">
                 Create a free account, mint an API key, and plug Loci into your agent.
               </p>
-              <A
+              <a
                 href="/auth/signup"
                 class="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-primary-foreground font-medium hover:opacity-90 transition"
               >
                 Get started free
                 <ArrowRight class="w-4 h-4" />
-              </A>
+              </a>
             </section>
           </Show>
         </div>

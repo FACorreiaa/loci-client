@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import AchievementCard from "~/components/achievements/AchievementCard";
 import RevealDialog from "~/components/achievements/RevealDialog";
@@ -67,9 +67,9 @@ function AchievementsPage() {
       </Show>
       <header class="mb-6">
         <p class="font-coord mb-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <A href={own() ? "/field" : "/friends"} class="hover:underline">
+          <a href={own() ? "/field" : "/friends"} class="hover:underline">
             {own() ? "Field notebook" : "People"}
-          </A>
+          </a>
         </p>
         <h1 class="text-3xl">
           {own() ? "Achievements" : `${params.name ?? "Their"} achievements`}
@@ -95,11 +95,13 @@ function AchievementsPage() {
           {(f) => (
             <button
               type="button"
-              class="rounded-full border px-3 py-1 text-sm"
-              classList={{
-                "border-primary bg-primary/10 text-primary": filter() === f,
-                "border-border text-muted-foreground": filter() !== f,
-              }}
+              class={[
+                "rounded-full border px-3 py-1 text-sm",
+                {
+                  "border-primary bg-primary/10 text-primary": filter() === f,
+                  "border-border text-muted-foreground": filter() !== f,
+                },
+              ]}
               aria-pressed={filter() === f}
               onClick={() => setFilter(f)}
             >

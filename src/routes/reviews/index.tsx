@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Star } from "lucide-solid";
+import { Star } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
   fetchUserReviewsPage,
@@ -80,7 +79,7 @@ export default function MyReviewsPage() {
     if (!target) return;
     setError(null);
     try {
-      await updateReview.mutateAsync({ reviewId: target.id, ...values });
+      await updateReview.mutate({ reviewId: target.id, ...values });
       capture("review_submitted", { rating: values.rating, is_edit: true });
       setEditing(null);
     } catch (e) {
@@ -92,7 +91,7 @@ export default function MyReviewsPage() {
     if (!window.confirm(`Delete your review of ${r.poiName || "this place"}?`)) return;
     setError(null);
     try {
-      await deleteReview.mutateAsync(r.id);
+      await deleteReview.mutate(r.id);
       setEditing(null);
     } catch (e) {
       setError(reviewErrorMessage(e, "We couldn't delete your review."));
@@ -139,9 +138,9 @@ export default function MyReviewsPage() {
 
       <Show when={!isAuthenticated()}>
         <p class="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-          <A href="/auth/signin?returnTo=/reviews" class="font-medium text-primary hover:underline">
+          <a href="/auth/signin?returnTo=/reviews" class="font-medium text-primary hover:underline">
             Sign in
-          </A>{" "}
+          </a>{" "}
           to see the reviews you wrote.
         </p>
       </Show>

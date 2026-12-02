@@ -1,6 +1,6 @@
 // A microphone for a text box: records, transcribes, and hands the words back.
 import { createEffect, createSignal, on, Show } from "solid-js";
-import { Loader2, Mic } from "lucide-solid";
+import { Loader2, Mic } from "~/ui/icons";
 import { cn } from "~/lib/utils";
 import { useDictation, type DictationState } from "~/lib/hooks/useDictation";
 
@@ -126,7 +126,7 @@ export default function DictationButton(props: DictationButtonProps) {
         <Show
           when={transcribing()}
           fallback={
-            <Mic class="h-4 w-4" classList={{ "animate-pulse": recording() }} aria-hidden="true" />
+            <Mic class={["h-4 w-4", { "animate-pulse": recording() }]} aria-hidden="true" />
           }
         >
           <Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />

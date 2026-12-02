@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { ExternalLink, MapPin, Star } from "lucide-solid";
+import { ExternalLink, MapPin, Star } from "~/ui/icons";
 import { cn } from "@/cn";
 import SectionHeader from "~/components/ui/SectionHeader";
 import {

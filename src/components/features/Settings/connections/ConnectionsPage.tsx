@@ -1,5 +1,4 @@
-import type { JSX } from "solid-js";
-import { ErrorBoundary, Suspense } from "solid-js";
+import { Errored, Loading } from "solid-js";
 import { Button } from "~/ui/button";
 import { useCreateApiKey } from "~/lib/api/api-keys";
 import { CardSkeleton } from "./CardSkeleton";
@@ -9,6 +8,7 @@ import { IssuedKeyCard } from "./IssuedKeyCard";
 import { ModelProviderCard } from "./ModelProviderCard";
 import OutboundConnections from "./OutboundConnections";
 import { TelegramCard } from "./TelegramCard";
+import type { JSX } from "@solidjs/web";
 
 export type Notify = (message: string, type: "success" | "error") => void;
 
@@ -26,7 +26,7 @@ interface ConnectionsPageProps {
  */
 function Island(props: { children: JSX.Element }) {
   return (
-    <ErrorBoundary
+    <Errored
       fallback={(err: unknown, reset) => (
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4">
           <p class="text-sm text-destructive">
@@ -41,8 +41,8 @@ function Island(props: { children: JSX.Element }) {
         </div>
       )}
     >
-      <Suspense fallback={<CardSkeleton />}>{props.children}</Suspense>
-    </ErrorBoundary>
+      <Loading fallback={<CardSkeleton />}>{props.children}</Loading>
+    </Errored>
   );
 }
 

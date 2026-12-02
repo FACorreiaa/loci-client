@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { MessageSquare, Paperclip } from "lucide-solid";
+import { MessageSquare, Paperclip } from "~/ui/icons";
 import UserAvatar from "~/components/social/UserAvatar";
 import { profilePath } from "~/lib/api/social";
 import { timeAgo } from "~/lib/news/ticker";
@@ -34,9 +33,9 @@ export default function PostRow(props: {
       />
       <div class="min-w-0 flex-1">
         <h3 class="text-[15px] font-medium leading-snug">
-          <A href={postPath(p())} class="hover:underline">
+          <a href={postPath(p())} class="hover:underline">
             {p().title}
-          </A>
+          </a>
           <Show when={p().domain}>
             {" "}
             <a
@@ -60,30 +59,30 @@ export default function PostRow(props: {
         </h3>
         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <Show when={props.showBoard && p().board.slug}>
-            <A
+            <a
               href={`/boards/${encodeURIComponent(p().board.slug)}`}
               class="rounded-full border border-border px-2 py-0.5 hover:text-foreground"
             >
               {p().board.name}
-            </A>
+            </a>
           </Show>
           <Show when={p().author}>
             {(a) => (
-              <A
+              <a
                 href={profilePath(a()) ?? "#"}
                 class="inline-flex items-center gap-1 hover:text-foreground"
               >
                 <UserAvatar user={a()} size="sm" class="h-5 w-5 text-[9px]" />
                 {a().displayName}
-              </A>
+              </a>
             )}
           </Show>
-          <time dateTime={p().createdAt}>{timeAgo(p().createdAt, new Date())}</time>
-          <A href={postPath(p())} class="inline-flex items-center gap-1 hover:text-foreground">
+          <time datetime={p().createdAt}>{timeAgo(p().createdAt, new Date())}</time>
+          <a href={postPath(p())} class="inline-flex items-center gap-1 hover:text-foreground">
             <MessageSquare class="h-3.5 w-3.5" aria-hidden="true" />
             {p().commentCount}
             <span class="sr-only">comments</span>
-          </A>
+          </a>
         </p>
       </div>
       <ModerationMenu

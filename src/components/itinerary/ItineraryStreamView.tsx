@@ -1,5 +1,5 @@
-import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from "solid-js";
-import { Sparkles, Check, AlertTriangle } from "lucide-solid";
+import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
+import { Sparkles, Check, AlertTriangle } from "~/ui/icons";
 import StopCard from "./StopCard";
 import StopCardSkeleton from "./StopCardSkeleton";
 import type { ItineraryStop, StreamPhase } from "@/lib/itinerary/createItineraryStream";
@@ -11,6 +11,7 @@ import { RouteDaySummary, WalkingLegRow } from "@/components/poi/AccessibilityNo
 import type { ItineraryDayMeta } from "@/lib/itinerary/trip-view";
 import { CheckSourceNote, DayVerdictLine } from "./LazyCheck";
 import { tallyChecks } from "~/lib/stop-check";
+import type { JSX } from "@solidjs/web";
 
 /** Where a stop sits in its day, for a footer that offers to move it. */
 export interface StopPlacement {
@@ -185,8 +186,10 @@ export default function ItineraryStreamView(props: ItineraryStreamViewProps) {
       <Show when={props.phase !== "done" && props.phase !== "error"}>
         <div class="flex items-center gap-3">
           <div
-            class="flex-1 stream-rail"
-            classList={{ "stream-rail-indeterminate": props.enrichedCount === 0 }}
+            class={[
+              "flex-1 stream-rail",
+              { "stream-rail-indeterminate": props.enrichedCount === 0 },
+            ]}
           >
             <div class="stream-rail-fill" style={{ width: `${progress()}%` }} />
           </div>

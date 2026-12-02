@@ -1,7 +1,7 @@
-import { Index, Show, createEffect } from "solid-js";
+import { For, Show, createEffect } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useParams } from "@solidjs/router";
-import { BookOpen, ChevronLeft, Loader2 } from "lucide-solid";
+import { useParams } from "@solidjs/router";
+import { BookOpen, ChevronLeft, Loader2 } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import JournalDay, { AddPhotosButton, PhotoStrip } from "~/components/journal/JournalDay";
 import { useAddPhotos, useDeletePhoto, useSetDayDiary, useTripJournal } from "~/lib/api/journal";
@@ -28,7 +28,7 @@ function JournalPage() {
 
   const addPhotos = async (files: File[], dayId?: string, stopId?: string) => {
     const res = await photos
-      .mutateAsync({ target: { tripId: tripId(), dayId, stopId }, files })
+      .mutate({ target: { tripId: tripId(), dayId, stopId }, files })
       .catch(() => undefined);
     if (!res || res.failed > 0) {
       showToast({
@@ -52,13 +52,13 @@ function JournalPage() {
       <Title>{`${journal()?.title || "Trip"} journal · Loci`}</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-        <A
+        <a
           href={`/trips/${tripId()}`}
           class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
         >
           <ChevronLeft class="w-4 h-4" />
           Back to the trip
-        </A>
+        </a>
 
         <Show when={query.isLoading}>
           <div class="grid place-items-center py-24 text-muted-foreground">
@@ -100,7 +100,7 @@ function JournalPage() {
                 <div class="space-y-6">
                   {/* Index, not For: a refetch brings new day objects, and For
                       would remount every day and drop the focused note box. */}
-                  <Index each={j().days}>
+                  <For each={j().days} keyed={false}>
                     {(day) => (
                       <JournalDay
                         day={day()}
@@ -113,7 +113,7 @@ function JournalPage() {
                         onDeletePhoto={(id) => remove.mutate(id)}
                       />
                     )}
-                  </Index>
+                  </For>
                 </div>
               </Show>
 

@@ -1,6 +1,6 @@
 // LocationContext.tsx
 import { createContext, useContext, createSignal, onMount } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 export interface UserLocation {
   latitude: number;
@@ -140,5 +140,5 @@ export function LocationProvider(props: LocationProviderProps) {
     permissionStatus,
   };
 
-  return <LocationContext.Provider value={contextValue}>{props.children}</LocationContext.Provider>;
+  return <LocationContext value={contextValue}>{props.children}</LocationContext>;
 }

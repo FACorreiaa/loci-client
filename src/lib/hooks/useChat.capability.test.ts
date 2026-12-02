@@ -26,7 +26,7 @@ vi.mock("~/lib/api/profiles", () => ({
   useSearchProfiles: () => ({ data: [] }),
 }));
 vi.mock("~/lib/api/itineraries", () => ({
-  useSaveItineraryMutation: () => ({ mutateAsync: vi.fn() }),
+  useSaveItineraryMutation: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("~/lib/api/llm", () => ({
   detectDomain: () => "general",

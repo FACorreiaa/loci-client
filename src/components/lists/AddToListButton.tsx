@@ -1,7 +1,6 @@
 import { createSignal, Show, For } from "solid-js";
-import { Portal } from "solid-js/web";
-import { A } from "@solidjs/router";
-import { Plus, FolderPlus, X, Check } from "lucide-solid";
+import { Portal } from "@solidjs/web";
+import { Plus, FolderPlus, X, Check } from "~/ui/icons";
 import { useLists, useCreateListMutation, useAddToListMutation } from "~/lib/api/lists";
 import type { RecommendationTrace } from "~/lib/api/recommendations";
 import { useAuth } from "~/contexts/AuthContext";
@@ -65,7 +64,7 @@ export default function AddToListButton(props: AddToListButtonProps) {
   const addToList = async (listId: string, listName: string) => {
     setError(null);
     try {
-      await addToListMutation.mutateAsync({
+      await addToListMutation.mutate({
         listId,
         itemData: {
           itemId: props.itemId,
@@ -90,7 +89,7 @@ export default function AddToListButton(props: AddToListButtonProps) {
     try {
       // No city and no description: both are optional now, and a description
       // like "List created for X" was noise the owner then had to delete.
-      const newList = await createListMutation.mutateAsync({ name, isPublic: false });
+      const newList = await createListMutation.mutate({ name, isPublic: false });
       if (newList?.id) await addToList(newList.id, newList.name || name);
     } catch (err) {
       setError(`Couldn't create the list. ${friendlyError(err).message}`);
@@ -172,9 +171,9 @@ export default function AddToListButton(props: AddToListButtonProps) {
                   when={isAuthenticated()}
                   fallback={
                     <p class="text-sm text-muted-foreground">
-                      <A href="/auth/signin" class="font-medium text-primary underline">
+                      <a href="/auth/signin" class="font-medium text-primary underline">
                         Sign in
-                      </A>{" "}
+                      </a>{" "}
                       to keep places in lists.
                     </p>
                   }

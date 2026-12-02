@@ -1,8 +1,9 @@
 // Query Provider Component for @tanstack/solid-query
-import { JSX, onMount, onCleanup } from "solid-js";
+import { onMount, onCleanup } from "solid-js";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { SolidQueryDevtools } from "@tanstack/solid-query-devtools";
 import { queryClient, performanceUtils, offlineUtils } from "@/lib/query-client";
+import type { JSX } from "@solidjs/web";
 
 interface QueryProviderProps {
   children: JSX.Element;

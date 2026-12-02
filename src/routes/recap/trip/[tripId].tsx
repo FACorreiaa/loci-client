@@ -1,7 +1,7 @@
 import { Show, createEffect } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { Loader2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { Loader2 } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import RecapActions from "~/components/recap/RecapActions";
 import StoryPlayer from "~/components/recap/StoryPlayer";
@@ -48,7 +48,7 @@ function TripRecapPage() {
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
           <h1 class="text-2xl">No recap for this trip</h1>
           <p class="mt-2 text-muted-foreground">It may have been deleted, or it isn't yours.</p>
-          <Button as={A} href="/trips" class="mt-6">
+          <Button as="a" href="/trips" class="mt-6">
             Your trips
           </Button>
         </section>
@@ -60,7 +60,7 @@ function TripRecapPage() {
           <p class="mt-2 text-muted-foreground">
             {recap()?.ineligibleReason || "Come back once the trip is over."}
           </p>
-          <Button as={A} href={`/trips/${params.tripId}`} class="mt-6">
+          <Button as="a" href={`/trips/${params.tripId}`} class="mt-6">
             Back to the trip
           </Button>
         </section>

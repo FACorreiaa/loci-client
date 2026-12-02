@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Layers } from "lucide-solid";
+import { Layers } from "~/ui/icons";
 import { LOCI_ALERT_COLORS, LOCI_MAP_CLUSTER_COLOR } from "~/lib/theme-colors";
 import { ToggleGroup, ToggleGroupItem } from "~/ui/toggle-group";
 

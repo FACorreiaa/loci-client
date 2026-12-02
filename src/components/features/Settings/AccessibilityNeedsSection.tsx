@@ -1,5 +1,5 @@
-import { For, Show, type JSX } from "solid-js";
-import { Trash2 } from "lucide-solid";
+import { For, Show } from "solid-js";
+import { Trash2 } from "~/ui/icons";
 import {
   CONSENT_EXPLANATION,
   DAY_CHOICES,
@@ -15,6 +15,7 @@ import {
   type AccessibilityFormState,
   type AccessibilityNeeds,
 } from "~/lib/accessibility";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The travel profile's access needs, behind an explicit consent.
@@ -168,7 +169,7 @@ export default function AccessibilityNeedsSection(props: {
           <span class="block text-sm font-medium text-foreground mb-2">In your own words</span>
           <textarea
             rows={3}
-            maxLength={NOTES_LIMIT}
+            maxlength={NOTES_LIMIT}
             class={selectClass}
             placeholder="Anything else Loci should know"
             aria-describedby="accessibility-notes-count"

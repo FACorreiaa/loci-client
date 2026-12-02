@@ -6,8 +6,9 @@ import type {
 } from "@kobalte/core/dialog";
 import { Dialog as DialogPrimitive } from "@kobalte/core/dialog";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import type { ComponentProps, ParentProps, ValidComponent } from "solid-js";
+import type { ParentProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const Dialog = DialogPrimitive;
 export const DialogTrigger = DialogPrimitive.Trigger;

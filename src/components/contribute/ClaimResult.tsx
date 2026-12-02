@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { AlertCircle, CheckCircle2, Clock, ShieldCheck } from "lucide-solid";
+import { AlertCircle, CheckCircle2, Clock, ShieldCheck } from "~/ui/icons";
 import type { ClaimStatus } from "~/lib/api/place-intelligence";
 
 /**

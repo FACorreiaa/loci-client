@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { TextArea } from "~/ui/textarea";
@@ -27,7 +27,7 @@ export default function NewBoardPage() {
     e.preventDefault();
     setError("");
     try {
-      const board = await create.mutateAsync({
+      const board = await create.mutate({
         slug: address(),
         name: name().trim(),
         description: description().trim(),
@@ -41,9 +41,9 @@ export default function NewBoardPage() {
   return (
     <main class="mx-auto max-w-xl px-4 py-8 sm:px-6">
       <Title>New board · Loci</Title>
-      <A href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
         ← Boards
-      </A>
+      </a>
       <h1 class="mt-2 text-3xl">Open a board</h1>
       <p class="mt-1 text-muted-foreground">
         One topic travellers on Loci will want to talk about: a city, a kind of trip, a way of
@@ -56,9 +56,9 @@ export default function NewBoardPage() {
         when={session.signedIn()}
         fallback={
           <p class="mt-6">
-            <A href="/auth/signin" class="font-medium text-primary underline">
+            <a href="/auth/signin" class="font-medium text-primary underline">
               Sign in
-            </A>{" "}
+            </a>{" "}
             to open a board.
           </p>
         }

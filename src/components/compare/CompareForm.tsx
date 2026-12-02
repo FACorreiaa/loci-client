@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show } from "solid-js";
-import { Loader2, GitCompare } from "lucide-solid";
+import { Loader2, GitCompare } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { useEntitlements } from "~/lib/api/entitlements";
 import { PLAN_GATING_ENABLED, isProPlan } from "~/lib/subscription";

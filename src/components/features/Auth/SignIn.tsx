@@ -3,7 +3,7 @@ import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
 import { Checkbox, CheckboxControl, CheckboxLabel } from "~/ui/checkbox";
-import { A, useNavigate, useSearchParams } from "@solidjs/router";
+import { useNavigate, useSearchParams } from "@solidjs/router";
 import { Component, createSignal, Show } from "solid-js";
 import { VsEye, VsEyeClosed } from "solid-icons/vs";
 import AuthLayout from "~/components/layout/Auth";
@@ -110,7 +110,7 @@ const SignIn: Component = () => {
     setSocialLoading("google");
     clearErrors();
     try {
-      afterAuthNavigate(await googleLoginMutation.mutateAsync());
+      afterAuthNavigate(await googleLoginMutation.mutate());
     } catch (err: unknown) {
       showAuthError(err, "google");
     } finally {
@@ -122,7 +122,7 @@ const SignIn: Component = () => {
     setSocialLoading("apple");
     clearErrors();
     try {
-      afterAuthNavigate(await appleLoginMutation.mutateAsync());
+      afterAuthNavigate(await appleLoginMutation.mutate());
     } catch (err: unknown) {
       showAuthError(err, "apple");
     } finally {
@@ -353,12 +353,12 @@ const SignIn: Component = () => {
               <CheckboxControl aria-label="Remember me" />
               <CheckboxLabel class="text-muted-foreground">Remember me</CheckboxLabel>
             </Checkbox>
-            <A
+            <a
               href="/auth/forgot-password"
               class="inline-flex min-h-11 items-center text-primary hover:text-primary/80 underline-offset-4 sm:min-h-0"
             >
               Forgot password?
-            </A>
+            </a>
           </div>
 
           <Button
@@ -425,12 +425,12 @@ const SignIn: Component = () => {
 
         <div class="text-center mt-4 sm:mt-6">
           <span class="text-muted-foreground text-sm sm:text-base">Don't have an account? </span>
-          <A
+          <a
             href="/auth/signup"
             class="inline-flex min-h-11 items-center text-primary hover:text-primary/80 underline-offset-4 font-semibold text-sm sm:min-h-0 sm:text-base"
           >
             Sign up
-          </A>
+          </a>
         </div>
       </AuthLayout>
     </Show>

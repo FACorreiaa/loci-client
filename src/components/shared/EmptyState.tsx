@@ -1,5 +1,6 @@
-import { Show, type JSX } from "solid-js";
+import { Show } from "solid-js";
 import { Mascot, type MascotState } from "~/components/brand/Mascot";
+import type { JSX } from "@solidjs/web";
 
 type EmptyStateProps = {
   title: string;

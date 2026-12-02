@@ -63,7 +63,7 @@ export default function PlaceNote(props: { place: SavedPlace }) {
         <textarea
           class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           rows={3}
-          maxLength={2000}
+          maxlength={2000}
           value={draft()}
           aria-label={`Your note on ${props.place.title}`}
           placeholder="What you'd tell a friend: when to go, what to order, what to skip."

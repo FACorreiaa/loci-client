@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "~/ui/icons";
 import { useItinerary, useRemoveItineraryMutation } from "~/lib/api/itineraries";
 import { savedItineraryHref } from "~/lib/saved-itineraries";
 import { decodeParam } from "~/lib/saved/collect";
@@ -37,20 +37,20 @@ export default function SavedItineraryPage() {
     query.isError && /not.?found/i.test(query.error instanceof Error ? query.error.message : "");
 
   const onRemove = async () => {
-    await remove.mutateAsync(id());
+    await remove.mutate(id());
     navigate(BACK, { replace: true });
   };
 
   return (
     <div class="min-h-screen bg-background">
       <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6">
-        <A
+        <a
           href={BACK}
           class="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
         >
           <ArrowLeft class="w-4 h-4" aria-hidden="true" />
           Back to Saved
-        </A>
+        </a>
 
         <Show when={query.isPending}>
           <div class="space-y-3" aria-busy="true" aria-label="Loading">
@@ -71,9 +71,9 @@ export default function SavedItineraryPage() {
                 <p class="text-sm text-muted-foreground">
                   It may have been removed from your account.
                 </p>
-                <A href={BACK} class="loci-hero__action mx-auto">
+                <a href={BACK} class="loci-hero__action mx-auto">
                   Back to Saved
-                </A>
+                </a>
               </div>
             }
           >
@@ -151,13 +151,13 @@ export default function SavedItineraryPage() {
 
               <Show when={i().session_id}>
                 {(sessionId) => (
-                  <A
+                  <a
                     href={savedItineraryHref(sessionId(), "")}
                     class="loci-hero__action mt-6 inline-flex items-center gap-2"
                   >
                     <Map class="w-4 h-4" aria-hidden="true" />
                     Open the full plan
-                  </A>
+                  </a>
                 )}
               </Show>
 

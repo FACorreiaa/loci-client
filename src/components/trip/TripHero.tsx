@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { BookOpen, CalendarDays, MapPin, MessageCircle, Pencil, Share2 } from "lucide-solid";
+import { BookOpen, CalendarDays, MapPin, MessageCircle, Pencil, Share2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Toggle } from "~/ui/toggle";
 import TripExportMenu from "~/components/trip/TripExportMenu";
@@ -68,26 +67,26 @@ export default function TripHero(props: TripHeroProps) {
           {/* The planner edits the owner's trip; a co-planner's asks become
               suggestions for the owner. */}
           <Show when={!props.trip.owner || props.trip.viewerRole === "co_planner"}>
-            <A
+            <a
               href={`/chat?trip=${encodeURIComponent(props.tripId)}`}
               class="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium hover:bg-muted"
               data-testid="trip-ask-planner"
             >
               <MessageCircle class="h-4 w-4" aria-hidden="true" />
               Ask the planner
-            </A>
+            </a>
           </Show>
           {/* The journal is the owner's own notes and photos; a friend
               reading a shared trip has none to see. */}
           <Show when={!props.trip.owner}>
-            <A
+            <a
               href={`/journal/trip/${encodeURIComponent(props.tripId)}`}
               class="inline-flex h-9 items-center gap-1.5 rounded-md border border-input px-3 text-sm font-medium hover:bg-muted"
               data-testid="trip-journal"
             >
               <BookOpen class="h-4 w-4" aria-hidden="true" />
               Journal
-            </A>
+            </a>
           </Show>
           {/* Sharing and editing are the owner's; a member reads the trip. */}
           <Show when={!props.trip.owner}>

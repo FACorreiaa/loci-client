@@ -47,7 +47,7 @@ export default function SanctionDialog(props: { target?: SanctionTarget; onClose
     const t = props.target;
     if (!t) return;
     try {
-      await sanction.mutateAsync({
+      await sanction.mutate({
         userId: t.user.id,
         kind: kind(),
         reason: reason().trim(),

@@ -1,5 +1,5 @@
 import { Component, For, Show } from "solid-js";
-import { Users, Ruler, Languages, CloudSun } from "lucide-solid";
+import { Users, Ruler, Languages, CloudSun } from "~/ui/icons";
 
 interface CityData {
   city?: string;

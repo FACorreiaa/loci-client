@@ -1,6 +1,5 @@
-import { A } from "@solidjs/router";
 import { Component, createSignal, onMount } from "solid-js";
-import { ServerCrash, RefreshCw, Home, Wifi, AlertTriangle, Compass } from "lucide-solid";
+import { ServerCrash, RefreshCw, Home, Wifi, AlertTriangle, Compass } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 const ServerDownPage: Component = () => {
@@ -96,7 +95,7 @@ const ServerDownPage: Component = () => {
             <RefreshCw class={`w-4 h-4 ${isRetrying() ? "animate-spin" : ""}`} />
             {isRetrying() ? "Checking..." : "Try Again"}
           </Button>
-          <Button variant="outline" as={A} href="/" class="w-full sm:w-auto gap-2">
+          <Button variant="outline" as="a" href="/" class="w-full sm:w-auto gap-2">
             <Home class="w-4 h-4" />
             Back to Home
           </Button>
@@ -129,24 +128,24 @@ const ServerDownPage: Component = () => {
         <div class="pt-6 border-t border-border">
           <p class="text-sm text-muted-foreground mb-4">Try these offline-friendly features:</p>
           <div class="flex flex-wrap justify-center gap-3">
-            <A
+            <a
               href="/saved"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               ❤️ Saved
-            </A>
-            <A
+            </a>
+            <a
               href="/lists"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               📝 Lists
-            </A>
-            <A
+            </a>
+            <a
               href="/profile"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               👤 Profile
-            </A>
+            </a>
           </div>
         </div>
 

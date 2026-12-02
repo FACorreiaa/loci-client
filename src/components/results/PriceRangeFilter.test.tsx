@@ -4,7 +4,7 @@
 // unpriced toggle and the sort select.
 
 import { createSignal } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import PriceRangeFilter from "./PriceRangeFilter";
 import type { PriceRange, PriceSort } from "~/lib/results/price-filter";

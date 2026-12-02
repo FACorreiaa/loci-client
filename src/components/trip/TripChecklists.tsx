@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { Check, Plus, Printer, Trash2, Wallet, Luggage, Sparkles, Info, X } from "lucide-solid";
+import { Check, Plus, Printer, Trash2, Wallet, Luggage, Sparkles, Info, X } from "~/ui/icons";
 import { useSuggestPacking, type PackingSuggestion } from "~/lib/api/packing";
 import {
   importLegacyChecklist,

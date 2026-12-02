@@ -1,6 +1,6 @@
 import { createSignal, Match, Switch } from "solid-js";
-import { A, useLocation, useNavigate } from "@solidjs/router";
-import { UserCheck, UserPlus, Users } from "lucide-solid";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { UserCheck, UserPlus, Users } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import {
   isFriend,
@@ -101,7 +101,7 @@ export default function FollowButton(props: {
         </Button>
       </Match>
       <Match when={state() === "self"}>
-        <Button as={A} href="/settings" size={props.size} variant="outline">
+        <Button as="a" href="/settings" size={props.size} variant="outline">
           Edit profile
         </Button>
       </Match>

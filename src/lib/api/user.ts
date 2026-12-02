@@ -96,7 +96,7 @@ export const useCreateProfileMutation = () => {
         mappedData.budget_level = parseInt(profileData.budget_level, 10) || 0;
       }
 
-      await createSearchProfile.mutateAsync(mappedData);
+      await createSearchProfile.mutate(mappedData);
       return profileData as UserProfile;
     },
     onSuccess: (newProfile) => {
@@ -291,7 +291,7 @@ export const useDeleteProfileMutation = () => {
 
   return useMutation(() => ({
     mutationFn: async (profileId: string) => {
-      await deleteSearchProfile.mutateAsync(profileId);
+      await deleteSearchProfile.mutate(profileId);
       return { message: "Profile deleted" };
     },
     onSuccess: (_, profileId) => {

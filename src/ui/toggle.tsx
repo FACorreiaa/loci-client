@@ -4,8 +4,8 @@ import type { ToggleButtonRootProps } from "@kobalte/core/toggle-button";
 import { ToggleButton as ToggleButtonPrimitive } from "@kobalte/core/toggle-button";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type { ValidComponent } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const toggleVariants = cva(
   [

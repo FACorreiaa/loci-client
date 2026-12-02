@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
-import { Plane } from "lucide-solid";
+import { Plane } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Skeleton } from "~/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/ui/dialog";

@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import { resultKey, visibleResults } from "~/lib/results/outcome";
 import { useSearchParams } from "@solidjs/router";
-import { Check, Sparkles } from "lucide-solid";
+import { Check, Sparkles } from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useChatRPC } from "~/lib/hooks/useChatRPC";
 import { readCompletedSession } from "~/lib/streaming/restore-session";
@@ -576,7 +576,7 @@ export default function ResultsPage(props: ResultsPageProps) {
       return;
     }
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         primary_city_name: resolvedCity(),
         title: title(),
         description: city?.description || `${title()}, saved from Loci`,
@@ -719,8 +719,7 @@ export default function ResultsPage(props: ResultsPageProps) {
         <Show when={phase() === "skeleton" || phase() === "enriching"}>
           <div class="mb-4 flex items-center gap-3">
             <div
-              class="flex-1 stream-rail"
-              classList={{ "stream-rail-indeterminate": enrichedCount() === 0 }}
+              class={["flex-1 stream-rail", { "stream-rail-indeterminate": enrichedCount() === 0 }]}
             >
               <div class="stream-rail-fill" style={{ width: `${progress()}%` }} />
             </div>

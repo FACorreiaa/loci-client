@@ -1,7 +1,6 @@
 // The trip that belongs at the top of the desk: when, where, how long, and a way in.
 import { createMemo, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { ArrowRight } from "lucide-solid";
+import { ArrowRight } from "~/ui/icons";
 import {
   daysUntil,
   tripCoords,
@@ -52,13 +51,13 @@ export default function NextTripBand(props: Props) {
           <p class="mt-3 font-coord text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
             {meta()}
           </p>
-          <A
+          <a
             href={`/trips/${trip().id}`}
             class="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline active:scale-[0.98]"
           >
             Open
             <ArrowRight class="h-4 w-4" aria-hidden="true" />
-          </A>
+          </a>
         </div>
         <NextTripWeather lat={coords()?.lat} lon={coords()?.lon} />
       </div>

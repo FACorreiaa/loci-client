@@ -2,12 +2,13 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { TooltipContentProps, TooltipRootProps } from "@kobalte/core/tooltip";
 import { Tooltip as TooltipPrimitive } from "@kobalte/core/tooltip";
-import { type ValidComponent, mergeProps, splitProps } from "solid-js";
+import { merge, splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const TooltipTrigger = TooltipPrimitive.Trigger;
 
 export const Tooltip = (props: TooltipRootProps) => {
-  const merge = mergeProps<TooltipRootProps[]>({ gutter: 4, flip: false }, props);
+  const merge = merge<TooltipRootProps[]>({ gutter: 4, flip: false }, props);
   return <TooltipPrimitive {...merge} />;
 };
 

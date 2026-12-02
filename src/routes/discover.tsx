@@ -27,7 +27,7 @@ import {
   Mountain,
   Drama,
   Store,
-} from "lucide-solid";
+} from "~/ui/icons";
 import WhyThisStop from "~/components/poi/WhyThisStop";
 import { deriveWhyThis } from "~/lib/why-this";
 import { useDiscoverPageData, fetchRecentDiscoveries } from "~/lib/api/discover";
@@ -603,8 +603,10 @@ export default function DiscoverPage() {
                         value={searchQuery()}
                         onInput={(e) => setSearchQuery(e.currentTarget.value)}
                         disabled={dictating()}
-                        class="w-full pl-10 py-3 rounded-xl border-2 border-border focus:ring-2 focus:ring-ring focus:border-ring bg-card/95 text-foreground placeholder:text-muted-foreground text-base transition-all disabled:cursor-not-allowed disabled:opacity-70"
-                        classList={{ "pr-12": isAuthenticated(), "pr-4": !isAuthenticated() }}
+                        class={[
+                          "w-full pl-10 py-3 rounded-xl border-2 border-border focus:ring-2 focus:ring-ring focus:border-ring bg-card/95 text-foreground placeholder:text-muted-foreground text-base transition-all disabled:cursor-not-allowed disabled:opacity-70",
+                          { "pr-12": isAuthenticated(), "pr-4": !isAuthenticated() },
+                        ]}
                       />
                       {/* Signed-in only: Transcribe is not one of the
                           server's public procedures, so its auth interceptor

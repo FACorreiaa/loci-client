@@ -3,7 +3,6 @@
 // recent visits). Absent when the person switched it off or there is nothing
 // to show; a stale strip says so rather than pretending.
 import { For, Show, createMemo } from "solid-js";
-import { A } from "@solidjs/router";
 import { useNewsTicker } from "~/lib/api/newsTicker";
 import { flagFor, groupByCountry, timeAgo } from "~/lib/news/ticker";
 
@@ -27,9 +26,9 @@ export default function NewsTickerBand() {
               <span class="ml-2 normal-case tracking-normal">· some sources delayed</span>
             </Show>
           </p>
-          <A href="/settings#news" class="text-xs text-muted-foreground hover:text-foreground">
+          <a href="/settings#news" class="text-xs text-muted-foreground hover:text-foreground">
             Manage
-          </A>
+          </a>
         </div>
         <div class="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:thin]" role="list">
           <For each={groups()}>

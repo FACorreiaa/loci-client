@@ -1,6 +1,6 @@
 import { createSignal, For } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { Search, MapPin, Star, Sparkles } from "lucide-solid";
+import { Search, MapPin, Star, Sparkles } from "~/ui/icons";
 import { TOKYO_HOTELS, TOKYO_RESTAURANTS, TOKYO_ACTIVITIES } from "~/data/preview-data";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { Button } from "~/ui/button";

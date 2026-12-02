@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Loader2, MapPin } from "lucide-solid";
+import { Loader2, MapPin } from "~/ui/icons";
 import { MIN_CITY_QUERY_LENGTH, useCitySearch, type City } from "~/lib/api/cities";
 import { shouldCommitTyped } from "~/lib/compare-input";
 
@@ -166,8 +166,10 @@ export function CityAutocomplete(props: CityAutocompleteProps) {
                 id={`${listId}-${i()}`}
                 role="option"
                 aria-selected={i() === active()}
-                class="cursor-pointer px-3 py-2 text-sm hover:bg-muted"
-                classList={{ "bg-muted": i() === active() }}
+                class={[
+                  "cursor-pointer px-3 py-2 text-sm hover:bg-muted",
+                  { "bg-muted": i() === active() },
+                ]}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(city)}
               >

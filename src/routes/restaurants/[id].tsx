@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Clock, Check } from "lucide-solid";
+import { Clock, Check } from "~/ui/icons";
 import { useRestaurantDetails } from "~/lib/api/restaurants";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import { isOpenNow, todayHours } from "~/lib/results/domain";

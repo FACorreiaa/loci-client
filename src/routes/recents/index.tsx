@@ -1,6 +1,6 @@
-import { createMemo, createSignal, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
-import { History, MapPin, RotateCcw, Search } from "lucide-solid";
+import { History, MapPin, RotateCcw, Search } from "~/ui/icons";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { cn } from "~/lib/utils";
 import { useActivityHistory, ACTIVITY_PAGE_SIZE } from "~/lib/api/recents";
@@ -12,6 +12,7 @@ import ActivityTypeChips, {
   ACTIVITY_TYPE_OPTIONS,
 } from "~/components/features/Recents/ActivityTypeChips";
 import CitiesView from "~/components/features/Recents/CitiesView";
+import type { JSX } from "@solidjs/web";
 
 const matchesType = (entry: ActivityEntry, filterId: string) => {
   if (filterId === "all") return true;

@@ -1,5 +1,4 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 import { Button } from "~/ui/button";
 
@@ -235,9 +234,9 @@ export default function About() {
             <p class="mx-auto mt-3 max-w-[48ch] text-muted-foreground">
               Tell Loci what you like and how long you have. The first plan takes a minute.
             </p>
-            <A href="/auth/signup" class="mt-6 inline-block">
+            <a href="/auth/signup" class="mt-6 inline-block">
               <Button size="lg">Start exploring</Button>
-            </A>
+            </a>
           </section>
         </div>
       </div>

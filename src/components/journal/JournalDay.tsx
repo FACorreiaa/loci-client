@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Check, ImagePlus, Loader2, X } from "lucide-solid";
+import { Check, ImagePlus, Loader2, X } from "~/ui/icons";
 import { VERDICTS } from "~/lib/ranking/flow";
 import { PHOTO_TYPES } from "~/lib/journal/upload";
 import type { JournalPhotoView } from "~/lib/journal/upload";
@@ -120,7 +120,7 @@ export default function JournalDay(props: JournalDayProps) {
         id={`diary-${props.day.id}`}
         class="w-full resize-y rounded-2xl border border-input bg-background p-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
         rows={3}
-        maxLength={4000}
+        maxlength={4000}
         placeholder="How did the day go?"
         value={props.draft}
         onInput={(e) => props.onDraft(e.currentTarget.value)}

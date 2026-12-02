@@ -5,7 +5,6 @@ import {
   createEffect,
   onCleanup,
   onMount,
-  JSX,
 } from "solid-js";
 import {
   type ColorTheme,
@@ -16,6 +15,7 @@ import {
   serializeThemePreference,
   themePreferenceFromLocalStorage,
 } from "~/lib/theme-preference";
+import type { JSX } from "@solidjs/web";
 
 interface ThemeContextType {
   isDark: () => boolean;
@@ -154,7 +154,7 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
     getThemePreference,
   };
 
-  return <ThemeContext.Provider value={themeValue}>{props.children}</ThemeContext.Provider>;
+  return <ThemeContext value={themeValue}>{props.children}</ThemeContext>;
 };
 
 /** Apply a stored profile theme value (e.g. `loci:dark`). */

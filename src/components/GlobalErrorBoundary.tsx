@@ -1,8 +1,9 @@
 // Global Error Boundary component for catching unhandled errors
-import { ErrorBoundary as SolidErrorBoundary, Component, JSX, Show, createSignal } from "solid-js";
+import { Errored as SolidErrorBoundary, Component, Show, createSignal } from "solid-js";
 import { Mascot } from "~/components/brand/Mascot";
 import { capture, captureException } from "~/lib/analytics";
 import { DISCORD_URL } from "~/lib/links";
+import type { JSX } from "@solidjs/web";
 
 interface ErrorBoundaryProps {
   children: JSX.Element;

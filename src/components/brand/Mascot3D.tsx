@@ -1,6 +1,7 @@
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { prefersReducedMotion, useInView } from "~/lib/hooks/useInView";
 import { MASCOT_3D_URL } from "~/lib/mascot3d/flag";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The 3D Loci mascot (BRD-001). See docs/MASCOT_3D.md.
@@ -142,8 +143,10 @@ export default function Mascot3D(props: {
   return (
     <div
       ref={attach}
-      class={`mascot-3d relative aspect-[3/4] ${props.class ?? ""}`}
-      classList={{ "mascot-3d--live": live() }}
+      class={[
+        `mascot-3d relative aspect-[3/4] ${props.class ?? ""}`,
+        { "mascot-3d--live": live() },
+      ]}
     >
       <img
         src={STILL_SRC}

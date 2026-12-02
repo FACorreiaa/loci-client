@@ -1,6 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { CalendarPlus, Check } from "lucide-solid";
+import { CalendarPlus, Check } from "~/ui/icons";
 import { useQueryClient } from "@tanstack/solid-query";
 import { fetchTrip, tripKeys, useAddStop, useTrips } from "~/lib/api/trips";
 import type { POI } from "~/lib/api/types";
@@ -119,12 +118,12 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
               fallback={
                 <div class="mt-3 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
                   <p>Create a trip first, then bring this place along.</p>
-                  <A
+                  <a
                     href="/trips"
                     class="mt-2 inline-block font-medium text-primary hover:underline"
                   >
                     Open trips
-                  </A>
+                  </a>
                 </div>
               }
             >

@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { MapPin } from "lucide-solid";
+import { MapPin } from "~/ui/icons";
 import type { VerificationTask } from "~/lib/api/place-intelligence";
 import { fieldLabel } from "~/lib/place-facts/vocabulary";
 import { cn } from "~/lib/utils";

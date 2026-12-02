@@ -1,6 +1,6 @@
 // @refresh reload
 /// <reference types="vite-plugin-pwa/client" />
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { registerSW } from "virtual:pwa-register";
 import App from "./app";
 

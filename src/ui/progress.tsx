@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { ProgressRootProps } from "@kobalte/core/progress";
 import { Progress as ProgressPrimitive } from "@kobalte/core/progress";
-import type { ParentProps, ValidComponent } from "solid-js";
+import type { ParentProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const ProgressLabel = ProgressPrimitive.Label;
 export const ProgressValueLabel = ProgressPrimitive.ValueLabel;

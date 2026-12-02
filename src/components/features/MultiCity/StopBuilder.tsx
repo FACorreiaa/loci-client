@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { ArrowDown, ArrowUp, Minus, Plus, X } from "lucide-solid";
+import { ArrowDown, ArrowUp, Minus, Plus, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { MAX_STOPS, type StopInput } from "./multi-city-view";
 import { addStop, moveStop, removeStop, setNights } from "./stop-builder";

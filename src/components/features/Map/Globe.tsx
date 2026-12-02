@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, mergeProps, onCleanup } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, merge, onCleanup } from "solid-js";
 import mapboxgl from "mapbox-gl";
 import { useTheme } from "~/contexts/ThemeContext";
 import { applyGlobeAtmosphere, clearGlobeAtmosphere, globeFitZoom } from "./atmosphere";
@@ -82,7 +82,7 @@ const lightPalette: GlobePalette = {
 };
 
 const GlobeComponent = (_props: GlobeComponentProps) => {
-  const props = mergeProps({ projection: "globe" as const, fitWorld: true }, _props);
+  const props = merge({ projection: "globe" as const, fitWorld: true }, _props);
   const theme = useTheme();
   let container: HTMLDivElement | undefined;
   const [ready, setReady] = createSignal(false);

@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import { Star } from "lucide-solid";
+import { Star } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
   fetchMyPOIReview,
@@ -151,8 +151,8 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
     setWriteError(null);
     const target = composer()?.target;
     try {
-      if (target) await updateReview.mutateAsync({ reviewId: target.id, ...values });
-      else await createReview.mutateAsync({ poiId: props.poiId, ...values });
+      if (target) await updateReview.mutate({ reviewId: target.id, ...values });
+      else await createReview.mutate({ poiId: props.poiId, ...values });
       capture("review_submitted", { rating: values.rating, is_edit: Boolean(target) });
       closeComposer();
     } catch (error) {
@@ -185,7 +185,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
     if (!next) return;
     setVote(r.id, next);
     try {
-      const count = await likeReview.mutateAsync({ reviewId: r.id, isLike: next.isLike });
+      const count = await likeReview.mutate({ reviewId: r.id, isLike: next.isLike });
       setVote(r.id, settleVote(next, count));
     } catch (error) {
       setVote(r.id, rollbackVote(before));
@@ -195,7 +195,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
 
   const report = async (r: ReviewItem, reason: ReportReason) => {
     try {
-      await reportReview.mutateAsync({ reviewId: r.id, reason });
+      await reportReview.mutate({ reviewId: r.id, reason });
     } catch (error) {
       throw new Error(reviewErrorMessage(error, "We couldn't send the report."), { cause: error });
     }
@@ -205,7 +205,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
     if (!window.confirm("Delete your review?")) return;
     setWriteError(null);
     try {
-      await deleteReview.mutateAsync(r.id);
+      await deleteReview.mutate(r.id);
       closeComposer();
     } catch (error) {
       setWriteError(reviewErrorMessage(error, "We couldn't delete your review."));

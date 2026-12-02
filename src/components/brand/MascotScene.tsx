@@ -1,5 +1,6 @@
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { prefersReducedMotion, useInView } from "~/lib/hooks/useInView";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The Loci mascot as a 2.5D scene: the approved render on a plane, with a
@@ -110,8 +111,10 @@ export default function MascotScene(props: { class?: string; alt?: string }): JS
         // Below the fold and never the LCP element, so it waits its turn.
         loading="lazy"
         decoding="async"
-        class="h-full w-full object-contain transition-opacity duration-500"
-        classList={{ "opacity-0": live() }}
+        class={[
+          "h-full w-full object-contain transition-opacity duration-500",
+          { "opacity-0": live() },
+        ]}
       />
     </div>
   );

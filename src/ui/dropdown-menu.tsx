@@ -12,8 +12,9 @@ import type {
 } from "@kobalte/core/dropdown-menu";
 import { DropdownMenu as DropdownMenuPrimitive } from "@kobalte/core/dropdown-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import type { ComponentProps, ParentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { merge, splitProps } from "solid-js";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
@@ -21,7 +22,7 @@ export const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 export const DropdownMenu = (props: DropdownMenuRootProps) => {
-  const merge = mergeProps<DropdownMenuRootProps[]>({ gutter: 4, flip: false }, props);
+  const merge = merge<DropdownMenuRootProps[]>({ gutter: 4, flip: false }, props);
   return <DropdownMenuPrimitive {...merge} />;
 };
 

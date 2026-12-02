@@ -1,6 +1,6 @@
 import { Button } from "@/ui/button";
 import { TextField, TextFieldRoot } from "@/ui/textfield";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Component, createSignal, Show, For, createMemo } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { FiCheck, FiX } from "solid-icons/fi";
@@ -76,7 +76,7 @@ const SignUp: Component = () => {
     setSocialLoading("google");
     clearErrors();
     try {
-      navigate(await afterSocialSignUp(await googleLoginMutation.mutateAsync()));
+      navigate(await afterSocialSignUp(await googleLoginMutation.mutate()));
     } catch (err: unknown) {
       showAuthError(err, "google");
     } finally {
@@ -88,7 +88,7 @@ const SignUp: Component = () => {
     setSocialLoading("apple");
     clearErrors();
     try {
-      navigate(await afterSocialSignUp(await appleLoginMutation.mutateAsync()));
+      navigate(await afterSocialSignUp(await appleLoginMutation.mutate()));
     } catch (err: unknown) {
       showAuthError(err, "apple");
     } finally {
@@ -129,7 +129,7 @@ const SignUp: Component = () => {
     }
 
     try {
-      await registerMutation.mutateAsync({
+      await registerMutation.mutate({
         username: data.username,
         email: data.email,
         password: data.password,
@@ -384,12 +384,12 @@ const SignUp: Component = () => {
 
       <div class="text-center mt-4 sm:mt-6">
         <span class="text-muted-foreground text-sm sm:text-base">Already have an account? </span>
-        <A
+        <a
           href="/auth/signin"
           class="text-primary hover:text-primary/80 underline-offset-4 font-semibold text-sm sm:text-base"
         >
           Sign in
-        </A>
+        </a>
       </div>
     </AuthLayout>
   );

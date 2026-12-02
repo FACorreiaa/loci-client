@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Download, X, CheckSquare } from "lucide-solid";
+import { Download, X, CheckSquare } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 interface SelectionToolbarProps {

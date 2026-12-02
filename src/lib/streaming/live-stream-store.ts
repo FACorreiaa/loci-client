@@ -14,7 +14,7 @@
 
 import type { RouteInfo } from "./chatStream";
 import type { StopState } from "./multi-city";
-import { createStore, produce } from "solid-js/store";
+import { createStore, produce } from "solid-js";
 import type { DomainType, UnifiedChatResponse } from "../api/types";
 import { responseHasContent } from "./response-content";
 

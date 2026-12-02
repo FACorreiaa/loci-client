@@ -1,8 +1,9 @@
-import { ErrorBoundary, Show, type JSX } from "solid-js";
-import { MapPin, RefreshCw } from "lucide-solid";
+import { Errored, Show } from "solid-js";
+import { MapPin, RefreshCw } from "~/ui/icons";
 import { captureException } from "~/lib/analytics";
 import { logger } from "~/lib/logger";
 import type { MapUnavailableReason } from "./useMapLifecycle";
+import type { JSX } from "@solidjs/web";
 
 /**
  * What a map panel shows when there is no map to show.
@@ -51,7 +52,7 @@ export function MapUnavailable(props: {
  */
 export function MapErrorBoundary(props: { children: JSX.Element; class?: string }): JSX.Element {
   return (
-    <ErrorBoundary
+    <Errored
       fallback={(error, reset) => {
         logger.error("[map] render failed", error);
         captureException(error);
@@ -59,6 +60,6 @@ export function MapErrorBoundary(props: { children: JSX.Element; class?: string 
       }}
     >
       {props.children}
-    </ErrorBoundary>
+    </Errored>
   );
 }

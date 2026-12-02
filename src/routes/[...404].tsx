@@ -1,5 +1,4 @@
-import { A } from "@solidjs/router";
-import { Home, Search, Compass } from "lucide-solid";
+import { Home, Search, Compass } from "~/ui/icons";
 import { Mascot } from "~/components/brand/Mascot";
 import { Button } from "~/ui/button";
 
@@ -23,11 +22,11 @@ export default function NotFound() {
 
         {/* Action Buttons */}
         <div class="space-y-3 sm:space-y-0 sm:space-x-4 sm:flex sm:justify-center">
-          <Button as={A} href="/" class="w-full sm:w-auto gap-2">
+          <Button as="a" href="/" class="w-full sm:w-auto gap-2">
             <Home class="w-4 h-4" />
             Back to Home
           </Button>
-          <Button variant="outline" as={A} href="/chat" class="w-full sm:w-auto gap-2">
+          <Button variant="outline" as="a" href="/chat" class="w-full sm:w-auto gap-2">
             <Search class="w-4 h-4" />
             Start Planning
           </Button>
@@ -37,24 +36,24 @@ export default function NotFound() {
         <div class="mt-12 pt-8 border-t border-border">
           <p class="text-sm text-muted-foreground mb-4">Or explore these popular destinations:</p>
           <div class="flex flex-wrap justify-center gap-3">
-            <A
+            <a
               href="/hotels"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🏨 Hotels
-            </A>
-            <A
+            </a>
+            <a
               href="/restaurants"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🍽️ Restaurants
-            </A>
-            <A
+            </a>
+            <a
               href="/activities"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🎯 Activities
-            </A>
+            </a>
           </div>
         </div>
 

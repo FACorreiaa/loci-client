@@ -1,4 +1,4 @@
-import { Box, Layers, Minus, Plus } from "lucide-solid";
+import { Box, Layers, Minus, Plus } from "~/ui/icons";
 
 interface GlobeControlsProps {
   projection: "globe" | "mercator";

@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { Download, Link2 } from "lucide-solid";
+import { Download, Link2 } from "~/ui/icons";
 import { renderRecapCard, useShareRecap, type Recap, type RecapCard } from "~/lib/api/recap";
 import { recapName } from "~/lib/recap/recap";
 import { shareFiles, shareNative } from "~/lib/share";
@@ -36,7 +36,7 @@ export default function RecapActions(props: {
 
   const shareLink = async () => {
     const res = await share
-      .mutateAsync({ recapId: props.recap.id, tripId: props.tripId, year: props.year })
+      .mutate({ recapId: props.recap.id, tripId: props.tripId, year: props.year })
       .catch(() => undefined);
     if (!res) {
       showToast({ id: "recap-link", title: "Couldn't make a link. Try again." });

@@ -1,4 +1,4 @@
-import { Car } from "lucide-solid";
+import { Car } from "~/ui/icons";
 import type { TripLeg } from "~/lib/api/trips";
 
 export interface TripLegRowProps {

@@ -2,8 +2,8 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { SeparatorRootProps } from "@kobalte/core/separator";
 import { Separator as SeparatorPrimitive } from "@kobalte/core/separator";
-import type { ValidComponent } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 type separatorProps<T extends ValidComponent = "hr"> = SeparatorRootProps<T> & {
   class?: string;

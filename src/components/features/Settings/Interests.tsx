@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Plus, X, Save, Heart } from "lucide-solid";
+import { Plus, X, Save, Heart } from "~/ui/icons";
 import { Switch } from "@/ui/switch";
 import type { Interest } from "~/lib/api/types";
 

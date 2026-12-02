@@ -1,6 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Check, Link2, Loader2, MapPin } from "lucide-solid";
+import { Check, Link2, Loader2, MapPin } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { useLists } from "~/lib/api/lists";
 import { useImportPlaces, useSaveImported } from "~/lib/api/link-import";
@@ -153,8 +152,10 @@ export default function ImportFromLink() {
                 {(p) => (
                   <li class="py-2.5">
                     <label
-                      class="flex items-start gap-3"
-                      classList={{ "opacity-60": !p.poiId, "cursor-pointer": !!p.poiId }}
+                      class={[
+                        "flex items-start gap-3",
+                        { "opacity-60": !p.poiId, "cursor-pointer": !!p.poiId },
+                      ]}
                     >
                       <input
                         type="checkbox"
@@ -205,7 +206,7 @@ export default function ImportFromLink() {
                 <input
                   type="text"
                   aria-label="New list name"
-                  maxLength={60}
+                  maxlength={60}
                   value={listName()}
                   onInput={(e) => setListName(e.currentTarget.value)}
                   class={field}
@@ -235,9 +236,9 @@ export default function ImportFromLink() {
                       {o().added} saved
                       <Show when={o().already > 0}>, {o().already} already there</Show>
                       <Show when={o().failed > 0}>, {o().failed} didn't save</Show>.{" "}
-                      <A href={`/lists/${o().listId}`} class="underline">
+                      <a href={`/lists/${o().listId}`} class="underline">
                         Open the list
-                      </A>
+                      </a>
                     </span>
                   </p>
                 )}

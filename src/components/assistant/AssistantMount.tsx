@@ -1,4 +1,4 @@
-import { lazy, onCleanup, onMount, Show, Suspense, type Component } from "solid-js";
+import { lazy, onCleanup, onMount, Show, Loading, type Component } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { useAuth } from "~/contexts/AuthContext";
 import { useUserLocation } from "~/contexts/LocationContext";
@@ -35,7 +35,7 @@ export const AssistantMount: Component = () => {
   return (
     <Show when={auth.isAuthenticated() && assistantOpenedBy()}>
       {(openedBy) => (
-        <Suspense>
+        <Loading>
           <AssistantOverlay
             openedBy={openedBy()}
             path={() => location.pathname}
@@ -47,7 +47,7 @@ export const AssistantMount: Component = () => {
               navigate("/chat");
             }}
           />
-        </Suspense>
+        </Loading>
       )}
     </Show>
   );

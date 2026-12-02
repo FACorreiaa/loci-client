@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { MapPin } from "lucide-solid";
+import { MapPin } from "~/ui/icons";
 import UserAvatar from "~/components/social/UserAvatar";
 import type { Trip } from "~/lib/api/trips";
 import { formatTripDates } from "~/lib/trip-format";
@@ -20,7 +19,7 @@ export default function FriendTripCard(props: { trip: Trip; showOwner?: boolean 
   const stops = () => props.trip.days.reduce((n, d) => n + d.stops.length, 0);
   const days = () => props.trip.days.length;
   return (
-    <A
+    <a
       href={tripHref(props.trip)}
       class="loci-card group block p-4 transition-colors hover:border-primary/50"
     >
@@ -50,6 +49,6 @@ export default function FriendTripCard(props: { trip: Trip; showOwner?: boolean 
       <p class="font-coord mt-3 text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
         {visibilityLabel(props.trip.visibility)}
       </p>
-    </A>
+    </a>
   );
 }

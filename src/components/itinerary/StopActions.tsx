@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { ArrowDown, ArrowUp, ExternalLink, Trash2, Utensils } from "lucide-solid";
+import { ArrowDown, ArrowUp, ExternalLink, Trash2, Utensils } from "~/ui/icons";
 import type { ItineraryDayMeta } from "@/lib/itinerary/trip-view";
 
 export interface StopActionsProps {

@@ -1,5 +1,4 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
 import {
   MessageSquare,
   Map,
@@ -10,7 +9,7 @@ import {
   Bookmark,
   Star,
   Search,
-} from "lucide-solid";
+} from "~/ui/icons";
 import type { Component } from "solid-js";
 import type { ActivityEntry } from "~/lib/recents/types";
 import { activityHref } from "~/lib/recents/activity-link";
@@ -59,7 +58,7 @@ export default function ActivityRow(props: ActivityRowProps) {
   const href = () => activityHref(props.entry, props.profileId);
 
   return (
-    <A
+    <a
       href={href()}
       class="group flex items-start gap-3 rounded-lg border border-transparent px-3 py-3 transition-colors hover:border-border hover:bg-card"
     >
@@ -84,6 +83,6 @@ export default function ActivityRow(props: ActivityRowProps) {
       <span class="shrink-0 whitespace-nowrap pt-0.5 text-xs text-muted-foreground">
         {relativeTime(props.entry.occurredAt, props.now)}
       </span>
-    </A>
+    </a>
   );
 }

@@ -702,7 +702,7 @@ export function useChat(
     const city = message.streamingData?.general_city_data;
     if (!city?.city) return;
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         session_id: sessionId() || message.streamingData?.session_id,
         primary_city_name: city.city,
         title: `${city.city} Itinerary`,

@@ -1,7 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
-import { Brain, ChevronLeft, ChevronDown, Trash2, Download, Info } from "lucide-solid";
+import { Brain, ChevronLeft, ChevronDown, Trash2, Download, Info } from "~/ui/icons";
 import {
   useMemory,
   useForgetTrait,
@@ -55,13 +54,13 @@ function MemorySettingsContent() {
       />
 
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-        <A
+        <a
           href="/settings"
           class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
         >
           <ChevronLeft class="w-4 h-4" />
           Settings
-        </A>
+        </a>
 
         <header class="mb-8">
           <div class="flex items-center gap-3 mb-2">
@@ -125,10 +124,10 @@ function MemorySettingsContent() {
                         onCancelForget={() => setConfirming(null)}
                         // eslint-disable-next-line solid/reactivity -- an event callback prop: it runs on the event, not as a tracked scope
                         onForget={async () => {
-                          await forgetTrait.mutateAsync(trait.key);
+                          await forgetTrait.mutate(trait.key);
                           setConfirming(null);
                         }}
-                        onForgetEvidence={(feedbackId) => forgetEvidence.mutateAsync(feedbackId)}
+                        onForgetEvidence={(feedbackId) => forgetEvidence.mutate(feedbackId)}
                       />
                     )}
                   </For>

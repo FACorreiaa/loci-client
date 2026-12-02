@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Button } from "@/ui/button";
-import { Download, X } from "lucide-solid";
+import { Download, X } from "~/ui/icons";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];

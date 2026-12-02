@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { useParams, useSearchParams, useNavigate, A } from "@solidjs/router";
-import { Lock, Loader2, ArrowRight } from "lucide-solid";
+import { useParams, useSearchParams, useNavigate } from "@solidjs/router";
+import { Lock, Loader2, ArrowRight } from "~/ui/icons";
 import ItineraryStreamView from "~/components/itinerary/ItineraryStreamView";
 import SplitView from "~/components/layout/SplitView";
 import { lazyChunk } from "~/lib/lazyChunk";
@@ -72,7 +72,7 @@ export default function PackDetailPage() {
       return;
     }
     const origin = window.location.origin;
-    const res = await checkout.mutateAsync({
+    const res = await checkout.mutate({
       bundleId: p.id,
       successUrl: `${origin}/packs/${p.slug}?purchased=1`,
       cancelUrl: `${origin}/packs/${p.slug}`,
@@ -87,7 +87,7 @@ export default function PackDetailPage() {
       navigate(`/auth/signin?next=/packs/${p.slug}`);
       return;
     }
-    const tripId = await claim.mutateAsync(p.id);
+    const tripId = await claim.mutate(p.id);
     navigate(`/trips/${tripId}`);
   };
 
@@ -102,12 +102,12 @@ export default function PackDetailPage() {
       <Meta property="og:description" content={pack()?.summary ?? ""} />
       <Meta property="og:url" content={`https://lociai.fyi/packs/${params.slug}`} />
 
-      <A
+      <a
         href="/packs"
         class="font-coord text-[0.65rem] uppercase tracking-widest text-muted-foreground"
       >
         ← All packs
-      </A>
+      </a>
 
       <Show
         when={access() !== "loading"}
@@ -123,9 +123,9 @@ export default function PackDetailPage() {
           fallback={
             <p class="mt-8 text-sm text-muted-foreground">
               That pack is not available.{" "}
-              <A href="/packs" class="underline">
+              <a href="/packs" class="underline">
                 Browse the others
-              </A>
+              </a>
               .
             </p>
           }

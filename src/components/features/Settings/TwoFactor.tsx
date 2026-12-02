@@ -1,5 +1,5 @@
 import { createSignal, Show, For, createResource } from "solid-js";
-import { ShieldCheck, ShieldOff, Copy, Check, Download, RefreshCw, KeyRound } from "lucide-solid";
+import { ShieldCheck, ShieldOff, Copy, Check, Download, RefreshCw, KeyRound } from "~/ui/icons";
 import { qrDataUrl as drawQr } from "~/lib/qr";
 import { Button } from "~/ui/button";
 import { errorMessage } from "~/lib/connect-error";
@@ -61,7 +61,7 @@ export default function TwoFactor(props: TwoFactorProps) {
 
   const handleBegin = async () => {
     try {
-      const result = await beginMutation.mutateAsync();
+      const result = await beginMutation.mutate();
       setEnrollment(result);
       setCode("");
     } catch (err) {
@@ -78,7 +78,7 @@ export default function TwoFactor(props: TwoFactorProps) {
     }
 
     try {
-      const codes = await confirmMutation.mutateAsync(entered);
+      const codes = await confirmMutation.mutate(entered);
       setRecoveryCodes(codes);
       setEnrollment(null);
       setCode("");
@@ -100,7 +100,7 @@ export default function TwoFactor(props: TwoFactorProps) {
     try {
       // A dashed code is a recovery code; 6 digits is from the app.
       const isRecovery = entered.includes("-") || entered.length > 6;
-      await disableMutation.mutateAsync(isRecovery ? { recoveryCode: entered } : { code: entered });
+      await disableMutation.mutate(isRecovery ? { recoveryCode: entered } : { code: entered });
       setShowDisable(false);
       setDisableCode("");
       setRecoveryCodes(null);
@@ -120,7 +120,7 @@ export default function TwoFactor(props: TwoFactorProps) {
     }
 
     try {
-      const codes = await regenerateMutation.mutateAsync(entered);
+      const codes = await regenerateMutation.mutate(entered);
       setRecoveryCodes(codes);
       setShowRegenerate(false);
       setRegenerateCode("");

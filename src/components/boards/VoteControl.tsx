@@ -1,5 +1,5 @@
 import { createEffect, createSignal } from "solid-js";
-import { ArrowBigDown, ArrowBigUp } from "lucide-solid";
+import { ArrowBigDown, ArrowBigUp } from "~/ui/icons";
 import { applyVote, boardsErrorMessage, votePost, type Vote } from "~/lib/api/boards";
 import { showToast } from "~/lib/toast-store";
 import { cn } from "~/lib/utils";

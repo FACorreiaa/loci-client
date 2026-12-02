@@ -1,5 +1,5 @@
 import { Component, Show, createEffect, on } from "solid-js";
-import { Loader2, Mic, Send, Square } from "lucide-solid";
+import { Loader2, Mic, Send, Square } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextArea } from "~/ui/textarea";
 import { TextFieldRoot } from "~/ui/textfield";
@@ -80,10 +80,12 @@ const ChatInput: Component<ChatInputProps> = (props) => {
                 when={dictation.state() === "transcribing"}
                 fallback={
                   <Mic
-                    class="w-4 h-4"
-                    classList={{
-                      "animate-pulse": dictation.state() === "recording",
-                    }}
+                    class={[
+                      "w-4 h-4",
+                      {
+                        "animate-pulse": dictation.state() === "recording",
+                      },
+                    ]}
                   />
                 }
               >
@@ -130,11 +132,13 @@ const ChatInput: Component<ChatInputProps> = (props) => {
           </Show>
         </div>
         <p
-          class="text-xs mt-2 text-center"
-          classList={{
-            "text-destructive": !!dictation.error(),
-            "text-[var(--muse-text-secondary)]": !dictation.error(),
-          }}
+          class={[
+            "text-xs mt-2 text-center",
+            {
+              "text-destructive": !!dictation.error(),
+              "text-[var(--muse-text-secondary)]": !dictation.error(),
+            },
+          ]}
           aria-live="polite"
         >
           {dictation.error() ??

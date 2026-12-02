@@ -1,5 +1,4 @@
 import { createSignal, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { Button } from "~/ui/button";
 import { TextArea } from "~/ui/textarea";
 import { TextFieldRoot } from "~/ui/textfield";
@@ -25,7 +24,7 @@ export default function CommentComposer(props: {
     const text = body().trim();
     if (!text) return;
     try {
-      await create.mutateAsync({ postId: props.postId, parentId: props.parentId, body: text });
+      await create.mutate({ postId: props.postId, parentId: props.parentId, body: text });
       setBody("");
       props.onDone?.();
     } catch (err) {
@@ -38,9 +37,9 @@ export default function CommentComposer(props: {
       when={props.session.signedIn()}
       fallback={
         <p class="text-sm text-muted-foreground">
-          <A href="/auth/signin" class="font-medium text-primary underline">
+          <a href="/auth/signin" class="font-medium text-primary underline">
             Sign in
-          </A>{" "}
+          </a>{" "}
           to join the conversation.
         </p>
       }

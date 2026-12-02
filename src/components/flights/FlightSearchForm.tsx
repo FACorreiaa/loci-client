@@ -1,6 +1,6 @@
-import { For, Show, createSignal, type JSX } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import { ConnectError } from "@connectrpc/connect";
-import { ExternalLink, Loader2 } from "lucide-solid";
+import { ExternalLink, Loader2 } from "~/ui/icons";
 import { Button, buttonVariants } from "~/ui/button";
 import { fieldControlClass } from "~/ui/textfield";
 import { cn } from "~/lib/utils";
@@ -8,6 +8,7 @@ import type { FlightCabinName, FlightLink, FlightPlace } from "~/lib/api/trips";
 import type { FlightSearch, PlanApi } from "~/lib/api/trip-plan";
 import { trackFlightBuilt, trackFlightClicked, type FlightSource } from "~/lib/flights/analytics";
 import AirportField from "./AirportField";
+import type { JSX } from "@solidjs/web";
 
 const field = fieldControlClass;
 const fieldLabel = "mb-1 block text-xs font-medium text-muted-foreground";

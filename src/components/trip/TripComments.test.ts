@@ -31,7 +31,7 @@ vi.mock("~/lib/api/trip-comments", () => ({
 }));
 
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import TripComments from "./TripComments";
 import type { TripComment } from "~/lib/api/trip-comments";
 

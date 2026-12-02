@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show } from "solid-js";
-import { MapPinPlus } from "lucide-solid";
+import { MapPinPlus } from "~/ui/icons";
 import { useSubmitPlace } from "~/lib/api/place-intelligence";
 import { capture } from "~/lib/analytics";
 import { ErrorView } from "~/components/ErrorView";

@@ -1,4 +1,4 @@
-import { Show, type JSX } from "solid-js";
+import { Show } from "solid-js";
 import { Badge } from "~/ui/badge";
 import { summariseDay } from "~/lib/trip-format";
 import type { TripDay } from "~/lib/api/trips";
@@ -6,6 +6,7 @@ import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_p
 import DayStartLine from "./DayStartLine";
 import { DayVerdictLine } from "~/components/itinerary/LazyCheck";
 import { tallyChecks } from "~/lib/stop-check";
+import type { JSX } from "@solidjs/web";
 
 export interface TripDaySectionProps {
   day: TripDay;

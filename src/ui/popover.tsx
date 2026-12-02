@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { PopoverContentProps, PopoverRootProps } from "@kobalte/core/popover";
 import { Popover as PopoverPrimitive } from "@kobalte/core/popover";
-import type { ParentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { merge, splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverTitle = PopoverPrimitive.Title;
@@ -11,7 +12,7 @@ export const PopoverDescription = PopoverPrimitive.Description;
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 export const Popover = (props: PopoverRootProps) => {
-  const merge = mergeProps<PopoverRootProps[]>({ gutter: 4, flip: false }, props);
+  const merge = merge<PopoverRootProps[]>({ gutter: 4, flip: false }, props);
   return <PopoverPrimitive {...merge} />;
 };
 

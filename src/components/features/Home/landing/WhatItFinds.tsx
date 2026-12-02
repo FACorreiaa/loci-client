@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Utensils, BedDouble, Star, MapPin } from "lucide-solid";
+import { Utensils, BedDouble, Star, MapPin } from "~/ui/icons";
 import RouteStop from "./RouteStop";
 
 const cats = [

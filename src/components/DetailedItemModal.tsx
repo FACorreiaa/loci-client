@@ -24,7 +24,7 @@ import {
   Car,
   Coffee,
   Utensils,
-} from "lucide-solid";
+} from "~/ui/icons";
 const MapComponent = lazyChunk(() => import("~/components/features/Map/Map"));
 
 // Union type for all possible item types

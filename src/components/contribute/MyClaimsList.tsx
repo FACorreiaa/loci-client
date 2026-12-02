@@ -1,6 +1,5 @@
 import { For, Match, Show, Switch } from "solid-js";
-import { A } from "@solidjs/router";
-import { AlertCircle, Clock, ShieldCheck } from "lucide-solid";
+import { AlertCircle, Clock, ShieldCheck } from "~/ui/icons";
 import { ErrorView } from "~/components/ErrorView";
 import type { MyClaim } from "~/lib/contribute/my-claims";
 
@@ -97,12 +96,12 @@ function ClaimRow(props: { claim: MyClaim }) {
             <p class="truncate font-semibold text-muted-foreground">{props.claim.placeName}</p>
           }
         >
-          <A
+          <a
             href={`/places/${encodeURIComponent(props.claim.poiId)}`}
             class="block truncate font-semibold underline-offset-4 hover:text-accent hover:underline"
           >
             {props.claim.placeName}
-          </A>
+          </a>
         </Show>
         <p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
           {props.claim.fieldLabel} · {props.claim.valueText}

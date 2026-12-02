@@ -1,5 +1,6 @@
-import { createSignal, JSX, Show } from "solid-js";
-import { Map, List, Sidebar, Maximize2, Minimize2 } from "lucide-solid";
+import { createSignal, Show } from "solid-js";
+import { Map, List, Sidebar, Maximize2, Minimize2 } from "~/ui/icons";
+import type { JSX } from "@solidjs/web";
 
 interface SplitViewProps {
   listContent: JSX.Element;

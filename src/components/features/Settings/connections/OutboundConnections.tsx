@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { AlertTriangle, Plug, TestTube2, Trash2, X } from "lucide-solid";
+import { AlertTriangle, Plug, TestTube2, Trash2, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
@@ -65,7 +65,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
       return;
     }
     try {
-      await connectMutation.mutateAsync({
+      await connectMutation.mutate({
         provider: provider(),
         endpoint: url,
         accessToken: token().trim() || undefined,
@@ -81,7 +81,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
   const handleTest = async (name: string) => {
     setTesting(name);
     try {
-      const result = await testMutation.mutateAsync(name);
+      const result = await testMutation.mutate(name);
       if (result.ok) {
         // The tool list is the only real proof this is the right endpoint.
         setTools((prev) => ({ ...prev, [name]: result.toolNames }));
@@ -106,7 +106,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
 
   const handleDisconnect = async (name: string) => {
     try {
-      await disconnectMutation.mutateAsync(name);
+      await disconnectMutation.mutate(name);
       setConfirmProvider(null);
       setTools((prev) => {
         const next = { ...prev };

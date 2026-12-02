@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Clock, ShieldCheck } from "lucide-solid";
+import { Clock, ShieldCheck } from "~/ui/icons";
 import { isVerifiedFact, type PlaceFact } from "~/lib/api/place-intelligence";
 import { factValueLabel, fieldLabel } from "~/lib/place-facts/vocabulary";
 

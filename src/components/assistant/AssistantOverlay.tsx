@@ -10,7 +10,7 @@ import {
   Switch,
   type Component,
 } from "solid-js";
-import { ArrowUp, Loader2, Mic, Square, Volume2, VolumeX, X } from "lucide-solid";
+import { ArrowUp, Loader2, Mic, Square, Volume2, VolumeX, X } from "~/ui/icons";
 import { assistantApi, type AssistantApi } from "~/lib/api/assistant";
 import { contextFromPath } from "~/lib/assistant/context";
 import type { OpenedBy } from "~/lib/assistant/open-state";
@@ -312,11 +312,13 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
         <div class="border-t border-border px-3 py-2">
           <Show when={micHint()}>
             <p
-              class="px-2 pb-1 text-[13px]"
-              classList={{
-                "text-destructive": !!dictation.error(),
-                "text-[var(--muse-text-secondary)]": !dictation.error(),
-              }}
+              class={[
+                "px-2 pb-1 text-[13px]",
+                {
+                  "text-destructive": !!dictation.error(),
+                  "text-[var(--muse-text-secondary)]": !dictation.error(),
+                },
+              ]}
             >
               {micHint()}
             </p>

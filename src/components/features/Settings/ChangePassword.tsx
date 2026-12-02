@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { Lock } from "lucide-solid";
+import { Lock } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
@@ -54,7 +54,7 @@ export default function ChangePassword(props: ChangePasswordProps) {
     e.preventDefault();
     if (!validate()) return;
     try {
-      const result = await updatePassword.mutateAsync({
+      const result = await updatePassword.mutate({
         oldPassword: oldPassword(),
         newPassword: newPassword(),
       });

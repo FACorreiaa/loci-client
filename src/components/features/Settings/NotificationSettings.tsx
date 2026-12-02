@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Bell } from "lucide-solid";
+import { Bell } from "~/ui/icons";
 import {
   useNotificationSettings,
   useUpdateNotificationSettings,
@@ -48,7 +48,7 @@ export default function NotificationSettings(props: {
     try {
       // Only the switch that moved. Omitting the other means "leave it as it
       // is", which the server treats differently from switching it off.
-      await updateSettings.mutateAsync({ [key]: value });
+      await updateSettings.mutate({ [key]: value });
     } catch (err) {
       props.onNotification(
         err instanceof Error ? err.message : "Could not save that preference.",

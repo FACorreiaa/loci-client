@@ -36,7 +36,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "install": "^0.13.0",
-    "lucide": "1.85.0",
+    "lucide": "0.513.0",
     "mapbox-gl": "^3.34.1",
     "posthog-js": "^1.444.0",
     "qrcode": "^1.5.4",

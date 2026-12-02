@@ -1,6 +1,5 @@
-import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Button } from "~/ui/button";
 import { useBoardsSession } from "~/components/boards/session";
@@ -14,6 +13,7 @@ import { useReportedReviews, useResolveReviewReport } from "~/lib/api/reviews";
 import { reviewErrorMessage } from "~/lib/reviews/wire";
 import { showToast } from "~/lib/toast-store";
 import { cn } from "~/lib/utils";
+import type { JSX } from "@solidjs/web";
 
 type Tab = "comments" | "reviews";
 
@@ -70,9 +70,9 @@ export default function AdminReportsPage() {
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Title>Reports · Admin · Loci</Title>
       <Meta name="robots" content="noindex" />
-      <A href="/boards/admin" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href="/boards/admin" class="text-sm text-muted-foreground hover:text-foreground">
         ← Moderation
-      </A>
+      </a>
       <h1 class="mt-2 text-3xl">Reports</h1>
 
       <Show

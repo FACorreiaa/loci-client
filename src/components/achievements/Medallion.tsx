@@ -1,4 +1,4 @@
-import { Dynamic } from "solid-js/web";
+import { Dynamic } from "@solidjs/web";
 import {
   Aperture,
   Award,
@@ -36,7 +36,7 @@ import {
   ThumbsUp,
   UserPlus,
   Users,
-} from "lucide-solid";
+} from "~/ui/icons";
 import type { AchievementKind, Tier } from "~/lib/api/achievements";
 
 // The server sends a semantic icon key (a lucide name), so the art can change
@@ -103,10 +103,12 @@ export default function Medallion(props: {
   const size = () => props.size ?? "md";
   return (
     <span
-      class={`relative inline-flex shrink-0 items-center justify-center rounded-full border-2 ${SIZES[size()]}`}
-      classList={{
-        "border-dashed border-border bg-muted text-muted-foreground": !props.earned,
-      }}
+      class={[
+        `relative inline-flex shrink-0 items-center justify-center rounded-full border-2 ${SIZES[size()]}`,
+        {
+          "border-dashed border-border bg-muted text-muted-foreground": !props.earned,
+        },
+      ]}
       style={
         props.earned
           ? {

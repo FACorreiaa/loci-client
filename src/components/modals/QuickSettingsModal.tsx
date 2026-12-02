@@ -1,6 +1,6 @@
 import { createSignal, Show, For, createEffect } from "solid-js";
-import { A, useNavigate } from "@solidjs/router";
-import { X, User, MapPin, Bell, Settings, Loader2 } from "lucide-solid";
+import { useNavigate } from "@solidjs/router";
+import { X, User, MapPin, Bell, Settings, Loader2 } from "~/ui/icons";
 import AppearanceSettings from "~/components/AppearanceSettings";
 import { useUserLocation } from "~/contexts/LocationContext";
 import {
@@ -100,7 +100,7 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   const handleProfileChange = async (profileId: string) => {
     setSelectedProfile(profileId);
     try {
-      await setDefaultProfileMutation.mutateAsync(profileId);
+      await setDefaultProfileMutation.mutate(profileId);
     } catch (err) {
       console.error("Failed to update default profile:", err);
       setSelectedProfile(defaultProfileQuery.data?.id || "");
@@ -110,7 +110,7 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   // Send only the switch that moved; omitting the other means "leave it as it
   // is", which the server treats differently from turning it off.
   const persistNotifPref = (key: keyof NotificationSettings, value: boolean) => {
-    void updateNotificationSettings.mutateAsync({ [key]: value }).catch((err: unknown) => {
+    void updateNotificationSettings.mutate({ [key]: value }).catch((err: unknown) => {
       console.error("Failed to save notification preference:", err);
     });
   };
@@ -214,13 +214,13 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
                     fallback={
                       <div class="space-y-2">
                         <p class="text-sm text-muted-foreground">No travel profiles yet.</p>
-                        <A
+                        <a
                           href="/profiles"
                           class="text-sm text-primary underline-offset-4 hover:underline"
                           onClick={props.onClose}
                         >
                           Create a profile
-                        </A>
+                        </a>
                       </div>
                     }
                   >

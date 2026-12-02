@@ -1,5 +1,5 @@
 import { For, Show, createMemo } from "solid-js";
-import { Crown, Lock } from "lucide-solid";
+import { Crown, Lock } from "~/ui/icons";
 import { showUpgradePrompt } from "~/lib/upgrade-prompt";
 
 export type AdvancedFilterId =

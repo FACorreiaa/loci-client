@@ -4,12 +4,12 @@ import {
   createEffect,
   Show,
   For,
-  Suspense,
+  Loading,
   onCleanup,
   onMount,
 } from "solid-js";
 import { lazyChunk } from "@/lib/lazyChunk";
-import { A, useSearchParams, useNavigate } from "@solidjs/router";
+import { useSearchParams, useNavigate } from "@solidjs/router";
 import { createSessionKey } from "~/lib/runs/session-key";
 import { useStreamedRpc } from "@/lib/hooks/useStreamedRpc";
 import { useTypedText } from "@/lib/hooks/useTypedText";
@@ -29,7 +29,7 @@ import {
 } from "@/lib/itinerary/trip-view";
 import { buildGooglePlaceUrl } from "@/lib/trip-kit";
 import { capture } from "@/lib/analytics";
-import { Plus } from "lucide-solid";
+import { Plus } from "~/ui/icons";
 import TripKit from "@/components/itinerary/TripKit";
 import EditTripCTA from "@/components/trip/EditTripCTA";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -918,7 +918,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       return;
     }
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         primary_city_name: city.city,
         title,
         description: city.description || `Itinerary for ${city.city}`,
@@ -986,7 +986,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           }}
         />
         <Show when={eatFor() === eatKey}>
-          <Suspense>
+          <Loading>
             <EatNearbyPanel
               stopName={stop.name}
               cityName={cityOf(stop)}
@@ -1023,7 +1023,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               }
               onClose={() => setEatFor(undefined)}
             />
-          </Suspense>
+          </Loading>
         </Show>
       </>
     );
@@ -1062,7 +1062,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
   const dayFooter = (day: ItineraryDayMeta) => (
     <Show when={tripView.canEdit()}>
-      <Suspense>
+      <Loading>
         <DaySuggestions
           dayLabel={day.label}
           centroid={dayCentroid(
@@ -1094,7 +1094,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               });
           }}
         />
-      </Suspense>
+      </Loading>
       <Show
         when={addFor() === day.dayId}
         fallback={
@@ -1108,7 +1108,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           </button>
         }
       >
-        <Suspense>
+        <Loading>
           <AddPlacePanel
             dayLabel={day.label}
             cityName={day.cityName || cityData()?.city || cityName() || undefined}
@@ -1121,7 +1121,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             }}
             onClose={() => setAddFor(undefined)}
           />
-        </Suspense>
+        </Loading>
       </Show>
     </Show>
   );
@@ -1390,9 +1390,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
           <Show when={!isAuthenticated() && !isMulti() && streamPhase() === "done"}>
             <p class="mt-4 text-sm text-muted-foreground">
-              <A href="/auth/signin" class="font-medium text-primary hover:underline">
+              <a href="/auth/signin" class="font-medium text-primary hover:underline">
                 Sign in
-              </A>{" "}
+              </a>{" "}
               to add, move or remove stops.
             </p>
           </Show>
@@ -1454,7 +1454,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       </Show>
       <Show when={linkAsked() && tripView.trip()}>
         {(trip) => (
-          <Suspense>
+          <Loading>
             <TripSharePanel
               open={linkOpen()}
               onOpenChange={setLinkOpen}
@@ -1465,7 +1465,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               // panel refreshes, so its new level is written onto it.
               onChanged={(now) => tripView.adopt({ ...trip(), ...now })}
             />
-          </Suspense>
+          </Loading>
         )}
       </Show>
       <FloatingChat

@@ -1,7 +1,6 @@
 import { For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
-import { Plus, ShieldCheck } from "lucide-solid";
+import { Plus, ShieldCheck } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import DailyPostCard from "~/components/boards/DailyPostCard";
 import PostFeed from "~/components/boards/PostFeed";
@@ -36,13 +35,13 @@ export default function BoardsHome() {
         </div>
         <div class="flex gap-2">
           <Show when={session.isAdmin()}>
-            <Button as={A} href="/boards/admin" variant="outline" size="sm">
+            <Button as="a" href="/boards/admin" variant="outline" size="sm">
               <ShieldCheck class="mr-1 h-4 w-4" aria-hidden="true" />
               Moderation
             </Button>
           </Show>
           <Show when={session.signedIn() && !session.sanction()}>
-            <Button as={A} href="/boards/new" size="sm">
+            <Button as="a" href="/boards/new" size="sm">
               <Plus class="mr-1 h-4 w-4" aria-hidden="true" />
               New board
             </Button>
@@ -79,7 +78,7 @@ export default function BoardsHome() {
               <For each={boards()}>
                 {(b) => (
                   <li>
-                    <A
+                    <a
                       href={`/boards/${encodeURIComponent(b.slug)}`}
                       class="block px-4 py-3 hover:bg-accent"
                     >
@@ -87,7 +86,7 @@ export default function BoardsHome() {
                       <span class="text-xs text-muted-foreground">
                         {b.postCount} {b.postCount === 1 ? "post" : "posts"}
                       </span>
-                    </A>
+                    </a>
                   </li>
                 )}
               </For>

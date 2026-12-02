@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { AlertTriangle, Check, Trash2 } from "lucide-solid";
+import { AlertTriangle, Check, Trash2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import {
   Dialog,
@@ -120,7 +120,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
       return;
     }
     try {
-      await save.mutateAsync({
+      await save.mutate({
         provider: name,
         apiKey: apiKey().trim() || undefined,
         model: effectiveModel().trim(),
@@ -140,7 +140,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
 
   const handleVerify = async () => {
     try {
-      const result = await verify.mutateAsync();
+      const result = await verify.mutate();
       if (!result.checked) {
         props.onNotification(
           result.error || "This provider has no cheap check; the key is proven by a real request.",
@@ -161,7 +161,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
 
   const handleRemove = async () => {
     try {
-      await remove.mutateAsync();
+      await remove.mutate();
       setConfirmRemove(false);
       setApiKey("");
       setProvider("");

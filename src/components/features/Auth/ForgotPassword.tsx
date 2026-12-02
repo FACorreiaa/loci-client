@@ -46,7 +46,7 @@ const ForgotPassword: Component = () => {
     }
 
     try {
-      await forgotPasswordMutation.mutateAsync({ email: email() });
+      await forgotPasswordMutation.mutate({ email: email() });
       setEmailSent(true);
     } catch (err: unknown) {
       console.error("Forgot password request failed:", err);

@@ -1,6 +1,5 @@
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Sparkles, History } from "lucide-solid";
+import { Sparkles, History } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Skeleton } from "~/ui/skeleton";
 import type { ActivityDayGroup } from "~/lib/recents/day-buckets";
@@ -100,13 +99,13 @@ function FeedEmpty(props: { isFiltered: boolean }) {
           : "Everything you ask, save or favourite shows up here."}
       </p>
       <Show when={!props.isFiltered}>
-        <A
+        <a
           href="/discover"
           class="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2 text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <Sparkles class="h-4 w-4" />
           Start exploring
-        </A>
+        </a>
       </Show>
     </div>
   );

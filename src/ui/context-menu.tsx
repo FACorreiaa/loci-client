@@ -12,8 +12,9 @@ import type {
 } from "@kobalte/core/context-menu";
 import { ContextMenu as ContextMenuPrimitive } from "@kobalte/core/context-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import type { ComponentProps, ParentProps, ValidComponent, VoidProps } from "solid-js";
+import type { ParentProps, VoidProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ComponentProps, ValidComponent } from "@solidjs/web";
 
 export const ContextMenu = ContextMenuPrimitive;
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger;

@@ -1,11 +1,12 @@
-import { Show, createSignal, createEffect, on, type JSX } from "solid-js";
-import { Star, MapPin, Clock, ChevronRight, Copyright } from "lucide-solid";
+import { Show, createSignal, createEffect, on } from "solid-js";
+import { Star, MapPin, Clock, ChevronRight, Copyright } from "~/ui/icons";
 import ProgressiveImage from "./ProgressiveImage";
 import type { ItineraryStop } from "@/lib/itinerary/createItineraryStream";
 import { cn } from "@/cn";
 import { CategoryIcon } from "~/components/shared/CategoryIcon";
 import { AccessibilityNotesList } from "~/components/poi/AccessibilityNotes";
 import { CheckStamp } from "./LazyCheck";
+import type { JSX } from "@solidjs/web";
 
 export interface StopCardProps {
   stop: ItineraryStop;

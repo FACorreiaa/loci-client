@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { AlertTriangle } from "lucide-solid";
+import { AlertTriangle } from "~/ui/icons";
 import type { StopState } from "~/lib/streaming/multi-city";
 import { stopChipLabel } from "./multi-city-view";
 

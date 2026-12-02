@@ -2,9 +2,8 @@ import { Button } from "@/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ui/card";
 import { TextField, TextFieldRoot, TextFieldLabel } from "@/ui/textfield";
 
-import { Mail } from "lucide-solid";
+import { Mail } from "~/ui/icons";
 import { createSignal } from "solid-js";
-import { A } from "@solidjs/router";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = createSignal("");
@@ -46,9 +45,9 @@ export default function ForgotPasswordPage() {
             <Button type="submit" class="w-full" size="lg">
               Send Reset Link
             </Button>
-            <A href="/auth" class="text-sm text-primary hover:underline">
+            <a href="/auth" class="text-sm text-primary hover:underline">
               Back to Sign In
-            </A>
+            </a>
           </CardFooter>
         </form>
       </Card>

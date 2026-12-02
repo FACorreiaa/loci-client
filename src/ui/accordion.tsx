@@ -6,7 +6,8 @@ import type {
 } from "@kobalte/core/accordion";
 import { Accordion as AccordionPrimitive } from "@kobalte/core/accordion";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import { type ParentProps, type ValidComponent, splitProps } from "solid-js";
+import { type ParentProps, splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const Accordion = AccordionPrimitive;
 

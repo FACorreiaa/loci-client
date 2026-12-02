@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
-import { Check, Copy, Globe2, Link as LinkIcon, Lock, Users } from "lucide-solid";
+import { Check, Copy, Globe2, Link as LinkIcon, Lock, Users } from "~/ui/icons";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/ui/dialog";
 import { Button } from "~/ui/button";
 import { useSetTripVisibility, type TripVisibility } from "~/lib/api/trips";

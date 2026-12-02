@@ -6,7 +6,8 @@ import type {
 } from "@kobalte/core/navigation-menu";
 import { NavigationMenu as NavigationMenuPrimitive } from "@kobalte/core/navigation-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import { type ParentProps, Show, type ValidComponent, mergeProps, splitProps } from "solid-js";
+import { type ParentProps, Show, merge, splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const NavigationMenuItem = NavigationMenuPrimitive.Menu;
 export const NavigationMenuLink = NavigationMenuPrimitive.Item;
@@ -33,7 +34,7 @@ type navigationMenuProps<T extends ValidComponent = "ul"> = ParentProps<
 export const NavigationMenu = <T extends ValidComponent = "ul">(
   props: PolymorphicProps<T, navigationMenuProps<T>>,
 ) => {
-  const merge = mergeProps<navigationMenuProps<T>[]>(
+  const merge = merge<navigationMenuProps<T>[]>(
     {
       get gutter() {
         return props.withArrow ? props.gutter : 6;
@@ -85,7 +86,7 @@ type navigationMenuTriggerProps<T extends ValidComponent = "button"> = ParentPro
 export const NavigationMenuTrigger = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, navigationMenuTriggerProps<T>>,
 ) => {
-  const merge = mergeProps<navigationMenuTriggerProps<T>[]>(
+  const merge = merge<navigationMenuTriggerProps<T>[]>(
     {
       get withArrow() {
         return props.as === undefined ? true : props.withArrow;

@@ -1,6 +1,6 @@
 import { createResource, createSignal, Show } from "solid-js";
 import { qrDataUrl } from "~/lib/qr";
-import { Copy, MessageSquare, Share2 } from "lucide-solid";
+import { Copy, MessageSquare, Share2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { useMyInvite } from "~/lib/api/social";
 import { useAuthGate } from "~/lib/auth/useAuthGate";

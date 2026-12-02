@@ -1,6 +1,6 @@
 import { Component, createSignal, Show, For } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { Share2, Copy, Check, MessageCircle, Globe, AtSign, Send } from "lucide-solid";
+import { Dynamic } from "@solidjs/web";
+import { Share2, Copy, Check, MessageCircle, Globe, AtSign, Send } from "~/ui/icons";
 import {
   shareNative,
   twitterShareUrl,

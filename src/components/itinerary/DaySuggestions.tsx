@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
-import { Plus } from "lucide-solid";
+import { Plus } from "~/ui/icons";
 import { fetchNearbyPlaces } from "@/lib/api/pois";
 import {
   DAY_SUGGESTIONS,

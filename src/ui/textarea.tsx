@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { TextFieldTextAreaProps } from "@kobalte/core/text-field";
 import { TextField as TextFieldPrimitive } from "@kobalte/core/text-field";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 type textAreaProps<T extends ValidComponent = "textarea"> = VoidProps<
   TextFieldTextAreaProps<T> & {

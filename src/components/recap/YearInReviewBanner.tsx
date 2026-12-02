@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Sparkles } from "lucide-solid";
+import { Sparkles } from "~/ui/icons";
 import { RecapStatus, useYearInReview } from "~/lib/api/recap";
 import { yearInReviewYear } from "~/lib/recap/recap";
 
@@ -15,7 +14,7 @@ export default function YearInReviewBanner() {
     query.isSuccess && query.data?.status === RecapStatus.READY ? query.data : undefined;
   return (
     <Show when={ready()}>
-      <A
+      <a
         href={`/recap/year/${year}`}
         class="loci-card mb-8 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
       >
@@ -27,7 +26,7 @@ export default function YearInReviewBanner() {
           </span>
         </span>
         <span class="text-sm font-medium text-primary">See it</span>
-      </A>
+      </a>
     </Show>
   );
 }

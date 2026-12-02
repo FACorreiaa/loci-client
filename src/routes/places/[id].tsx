@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Clock, Tag, Wallet } from "lucide-solid";
+import { Clock, Tag, Wallet } from "~/ui/icons";
 import type { FavoriteItem as ProtoFavorite } from "@buf/loci_loci-proto.bufbuild_es/loci/favorites/v1/favorites_pb.js";
 import { useAuth } from "~/contexts/AuthContext";
 import { usePOIDetails } from "~/lib/api/pois";

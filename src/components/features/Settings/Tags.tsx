@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Plus, X, Save } from "lucide-solid";
+import { Plus, X, Save } from "~/ui/icons";
 import { Switch } from "@/ui/switch";
 import type { PersonalTag } from "~/lib/api/types";
 

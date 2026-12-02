@@ -1,6 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Calendar, Flag, Pencil, Star, ThumbsUp, Trash2 } from "lucide-solid";
+import { Calendar, Flag, Pencil, Star, ThumbsUp, Trash2 } from "~/ui/icons";
 import type { ReviewItem } from "~/lib/api/reviews";
 import {
   REPORT_REASONS,
@@ -74,12 +73,12 @@ export default function ReviewCard(props: ReviewCardProps) {
                 </p>
               }
             >
-              <A
+              <a
                 href={props.placeHref!}
                 class="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
               >
                 {r().poiName || "Open the place"}
-              </A>
+              </a>
             </Show>
           </Show>
           <div class="mt-1 flex items-center gap-2">

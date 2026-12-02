@@ -5,7 +5,6 @@ import {
   createEffect,
   onCleanup,
   onMount,
-  JSX,
   Match,
   Show,
   Switch,
@@ -21,6 +20,7 @@ import { queryUtils } from "~/lib/query-client";
 import { unregisterPushDevice } from "~/lib/push/push-client";
 import { clearOfflineTripCache } from "~/lib/trip-offline-cache";
 import { afterSignInTarget } from "~/lib/auth/after-sign-in";
+import type { JSX } from "@solidjs/web";
 
 interface User {
   id: string;
@@ -463,7 +463,7 @@ export const AuthProvider = (props: AuthProviderProps) => {
     retryAuth,
   };
 
-  return <AuthContext.Provider value={authValue}>{props.children}</AuthContext.Provider>;
+  return <AuthContext value={authValue}>{props.children}</AuthContext>;
 };
 
 // Protected Route Component

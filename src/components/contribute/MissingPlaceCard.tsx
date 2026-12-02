@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Compass, MapPin, Search } from "lucide-solid";
+import { Compass, MapPin, Search } from "~/ui/icons";
 import { searchPOIs } from "~/lib/api/pois";
 import { missingPlaceSearchFilters } from "~/lib/contribute/missing-place-search";
 import type { POI } from "~/lib/api/types";

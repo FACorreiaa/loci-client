@@ -1,10 +1,11 @@
-import { createContext, useContext, createSignal, onMount, JSX } from "solid-js";
+import { createContext, useContext, createSignal, onMount } from "solid-js";
 import {
   applyDocumentLanguage,
   languageFromLocalStorage,
   normalizeLanguage,
   persistLocalLanguage,
 } from "~/lib/language-preference";
+import type { JSX } from "@solidjs/web";
 
 interface LanguageContextType {
   language: () => string;
@@ -51,9 +52,9 @@ export const LanguageProvider = (props: LanguageProviderProps) => {
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, applyLanguage }}>
+    <LanguageContext value={{ language, setLanguage, applyLanguage }}>
       {props.children}
-    </LanguageContext.Provider>
+    </LanguageContext>
   );
 };
 

@@ -125,8 +125,10 @@ export default function AirportField(props: AirportFieldProps) {
                 id={`${listId}-${i()}`}
                 role="option"
                 aria-selected={active() === i()}
-                class="flex min-h-11 cursor-pointer flex-col justify-center rounded-md px-2.5 py-1.5 sm:min-h-0"
-                classList={{ "bg-foreground/10": active() === i() }}
+                class={[
+                  "flex min-h-11 cursor-pointer flex-col justify-center rounded-md px-2.5 py-1.5 sm:min-h-0",
+                  { "bg-foreground/10": active() === i() },
+                ]}
                 onMouseEnter={() => setActive(i())}
                 onMouseDown={(e) => {
                   e.preventDefault();

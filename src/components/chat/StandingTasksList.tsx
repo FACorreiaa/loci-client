@@ -1,5 +1,5 @@
 import { Component, For, Show, createSignal } from "solid-js";
-import { X } from "lucide-solid";
+import { X } from "~/ui/icons";
 import { useDeleteWatch, useWatches, watchErrorMessage, type Watch } from "~/lib/api/watches";
 
 export interface StandingTasksViewProps {

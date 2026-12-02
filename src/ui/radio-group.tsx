@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { RadioGroupItemControlProps } from "@kobalte/core/radio-group";
 import { RadioGroup as RadioGroupPrimitive } from "@kobalte/core/radio-group";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 import { splitProps } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const RadioGroupDescription = RadioGroupPrimitive.Description;
 export const RadioGroupErrorMessage = RadioGroupPrimitive.ErrorMessage;

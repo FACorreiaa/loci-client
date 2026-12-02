@@ -276,11 +276,13 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
     <div class="flex justify-start" data-testid="hotel-report">
       <section
         aria-label="Hotel comparison"
-        class="w-full min-w-0 rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]"
-        classList={{
-          "max-w-[94%] sm:max-w-[440px]": !!props.compact,
-          "sm:max-w-[640px]": !props.compact,
-        }}
+        class={[
+          "w-full min-w-0 rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]",
+          {
+            "max-w-[94%] sm:max-w-[440px]": !!props.compact,
+            "sm:max-w-[640px]": !props.compact,
+          },
+        ]}
       >
         <h3 class="text-[15px] font-semibold leading-snug" data-testid="hotel-report-title">
           {title()}
@@ -351,7 +353,7 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
           </div>
         </Show>
 
-        <div class="mt-3 grid gap-3" classList={{ "sm:grid-cols-2": !props.compact }}>
+        <div class={["mt-3 grid gap-3", { "sm:grid-cols-2": !props.compact }]}>
           <For each={hotels()}>
             {(hotel, i) => {
               const partner = () => https(hotel.livePrice?.bookingUrl);

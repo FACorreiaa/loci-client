@@ -1,5 +1,5 @@
 import { createSignal, createEffect, onCleanup, Show, on } from "solid-js";
-import { ImageOff } from "lucide-solid";
+import { ImageOff } from "~/ui/icons";
 import { cn } from "@/cn";
 
 /**

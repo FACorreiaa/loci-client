@@ -1,6 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { A } from "@solidjs/router";
-import { ChevronLeft, ChevronRight, Compass, MapPin } from "lucide-solid";
+import { ChevronLeft, ChevronRight, Compass, MapPin } from "~/ui/icons";
 import { useSaveTrip, useTrips, type Trip } from "~/lib/api/trips";
 import {
   CalendarEventSource,
@@ -80,7 +79,7 @@ export default function CalendarPage() {
     const [y, m, d] = pinStart().split("-").map(Number);
     const start = new Date(y, m - 1, d);
     const updated = pinTripDates(trip, start);
-    await saveTrip.mutateAsync({ trip: updated, baseVersion: trip.version });
+    await saveTrip.mutate({ trip: updated, baseVersion: trip.version });
     setPinningId(null);
   };
 
@@ -97,9 +96,9 @@ export default function CalendarPage() {
             3.
           </p>
         </div>
-        <A href="/trips">
+        <a href="/trips">
           <Button variant="outline">All trips</Button>
-        </A>
+        </a>
       </section>
 
       <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -193,7 +192,7 @@ export default function CalendarPage() {
                 <For each={selectedBlocks()}>
                   {(block) => (
                     <li>
-                      <A
+                      <a
                         href={`/trips/${block.tripId}`}
                         class="block rounded-lg border border-border px-3 py-2 hover:border-accent"
                       >
@@ -202,7 +201,7 @@ export default function CalendarPage() {
                           <MapPin class="h-3 w-3" />
                           {block.cityName || "Open route"} · Day {block.dayNumber}
                         </p>
-                      </A>
+                      </a>
                       <Show when={googleConnectionId()}>
                         <Button
                           class="mt-2"

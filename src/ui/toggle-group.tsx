@@ -3,9 +3,10 @@ import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { ToggleGroupItemProps, ToggleGroupRootProps } from "@kobalte/core/toggle-group";
 import { ToggleGroup as ToggleGroupPrimitive } from "@kobalte/core/toggle-group";
 import type { VariantProps } from "class-variance-authority";
-import type { Accessor, ValidComponent } from "solid-js";
+import type { Accessor } from "solid-js";
 import { createContext, splitProps, useContext } from "solid-js";
 import { toggleVariants } from "./toggle";
+import type { ValidComponent } from "@solidjs/web";
 
 /**
  * Multi-select toggle group.
@@ -44,9 +45,9 @@ export const ToggleGroup = <T extends ValidComponent = "div">(
       {...rest}
     >
       {/* eslint-disable-next-line solid/reactivity -- an accessor for the context: consumers read it inside their own tracked scopes */}
-      <ToggleGroupContext.Provider value={() => ({ size: local.size, variant: local.variant })}>
+      <ToggleGroupContext value={() => ({ size: local.size, variant: local.variant })}>
         {local.children}
-      </ToggleGroupContext.Provider>
+      </ToggleGroupContext>
     </ToggleGroupPrimitive>
   );
 };

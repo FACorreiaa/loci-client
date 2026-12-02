@@ -1,5 +1,6 @@
-import { createEffect, JSX } from "solid-js";
+import { createEffect } from "solid-js";
 import { useStreamingText } from "~/lib/hooks/useStreamingText";
+import type { JSX } from "@solidjs/web";
 
 interface TypingAnimationProps {
   text: string;

@@ -2,7 +2,6 @@
 // and where they have been. Every number here is a real row; sections that
 // would be empty are absent rather than zero.
 import { createMemo, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useTrips } from "~/lib/api/trips";
 import { pickNextTrip } from "~/lib/dashboard/next-trip";
@@ -63,12 +62,12 @@ export default function LoggedInDashboard() {
         <nav class="mb-10 flex flex-wrap gap-2" aria-label="Shortcuts">
           <For each={shortcuts}>
             {(item) => (
-              <A
+              <a
                 href={item.href}
                 class="loci-chip--surface rounded-full px-3 py-1.5 text-sm active:scale-[0.98]"
               >
                 {item.label}
-              </A>
+              </a>
             )}
           </For>
         </nav>

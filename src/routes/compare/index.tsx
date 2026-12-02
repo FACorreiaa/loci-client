@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { CloudSun, GitCompare } from "lucide-solid";
+import { CloudSun, GitCompare } from "~/ui/icons";
 import {
   useCompareWeekendMutation,
   recommendationLabel,
@@ -127,7 +127,7 @@ export default function ComparePage() {
         updatedAt: new Date().toISOString(),
       };
 
-      const saved = await saveTrip.mutateAsync({
+      const saved = await saveTrip.mutate({
         trip: tripPayload,
         baseVersion: 0n,
       });
@@ -211,7 +211,7 @@ export default function ComparePage() {
         updatedAt: new Date().toISOString(),
       };
 
-      const saved = await saveTrip.mutateAsync({ trip: tripPayload, baseVersion: 0n });
+      const saved = await saveTrip.mutate({ trip: tripPayload, baseVersion: 0n });
       navigate(`/trips/${saved.id}`);
     } catch (err) {
       if (!handleEntitlementError(err)) {

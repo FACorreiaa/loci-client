@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Laptop, LogOut } from "lucide-solid";
+import { Laptop, LogOut } from "~/ui/icons";
 import {
   useSessions,
   useRevokeSession,
@@ -33,7 +33,7 @@ export default function SignedInDevices(props: {
 
   const endSession = async (session: DeviceSession) => {
     try {
-      const result = await revokeSession.mutateAsync(session.id);
+      const result = await revokeSession.mutate(session.id);
       props.onNotification(result.message || "Signed out of that device.", "success");
     } catch (err) {
       props.onNotification(
@@ -46,7 +46,7 @@ export default function SignedInDevices(props: {
   const endOthers = async () => {
     setConfirmingAll(false);
     try {
-      const result = await revokeOthers.mutateAsync();
+      const result = await revokeOthers.mutate();
       props.onNotification(result.message || "Signed out of your other devices.", "success");
     } catch (err) {
       props.onNotification(

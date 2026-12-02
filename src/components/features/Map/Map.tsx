@@ -1,4 +1,4 @@
-import { Show, createEffect, mergeProps, onCleanup } from "solid-js";
+import { Show, createEffect, merge, onCleanup } from "solid-js";
 import type { Point } from "geojson";
 import mapboxgl from "mapbox-gl";
 import { useTheme } from "~/contexts/ThemeContext";
@@ -39,7 +39,7 @@ const setFeatureSelected = (map: mapboxgl.Map, fid: number | null, selected: boo
 };
 
 const MapComponent = (_props: MapComponentProps) => {
-  const props = mergeProps(
+  const props = merge(
     {
       style: DEFAULT_MAP_STYLE,
       showRoutes: true,

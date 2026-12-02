@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onMount } from "solid-js";
-import { ExternalLink, Plus, Star, Utensils, X } from "lucide-solid";
+import { ExternalLink, Plus, Star, Utensils, X } from "~/ui/icons";
 import { fetchNearbyPlaces } from "@/lib/api/pois";
 import { capture } from "@/lib/analytics";
 import {

@@ -94,7 +94,7 @@ const ResetPassword: Component = () => {
     }
 
     try {
-      await resetPasswordMutation.mutateAsync({
+      await resetPasswordMutation.mutate({
         token: token(),
         newPassword: password(),
       });

@@ -2,8 +2,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { Title } from "@solidjs/meta";
 import type mapboxgl from "mapbox-gl";
-import { A } from "@solidjs/router";
-import { X } from "lucide-solid";
+import { X } from "~/ui/icons";
 import { useGlobeData } from "~/lib/api/travel-history";
 import { legIds } from "~/lib/globe/leg-id";
 import { ErrorView } from "~/components/ErrorView";
@@ -163,12 +162,12 @@ export default function GlobePage() {
                   {(last) => <> · last {dateFmt.format(last())}</>}
                 </Show>
               </p>
-              <A
+              <a
                 href={`/recents/${encodeURIComponent(city().cityName)}`}
                 class="mt-3 inline-block text-sm font-medium text-primary hover:underline"
               >
                 What you did there
-              </A>
+              </a>
             </div>
           )}
         </Show>

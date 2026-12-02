@@ -1,7 +1,8 @@
-import type { Component, JSX } from "solid-js";
+import type { Component } from "solid-js";
 import { splitProps } from "solid-js";
 
 import { cn } from "@/lib/utils";
+import type { JSX } from "@solidjs/web";
 
 const Skeleton: Component<JSX.HTMLAttributes<HTMLDivElement>> = (props) => {
   const [, rest] = splitProps(props, ["class"]);

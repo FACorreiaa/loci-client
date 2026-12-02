@@ -1,7 +1,7 @@
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, Navigate, useSearchParams } from "@solidjs/router";
-import { Search } from "lucide-solid";
+import { Navigate, useSearchParams } from "@solidjs/router";
+import { Search } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import { Button } from "~/ui/button";
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "~/ui/tabs";
@@ -43,9 +43,9 @@ function PersonRow(props: {
       <div class="min-w-0 flex-1">
         <Show when={href()} fallback={<p class="truncate font-medium">{props.user.displayName}</p>}>
           {(h) => (
-            <A href={h()} class="block truncate font-medium hover:underline">
+            <a href={h()} class="block truncate font-medium hover:underline">
               {props.user.displayName}
-            </A>
+            </a>
           )}
         </Show>
         <p class="truncate text-sm text-muted-foreground">

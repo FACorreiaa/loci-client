@@ -1,7 +1,7 @@
 import { Match, onMount, Show, Switch } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { Loader2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { Loader2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import { useAuth } from "~/contexts/AuthContext";
@@ -65,7 +65,7 @@ export default function InvitePage() {
             <Show
               when={!isAuthenticated()}
               fallback={
-                <Button as={A} href="/" class="mt-6">
+                <Button as="a" href="/" class="mt-6">
                   Go home
                 </Button>
               }
@@ -87,13 +87,13 @@ export default function InvitePage() {
                   <Switch>
                     <Match when={data()?.relationship === "friends"}>
                       <p class="text-sm">You're already friends.</p>
-                      <Button as={A} href={profilePath(u()) ?? "/friends"}>
+                      <Button as="a" href={profilePath(u()) ?? "/friends"}>
                         See their trips
                       </Button>
                     </Match>
                     <Match when={data()?.relationship === "self"}>
                       <p class="text-sm">This is your own invite. Send it to a friend.</p>
-                      <Button as={A} href="/friends?tab=add">
+                      <Button as="a" href="/friends?tab=add">
                         Back to friends
                       </Button>
                     </Match>

@@ -16,7 +16,7 @@ import {
   Activity,
   Power,
   Accessibility,
-} from "lucide-solid";
+} from "~/ui/icons";
 import {
   useSearchProfiles,
   useCreateSearchProfileMutation,
@@ -297,14 +297,14 @@ export default function TravelProfiles(props: TravelProfilesProps) {
 
       if (editingProfile()) {
         // Update profile with all domain preferences in a single transaction
-        await updateProfileMutation.mutateAsync({
+        await updateProfileMutation.mutate({
           profileId: editingProfile()!,
           data,
         });
         props.onNotification("Profile updated successfully!", "success");
       } else {
         // Create new profile with all domain preferences
-        await createProfileMutation.mutateAsync(data);
+        await createProfileMutation.mutate(data);
         props.onNotification("Profile created successfully!", "success");
       }
 
@@ -317,7 +317,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
   const deleteProfile = async (profileId: string, profileName: string) => {
     if (confirm(`Are you sure you want to delete "${profileName}"?`)) {
       try {
-        await deleteProfileMutation.mutateAsync(profileId);
+        await deleteProfileMutation.mutate(profileId);
         props.onNotification("Profile deleted successfully!", "success");
       } catch (error) {
         props.onNotification(errorMessage(error, "Failed to delete profile"), "error");
@@ -327,7 +327,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
 
   const setDefaultProfile = async (profileId: string, profileName: string) => {
     try {
-      await setDefaultProfileMutation.mutateAsync(profileId);
+      await setDefaultProfileMutation.mutate(profileId);
       props.onNotification(`"${profileName}" set as default profile!`, "success");
     } catch (error) {
       props.onNotification(errorMessage(error, "Failed to set default profile"), "error");

@@ -1,4 +1,4 @@
-import { For, startTransition, Suspense } from "solid-js";
+import { For, startTransition, Loading } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/ui/tabs";
 import { Skeleton } from "~/ui/skeleton";
@@ -66,14 +66,14 @@ export function ConnectAgentCard(props: ConnectAgentCardProps) {
         <For each={CLIENT_KINDS}>
           {(kind) => (
             <TabsContent value={kind.value} class="mt-4">
-              <Suspense fallback={<PanelSkeleton />}>
+              <Loading fallback={<PanelSkeleton />}>
                 <AgentPanel
                   kind={kind.value}
                   label={kind.label}
                   create={props.create}
                   onNotification={props.onNotification}
                 />
-              </Suspense>
+              </Loading>
             </TabsContent>
           )}
         </For>

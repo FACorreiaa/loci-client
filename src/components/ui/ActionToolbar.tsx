@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { Download, Share2, Bookmark, WifiOff, Loader2, Link2 } from "lucide-solid";
+import { Download, Share2, Bookmark, WifiOff, Loader2, Link2 } from "~/ui/icons";
 import { ShareMenu } from "~/components/ShareMenu";
 import type { SharePayload } from "~/lib/share";
 

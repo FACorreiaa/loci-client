@@ -1,5 +1,5 @@
 import { For, Match, Show, Switch, createSignal } from "solid-js";
-import { X } from "lucide-solid";
+import { X } from "~/ui/icons";
 import { useComparePlaces, useRatePlace } from "~/lib/api/ranking";
 import {
   VERDICTS,
@@ -35,7 +35,7 @@ export default function HowWasIt(props: HowWasItProps) {
   const chooseVerdict = async (verdict: VerdictName) => {
     setError(undefined);
     try {
-      const step = await rate.mutateAsync({
+      const step = await rate.mutate({
         poiId: props.poiId,
         name: props.name,
         cityName: props.cityName,
@@ -53,7 +53,7 @@ export default function HowWasIt(props: HowWasItProps) {
     if (s.step !== "compare") return;
     setError(undefined);
     try {
-      const step = await compare.mutateAsync({
+      const step = await compare.mutate({
         poiId: props.poiId,
         otherPoiId: s.other.poiId,
         better,

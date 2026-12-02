@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { X, Mail, Smartphone, CheckCircle } from "lucide-solid";
+import { X, Mail, Smartphone, CheckCircle } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/ui/card";
 import { TextField, TextFieldRoot } from "~/ui/textfield";

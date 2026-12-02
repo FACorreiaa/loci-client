@@ -1,9 +1,10 @@
-import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import { X } from "lucide-solid";
+import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { X } from "~/ui/icons";
 import type { Recap, RecapCard } from "~/lib/api/recap";
 import { isLightCard, playableCards } from "~/lib/recap/recap";
 import { RecapCardView } from "./RecapCards";
 import "./recap.css";
+import type { JSX } from "@solidjs/web";
 
 /** How long each card stays up before the next one. */
 const CARD_MS = 7000;

@@ -1,5 +1,4 @@
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import type { RankedPlaceView, VerdictName } from "~/lib/ranking/flow";
 
 const DOT: Record<VerdictName, string> = {
@@ -32,12 +31,12 @@ export default function RankedList(props: { title: string; places: RankedPlaceVi
                   title={VERDICT_LABEL[p.verdict]}
                   aria-label={VERDICT_LABEL[p.verdict]}
                 />
-                <A
+                <a
                   href={`/places/${encodeURIComponent(p.poiId)}`}
                   class="min-w-0 flex-1 truncate text-sm text-foreground hover:underline"
                 >
                   {p.name}
-                </A>
+                </a>
                 <span class="text-sm font-semibold tabular-nums text-foreground">
                   {p.score.toFixed(1)}
                 </span>

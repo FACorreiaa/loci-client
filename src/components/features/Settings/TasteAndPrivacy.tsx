@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Brain, Database, Eye, RotateCcw, ShieldCheck } from "lucide-solid";
+import { Brain, Database, Eye, RotateCcw, ShieldCheck } from "~/ui/icons";
 import {
   usePersonalizationSettings,
   useResetTasteProfile,

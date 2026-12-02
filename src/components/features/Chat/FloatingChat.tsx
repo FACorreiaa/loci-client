@@ -1,4 +1,4 @@
-import { Show, Suspense, type Component } from "solid-js";
+import { Show, Loading, type Component } from "solid-js";
 import ChatInterface from "~/components/ui/ChatInterface";
 import { useChatSession } from "~/lib/hooks/useChatSession";
 import { lazyChunk } from "~/lib/lazyChunk";
@@ -81,9 +81,9 @@ export const FloatingChat: Component<FloatingChatProps> = (props) => (
     {(trip) => (
       // The trip chat is a lazy chunk and reads the traveller's profiles; its
       // own boundary keeps either wait from blanking the page around it.
-      <Suspense>
+      <Loading>
         <TripChat {...props} trip={trip()} />
-      </Suspense>
+      </Loading>
     )}
   </Show>
 );

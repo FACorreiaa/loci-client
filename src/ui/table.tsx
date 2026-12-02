@@ -1,5 +1,6 @@
 import { cn } from "~/lib/utils";
-import { type ComponentProps, splitProps } from "solid-js";
+import { splitProps } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 
 export const Table = (props: ComponentProps<"table">) => {
   const [local, rest] = splitProps(props, ["class"]);

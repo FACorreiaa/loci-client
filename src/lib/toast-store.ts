@@ -1,6 +1,6 @@
 // The app's one global toast list. Built for finished background searches;
 // keep it that small — this is not a general notification center.
-import { createStore, produce } from "solid-js/store";
+import { createStore, produce } from "solid-js";
 
 export interface Toast {
   id: string;

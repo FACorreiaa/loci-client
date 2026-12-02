@@ -1,5 +1,5 @@
 import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
-import { Star, Trash2, X } from "lucide-solid";
+import { Star, Trash2, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { TextArea } from "~/ui/textarea";

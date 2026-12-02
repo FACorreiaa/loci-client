@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Loader2, ArrowRight, Car } from "lucide-solid";
+import { Loader2, ArrowRight, Car } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import type { CityCompareColumn } from "~/lib/api/compare";
 import { recordRecommendationEvents } from "~/lib/api/recommendations";

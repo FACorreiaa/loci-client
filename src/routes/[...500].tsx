@@ -1,5 +1,4 @@
-import { A } from "@solidjs/router";
-import { AlertTriangle, Home, Compass, RefreshCw } from "lucide-solid";
+import { AlertTriangle, Home, Compass, RefreshCw } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 const handleRefresh = () => {
@@ -34,7 +33,7 @@ export default function ServerError() {
             <RefreshCw class="w-4 h-4" />
             Try Again
           </Button>
-          <Button variant="outline" as={A} href="/" class="w-full sm:w-auto gap-2">
+          <Button variant="outline" as="a" href="/" class="w-full sm:w-auto gap-2">
             <Home class="w-4 h-4" />
             Back to Home
           </Button>
@@ -44,24 +43,24 @@ export default function ServerError() {
         <div class="mt-12 pt-8 border-t border-border">
           <p class="text-sm text-muted-foreground mb-4">While we fix things, try these features:</p>
           <div class="flex flex-wrap justify-center gap-3">
-            <A
+            <a
               href="/hotels"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🏨 Hotels
-            </A>
-            <A
+            </a>
+            <a
               href="/restaurants"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🍽️ Restaurants
-            </A>
-            <A
+            </a>
+            <a
               href="/activities"
               class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
             >
               🎯 Activities
-            </A>
+            </a>
           </div>
         </div>
 

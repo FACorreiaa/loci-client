@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Sun, Moon, Monitor, Languages } from "lucide-solid";
+import { Sun, Moon, Monitor, Languages } from "~/ui/icons";
 import { useTheme } from "~/contexts/ThemeContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { SUPPORTED_LANGUAGES } from "~/lib/language-preference";

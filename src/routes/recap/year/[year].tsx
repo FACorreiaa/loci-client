@@ -1,7 +1,7 @@
 import { Show, createEffect } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { Loader2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { Loader2 } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import RecapActions from "~/components/recap/RecapActions";
 import StoryPlayer from "~/components/recap/StoryPlayer";
@@ -46,7 +46,7 @@ function YearRecapPage() {
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
           <h1 class="text-2xl">No year in review here</h1>
           <p class="mt-2 text-muted-foreground">That isn't a year Loci has a story for.</p>
-          <Button as={A} href="/trips" class="mt-6">
+          <Button as="a" href="/trips" class="mt-6">
             Your trips
           </Button>
         </section>
@@ -63,7 +63,7 @@ function YearRecapPage() {
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
           <h1 class="text-2xl">Couldn't load your year</h1>
           <p class="mt-2 text-muted-foreground">Try again in a moment.</p>
-          <Button as={A} href="/trips" class="mt-6">
+          <Button as="a" href="/trips" class="mt-6">
             Your trips
           </Button>
         </section>
@@ -76,7 +76,7 @@ function YearRecapPage() {
           <p class="mt-2 text-muted-foreground">
             {recap()?.ineligibleReason || "Your year in review opens on 1 December."}
           </p>
-          <Button as={A} href="/trips" class="mt-6">
+          <Button as="a" href="/trips" class="mt-6">
             Plan a trip
           </Button>
         </section>

@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, onMount, For, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { ArrowRight, Loader2 } from "lucide-solid";
+import { ArrowRight, Loader2 } from "~/ui/icons";
 import { useUserLocation } from "~/contexts/LocationContext";
 import { prefersReducedMotion } from "~/lib/hooks/useInView";
 import { detectDomain } from "~/lib/api/llm";
@@ -168,8 +168,10 @@ export default function PublicLandingPage() {
 
             <div class="mt-8 w-full max-w-xl">
               <div
-                class="flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pl-4 text-left shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30"
-                classList={{ "opacity-70": isLoading() }}
+                class={[
+                  "flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pl-4 text-left shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
+                  { "opacity-70": isLoading() },
+                ]}
               >
                 <input
                   type="text"
@@ -213,8 +215,10 @@ export default function PublicLandingPage() {
                       disabled={isLoading()}
                       // Two fit on one phone row and beside the scene on a
                       // desktop; a third would wrap onto a row of its own.
-                      class="font-coord rounded-full border border-border bg-background/70 px-2.5 py-1.5 text-[0.7rem] text-muted-foreground sm:px-3 sm:text-xs transition hover:border-primary hover:text-foreground"
-                      classList={{ "hidden sm:inline-block lg:hidden": i() >= 2 }}
+                      class={[
+                        "font-coord rounded-full border border-border bg-background/70 px-2.5 py-1.5 text-[0.7rem] text-muted-foreground sm:px-3 sm:text-xs transition hover:border-primary hover:text-foreground",
+                        { "hidden sm:inline-block lg:hidden": i() >= 2 },
+                      ]}
                     >
                       {p}
                     </button>

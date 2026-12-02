@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
+import { useNavigate, useParams } from "@solidjs/router";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { TextArea } from "~/ui/textarea";
@@ -36,7 +36,7 @@ export default function SubmitPostPage() {
     setError("");
     try {
       const a = attachment();
-      const post = await create.mutateAsync({
+      const post = await create.mutate({
         boardSlug: params.slug,
         title: title().trim(),
         url: url().trim(),
@@ -52,12 +52,12 @@ export default function SubmitPostPage() {
   return (
     <main class="mx-auto max-w-xl px-4 py-8 sm:px-6">
       <Title>{`Post to ${board()?.name ?? params.slug} · Loci`}</Title>
-      <A
+      <a
         href={`/boards/${encodeURIComponent(params.slug)}`}
         class="text-sm text-muted-foreground hover:text-foreground"
       >
         ← {board()?.name ?? params.slug}
-      </A>
+      </a>
       <h1 class="mt-2 text-3xl">New post</h1>
 
       <SanctionBanner sanction={session.sanction()} />
@@ -66,9 +66,9 @@ export default function SubmitPostPage() {
         when={session.signedIn()}
         fallback={
           <p class="mt-6">
-            <A href="/auth/signin" class="font-medium text-primary underline">
+            <a href="/auth/signin" class="font-medium text-primary underline">
               Sign in
-            </A>{" "}
+            </a>{" "}
             to post.
           </p>
         }

@@ -56,8 +56,10 @@ export default function AchievementCard(props: { achievement: Achievement }) {
               <For each={a().steps}>
                 {(s) => (
                   <span
-                    class="inline-flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-bold"
-                    classList={{ "border-dashed": !s.earnedAt }}
+                    class={[
+                      "inline-flex h-4 w-4 items-center justify-center rounded-full border text-[9px] font-bold",
+                      { "border-dashed": !s.earnedAt },
+                    ]}
                     style={
                       s.earnedAt
                         ? {

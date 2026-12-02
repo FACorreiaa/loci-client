@@ -7,7 +7,7 @@ vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 const capture = vi.fn();
 vi.mock("~/lib/analytics", () => ({ capture: (...a: unknown[]) => capture(...a) }));
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import FindFlightsDialog from "./FindFlightsDialog";
 import type { FlightPlaceOption, PlanApi } from "~/lib/api/trip-plan";
 

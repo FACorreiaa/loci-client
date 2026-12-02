@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { CopyPlus, Loader2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { CopyPlus, Loader2 } from "~/ui/icons";
 import SharedTripView from "~/components/social/SharedTripView";
 import { Button } from "~/ui/button";
 import { useAuth } from "~/contexts/AuthContext";
@@ -38,7 +38,7 @@ export default function FriendTripPage() {
           <p class="mt-2 text-muted-foreground">
             It may be private now, or you're no longer friends with its owner.
           </p>
-          <Button as={A} href="/friends" class="mt-6">
+          <Button as="a" href="/friends" class="mt-6">
             Back to friends
           </Button>
         </section>

@@ -1,7 +1,8 @@
 import { cn } from "~/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { type ComponentProps, splitProps } from "solid-js";
+import { splitProps } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 
 export const badgeVariants = cva(
   "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

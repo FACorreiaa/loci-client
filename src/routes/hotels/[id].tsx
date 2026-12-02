@@ -1,6 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Star, Wifi, Car, Coffee, Utensils, Check } from "lucide-solid";
+import { Star, Wifi, Car, Coffee, Utensils, Check } from "~/ui/icons";
 import { useHotelDetails } from "~/lib/api/hotels";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import PlaceDetail, { type PlaceTab } from "~/components/results/PlaceDetail";

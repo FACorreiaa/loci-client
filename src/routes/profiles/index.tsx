@@ -15,8 +15,8 @@ import {
   Leaf,
   Users,
   Scale,
-} from "lucide-solid";
-import { Dynamic } from "solid-js/web";
+} from "~/ui/icons";
+import { Dynamic } from "@solidjs/web";
 import { Button } from "~/ui/button";
 import {
   useSearchProfiles,

@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { PenLine, Trash2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { PenLine, Trash2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import PostFeed from "~/components/boards/PostFeed";
 import SanctionBanner from "~/components/boards/SanctionBanner";
@@ -30,9 +30,9 @@ export default function BoardPage() {
     <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <Title>{`${board()?.name ?? params.slug} · Boards · Loci`}</Title>
       <Show when={board()?.description}>{(d) => <Meta name="description" content={d()} />}</Show>
-      <A href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
         ← Boards
-      </A>
+      </a>
 
       <Show when={boardQuery.isError}>
         <section class="loci-card mx-auto mt-6 max-w-lg p-8 text-center">
@@ -40,7 +40,7 @@ export default function BoardPage() {
           <p class="mt-2 text-muted-foreground">
             It may have been closed, or the address is wrong.
           </p>
-          <Button as={A} href="/boards" class="mt-6">
+          <Button as="a" href="/boards" class="mt-6">
             All boards
           </Button>
         </section>
@@ -61,9 +61,9 @@ export default function BoardPage() {
                     {(u) => (
                       <>
                         {" · opened by "}
-                        <A href={profilePath(u()) ?? "#"} class="hover:underline">
+                        <a href={profilePath(u()) ?? "#"} class="hover:underline">
                           {u().displayName}
-                        </A>
+                        </a>
                       </>
                     )}
                   </Show>
@@ -78,7 +78,7 @@ export default function BoardPage() {
                 </Show>
                 <Show when={!session.sanction()}>
                   <Button
-                    as={A}
+                    as="a"
                     href={
                       session.signedIn()
                         ? `/boards/${encodeURIComponent(b().slug)}/submit`

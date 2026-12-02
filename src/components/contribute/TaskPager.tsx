@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { ChevronLeft, ChevronRight } from "lucide-solid";
+import { ChevronLeft, ChevronRight } from "~/ui/icons";
 import { pageCount, pageRange } from "~/lib/contribute/paginate";
 
 export function TaskPager(props: {

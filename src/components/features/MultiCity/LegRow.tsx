@@ -1,4 +1,4 @@
-import { Bus, Car, Plane, TrainFront } from "lucide-solid";
+import { Bus, Car, Plane, TrainFront } from "~/ui/icons";
 import type { RouteLeg } from "~/lib/streaming/chatStream";
 import { formatLeg } from "./multi-city-view";
 

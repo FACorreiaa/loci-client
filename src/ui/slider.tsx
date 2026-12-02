@@ -1,9 +1,9 @@
 import type { SliderRootProps } from "@kobalte/core/slider";
-import type { JSX } from "solid-js";
 
 import { Slider as SliderPrimitive } from "@kobalte/core/slider";
 import { For, splitProps } from "solid-js";
 import { cn } from "~/lib/utils";
+import type { JSX } from "@solidjs/web";
 
 type RangeSliderProps = Omit<SliderRootProps, "class"> & {
   class?: string;

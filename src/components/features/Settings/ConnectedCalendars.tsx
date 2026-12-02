@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { CalendarDays } from "lucide-solid";
+import { CalendarDays } from "~/ui/icons";
 import {
   CalendarProvider,
   toWebcal,
@@ -29,7 +29,7 @@ export default function ConnectedCalendars() {
   const onConnect = async (p: CalendarProvider) => {
     setError(null);
     try {
-      await connect.mutateAsync(p);
+      await connect.mutate(p);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not connect that calendar.");
     }

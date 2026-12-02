@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The moments Loci shows up for. Each has its own pose once the 2026-10 pose
@@ -55,8 +55,7 @@ export function Mascot(props: MascotProps): JSX.Element {
       decoding="async"
       alt={props.decorative ? "" : (props.alt ?? "Loci, the coral explorer")}
       aria-hidden={props.decorative ? "true" : undefined}
-      class={props.class}
-      classList={{ "mascot-idle": props.idle }}
+      class={[props.class, { "mascot-idle": props.idle }]}
     />
   );
 }

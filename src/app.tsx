@@ -1,6 +1,6 @@
 import { Router, useLocation } from "@solidjs/router";
 import { routes } from "./routes";
-import { createMemo, Show, Suspense } from "solid-js";
+import { createMemo, Show, Loading } from "solid-js";
 import { hasOwnSocialImage, isChromeless } from "~/lib/chromeless-routes";
 import { Meta, MetaProvider } from "@solidjs/meta";
 import Nav from "~/components/Nav";
@@ -125,7 +125,7 @@ export default function App() {
                                   0 or grow without limit. A full-bleed WebGL
                                   canvas needs an exact viewport height. */}
                                 <div class={bare() ? "relative h-dvh" : "relative min-h-screen"}>
-                                  <Suspense fallback={<PageLoading />}>{props.children}</Suspense>
+                                  <Loading fallback={<PageLoading />}>{props.children}</Loading>
                                 </div>
                               </main>
                               {/* Both float and both are dialog-ish, so they would

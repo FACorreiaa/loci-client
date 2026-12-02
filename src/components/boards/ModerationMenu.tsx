@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Ban, MoreHorizontal, Trash2, VolumeX } from "lucide-solid";
+import { Ban, MoreHorizontal, Trash2, VolumeX } from "~/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
