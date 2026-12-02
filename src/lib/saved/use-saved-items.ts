@@ -91,7 +91,6 @@ export function useSavedItems() {
     if (offlineLoading()) return "loading";
     if (!isAuthenticated()) return offline().length > 0 ? "ready" : "signed-out";
     if (favoritesQuery.isLoading || itinerariesQuery.isLoading) return "loading";
-    if (tracking() === "new" && (keptQuery.isLoading || deletedQuery.isLoading)) return "loading";
     const failed = favoritesQuery.isError && itinerariesQuery.isError;
     if (failed && items().length === 0) return "error";
     return "ready";

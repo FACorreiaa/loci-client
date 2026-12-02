@@ -102,8 +102,11 @@ export function composeTripRows(
     const copy = row.tripId ? copyOf.get(row.tripId) : undefined;
     return copy ? { ...row, offlineId: copy.id } : row;
   });
-  const folded = new Set([...copyOf.values()].map((o) => o.id));
-  const rest = offline.filter((o) => !folded.has(o.id));
+  // A device copy of any known trip belongs to that trip: a kept trip's folds
+  // into its row (the first one shows the badge), a deleted trip's stays out
+  // of sight while the trip can still be restored.
+  const knownIds = new Set([...keptIds, ...deleted.map((t) => t.id)]);
+  const rest = offline.filter((o) => !(o.tripId && knownIds.has(o.tripId)));
   const older = mergeSavedItineraries(rest, splitOlderSaves(bookmarks, kept, deleted, offline));
   return { trips, older };
 }

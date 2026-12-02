@@ -115,4 +115,21 @@ describe("composeTripRows", () => {
     expect(trips[0].offlineId).toBe("sY");
     expect(older.map((o) => o.offlineId)).toEqual(["sZ"]);
   });
+
+  it("a device copy of a deleted trip is hidden", () => {
+    const gone = trip({ id: "t2", savedAt: undefined });
+    const { older } = composeTripRows([], [gone], [copy("sD", "Gone", "t2")], []);
+    expect(older).toEqual([]);
+  });
+
+  it("a second device copy of a kept trip folds into it", () => {
+    const { trips, older } = composeTripRows(
+      [trip()],
+      [],
+      [copy("sA", "Lisbon weekend", "t1"), copy("sB", "Lisbon weekend", "t1")],
+      [],
+    );
+    expect(trips[0].offlineId).toBe("sA");
+    expect(older).toEqual([]);
+  });
 });

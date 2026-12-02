@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   deleted: [] as unknown[],
   cloud: [] as unknown[],
   offline: [] as unknown[],
+  pending: false,
 }));
 const flip = vi.hoisted(() => ({ version: null as null | (() => number) }));
 
@@ -37,8 +38,8 @@ vi.mock("~/lib/api/trip-capability", () => ({
 }));
 vi.mock("~/lib/api/trips", () => ({
   useTrips: (opts: { filter: string }) => ({
-    isSuccess: true,
-    isLoading: false,
+    isSuccess: !state.pending,
+    isLoading: state.pending,
     isError: false,
     get data() {
       return opts.filter === "kept" ? state.kept : state.deleted;
@@ -96,6 +97,23 @@ describe("useSavedItems", () => {
     const rows = s.items();
     expect(rows.map((i) => i.key)).toEqual(["trip:t1", "cloud:b1"]);
     expect(rows[1]).toMatchObject({ legacy: true });
+    s.dispose();
+  });
+
+  it("kept query pending, bookmarks still listed", async () => {
+    Object.assign(state, {
+      tracking: "new",
+      kept: [],
+      deleted: [],
+      cloud: [bookmark],
+      offline: [],
+      pending: true,
+    });
+    const s = mount();
+    await tick();
+    expect(s.status()).toBe("ready");
+    expect(s.items().map((i) => i.key)).toEqual(["cloud:b1"]);
+    state.pending = false;
     s.dispose();
   });
 
