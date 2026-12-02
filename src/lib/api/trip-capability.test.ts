@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
@@ -151,5 +153,15 @@ describe("useTripTracking", () => {
     dropTripCapability(qc);
     expect(qc.getQueryData(tripCapabilityKey)).toBeUndefined();
     expect(qc.getQueryCache().find({ queryKey: tripCapabilityKey })).toBeUndefined();
+  });
+});
+
+describe("module graph", () => {
+  // trip-capability imports useAuth, so AuthContext importing it back is a
+  // cycle. AuthContext must take what it needs from the auth-free module.
+  it("AuthContext imports the capability from trip-capability-state, not trip-capability", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/contexts/AuthContext.tsx"), "utf8");
+    expect(source).not.toMatch(/from\s+["'][~@]\/lib\/api\/trip-capability["']/);
+    expect(source).toMatch(/from\s+["'][~@]\/lib\/api\/trip-capability-state["']/);
   });
 });
