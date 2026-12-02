@@ -30,17 +30,23 @@ describe("toTripPoi", () => {
         description: "Old town",
       }),
     ).toMatchObject({ id: "p2", category: "", description: "Old town" });
-    // ItineraryResults / DetailedItemModal: no persisted id yet.
-    expect(toTripPoi({ name: "Belem Tower", latitude: 38.69, longitude: -9.21 })).toMatchObject({
-      id: "",
-      name: "Belem Tower",
-    });
+    // ItineraryResults / DetailedItemModal: an enriched stop.
+    expect(
+      toTripPoi({ id: "p3", name: "Belem Tower", latitude: 38.69, longitude: -9.21 }),
+    ).toMatchObject({ id: "p3", name: "Belem Tower" });
   });
 
   it("returns undefined without coordinates", () => {
     expect(toTripPoi({ id: "p", name: "No pin" })).toBeUndefined();
     expect(toTripPoi({ id: "p", name: "Half", latitude: 1 })).toBeUndefined();
     expect(toTripPoi({ id: "p", name: "NaN", latitude: NaN, longitude: 2 })).toBeUndefined();
+  });
+
+  it("returns undefined without an id", () => {
+    expect(toTripPoi({ name: "Belem Tower", latitude: 38.69, longitude: -9.21 })).toBeUndefined();
+    expect(
+      toTripPoi({ id: "", name: "Belem Tower", latitude: 38.69, longitude: -9.21 }),
+    ).toBeUndefined();
   });
 
   it("returns undefined without a name or an object", () => {

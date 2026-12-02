@@ -1608,6 +1608,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           item={detailItem()}
           isOpen={detailOpen()}
           onClose={() => setDetailOpen(false)}
+          hideAddToTrip
         />
       </Show>
       <Show when={linkAsked() && tripView.trip()}>

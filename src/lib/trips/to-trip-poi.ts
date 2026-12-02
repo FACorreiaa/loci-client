@@ -9,7 +9,7 @@ const num = (v: unknown): number | undefined =>
  * The place behind a card, as the POI the add-to-trip button takes. Every
  * surface hands over a different shape (a detailed POI, a place summary, the
  * detail modal's item); they share name, coordinates and a description, which
- * is all a stop needs. Without a name or coordinates there is nothing to add,
+ * is all a stop needs. Without a persisted id, a name or coordinates there is nothing to add,
  * so there is no POI and the card shows no button.
  */
 export function toTripPoi(item: unknown): POI | undefined {
@@ -18,9 +18,10 @@ export function toTripPoi(item: unknown): POI | undefined {
   const name = str(o.name);
   const latitude = num(o.latitude);
   const longitude = num(o.longitude);
-  if (!name || latitude === undefined || longitude === undefined) return undefined;
+  const id = str(o.id);
+  if (!id || !name || latitude === undefined || longitude === undefined) return undefined;
   return {
-    id: str(o.id) ?? "",
+    id,
     name,
     category: str(o.category) ?? "",
     description: str(o.description),

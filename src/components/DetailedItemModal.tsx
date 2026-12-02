@@ -72,6 +72,8 @@ interface DetailedItemModalProps {
   item: DetailedItem | null;
   isOpen: boolean;
   onClose: () => void;
+  /** The place is already on a trip (an itinerary's own stop), so offer no add. */
+  hideAddToTrip?: boolean;
 }
 
 const getTypeColor = (_type: string) => "text-primary";
@@ -457,7 +459,13 @@ export default function DetailedItemModal(props: DetailedItemModalProps) {
                 <Show when={favoriteItem()}>
                   {(item) => <FavoriteButton item={item()} size="md" />}
                 </Show>
-                <Show when={toTripPoi(props.item)}>
+                <Show
+                  when={
+                    !props.hideAddToTrip && props.item?.type !== "hotel"
+                      ? toTripPoi(props.item)
+                      : undefined
+                  }
+                >
                   {(tripPoi) => <AddToTripButton poi={tripPoi()} size="md" />}
                 </Show>
                 <button
