@@ -43,12 +43,13 @@ export default function RenameTripDialog(props: {
       setError(`Use ${MAX_TITLE} characters or fewer.`);
       return;
     }
+    // A list row (My trips, Saved) is the list's copy, and editor edits move
+    // only the detail's: send whichever version is newer.
+    const cached = qc.getQueryData<Trip>(tripKeys.detail(props.trip.id));
+    const baseVersion =
+      cached && cached.version > props.trip.version ? cached.version : props.trip.version;
     try {
-      await rename.mutate({
-        tripId: props.trip.id,
-        title: next,
-        baseVersion: props.trip.version,
-      });
+      await rename.mutate({ tripId: props.trip.id, title: next, baseVersion });
       // The row shows the list's copy of the trip, not the detail's.
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
       props.onClose();

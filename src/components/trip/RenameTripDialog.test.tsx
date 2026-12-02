@@ -110,6 +110,20 @@ describe("RenameTripDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("sends the newer version when an edit has moved the cached trip past the row", async () => {
+    // An edit in the editor updated the detail cache; the list row is behind.
+    qc.setQueryData(["trips", "detail", "t1"], { ...baseTrip, version: 7n });
+    type("Porto");
+    await save();
+    expect(wire.calls[0]).toMatchObject({ baseVersion: 7n });
+
+    // An older cached detail never wins over the row.
+    qc.setQueryData(["trips", "detail", "t1"], { ...baseTrip, version: 2n });
+    type("Porto 2");
+    await save();
+    expect(wire.calls[1]).toMatchObject({ baseVersion: 4n });
+  });
+
   it("says the trip changed on a conflict and refetches", async () => {
     wire.fail = new ConnectError("stale", Code.FailedPrecondition);
     const invalidate = vi.spyOn(qc, "invalidateQueries");
