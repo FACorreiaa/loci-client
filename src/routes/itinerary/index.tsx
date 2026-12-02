@@ -123,6 +123,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   saveItineraryOffline,
   getOfflineItinerary,
+  markItineraryReconciled,
   updateItineraryMeta,
 } from "@/lib/itinerary-offline-store";
 import { SHARE_HOME_URL, type SharePayload } from "@/lib/share";
@@ -179,7 +180,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const message = () => asked.message;
   const cityName = () => asked.cityName;
   const profileId = () => asked.profileId;
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const tracking = useTripTracking();
   const queryClient = useQueryClient();
 
@@ -927,6 +928,13 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     statusTimer = setTimeout(() => setSaveStatus(""), 4000);
   };
 
+  // A device copy a Save just wrote and kept holds nothing the server lacks:
+  // mark it for this account so the one-time reconcile leaves it alone.
+  const markReconciledHere = async (id: string) => {
+    const userId = user()?.id;
+    if (userId) await markItineraryReconciled(id, userId);
+  };
+
   // A multi-city trip is already in the account as its parent trip, so Save
   // keeps the whole thing — route and every city — on this device, keyed on
   // the first city's session (the one its URL names).
@@ -970,6 +978,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
         },
         onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
+        hasCopy: () => getOfflineItinerary(id).then(Boolean),
+        markReconciled: () => markReconciledHere(id),
       });
       setSavedOffline(true);
       if (outcome === "failed") {
@@ -1007,6 +1017,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     }
     const title = itineraryModel().title || `${city?.city || cityName()} Itinerary`;
     setSaving(true);
+    // Read before the write below: only a copy this Save creates is marked
+    // reconciled once the trip is kept. An unreadable store counts as a copy.
+    const hadCopy = await getOfflineItinerary(sessionId)
+      .then(Boolean)
+      .catch(() => true);
     try {
       await saveItineraryOffline({
         id: sessionId,
@@ -1067,6 +1082,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             ),
           ),
         onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
+        copyIsNew: !hadCopy,
+        markReconciled: () => markReconciledHere(sessionId),
       });
       showStatus(
         kept

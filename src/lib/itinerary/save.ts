@@ -40,6 +40,31 @@ export interface SaveToAccountInput extends PlanSaveInput {
   bookmark: (withSession: boolean) => Promise<unknown>;
   /** An Unimplemented answer from keep: the server is older than the cache said. */
   onUnimplemented: (err: unknown) => void;
+  /**
+   * True when this Save wrote the first device copy of the itinerary. Once
+   * the trip is kept such a copy holds nothing the server lacks, so it is
+   * marked reconciled (see `markReconciled`). An older copy may still hold
+   * notes and dates from before the server tracked them, and is left for the
+   * one-time reconcile.
+   */
+  copyIsNew?: boolean;
+  /** Marks the device copy reconciled for the signed-in account. */
+  markReconciled?: () => Promise<void>;
+}
+
+/**
+ * A device copy that a Save on a tracking server just created, for a trip it
+ * just kept, must not be reconciled later: that would keep the trip again
+ * after the user moved it to drafts, and push back a note or date they cleared.
+ */
+async function markNewCopyReconciled(
+  copyIsNew: boolean | undefined,
+  markReconciled: (() => Promise<void>) | undefined,
+) {
+  if (!copyIsNew || !markReconciled) return;
+  await markReconciled().catch((err: unknown) => {
+    console.error("Failed to mark the device copy reconciled:", err);
+  });
 }
 
 /**
@@ -59,6 +84,7 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
   if (steps.includes("keep")) {
     try {
       kept = (await input.keep()) != null;
+      if (kept) await markNewCopyReconciled(input.copyIsNew, input.markReconciled);
     } catch (err) {
       if (!(err instanceof ConnectError && err.code === Code.Unimplemented)) throw err;
       input.onUnimplemented(err);
@@ -132,6 +158,10 @@ export interface MultiCitySaveInput {
   setKept: (tripId: string) => Promise<unknown>;
   /** True when the error was Unimplemented (and the capability has been flipped). */
   onUnimplemented: (err: unknown) => boolean;
+  /** Whether this device already holds a copy; read before `saveDevice` writes one. */
+  hasCopy?: () => Promise<boolean>;
+  /** Marks the device copy reconciled; called after a keep, for a copy this save created. */
+  markReconciled?: () => Promise<void>;
 }
 
 /**
@@ -155,10 +185,13 @@ export async function saveMultiCity(
     tripId: input.tripId,
     owned,
   });
+  // Unreadable counts as an existing copy: leaving it to the reconcile is safe.
+  const copyIsNew = plan.keep && input.hasCopy ? !(await input.hasCopy().catch(() => true)) : false;
   await input.saveDevice(plan.recordTripId);
   if (!plan.keep || !plan.recordTripId) return "device";
   try {
     await input.setKept(plan.recordTripId);
+    await markNewCopyReconciled(copyIsNew, input.markReconciled);
     return "synced";
   } catch (err) {
     if (input.onUnimplemented(err)) return "device";

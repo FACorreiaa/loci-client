@@ -212,6 +212,36 @@ describe("saveToAccount", () => {
     expect(rolledBack.bookmark.mock.calls).toEqual([[true], [false]]);
   });
 
+  it("marks only a new device copy reconciled, and only once the trip is kept", async () => {
+    const run = async (over: Partial<Parameters<typeof saveToAccount>[0]>) => {
+      const markReconciled = vi.fn(async () => undefined);
+      await saveToAccount({
+        signedIn: true,
+        tracking: "new",
+        trip: trip(),
+        sessionId: "s",
+        ...deps(),
+        copyIsNew: true,
+        markReconciled,
+        ...over,
+      });
+      return markReconciled;
+    };
+    expect(await run({})).toHaveBeenCalledOnce();
+    expect(await run({ copyIsNew: false })).not.toHaveBeenCalled();
+    expect(await run({ tracking: "old" })).not.toHaveBeenCalled();
+    expect(await run({ keep: vi.fn(async () => null) })).not.toHaveBeenCalled();
+    expect(
+      await run({ trip: trip({ owner: { id: "u" } as Trip["owner"] }) }),
+    ).not.toHaveBeenCalled();
+    // A failing mark never fails the save.
+    const failing = vi.fn(async () => {
+      throw new Error("idb");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(run({ markReconciled: failing })).resolves.toBeDefined();
+  });
+
   it("an Unimplemented bookmark is not retried", async () => {
     const d = deps();
     d.bookmark.mockRejectedValue(new ConnectError("x", Code.Unimplemented));
