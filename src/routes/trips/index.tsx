@@ -35,7 +35,7 @@ export default function TripsList() {
   const qc = useQueryClient();
   const tracking = useTripTracking();
   const [params, setParams] = useSearchParams();
-  const [renaming, setRenaming] = createSignal<Trip>();
+  const [renaming, setRenaming] = createSignal<string>();
   const setKept = useSetTripKept();
   const copy = useCopyTrip();
   const restore = useRestoreDeletedTrip();
@@ -204,9 +204,9 @@ export default function TripsList() {
                   <div class="absolute right-3 top-14">
                     <TripRowMenu
                       trip={trip}
-                      onRename={() => setRenaming(trip)}
+                      onRename={() => setRenaming(trip.id)}
                       onDuplicate={() => void copy.mutate({ tripId: trip.id }).catch(ignore)}
-                      onDelete={() => void deleteTripWithUndo(qc, trip)}
+                      onDelete={() => void deleteTripWithUndo(qc, trip).catch(ignore)}
                       onToggleKept={() =>
                         void setKept.mutate({ tripId: trip.id, kept: !trip.savedAt }).catch(ignore)
                       }
@@ -225,7 +225,9 @@ export default function TripsList() {
         </p>
       </Show>
 
-      <Show when={renaming()}>
+      {/* The trip comes from the list on every render, so a retry after a
+          conflict sends the refetched version, not the one first clicked. */}
+      <Show when={trips.data?.find((t) => t.id === renaming())}>
         {(t) => <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />}
       </Show>
     </main>

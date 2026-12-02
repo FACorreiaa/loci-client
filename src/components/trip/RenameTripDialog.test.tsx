@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // `settle` applies queued reactive writes: each simulated event below is its
 // own turn for a real user, so its writes must land before the next one fires.
-import { flush as settle } from "solid-js";
+import { createSignal, flush as settle } from "solid-js";
 import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -39,7 +39,8 @@ import { create } from "@bufbuild/protobuf";
 import type { Trip } from "~/lib/api/trips";
 import RenameTripDialog from "./RenameTripDialog";
 
-const trip = { id: "t1", title: "Lisbon weekend", version: 4n, days: [] } as unknown as Trip;
+const baseTrip = { id: "t1", title: "Lisbon weekend", version: 4n, days: [] } as unknown as Trip;
+let setTrip: (t: Trip) => void;
 
 let host: HTMLDivElement;
 let dispose: () => void;
@@ -49,6 +50,8 @@ const onClose = vi.fn();
 beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
+  const [currentTrip, set] = createSignal(baseTrip);
+  setTrip = set;
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   onClose.mockReset();
   wire.calls = [];
@@ -56,7 +59,7 @@ beforeEach(() => {
   dispose = render(
     () => (
       <QueryClientProvider client={qc}>
-        <RenameTripDialog trip={trip} open onClose={onClose} />
+        <RenameTripDialog trip={currentTrip()} open onClose={onClose} />
       </QueryClientProvider>
     ),
     host,
@@ -115,5 +118,21 @@ describe("RenameTripDialog", () => {
     expect(document.body.textContent).toContain("This trip changed. Try again.");
     expect(invalidate).toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("retries after a conflict with the refetched version", async () => {
+    wire.fail = new ConnectError("stale", Code.FailedPrecondition);
+    type("Porto");
+    await save();
+    expect(wire.calls[0]).toMatchObject({ baseVersion: 4n });
+
+    // The list refetch lands: same trip, newer version. The typed text stays.
+    setTrip({ ...baseTrip, version: 5n, title: "Lisbon weekend (edited)" });
+    settle();
+    wire.fail = undefined;
+    expect(input().value).toBe("Porto");
+    await save();
+    expect(wire.calls[1]).toMatchObject({ title: "Porto", baseVersion: 5n });
+    expect(onClose).toHaveBeenCalled();
   });
 });

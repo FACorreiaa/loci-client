@@ -6,7 +6,9 @@ import { createRoot } from "solid-js";
 
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { tripKeys, type Trip } from "~/lib/api/trips";
+import { tripCapabilityKey } from "~/lib/api/trip-capability-state";
 import { dismissToast, toasts } from "~/lib/toast-store";
 import { deleteTripWithUndo } from "./delete-with-undo";
 
@@ -82,7 +84,40 @@ describe("deleteTripWithUndo", () => {
     await expect(deleteTripWithUndo(qc, trip("a"), { remove, restoreDeleted })).rejects.toThrow(
       "boom",
     );
-    expect(toasts).toHaveLength(0);
+    expect(toasts.map((t) => t.title)).toEqual(["Could not delete the trip"]);
     expect((qc.getQueryData(tripKeys.list()) as Trip[]).map((t) => t.id)).toEqual(["a", "b"]);
+  });
+
+  it("an Unimplemented from remove flips the capability to old", async () => {
+    qc.setQueryData(tripCapabilityKey, "new");
+    const remove = vi.fn().mockRejectedValue(new ConnectError("no", Code.Unimplemented));
+    await expect(
+      deleteTripWithUndo(qc, trip("a"), { remove, restoreDeleted: vi.fn() }),
+    ).rejects.toBeInstanceOf(ConnectError);
+    expect(qc.getQueryData(tripCapabilityKey)).toBe("old");
+  });
+
+  it("an Unimplemented from Undo flips the capability to old", async () => {
+    const restoreDeleted = vi.fn().mockRejectedValue(new ConnectError("no", Code.Unimplemented));
+    await deleteTripWithUndo(qc, trip("a"), {
+      remove: vi.fn().mockResolvedValue(undefined),
+      restoreDeleted,
+    });
+    qc.setQueryData(tripCapabilityKey, "new");
+    await toasts.find((t) => t.title === "Trip deleted")!.action!.run!();
+    expect(qc.getQueryData(tripCapabilityKey)).toBe("old");
+    expect(toasts.map((t) => t.title)).toContain("Could not restore the trip");
+  });
+
+  it("a second delete while the first is in flight is ignored", async () => {
+    let finish!: () => void;
+    const remove = vi.fn(() => new Promise<void>((r) => (finish = r)));
+    const deps = { remove, restoreDeleted: vi.fn() };
+    const first = deleteTripWithUndo(qc, trip("a"), deps);
+    await deleteTripWithUndo(qc, trip("a"), deps);
+    finish();
+    await first;
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(toasts.filter((t) => t.title === "Trip deleted")).toHaveLength(1);
   });
 });

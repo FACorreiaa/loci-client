@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { isTripConflict, tripKeys, useRenameTrip, type Trip } from "~/lib/api/trips";
 import { Button } from "~/ui/button";
@@ -19,11 +19,18 @@ export default function RenameTripDialog(props: {
   const [error, setError] = createSignal("");
 
   // Reopening (or a different trip) starts from that trip's current title.
+  // Only `open` and the trip id restart the form: a refetch after a conflict
+  // changes `props.trip` and must not wipe what the user typed. The memo
+  // compares by id, so a new title alone does not re-run the effect.
+  const opened = createMemo(
+    () => (props.open ? { id: props.trip.id, title: props.trip.title } : undefined),
+    { equals: (a, b) => a?.id === b?.id },
+  );
   createEffect(
-    () => (props.open ? props.trip.title : undefined),
+    () => opened(),
     (current) => {
-      if (current === undefined) return;
-      setTitle(current);
+      if (!current) return;
+      setTitle(current.title);
       setError("");
     },
   );
