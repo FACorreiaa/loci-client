@@ -5,6 +5,7 @@ import {
   createEffect,
   createMemo,
   flush,
+  onFlush,
   onSettled,
   Match,
   Show,
@@ -239,7 +240,10 @@ export const AuthProvider = (props: AuthProviderProps) => {
       if (!token && user()) {
         // Token was cleared in another tab
         resetIdentity();
-        setUser(null);
+        // onFlush: a navigation in the same frame holds every write made alongside
+        // it until the next route is ready (Solid 2 transitions). The signed-out
+        // state must land now, not when the sign-in page finishes loading.
+        onFlush(() => setUser(null));
         navigate("/auth/signin");
       } else if (token && !user()) {
         // Token was set in another tab, fetch profile
@@ -307,8 +311,11 @@ export const AuthProvider = (props: AuthProviderProps) => {
       clearAuthToken();
       resetIdentity();
       forgetUserScopedData();
-      setUser(null);
-      setIsLoading(false);
+      // Lands before the navigation below rather than being held with it.
+      onFlush(() => {
+        setUser(null);
+        setIsLoading(false);
+      });
       if (typeof window !== "undefined" && !window.location.pathname.includes("/auth/")) {
         const returnTo = window.location.pathname + window.location.search;
         sessionStorage.setItem("auth_return_to", returnTo);
@@ -454,10 +461,14 @@ export const AuthProvider = (props: AuthProviderProps) => {
       // Offline trips are per account, but a deliberate sign-out should leave
       // nothing of this account's trips on the machine.
       clearOfflineTripCache();
-      setUser(null);
-      setIsLoading(false);
-      setAuthError(null);
-      setAuthReady(true);
+      // Lands before the navigation below rather than being held with it, so
+      // the UI does not show the user as signed in while sign-in loads.
+      onFlush(() => {
+        setUser(null);
+        setIsLoading(false);
+        setAuthError(null);
+        setAuthReady(true);
+      });
       navigate("/auth/signin");
     }
   };
