@@ -47,6 +47,13 @@ import { createEffect, createMemo, createSignal, onCleanup, type Accessor } from
  *    not re-run when `isFetching` flips.
  *  - The queries share the app's QueryClient, so `invalidateQueries`,
  *    `setQueryData`, the devtools and v6's `useMutation` all see them.
+ *
+ * One caveat, verified by probe: a plain signal write made in the same
+ * synchronous frame as `mutation.mutate()` is held until the mutation settles,
+ * and any memo or effect that reads both that signal and a field from here is
+ * held with it, so the query's updates (optimistic ones included) freeze too.
+ * Land such writes first with `onFlush(() => ...)` or `flush()` before calling
+ * `mutate()`, as every call site in the app does today.
  */
 
 /**

@@ -52,4 +52,21 @@ describe("createLucideIcon", () => {
     expect(svg.getAttribute("stroke")).toBe("red");
     expect(svg.getAttribute("stroke-width")).toBe("1.5");
   });
+
+  it("keeps a default when a prop is passed as undefined", () => {
+    const on = false;
+    const host = mount(() => (
+      <MapPin fill={on ? "currentColor" : undefined} stroke-width={undefined} />
+    ));
+    const svg = host.querySelector("svg")!;
+    expect(svg.getAttribute("fill")).toBe("none");
+    expect(svg.getAttribute("stroke-width")).toBe("2");
+  });
+
+  it("lets an explicit fill and stroke-width through", () => {
+    const host = mount(() => <MapPin fill="currentColor" stroke-width={3} />);
+    const svg = host.querySelector("svg")!;
+    expect(svg.getAttribute("fill")).toBe("currentColor");
+    expect(svg.getAttribute("stroke-width")).toBe("3");
+  });
 });

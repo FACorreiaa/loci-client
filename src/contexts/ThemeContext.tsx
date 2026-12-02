@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useContext,
-  createSignal,
-  createEffect,
-  onSettled,
-} from "solid-js";
+import { createContext, useContext, createSignal, createEffect, onSettled } from "solid-js";
 import {
   type ColorTheme,
   type DesignTheme,

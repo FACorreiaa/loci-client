@@ -1,4 +1,4 @@
-import { createRoot, flush } from "solid-js";
+import { createEffect, createRoot, flush } from "solid-js";
 import { describe, expect, it } from "vite-plus/test";
 import { createDiaryDrafts } from "./drafts";
 
@@ -34,6 +34,30 @@ describe("createDiaryDrafts", () => {
     drafts.settle("d1", "older words");
     flush();
     expect(drafts.text("d1", "older words")).toBe("newer words");
+    dispose();
+  });
+
+  it("drops a draft typed back to the saved words, via an effect on settled()", () => {
+    const days = [["d1", "Saved words"]] as const;
+    const { drafts, dispose } = createRoot((disposeRoot) => {
+      const owned = createDiaryDrafts();
+      createEffect(
+        () => owned.settled(days),
+        (ids) => {
+          if (ids.length) owned.drop(ids);
+        },
+      );
+      return { drafts: owned, dispose: disposeRoot };
+    });
+    flush();
+    drafts.edit("d1", "Saved words and more");
+    flush();
+    expect(drafts.text("d1", "Saved words")).toBe("Saved words and more");
+    // Deleted back to what the server has: no stale draft should remain to
+    // mask a later change made on another device.
+    drafts.edit("d1", "Saved words");
+    flush();
+    expect(drafts.text("d1", "Changed elsewhere")).toBe("Changed elsewhere");
     dispose();
   });
 });

@@ -102,8 +102,16 @@ export function useStreamedRpc(
 
     const mirror = (data: unknown) => {
       if (!mine() || !responseHasContent(data as AiCityResponse)) return;
+      // Merge into the current object, as Solid 1's setStore("data", obj) did
+      // and as the itinerary page's own writer does: a frame that omits a
+      // section must not drop it.
       setStore((d) => {
-        d.data = data as AiCityResponse;
+        const next = data as AiCityResponse;
+        if (d.data && typeof d.data === "object" && next && typeof next === "object") {
+          Object.assign(d.data, next);
+        } else {
+          d.data = next;
+        }
       });
       opts.onData?.(data as AiCityResponse);
     };

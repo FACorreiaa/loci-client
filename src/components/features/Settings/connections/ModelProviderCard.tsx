@@ -219,7 +219,10 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
           when={enabled()}
           fallback={
             <div class="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-4">
-              <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <AlertTriangle
+                class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
               <p class="text-sm text-muted-foreground">
                 Not available on this server — it has no encryption key configured, and Loci will
                 not store a provider key it cannot encrypt.
@@ -279,7 +282,10 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
             <form onSubmit={handleSave} class="space-y-5 border-t border-border pt-5">
               <Show when={credential()?.lastError}>
                 <div class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
-                  <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
+                  <AlertTriangle
+                    class="mt-0.5 h-4 w-4 shrink-0 text-destructive"
+                    aria-hidden="true"
+                  />
                   <div class="text-xs text-destructive">
                     <p class="font-medium">
                       The last call with your key failed

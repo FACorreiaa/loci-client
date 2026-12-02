@@ -632,7 +632,13 @@ export const useCheer = () => {
       return { cheers: res.cheerCount, cheeredByMe: res.cheeredByMe };
     },
     onMutate: optimistic.apply,
-    onError: (_e, v) => optimistic.rollback(v),
+    onError: (_e, v) => {
+      optimistic.rollback(v);
+      // The rollback restores the whole-feed snapshot taken when this cheer
+      // started, which also undoes any other cheer confirmed since. Nothing
+      // else here refetches the feed, so ask for the server's state.
+      void qc.invalidateQueries({ queryKey: socialKeys.feed() });
+    },
     onSettled: (_res, _e, v) => optimistic.release(v),
     onSuccess: (res, v) => {
       qc.setQueryData(

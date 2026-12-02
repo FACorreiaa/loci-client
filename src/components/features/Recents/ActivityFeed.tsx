@@ -65,7 +65,11 @@ export default function ActivityFeed(props: ActivityFeedProps) {
 
           <Show when={props.hasMore}>
             <div class="mt-8 flex justify-center">
-              <Button variant="outline" onClick={() => props.onLoadMore()} disabled={props.isLoadingMore}>
+              <Button
+                variant="outline"
+                onClick={() => props.onLoadMore()}
+                disabled={props.isLoadingMore}
+              >
                 {props.isLoadingMore ? "Loading…" : "Load more"}
               </Button>
             </div>

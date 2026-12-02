@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show, flush } from "solid-js";
+import { createEffect, createSignal, For, Show, flush, untrack } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import {
   User,
@@ -169,7 +169,10 @@ function SettingsPageContent() {
       // root boundary and blanks the whole route (see ConnectionsPage).
       const apiData = profileQuery.isSuccess ? profileQuery.data : undefined;
       if (!apiData) return undefined;
-      const userData = user();
+      // Untracked on purpose: the auth user only fills gaps in the profile.
+      // Tracking it would re-seed the form (wiping unsaved edits) whenever
+      // auth refreshes while the page is open, e.g. retryAuth on focus.
+      const userData = untrack(user);
       return {
         username: apiData.username || userData?.username || "",
         firstname: apiData.firstname || userData?.firstname || "",

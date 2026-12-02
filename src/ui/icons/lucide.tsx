@@ -38,24 +38,44 @@ export function createLucideIcon(iconNode: IconNode, name: string): LucideIcon {
   };
 
   return (props) => {
-    const rest = omit(props, "size", "color", "strokeWidth", "absoluteStrokeWidth", "class", "ref");
+    // Every attribute with a default is omitted from the spread and applied
+    // after it with `??`. In Solid 2 an explicit `undefined` in a spread is a
+    // real value that removes the attribute, so `fill={on ? "x" : undefined}`
+    // would otherwise drop fill="none" and render the icon solid.
+    const rest = omit(
+      props,
+      "size",
+      "color",
+      "strokeWidth",
+      "absoluteStrokeWidth",
+      "class",
+      "ref",
+      "width",
+      "height",
+      "fill",
+      "stroke",
+      "stroke-width",
+      "stroke-linecap",
+      "stroke-linejoin",
+      "viewBox",
+    );
     const strokeWidth = () => {
-      const width = Number(props.strokeWidth ?? 2);
+      const width = Number(props.strokeWidth ?? props["stroke-width"] ?? 2);
       return props.absoluteStrokeWidth ? (width * 24) / Number(props.size ?? 24) : width;
     };
     return (
       <svg
         xmlns={SVG_NS}
-        width={props.size ?? 24}
-        height={props.size ?? 24}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={props.color ?? "currentColor"}
-        stroke-width={strokeWidth()}
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class={["lucide", "lucide-icon", `lucide-${name}`, props.class]}
         {...rest}
+        width={props.width ?? props.size ?? 24}
+        height={props.height ?? props.size ?? 24}
+        viewBox={props.viewBox ?? "0 0 24 24"}
+        fill={props.fill ?? "none"}
+        stroke={props.stroke ?? props.color ?? "currentColor"}
+        stroke-width={strokeWidth()}
+        stroke-linecap={props["stroke-linecap"] ?? "round"}
+        stroke-linejoin={props["stroke-linejoin"] ?? "round"}
+        class={["lucide", "lucide-icon", `lucide-${name}`, props.class]}
         ref={(el: SVGSVGElement) => {
           fill(el);
           const forward = props.ref;

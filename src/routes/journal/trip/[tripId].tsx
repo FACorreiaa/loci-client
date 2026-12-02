@@ -24,10 +24,14 @@ function JournalPage() {
   const remove = useDeletePhoto(tripId);
   // Notes being typed outlive the refetches that saves and uploads trigger.
   const drafts = createDiaryDrafts();
+  // Tracks both the server's text and the drafts, so a draft is dropped as
+  // soon as it matches again — after a save's refetch, or when the note is
+  // typed back to the saved words. A stale draft would otherwise mask a later
+  // server change and could save old text over it on blur.
   createEffect(
-    () => (journal()?.days ?? []).map((d) => [d.id, d.diary] as const),
-    (days) => {
-      days.forEach(([id, text]) => drafts.settle(id, text));
+    () => drafts.settled((journal()?.days ?? []).map((d) => [d.id, d.diary] as const)),
+    (ids) => {
+      if (ids.length) drafts.drop(ids);
     },
   );
 

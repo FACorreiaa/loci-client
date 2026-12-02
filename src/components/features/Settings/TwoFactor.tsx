@@ -223,10 +223,7 @@ export default function TwoFactor(props: TwoFactorProps) {
             <div class="flex flex-col sm:flex-row gap-5 mt-4">
               <Loading
                 fallback={
-                  <div
-                    class="w-[220px] h-[220px] rounded-lg bg-muted shrink-0"
-                    aria-busy="true"
-                  />
+                  <div class="w-[220px] h-[220px] rounded-lg bg-muted shrink-0" aria-busy="true" />
                 }
               >
                 <Show

@@ -12,7 +12,7 @@ import {
   CityService,
   SearchCitiesRequestSchema,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/city/city_pb.js";
-import { createEffect, createSignal, type Accessor } from "solid-js";
+import { createEffect, createSignal, type Accessor, untrack } from "solid-js";
 import { transport } from "../connect-transport";
 import { useAppQuery } from "./authed-query";
 
@@ -89,13 +89,19 @@ export function useCitySearch(query: Accessor<string>, debounceMs = 250) {
  * wraps a callback; a query key needs a value that is itself reactive.
  */
 function useDebounced(source: Accessor<string>, delayMs: number): Accessor<string> {
-  const [settled, setSettled] = createSignal("");
+  // Seeded with the field's starting value, read once on purpose (it is not
+  // typing, so it skips the wait), as the Solid 1 version did. Seeding with ""
+  // put one extra, disabled query key in front of it on every mount.
+  const [settled, setSettled] = createSignal(untrack(source));
   let seeded = false;
 
   createEffect(source, (next) => {
-    // The value the field starts with is not typing: take it without the wait.
-    const timer = setTimeout(() => setSettled(next), seeded ? delayMs : 0);
-    seeded = true;
+    if (!seeded) {
+      // The effect's first run sees that same starting value.
+      seeded = true;
+      return undefined;
+    }
+    const timer = setTimeout(() => setSettled(next), delayMs);
     // Every keystroke cancels the pending update, so only the pause at the end
     // of typing reaches the query.
     return () => clearTimeout(timer);

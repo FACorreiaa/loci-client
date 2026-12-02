@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import mapboxgl from "mapbox-gl";
 import { useTheme } from "~/contexts/ThemeContext";
 import { applyGlobeAtmosphere, clearGlobeAtmosphere, globeFitZoom } from "./atmosphere";
@@ -216,14 +216,19 @@ const GlobeComponent = (props: GlobeComponentProps) => {
   // Projection toggle. The atmosphere must be torn down explicitly — space
   // colour and stars are no-ops in mercator, so leaving them makes the
   // background jump silently.
+  //
+  // Keyed on projection and readiness only. A theme change must not re-run
+  // this: in mercator it would setPitch(0) and flatten a tilted map. The
+  // colour-mode effect below re-applies the atmosphere on a theme change.
   createEffect(
-    () => ({ projection: projection(), isDark: theme.isDark(), ready: ready() }),
-    ({ projection: next, isDark, ready: isReady }) => {
+    () => ({ projection: projection(), ready: ready() }),
+    ({ projection: next, ready: isReady }) => {
       const map = lifecycle.map();
       if (!map || !isReady) return;
       map.setProjection(next);
       if (next === "globe") {
-        applyGlobeAtmosphere(map, isDark);
+        // A one-off read for the initial atmosphere, not a dependency.
+        applyGlobeAtmosphere(map, untrack(theme.isDark));
       } else {
         clearGlobeAtmosphere(map);
         map.setPitch(0);
