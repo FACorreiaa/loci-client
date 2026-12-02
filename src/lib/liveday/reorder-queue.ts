@@ -166,11 +166,6 @@ export function createReorderQueue<T extends QueueTrip>(
     return ops.reduce(withOp, ordersOf(server));
   };
 
-  const adopt = (trip: T) => {
-    server = trip;
-    deps.onTrip?.(trip);
-  };
-
   /** The call for a change against the server as it stands, or the trip itself when there is nothing to save. */
   const save = (op: Op): Promise<T> => {
     const orders = ordersOf(server);
@@ -199,9 +194,13 @@ export function createReorderQueue<T extends QueueTrip>(
     });
   };
 
-  /** Saves one change; on a conflict, refetches and tries once more. */
-  const send = async (op: Op) => {
-    flying = op;
+  /**
+   * Saves one change; on a conflict, refetches and tries once more. Never
+   * throws: it answers with the trips the server sent and, when the change was
+   * given up on, why.
+   */
+  const trySave = async (op: Op): Promise<{ trips: T[]; problem?: ReorderProblem }> => {
+    const trips: T[] = [];
     let problem: ReorderProblem = "failed";
     try {
       let saved: T;
@@ -210,18 +209,34 @@ export function createReorderQueue<T extends QueueTrip>(
       } catch (err) {
         if (!deps.isConflict(err)) throw err;
         problem = "conflict";
-        adopt(await deps.fetchTrip(server.id));
+        server = await deps.fetchTrip(server.id);
+        trips.push(server);
         saved = await save(op);
       }
-      flying = undefined;
-      if (saved !== server) adopt(saved);
+      if (saved !== server) {
+        server = saved;
+        trips.push(saved);
+      }
+      return { trips };
     } catch {
-      // Given up: with the change no longer on top, the list is the server's again.
-      flying = undefined;
-      deps.onProblem?.(problem);
+      return { trips, problem };
     }
-    deps.onChange?.();
-    pump();
+  };
+
+  const send = async (op: Op) => {
+    flying = op;
+    const { trips, problem } = await trySave(op);
+    // Given up or saved, the change is no longer on top: the list is the server's.
+    flying = undefined;
+    // The host is told only now, so a listener that throws cannot pass for a
+    // failed save, and whatever it does the queue moves on.
+    try {
+      for (const trip of trips) deps.onTrip?.(trip);
+      if (problem) deps.onProblem?.(problem);
+      deps.onChange?.();
+    } finally {
+      pump();
+    }
   };
 
   function pump() {

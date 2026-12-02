@@ -132,24 +132,25 @@ export function createMarks(deps: MarksDeps): Marks {
   const attempt = async (stopId: string): Promise<void> => {
     const sent = wants.get(stopId);
     if (!sent) return;
-    let again = false;
+    let failure: { err: unknown } | undefined;
     try {
       await deps.mark({ tripId: deps.tripId, dayId: sent.dayId, stopId, status: sent.status });
-      // The traveller may have ticked again meanwhile; that one goes next.
-      again = wants.get(stopId) !== sent;
+    } catch (err) {
+      failure = { err };
+    }
+    // The traveller may have ticked again meanwhile; that one goes next, on its own.
+    let again = wants.get(stopId) !== sent;
+    if (!failure) {
       if (!again) forget(stopId);
       deps.onSaved?.(stopId, sent.status);
-    } catch (err) {
-      if (offline(err)) {
-        outbox.add(stopId);
-        persist();
-      } else {
-        again = wants.get(stopId) !== sent;
-        if (!again) {
-          forget(stopId);
-          deps.onRefused?.(stopId, sent.status, err);
-        }
-      }
+    } else if (offline(failure.err)) {
+      // Kept with whatever the latest tick is, until `flush`.
+      again = false;
+      outbox.add(stopId);
+      persist();
+    } else if (!again) {
+      forget(stopId);
+      deps.onRefused?.(stopId, sent.status, failure.err);
     }
     deps.onChange?.();
     if (again) await attempt(stopId);

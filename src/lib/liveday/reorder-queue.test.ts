@@ -291,6 +291,19 @@ describe("createReorderQueue", () => {
     expect(h.queue.order("d1")).toEqual(["b", "c", "a"]);
   });
 
+  it("sends a later drop as the list the traveller last saw, the failed change included", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c", "d"] }));
+    h.queue.drop("d1", ["d", "a", "b", "c"]);
+    await h.tick();
+    // Made on top of the first drop, while it was being saved: b and c swap.
+    h.queue.drop("d1", ["d", "a", "c", "b"]);
+    await h.calls[0].fail(new Error("500"));
+    expect(h.queue.order("d1")).toEqual(["d", "a", "c", "b"]);
+    await h.tick();
+    // A drop is a whole order, so it carries d's move with it.
+    expect(h.calls[1].input).toMatchObject({ orderedStopIds: ["d", "a", "c", "b"] });
+  });
+
   it("flushes a waiting save at once on leaving", async () => {
     const h = setup(trip(3, { d1: ["a", "b", "c"] }));
     h.queue.drop("d1", ["c", "a", "b"]);
