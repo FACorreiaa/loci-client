@@ -18,7 +18,8 @@ import { onAuthEstablished, onAuthExpired } from "~/lib/auth/auth-events";
 import { authAPI } from "~/lib/api";
 import { identify, resetIdentity } from "~/lib/analytics";
 import { clearFavoritesIdentityCache } from "~/lib/api/favorites";
-import { queryUtils } from "~/lib/query-client";
+import { queryClient, queryUtils } from "~/lib/query-client";
+import { dropTripCapability } from "~/lib/api/trip-capability";
 import { unregisterPushDevice } from "~/lib/push/push-client";
 import { clearOfflineTripCache } from "~/lib/trip-offline-cache";
 import { afterSignInTarget } from "~/lib/auth/after-sign-in";
@@ -107,6 +108,7 @@ export const useAuth = () => {
 function forgetUserScopedData(): void {
   clearFavoritesIdentityCache();
   queryUtils.removeUserData();
+  dropTripCapability(queryClient);
 }
 
 interface AuthProviderProps {
