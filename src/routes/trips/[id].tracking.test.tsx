@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   fetches: 0,
   calls: [] as { method: string; message: Record<string, unknown> }[],
   fail: undefined as undefined | Error,
+  /** A method whose answer never comes, to look at the page mid-request. */
+  hang: undefined as undefined | string,
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
 }));
 
@@ -26,6 +28,7 @@ vi.mock("~/lib/connect-transport", () => ({
     ) => {
       h.calls.push({ method: method.name, message });
       if (h.fail) throw h.fail;
+      if (h.hang === method.name) await new Promise(() => {});
       return {
         stream: false,
         method,
@@ -186,6 +189,7 @@ beforeEach(() => {
   h.fetches = 0;
   h.calls = [];
   h.fail = undefined;
+  h.hang = undefined;
   h.navigate = vi.fn();
   localStorage.clear();
 });
@@ -258,6 +262,21 @@ describe("trip editor tracking controls", () => {
     expect(h.calls.filter((c) => c.method === "RemoveDay").map((c) => c.message)).toMatchObject([
       { tripId: "t1", dayId: "d2", baseVersion: 5n },
     ]);
+  });
+
+  it("remove day closes its confirmation at once, not when the server answers", async () => {
+    // Solid 2 holds a write made in the same frame as a mutation until the
+    // mutation settles; the confirmation must not wait on the request.
+    h.hang = "RemoveDay";
+    localStorage.setItem("loci.trip.editing.t1", "1");
+    await mount();
+    (host.querySelector('[aria-label="Remove day 2"]') as HTMLElement).click();
+    await flush();
+    expect(text()).toContain("Remove day 2 and its 2 stops?");
+    button("Remove")!.click();
+    await flush();
+    expect(h.calls.filter((c) => c.method === "RemoveDay")).toHaveLength(1);
+    expect(text()).not.toContain("Remove day 2 and its 2 stops?");
   });
 
   it("remove day is disabled on the last day", async () => {
