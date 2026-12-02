@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, flush } from "solid-js";
+import { createMemo, createSignal, For, Show, flush, Loading } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
 import { Loader2 } from "~/ui/icons";
@@ -9,7 +9,7 @@ import { useRemoveFromFavorites } from "~/lib/api/favorites";
 import { useRemoveItineraryMutation } from "~/lib/api/itineraries";
 import { tripKeys, useCopyTrip, useSetTripKept, type Trip } from "~/lib/api/trips";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
-import RenameTripDialog from "~/components/trip/RenameTripDialog";
+import { lazyChunk } from "~/lib/lazyChunk";
 import { contentTypeToString } from "~/lib/saved/content-type";
 import { filterSaved } from "~/lib/saved/collect";
 import { useSavedItems } from "~/lib/saved/use-saved-items";
@@ -18,6 +18,9 @@ import SavedFilters from "~/components/saved/SavedFilters";
 import SavedRow from "~/components/saved/SavedRow";
 import SectionHeader from "~/components/ui/SectionHeader";
 import { EmptyState } from "~/components/shared/EmptyState";
+
+// Opened on demand, so its dialog and form code load only when asked for.
+const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
 
 // A failed mutation is already logged by the query client; nothing else to do.
 const ignore = () => {};
@@ -237,7 +240,11 @@ export default function SavedPage() {
         </Show>
 
         <Show when={keptTrips().find((t) => t.id === renaming())}>
-          {(t) => <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />}
+          {(t) => (
+            <Loading>
+              <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />
+            </Loading>
+          )}
         </Show>
       </div>
     </>

@@ -3,7 +3,7 @@ import { render } from "@solidjs/web";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   ListTripsResponseSchema,
   TripDraftSchema,
@@ -81,6 +81,12 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 const names = () => wire.calls.map((c) => c.name);
+
+// The picker is a lazy chunk. Load its module once up front, so the short
+// ticks below wait on the component, not on the test runner compiling it.
+beforeAll(async () => {
+  await import("./AddToTripPicker");
+});
 
 beforeEach(() => {
   host = document.createElement("div");

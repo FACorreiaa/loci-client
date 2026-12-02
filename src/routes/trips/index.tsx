@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, Loading } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { useQueryClient } from "@tanstack/solid-query";
 import { ArrowRight, CalendarDays, Compass, MapPin, Plus } from "~/ui/icons";
@@ -15,10 +15,13 @@ import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import { Button } from "~/ui/button";
 import { cn } from "~/lib/utils";
-import RenameTripDialog from "~/components/trip/RenameTripDialog";
+import { lazyChunk } from "~/lib/lazyChunk";
 import TripRowMenu from "~/components/trip/TripRowMenu";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
 import YearInReviewBanner from "~/components/recap/YearInReviewBanner";
+
+// Opened on demand, so its dialog and form code load only when asked for.
+const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
 
 const CHIPS: { filter: TripFilter; label: string }[] = [
   { filter: "kept", label: "Kept" },
@@ -228,7 +231,11 @@ export default function TripsList() {
       {/* The trip comes from the list on every render, so a retry after a
           conflict sends the refetched version, not the one first clicked. */}
       <Show when={trips.data?.find((t) => t.id === renaming())}>
-        {(t) => <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />}
+        {(t) => (
+          <Loading>
+            <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />
+          </Loading>
+        )}
       </Show>
     </main>
   );

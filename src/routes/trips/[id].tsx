@@ -1,4 +1,13 @@
-import { createSignal, For, Show, createEffect, createMemo, flush, onCleanup } from "solid-js";
+import {
+  createSignal,
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  flush,
+  onCleanup,
+  Loading,
+} from "solid-js";
 import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { AlertTriangle, Plus, Sparkles } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
@@ -35,9 +44,7 @@ import {
 } from "~/lib/api/recommendations";
 import PlacePicker from "~/components/trip/PlacePicker";
 import TripHero from "~/components/trip/TripHero";
-import RenameTripDialog from "~/components/trip/RenameTripDialog";
-import DeleteTripDialog from "~/components/trip/DeleteTripDialog";
-import TripHistorySheet from "~/components/trip/TripHistorySheet";
+import { lazyChunk } from "~/lib/lazyChunk";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import TripPreferences from "~/components/trip/TripPreferences";
@@ -73,6 +80,11 @@ import { FindFlightsButton } from "~/components/flights/FindFlightsDialog";
 import { planApi } from "~/lib/api/trip-plan";
 import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
+
+// Opened on demand from the More menu, so their code loads only when asked for.
+const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
+const DeleteTripDialog = lazyChunk(() => import("~/components/trip/DeleteTripDialog"));
+const TripHistorySheet = lazyChunk(() => import("~/components/trip/TripHistorySheet"));
 
 /** Per-trip edit-mode memory, so a reload mid-edit does not drop you back into read mode. */
 const editingKey = (tripId: string) => `loci.trip.editing.${tripId}`;
@@ -837,26 +849,37 @@ export default function TripEditor() {
       <Show when={ownerTools() ? trip() : undefined}>
         {(t) => (
           <>
+            {/* Each is loaded the first time it opens, and mounted only while open. */}
             <Show when={dialog() === "rename"}>
-              <RenameTripDialog
-                trip={t()}
-                open
-                onClose={() => setDialog(null)}
-                onConflict={() => setConflict(true)}
-              />
+              <Loading>
+                <RenameTripDialog
+                  trip={t()}
+                  open
+                  onClose={() => setDialog(null)}
+                  onConflict={() => setConflict(true)}
+                />
+              </Loading>
             </Show>
-            <TripHistorySheet
-              tripId={t().id}
-              version={t().version}
-              open={dialog() === "history"}
-              onClose={() => setDialog(null)}
-            />
-            <DeleteTripDialog
-              title={t().title}
-              open={dialog() === "delete"}
-              onConfirm={deleteThisTrip}
-              onClose={() => setDialog(null)}
-            />
+            <Show when={dialog() === "history"}>
+              <Loading>
+                <TripHistorySheet
+                  tripId={t().id}
+                  version={t().version}
+                  open
+                  onClose={() => setDialog(null)}
+                />
+              </Loading>
+            </Show>
+            <Show when={dialog() === "delete"}>
+              <Loading>
+                <DeleteTripDialog
+                  title={t().title}
+                  open
+                  onConfirm={deleteThisTrip}
+                  onClose={() => setDialog(null)}
+                />
+              </Loading>
+            </Show>
           </>
         )}
       </Show>
