@@ -68,12 +68,11 @@ export function useSavedItems() {
       const today = itinerariesToSaved(mergeSavedItineraries(offline(), cloud()));
       return sortSaved([...places, ...today]);
     }
-    // Known but not listed. Until either query is in, it hides nothing.
-    const hidden = [
-      ...(deletedQuery.isSuccess ? (deletedQuery.data ?? []) : []),
-      ...(draftsQuery.isSuccess ? (draftsQuery.data ?? []) : []),
-    ];
-    const { trips, older } = composeTripRows(keptTrips(), hidden, offline(), cloud());
+    // Known but not listed. Until its query is in, each hides nothing. Drafts
+    // hide their twins by id and session only, never by title alone.
+    const deleted = deletedQuery.isSuccess ? (deletedQuery.data ?? []) : [];
+    const drafts = draftsQuery.isSuccess ? (draftsQuery.data ?? []) : [];
+    const { trips, older } = composeTripRows(keptTrips(), deleted, offline(), cloud(), drafts);
     // Older saves trail every kept row, whatever their dates.
     return [
       ...sortSaved([...places, ...trips]),

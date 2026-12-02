@@ -109,6 +109,39 @@ describe("useSavedItems", () => {
     s.dispose();
   });
 
+  it("a sessionless bookmark sharing a draft's title stays in Older saves", async () => {
+    Object.assign(state, {
+      tracking: "new",
+      kept: [],
+      deleted: [],
+      drafts: [trip({ savedAt: undefined, sourceSessionId: "sess-1" })],
+      cloud: [{ id: "b2", title: "Lisbon weekend", created_at: "2026-10-01T00:00:00Z" }],
+      offline: [],
+    });
+    const s = mount();
+    await tick();
+    expect(s.items().map((i) => i.key)).toEqual(["cloud:b2"]);
+    expect(s.items()[0]).toMatchObject({ legacy: true });
+    state.drafts = [];
+    s.dispose();
+  });
+
+  it("a bookmark whose session is a draft's stays hidden", async () => {
+    Object.assign(state, {
+      tracking: "new",
+      kept: [],
+      deleted: [],
+      drafts: [trip({ savedAt: undefined, sourceSessionId: "sess-1" })],
+      cloud: [bookmark, { id: "b2", title: "Another name", session_id: "sess-1" }],
+      offline: [],
+    });
+    const s = mount();
+    await tick();
+    expect(s.items().map((i) => i.key)).toEqual(["cloud:b1"]);
+    state.drafts = [];
+    s.dispose();
+  });
+
   it("drafts are asked for only on a tracking server, and never hold the list back", async () => {
     Object.assign(state, {
       tracking: "new",

@@ -147,3 +147,70 @@ describe("composeTripRows", () => {
     expect(older).toEqual([]);
   });
 });
+
+// A draft is a trip the user has not kept: its id and sessions still mark
+// its own bookmarks and copies, but a title alone is too weak a link to hide
+// a bookmark that may be a different itinerary of the same name.
+const draft = (over: Partial<Trip> = {}) =>
+  trip({ id: "d1", title: "Porto days", savedAt: undefined, sourceSessionId: "sP", ...over });
+
+describe("drafts on Saved", () => {
+  it("a sessionless bookmark sharing a draft's title stays in Older saves", () => {
+    const { older } = composeTripRows([], [], [], [bm("b1", "  porto   DAYS ")], [draft()]);
+    expect(older.map((o) => o.cloudId)).toEqual(["b1"]);
+  });
+
+  it("a bookmark whose session is a draft's stays hidden", () => {
+    const { trips, older } = composeTripRows([], [], [], [bm("b1", "Elsewhere", "sP")], [draft()]);
+    expect(trips).toEqual([]);
+    expect(older).toEqual([]);
+  });
+
+  it("a bookmark whose id is a draft's id stays hidden", () => {
+    expect(ids(splitOlderSaves([bm("d1", "x")], [], [], [], [draft()]))).toEqual([]);
+  });
+
+  it("a draft's device copy stays hidden by trip id or by session", () => {
+    const { older } = composeTripRows(
+      [],
+      [],
+      [copy("sQ", "Porto days", "d1"), copy("sP", "Porto days")],
+      [],
+      [draft()],
+    );
+    expect(older).toEqual([]);
+  });
+
+  it("a bookmark folded into a draft's device copy by session stays hidden", () => {
+    // The copy names the draft; the bookmark shares the copy's session only.
+    const out = splitOlderSaves(
+      [bm("b1", "Other name", "sQ")],
+      [],
+      [],
+      [copy("sQ", "Porto days", "d1")],
+      [draft()],
+    );
+    expect(ids(out)).toEqual([]);
+  });
+
+  it("a bookmark folded into a draft's device copy by title alone stays in Older saves", () => {
+    const out = splitOlderSaves(
+      [bm("b1", "Porto days", "sX")],
+      [],
+      [],
+      [copy("sQ", "Porto days", "d1")],
+      [draft()],
+    );
+    expect(ids(out)).toEqual(["b1"]);
+  });
+
+  it("a kept trip still hides a sessionless bookmark by title", () => {
+    const out = splitOlderSaves(
+      [bm("b1", "Porto days")],
+      [draft({ savedAt: "2026-11-01" })],
+      [],
+      [],
+    );
+    expect(ids(out)).toEqual([]);
+  });
+});
