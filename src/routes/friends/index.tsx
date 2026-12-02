@@ -1,6 +1,7 @@
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { Navigate, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
+import { useRedirect } from "~/lib/router/redirect";
 import { Search } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import { Button } from "~/ui/button";
@@ -33,7 +34,7 @@ const LEGACY_TABS: Record<string, Tab> = { friends: "following" };
 
 function PersonRow(props: {
   user: PublicUser;
-  children?: import("solid-js").JSX.Element;
+  children?: import("@solidjs/web").JSX.Element;
   sub?: string;
 }) {
   const href = () => profilePath(props.user);
@@ -65,7 +66,7 @@ function PersonRow(props: {
   );
 }
 
-function Empty(props: { children: import("solid-js").JSX.Element }) {
+function Empty(props: { children: import("@solidjs/web").JSX.Element }) {
   return <p class="py-10 text-center text-sm text-muted-foreground">{props.children}</p>;
 }
 
@@ -150,7 +151,7 @@ function FriendsPage() {
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Show when={movedToField()}>
-        <Navigate href="/field?scope=friends" />
+        <MovedToField />
       </Show>
       <Title>People · Loci</Title>
       <header class="mb-6">
@@ -358,6 +359,12 @@ function FriendsPage() {
       </Tabs>
     </main>
   );
+}
+
+/** Rendered only when the old friends feed URL is opened; see movedToField. */
+function MovedToField() {
+  useRedirect("/field?scope=friends");
+  return null;
 }
 
 export default function FriendsRoute() {

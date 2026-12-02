@@ -26,7 +26,7 @@ const ToggleGroupContext = createContext<Accessor<VariantProps<typeof toggleVari
 type toggleGroupProps<T extends ValidComponent = "div"> = ToggleGroupRootProps<T> &
   VariantProps<typeof toggleVariants> & {
     class?: string;
-    children?: import("solid-js").JSX.Element;
+    children?: import("@solidjs/web").JSX.Element;
   };
 
 export const ToggleGroup = <T extends ValidComponent = "div">(

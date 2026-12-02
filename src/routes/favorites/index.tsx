@@ -1,4 +1,4 @@
-import { Navigate } from "@solidjs/router";
+import { useRedirect } from "~/lib/router/redirect";
 
 /**
  * Favourites were folded into /saved, which shows them alongside saved
@@ -6,5 +6,6 @@ import { Navigate } from "@solidjs/router";
  * error boundary's suggestions, and in older share links.
  */
 export default function FavoritesRedirect() {
-  return <Navigate href="/saved?view=places" />;
+  useRedirect("/saved?view=places");
+  return null;
 }

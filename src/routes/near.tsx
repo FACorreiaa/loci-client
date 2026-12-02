@@ -1,4 +1,4 @@
-import { Navigate } from "@solidjs/router";
+import { useRedirect } from "~/lib/router/redirect";
 
 /**
  * `/near` was an earlier, thinner version of the nearby-places page: 901 lines
@@ -14,5 +14,6 @@ import { Navigate } from "@solidjs/router";
  * file-router picks up — until it is clearly not wanted.
  */
 export default function NearRedirect() {
-  return <Navigate href="/nearme" />;
+  useRedirect("/nearme");
+  return null;
 }

@@ -28,8 +28,8 @@ if ("serviceWorker" in navigator) {
 
 export default function () {}
 
-// Product analytics is loaded here rather than in app.tsx because posthog-js
-// is browser-only and app.tsx also renders on the server.
+// Product analytics is loaded here, after first render and off the critical
+// path, rather than imported by app.tsx.
 void (async () => {
   const key = import.meta.env.VITE_POSTHOG_KEY;
   const host = import.meta.env.VITE_POSTHOG_HOST;

@@ -1,5 +1,5 @@
 import { lazy, type Component } from "solid-js";
-import type { RouteDefinition } from "@solidjs/router";
+import { createRouter, intentPreload, type RouteDefinition } from "@solidjs/router";
 
 const modules = import.meta.glob<{ default: Component }>("./routes/**/*.tsx");
 
@@ -37,3 +37,11 @@ export const routes: RouteDefinition[] = Object.entries(modules)
     path: filePathToRoutePath(filePath),
     component: lazy(loader),
   }));
+
+/**
+ * The app's one router instance (Router 2 builds the tree once, at module scope).
+ *
+ * `intentPreload` keeps Router 1's behaviour of warming a route's code when a
+ * link is hovered, focused or touched; Router 2 preloads nothing by default.
+ */
+export const Router = createRouter({ routes, preloadLinks: intentPreload() });

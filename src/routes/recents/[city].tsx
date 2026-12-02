@@ -99,7 +99,8 @@ export default function CityDetailsPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = createSignal("overview"); // 'overview' | 'interactions'
 
-  const cityName = () => decodeURIComponent(params.city || "");
+  // Router 2 decodes params; decoding again would mangle a literal "%" in a name.
+  const cityName = () => params.city || "";
   const cityDetailsQuery = useCityDetails(cityName());
   const myRankings = useMyRankings(cityName);
 
