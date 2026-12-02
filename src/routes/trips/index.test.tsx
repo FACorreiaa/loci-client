@@ -1,0 +1,207 @@
+// @vitest-environment happy-dom
+import "fake-indexeddb/auto";
+import { render } from "@solidjs/web";
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { TripListFilter } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
+
+vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
+
+const h = vi.hoisted(() => ({
+  capability: "new" as "new" | "old" | "unknown",
+  filterParam: undefined as string | undefined,
+  resetParam: () => {},
+  requests: [] as { filter: unknown; includeMember: boolean }[],
+  db: {
+    kept: [] as unknown[],
+    drafts: [] as unknown[],
+    deleted: [] as unknown[],
+    all: [] as unknown[],
+  },
+}));
+
+vi.mock("@solidjs/router", async () => {
+  const { createSignal } = await import("solid-js");
+  const [param, setParam] = createSignal<string | undefined>(undefined);
+  h.resetParam = () => setParam(undefined);
+  return {
+    A: (p: { href: string; class?: string; children?: unknown }) => (
+      <a href={p.href} class={p.class}>
+        {p.children as never}
+      </a>
+    ),
+    useSearchParams: () => [
+      {
+        get filter() {
+          return param() ?? h.filterParam;
+        },
+      },
+      (next: { filter?: string }) => setParam(next.filter),
+    ],
+  };
+});
+vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
+vi.mock("~/components/features/Globe/TripGlobe", () => ({ default: () => null }));
+vi.mock("~/components/recap/YearInReviewBanner", () => ({ default: () => null }));
+vi.mock("~/lib/api/trips", async (orig) => {
+  const actual = await orig<typeof import("~/lib/api/trips")>();
+  const { useAppQuery } = await import("~/lib/api/authed-query");
+  return {
+    ...actual,
+    // The real hook needs auth; run the real request builder and a real query.
+    useTrips: (opts: { includeMember?: boolean; filter?: "kept" | "drafts" | "deleted" } = {}) =>
+      useAppQuery(() => ({
+        queryKey: opts.filter
+          ? actual.tripKeys.listFiltered(opts.filter, opts.includeMember ?? false)
+          : actual.tripKeys.listWithMember(),
+        queryFn: async () => {
+          const req = actual.listTripsRequest(opts);
+          h.requests.push({ filter: req.filter, includeMember: req.includeMember });
+          return (opts.filter ? h.db[opts.filter] : h.db.all) as never;
+        },
+      })),
+  };
+});
+
+import { tripTracking, type Trip } from "~/lib/api/trips";
+import { dismissToast, toasts } from "~/lib/toast-store";
+import TripsList from "./index";
+
+const trip = (id: string, over: Record<string, unknown> = {}) =>
+  ({
+    id,
+    title: `Trip ${id}`,
+    cityName: "Lisbon",
+    days: [{}],
+    version: 2n,
+    updatedAt: "2026-12-01T10:00:00Z",
+    savedAt: "2026-12-01T10:00:00Z",
+    ...over,
+  }) as unknown as Trip;
+
+let host: HTMLDivElement;
+let dispose: () => void;
+
+const mount = () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  dispose = render(
+    () => (
+      <QueryClientProvider client={qc}>
+        <TripsList />
+      </QueryClientProvider>
+    ),
+    host,
+  );
+  return qc;
+};
+const flush = () => new Promise((r) => setTimeout(r, 10));
+const text = () => host.textContent ?? "";
+const chip = (label: string) =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+
+const findDelete = () =>
+  [...document.body.querySelectorAll('[role="menuitem"]')].find(
+    (e) => e.textContent?.trim() === "Delete",
+  ) as HTMLElement | undefined;
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  h.capability = "new";
+  h.filterParam = undefined;
+  h.resetParam();
+  h.requests = [];
+  h.db = {
+    kept: [trip("a"), trip("b")],
+    drafts: [trip("d", { savedAt: undefined })],
+    deleted: [trip("x")],
+    all: [trip("a"), trip("b")],
+  };
+});
+afterEach(() => {
+  dispose();
+  host.remove();
+  document.body.innerHTML = "";
+  for (const id of toasts.map((t) => t.id)) dismissToast(id);
+  vi.restoreAllMocks();
+});
+
+describe("My trips", () => {
+  it("chips are hidden and the list is unfiltered on an old server", async () => {
+    h.capability = "old";
+    mount();
+    await flush();
+    expect(chip("Kept")).toBeUndefined();
+    expect(chip("Drafts")).toBeUndefined();
+    expect(h.requests).toEqual([{ filter: TripListFilter.UNSPECIFIED, includeMember: true }]);
+    expect(host.querySelector('[aria-label="Trip actions"]')).toBeNull();
+    expect(host.querySelectorAll('a[href^="/trips/"]')).toHaveLength(2);
+  });
+
+  it("the kept chip requests the KEPT filter", async () => {
+    mount();
+    await flush();
+    expect(chip("Kept")).toBeDefined();
+    expect(chip("Recently deleted")).toBeDefined();
+    expect(h.requests).toContainEqual({ filter: TripListFilter.KEPT, includeMember: true });
+  });
+
+  it("the drafts chip requests the DRAFTS filter", async () => {
+    mount();
+    await flush();
+    chip("Drafts")!.click();
+    await flush();
+    expect(h.requests).toContainEqual({ filter: TripListFilter.DRAFTS, includeMember: true });
+    expect(text()).toContain("Trip d");
+  });
+
+  it("member rows have no menu", async () => {
+    h.db.kept = [trip("own"), trip("shared", { owner: { id: "u2", displayName: "Ana" } })];
+    mount();
+    await flush();
+    expect(text()).toContain("Planning with Ana");
+    expect(host.querySelectorAll('[aria-label="Trip actions"]')).toHaveLength(1);
+  });
+
+  it("delete removes the row and Undo calls restoreDeleted", async () => {
+    const remove = vi.spyOn(tripTracking, "remove").mockImplementation(async (id) => {
+      h.db.kept = h.db.kept.filter((t) => (t as Trip).id !== id);
+    });
+    const restore = vi.spyOn(tripTracking, "restoreDeleted").mockResolvedValue(trip("a"));
+    mount();
+    await flush();
+    expect(text()).toContain("Trip a");
+
+    const trigger = host.querySelector('[aria-label="Trip actions"]') as HTMLElement;
+    trigger.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(() => expect(findDelete()).toBeDefined());
+    const del = findDelete()!;
+    del.focus();
+    del.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+    del.dispatchEvent(
+      new KeyboardEvent("keyup", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(() => expect(toasts).toHaveLength(1));
+
+    expect(remove).toHaveBeenCalledWith("a");
+    await vi.waitFor(() => expect(text()).not.toContain("Trip a"));
+    expect(toasts[0]).toMatchObject({ title: "Trip deleted", action: { label: "Undo" } });
+    await toasts[0].action!.run!();
+    expect(restore).toHaveBeenCalledWith("a");
+  });
+
+  it("deleted rows show Restore and the 30-day footer", async () => {
+    h.filterParam = "deleted";
+    mount();
+    await flush();
+    expect(text()).toContain("Trip x");
+    expect(host.querySelectorAll('a[href^="/trips/"]')).toHaveLength(0);
+    expect(chip("Restore")).toBeDefined();
+    expect(text()).toContain("Deleted trips are removed after 30 days.");
+    expect(host.querySelector('[aria-label="Trip actions"]')).toBeNull();
+  });
+});

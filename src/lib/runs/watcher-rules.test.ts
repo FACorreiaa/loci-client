@@ -72,7 +72,7 @@ describe("watcher rules", () => {
     expect(failed.action?.label).toBe("Retry");
     // Not a link to the failed session: that url carries no query.
     expect(failed.action?.href).toBeUndefined();
-    failed.action?.run?.();
+    void failed.action?.run?.();
     expect(go).toHaveBeenCalledWith("/hotels?message=cheap+hotels&cityName=Lisbon");
   });
 
@@ -84,7 +84,7 @@ describe("watcher rules", () => {
     );
     expect(relayed.title).toBe("Your hotels didn't finish");
     expect(relayed.action?.label).toBe("New search");
-    relayed.action?.run?.();
+    void relayed.action?.run?.();
     expect(go).toHaveBeenCalledWith("/");
   });
 
