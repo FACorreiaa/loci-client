@@ -3,6 +3,7 @@ import { BookOpen, CalendarDays, MapPin, MessageCircle, Pencil, Share2 } from "~
 import { Button } from "~/ui/button";
 import { Toggle } from "~/ui/toggle";
 import TripExportMenu from "~/components/trip/TripExportMenu";
+import TripMoreMenu from "~/components/trip/TripMoreMenu";
 import { formatTripDates } from "~/lib/trip-format";
 import type { Trip } from "~/lib/api/trips";
 
@@ -14,6 +15,8 @@ export interface TripHeroProps {
   onEditingChange: (editing: boolean) => void;
   onShare: () => void;
   sharing: boolean;
+  /** The owner's rename, history and delete. Given only on a server with trip tracking. */
+  more?: { onRename: () => void; onHistory: () => void; onDelete: () => void };
 }
 
 /**
@@ -110,6 +113,7 @@ export default function TripHero(props: TripHeroProps) {
               <Pencil class="h-4 w-4" aria-hidden="true" />
               {props.editing ? "Done" : "Edit"}
             </Toggle>
+            <Show when={props.more}>{(more) => <TripMoreMenu {...more()} />}</Show>
           </Show>
         </div>
       </div>

@@ -1,4 +1,6 @@
-import { Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
+import { Trash2 } from "~/ui/icons";
+import { Button } from "~/ui/button";
 import { Badge } from "~/ui/badge";
 import { summariseDay } from "~/lib/trip-format";
 import type { TripDay } from "~/lib/api/trips";
@@ -19,6 +21,12 @@ export interface TripDaySectionProps {
   addSlot?: JSX.Element;
   /** How the day begins from the stay in its city, when there is one. */
   dayStart?: DayStart;
+  /**
+   * Removes the day. Given only to the owner in edit mode on a single-city
+   * trip; confirms first. Disabled when it is the only day left.
+   */
+  onRemoveDay?: () => void;
+  removeDayDisabled?: boolean;
 }
 
 /**
@@ -32,6 +40,7 @@ export default function TripDaySection(props: TripDaySectionProps) {
   const showCity = () => props.day.cityName && props.day.cityName !== props.tripCityName;
   const walked = () => props.day.stops.filter((s) => s.mark === "done").length;
   const checks = () => tallyChecks(props.day.stops);
+  const [confirming, setConfirming] = createSignal(false);
 
   return (
     <section class="loci-card mb-6">
@@ -70,7 +79,43 @@ export default function TripDaySection(props: TripDaySectionProps) {
               Day finished
             </Badge>
           </Show>
+          <Show when={props.onRemoveDay}>
+            <Button
+              variant="ghost"
+              size="sm"
+              class="no-print ml-auto h-8 gap-1.5 text-muted-foreground hover:text-destructive"
+              aria-label={`Remove day ${props.day.dayNumber}`}
+              disabled={props.removeDayDisabled}
+              onClick={() => setConfirming(true)}
+            >
+              <Trash2 class="h-4 w-4" aria-hidden="true" />
+              Remove day
+            </Button>
+          </Show>
         </div>
+
+        <Show when={confirming() && props.onRemoveDay}>
+          <div class="no-print mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+            <span class="text-destructive">
+              Remove day {props.day.dayNumber} and its {props.day.stops.length} stops?
+            </span>
+            <div class="ml-auto flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setConfirming(false);
+                  props.onRemoveDay?.();
+                }}
+              >
+                Remove
+              </Button>
+            </div>
+          </div>
+        </Show>
 
         <p class="font-coord mt-1.5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
           {summary().stopCount} stop{summary().stopCount === 1 ? "" : "s"}

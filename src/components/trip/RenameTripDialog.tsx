@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { isTripConflict, tripKeys, useRenameTrip, type Trip } from "~/lib/api/trips";
 import { Button } from "~/ui/button";
@@ -12,28 +12,25 @@ export default function RenameTripDialog(props: {
   trip: Trip;
   open: boolean;
   onClose: () => void;
+  /** The trip changed under the rename, so the page can say so. */
+  onConflict?: () => void;
 }) {
   const qc = useQueryClient();
   const rename = useRenameTrip();
-  const [title, setTitle] = createSignal("");
-  const [error, setError] = createSignal("");
-
   // Reopening (or a different trip) starts from that trip's current title.
   // Only `open` and the trip id restart the form: a refetch after a conflict
   // changes `props.trip` and must not wipe what the user typed. The memo
-  // compares by id, so a new title alone does not re-run the effect.
+  // compares by id, so a new title alone does not restart it.
   const opened = createMemo(
     () => (props.open ? { id: props.trip.id, title: props.trip.title } : undefined),
     { equals: (a, b) => a?.id === b?.id },
   );
-  createEffect(
-    () => opened(),
-    (current) => {
-      if (!current) return;
-      setTitle(current.title);
-      setError("");
-    },
-  );
+  // Writable derived state: each restart reseeds them, typing writes in between.
+  const [title, setTitle] = createSignal(() => opened()?.title ?? "");
+  const [error, setError] = createSignal(() => {
+    opened();
+    return "";
+  });
 
   const submit = async (e: Event) => {
     e.preventDefault();
@@ -58,6 +55,7 @@ export default function RenameTripDialog(props: {
     } catch (err) {
       if (isTripConflict(err)) {
         setError("This trip changed. Try again.");
+        props.onConflict?.();
         void qc.invalidateQueries({ queryKey: tripKeys.list() });
         void qc.invalidateQueries({ queryKey: tripKeys.detail(props.trip.id) });
       } else {
@@ -73,18 +71,20 @@ export default function RenameTripDialog(props: {
           <DialogTitle>Rename trip</DialogTitle>
         </DialogHeader>
         <form onSubmit={submit} class="space-y-4">
-          <TextFieldRoot validationState={error() ? "invalid" : "valid"}>
+          {/* Controlled on the root: Kobalte 2's input takes its value from the
+              root, so a value given to the input itself never reaches it. */}
+          <TextFieldRoot
+            validationState={error() ? "invalid" : "valid"}
+            value={title()}
+            onChange={(next) => {
+              setTitle(next);
+              setError("");
+            }}
+          >
             <Label for="rename-trip-title" class="mb-2 block">
               Title
             </Label>
-            <TextField
-              id="rename-trip-title"
-              value={title()}
-              onInput={(e) => {
-                setTitle(e.currentTarget.value);
-                setError("");
-              }}
-            />
+            <TextField id="rename-trip-title" />
             <Show when={error()}>
               <p role="alert" class="mt-1 text-sm text-destructive">
                 {error()}
