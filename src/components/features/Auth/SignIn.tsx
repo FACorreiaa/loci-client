@@ -6,7 +6,7 @@ import { Checkbox, CheckboxControl, CheckboxLabel } from "~/ui/checkbox";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { Component, createSignal, Show, onFlush } from "solid-js";
 import { Eye } from "~/ui/icons";
-import { EyeClosed } from "./icons";
+import { EyeClosed } from "~/ui/icons";
 import AuthLayout from "~/components/layout/Auth";
 import { useAuth } from "~/contexts/AuthContext";
 import { useGoogleLoginMutation, useAppleLoginMutation } from "~/lib/api/custom-auth";

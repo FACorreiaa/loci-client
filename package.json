@@ -40,7 +40,6 @@
     "mapbox-gl": "^3.34.1",
     "posthog-js": "^1.444.0",
     "qrcode": "^1.5.4",
-    "solid-icons": "^2.0.0",
     "solid-js": "^2.0.4",
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",

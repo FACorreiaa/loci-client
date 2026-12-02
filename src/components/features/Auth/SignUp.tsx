@@ -4,7 +4,7 @@ import { useNavigate } from "@solidjs/router";
 import { Component, createSignal, Show, For, createMemo, onFlush } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { Check, Eye, X } from "~/ui/icons";
-import { EyeClosed } from "./icons";
+import { EyeClosed } from "~/ui/icons";
 import { useRegisterMutation } from "~/lib/api/auth";
 import { useGoogleLoginMutation, useAppleLoginMutation } from "~/lib/api/custom-auth";
 import { type AuthErrorField, describeAuthError } from "~/lib/auth/auth-errors";

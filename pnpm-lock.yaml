@@ -71,9 +71,6 @@ importers:
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
-      solid-icons:
-        specifier: ^2.0.0
-        version: 2.0.0(solid-js@2.0.4)
       solid-js:
         specifier: ^2.0.4
         version: 2.0.4
@@ -4701,11 +4698,6 @@ packages:
   socks@2.8.10:
     resolution: {integrity: sha512-e0VyvkVTwVYViNovRkZ9aodhxVlyoMn7eJhVUPxZ+eK9P/7CBkxvvsBOHqFPEH416726W8tLXXXjKwqgTErrCQ==}
     engines: {node: '>= 10.0.0', npm: '>= 3.0.0'}
-
-  solid-icons@2.0.0:
-    resolution: {integrity: sha512-18EVoC5hM3aC9FJ/5H+3DTymRNiRjpMYbbdgok4G+L3/aWTyWZ4IoKcOfF3Um4v0I0CdnlI2t4lP8hqU6ENS+Q==}
-    peerDependencies:
-      solid-js: '>=1.7.0 || ^2.0.0'
 
   solid-js@1.9.18:
     resolution: {integrity: sha512-CHGO5YFk6Y9m/1YSxVtKnXfrW7JD3Tmof8HmR4z6TmCPsS8efo8LnzIR8CQh3cUvffqYm6DWyBFfk8dQw1CNQQ==}
@@ -9985,10 +9977,6 @@ snapshots:
     dependencies:
       ip-address: 10.7.5
       smart-buffer: 4.2.0
-
-  solid-icons@2.0.0(solid-js@2.0.4):
-    dependencies:
-      solid-js: 2.0.4
 
   solid-js@1.9.18:
     dependencies:
