@@ -204,6 +204,10 @@ export async function saveMultiCity(
 export const isSavedState = (input: { savedOffline: boolean; trip?: Trip }): boolean =>
   input.savedOffline || !!input.trip?.savedAt;
 
+/** What a saved Save says: "on this device" only when there is a device copy. */
+export const savedLabel = (input: { savedOffline: boolean }): string =>
+  input.savedOffline ? "Saved on this device" : "Saved to your trips";
+
 /**
  * The stop a note belongs to, matched by name. A name that matches no stop or
  * several (the same place on two days) has no single answer: the note stays

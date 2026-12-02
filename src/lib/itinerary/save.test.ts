@@ -5,6 +5,7 @@ import {
   bookmarkRequest,
   endDateFor,
   isSavedState,
+  savedLabel,
   planMultiCitySave,
   planSave,
   saveMultiCity,
@@ -312,6 +313,13 @@ describe("isSavedState", () => {
     expect(isSavedState({ savedOffline: false, trip: trip({ savedAt: "2026-12-01" }) })).toBe(true);
     expect(isSavedState({ savedOffline: false, trip: trip() })).toBe(false);
     expect(isSavedState({ savedOffline: true })).toBe(true);
+  });
+});
+
+describe("savedLabel", () => {
+  it("says on this device only when there is a device copy", () => {
+    expect(savedLabel({ savedOffline: true })).toBe("Saved on this device");
+    expect(savedLabel({ savedOffline: false })).toBe("Saved to your trips");
   });
 });
 

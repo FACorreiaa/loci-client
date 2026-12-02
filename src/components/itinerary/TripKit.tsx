@@ -60,8 +60,10 @@ export interface TripKitProps {
   onStartDateChange?: (date: string) => void;
   /** A finished, plausible date was picked (on change, not per keystroke): what to send to a server. */
   onStartDateCommit?: (date: string) => void;
-  /** When true, shows a "Saved on this device" indicator in the header. */
+  /** When true, shows a saved indicator in the header. */
   isSaved?: boolean;
+  /** The indicator's wording. Defaults to "Saved on this device". */
+  savedLabel?: string;
   /**
    * Per-stop notes keyed by stop name. Populated by the parent when an
    * offline record is restored; written back via onStopNotesChange.
@@ -335,11 +337,11 @@ export default function TripKit(props: TripKitProps) {
               <Show when={props.note}>
                 <p class="text-xs text-muted-foreground mt-1 max-w-prose">{props.note}</p>
               </Show>
-              {/* Saved indicator — shows once the itinerary has an offline copy */}
+              {/* Saved indicator — shows once the itinerary has an offline copy or is kept */}
               <Show when={props.isSaved}>
                 <p class="mt-2 flex items-center gap-1.5 text-xs font-medium text-accent">
                   <CheckCircle2 class="w-3.5 h-3.5" aria-hidden="true" />
-                  Saved on this device
+                  {props.savedLabel ?? "Saved on this device"}
                 </p>
               </Show>
             </div>

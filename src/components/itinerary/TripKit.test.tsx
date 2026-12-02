@@ -337,3 +337,33 @@ describe("TripKit note commits on the real page wiring", () => {
     expect(dates).toEqual(["2026-12-01"]);
   });
 });
+
+const mountSaved = (savedLabel?: string) => {
+  dispose = render(
+    () => (
+      <TripKit
+        title="Funchal"
+        cityName="Funchal"
+        stops={fourDays}
+        isPro={true}
+        visible={true}
+        isSaved
+        savedLabel={savedLabel}
+      />
+    ),
+    host,
+  );
+};
+
+describe("TripKit saved line", () => {
+  it("says Saved on this device by default", () => {
+    mountSaved();
+    expect(host.textContent).toContain("Saved on this device");
+  });
+
+  it("a kept trip with no device copy is not called saved on this device", () => {
+    mountSaved("Saved to your trips");
+    expect(host.textContent).toContain("Saved to your trips");
+    expect(host.textContent).not.toContain("on this device");
+  });
+});

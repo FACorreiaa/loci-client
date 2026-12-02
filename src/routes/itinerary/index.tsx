@@ -101,6 +101,7 @@ import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-c
 import { useQueryClient } from "@tanstack/solid-query";
 import {
   isSavedState,
+  savedLabel,
   bookmarkRequest,
   saveMultiCity as saveMultiCityTrip,
   saveToAccount,
@@ -1352,6 +1353,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           onDownload={handleDownload}
           onSave={() => void handleSave()}
           isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
+          savedLabel={savedLabel({ savedOffline: savedOffline() })}
           saving={saving()}
           status={saveStatus()}
           sharePayload={sharePayload()}
@@ -1536,6 +1538,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             }
             stopsPerDay={STOPS_PER_DAY}
             isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
+            savedLabel={savedLabel({ savedOffline: savedOffline() })}
             startDate={tripStartDate()}
             onStartDateChange={(d) => {
               setTripStartDate(d);
