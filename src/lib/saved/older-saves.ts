@@ -29,6 +29,17 @@ export function tripsToSaved(trips: Trip[]): SavedItineraryItem[] {
 }
 
 /**
+ * A device copy belongs to a trip when it names it, or when its id (the chat
+ * session) is one the trip was made from. Deleting a trip detaches `tripId`
+ * from its copies, so the session is what still links them, and what links a
+ * copy back after Undo.
+ */
+const copyBelongsTo = (copy: OfflineItinerary, t: Trip): boolean =>
+  copy.tripId === t.id ||
+  copy.id === t.sourceSessionId ||
+  (t.cities ?? []).some((c) => c.sessionId === copy.id);
+
+/**
  * The bookmarks to list as Older saves: those that match no kept or deleted
  * trip. A deleted trip's twin stays hidden while the trip can still be
  * restored.
@@ -64,7 +75,7 @@ export function splitOlderSaves(
   for (const m of mergeSavedItineraries(offline, bookmarks)) {
     if (!m.cloudId || !m.offlineId) continue;
     const copy = offline.find((o) => o.id === m.offlineId);
-    if (copy?.tripId && tripIds.has(copy.tripId)) folded.add(m.cloudId);
+    if (copy && trips.some((t) => copyBelongsTo(copy, t))) folded.add(m.cloudId);
   }
 
   return bookmarks.filter((b) => {
@@ -93,20 +104,21 @@ export function composeTripRows(
   offline: OfflineItinerary[],
   bookmarks: CloudBookmark[],
 ): ItineraryRows {
-  const keptIds = new Set(kept.map((t) => t.id));
   const copyOf = new Map<string, OfflineItinerary>();
+  const known = [...kept, ...deleted];
+  const rest: OfflineItinerary[] = [];
   for (const o of offline) {
-    if (o.tripId && keptIds.has(o.tripId) && !copyOf.has(o.tripId)) copyOf.set(o.tripId, o);
+    // A copy of a known trip never lists on its own: a kept trip's first copy
+    // folds into its row (and shows the badge), the rest and a deleted
+    // trip's stay out of sight while the trip can still be restored.
+    const owner = known.find((t) => copyBelongsTo(o, t));
+    if (!owner) rest.push(o);
+    else if (kept.includes(owner) && !copyOf.has(owner.id)) copyOf.set(owner.id, o);
   }
   const trips = tripsToSaved(kept).map((row) => {
     const copy = row.tripId ? copyOf.get(row.tripId) : undefined;
     return copy ? { ...row, offlineId: copy.id } : row;
   });
-  // A device copy of any known trip belongs to that trip: a kept trip's folds
-  // into its row (the first one shows the badge), a deleted trip's stays out
-  // of sight while the trip can still be restored.
-  const knownIds = new Set([...keptIds, ...deleted.map((t) => t.id)]);
-  const rest = offline.filter((o) => !(o.tripId && knownIds.has(o.tripId)));
   const older = mergeSavedItineraries(rest, splitOlderSaves(bookmarks, kept, deleted, offline));
   return { trips, older };
 }

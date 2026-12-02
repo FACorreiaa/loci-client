@@ -132,4 +132,18 @@ describe("composeTripRows", () => {
     expect(trips[0].offlineId).toBe("sA");
     expect(older).toEqual([]);
   });
+
+  it("a detached copy of a deleted trip is hidden by its session", () => {
+    // Deleting detaches tripId from the stored copy; the session still links it.
+    const gone = trip({ id: "t2", savedAt: undefined, sourceSessionId: "sD" });
+    const { older } = composeTripRows([], [gone], [copy("sD", "Gone")], []);
+    expect(older).toEqual([]);
+  });
+
+  it("a detached copy of a restored, now kept, trip folds into its row", () => {
+    const back = trip({ id: "t2", sourceSessionId: "sD" });
+    const { trips, older } = composeTripRows([back], [], [copy("sD", "Gone")], []);
+    expect(trips[0].offlineId).toBe("sD");
+    expect(older).toEqual([]);
+  });
 });
