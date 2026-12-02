@@ -101,32 +101,31 @@ function readOutbox(store: KeyValueStore | undefined, tripId: string): Map<strin
 export function createMarks(deps: MarksDeps): Marks {
   const store = deps.store ?? deviceStore();
   const offline = (err: unknown) => (deps.isOffline ? deps.isOffline(err) : isOfflineError(err));
-  /** The latest tick per stop the server has not confirmed. */
+  /** The latest tick per stop the server has not confirmed; what was stored comes back here. */
   const wants = readOutbox(store, deps.tripId);
-  /** The stops whose tick waits on the device for a connection. */
+  /**
+   * The stops whose tick waits for a connection or for `flush`: those that
+   * failed offline, and those found stored from a page that closed mid-request.
+   */
   const outbox = new Set(wants.keys());
   /** One send per stop at a time. */
   const flying = new Map<string, Promise<void>>();
 
+  /** Every unconfirmed tick is on the device, so closing the page mid-request loses none. */
   const persist = () => {
     try {
-      if (outbox.size === 0) {
-        store?.removeItem(outboxKey(deps.tripId));
-        return;
-      }
-      const entries = [...outbox].flatMap((stopId) => {
-        const want = wants.get(stopId);
-        return want ? [[stopId, want] as const] : [];
-      });
-      store?.setItem(outboxKey(deps.tripId), JSON.stringify(Object.fromEntries(entries)));
+      if (wants.size === 0) store?.removeItem(outboxKey(deps.tripId));
+      else store?.setItem(outboxKey(deps.tripId), JSON.stringify(Object.fromEntries(wants)));
     } catch {
       // The tick still shows and is still tried; it just will not outlive the page.
     }
   };
 
+  /** The server has answered for this tick, yes or no. */
   const forget = (stopId: string) => {
     wants.delete(stopId);
-    if (outbox.delete(stopId)) persist();
+    outbox.delete(stopId);
+    persist();
   };
 
   const attempt = async (stopId: string): Promise<void> => {
@@ -147,7 +146,6 @@ export function createMarks(deps: MarksDeps): Marks {
       // Kept with whatever the latest tick is, until `flush`.
       again = false;
       outbox.add(stopId);
-      persist();
     } else if (!again) {
       forget(stopId);
       deps.onRefused?.(stopId, sent.status, failure.err);
@@ -168,7 +166,7 @@ export function createMarks(deps: MarksDeps): Marks {
     shown: (stopId, serverStatus) => wants.get(stopId)?.status ?? serverStatus,
     set: (dayId, stopId, status) => {
       wants.set(stopId, { dayId, status });
-      if (outbox.has(stopId)) persist();
+      persist();
       deps.onChange?.();
       void send(stopId);
     },

@@ -111,6 +111,44 @@ describe("createMarks", () => {
     expect(JSON.parse(store.data.get(KEY)!)).toEqual({ a: { dayId: "d1", status: "done" } });
   });
 
+  it("stores a tick as soon as it is set and clears it once the server has answered", async () => {
+    const store = memory();
+    const h = setup(store);
+    h.marks.set("d1", "a", "done");
+    h.marks.set("d1", "b", "skipped");
+    expect(JSON.parse(store.data.get(KEY)!)).toEqual({
+      a: { dayId: "d1", status: "done" },
+      b: { dayId: "d1", status: "skipped" },
+    });
+    // On their way is not the same as waiting for a connection.
+    expect(h.marks.kept()).toBe(0);
+
+    await h.calls[0].ok();
+    expect(JSON.parse(store.data.get(KEY)!)).toEqual({ b: { dayId: "d1", status: "skipped" } });
+    await h.calls[1].fail(new Error("refused"));
+    expect(store.data.has(KEY)).toBe(false);
+  });
+
+  it("sends a tick whose page was closed during a slow request, on opening again", async () => {
+    const store = memory();
+    const closed = setup(store);
+    closed.marks.set("d1", "a", "done");
+    // The request never answers: the page is gone.
+
+    const reopened = setup(store);
+    expect(reopened.marks.shown("a", "open")).toBe("done");
+    expect(reopened.marks.kept()).toBe(1);
+    const flushing = reopened.marks.flush();
+    await settle();
+    expect(reopened.calls.map((c) => c.input)).toEqual([
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done" },
+    ]);
+    await reopened.calls[0].ok();
+    await flushing;
+    expect(store.data.has(KEY)).toBe(false);
+    expect(reopened.marks.kept()).toBe(0);
+  });
+
   it("sends kept ticks later, and forgets them once saved", async () => {
     const store = memory();
     const h = setup(store);
