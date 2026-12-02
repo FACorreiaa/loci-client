@@ -90,6 +90,32 @@ describe("StopNote", () => {
     expect(host.textContent).toContain("2000 / 2000");
   });
 
+  it("closes on an unchanged blur once focused, and on Escape", async () => {
+    const onDone = vi.fn();
+    dispose = render(
+      () => <StopNote note="a" editable onCommit={onCommit} onDone={onDone} />,
+      host,
+    );
+    const ta = host.querySelector("textarea")!;
+    await blur(ta);
+    expect(onDone).not.toHaveBeenCalled();
+    focus(ta);
+    await blur(ta);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    focus(ta);
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(onDone).toHaveBeenCalledTimes(2);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("labels a note 'Note:' when it is not the viewer's own", () => {
+    dispose = render(
+      () => <StopNote note="Hi" editable={false} own={false} onCommit={onCommit} />,
+      host,
+    );
+    expect(host.textContent).toBe("Note: Hi");
+  });
+
   it("read-only mode shows the note as text, and nothing when empty", () => {
     mount({ note: "Quiet after 5pm", editable: false });
     expect(host.querySelector("textarea")).toBeNull();

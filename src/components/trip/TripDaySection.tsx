@@ -27,6 +27,9 @@ export interface TripDaySectionProps {
    */
   onRemoveDay?: () => void;
   removeDayDisabled?: boolean;
+  /** Whether the remove confirmation is showing; held by the page, which outlives a refetch. */
+  removeConfirming?: boolean;
+  onRemoveConfirming?: (open: boolean) => void;
 }
 
 /**
@@ -40,7 +43,12 @@ export default function TripDaySection(props: TripDaySectionProps) {
   const showCity = () => props.day.cityName && props.day.cityName !== props.tripCityName;
   const walked = () => props.day.stops.filter((s) => s.mark === "done").length;
   const checks = () => tallyChecks(props.day.stops);
-  const [confirming, setConfirming] = createSignal(false);
+  const [localConfirming, setLocalConfirming] = createSignal(false);
+  const confirming = () => props.removeConfirming ?? localConfirming();
+  const setConfirming = (open: boolean) => {
+    setLocalConfirming(open);
+    props.onRemoveConfirming?.(open);
+  };
 
   return (
     <section class="loci-card mb-6">
@@ -97,7 +105,8 @@ export default function TripDaySection(props: TripDaySectionProps) {
         <Show when={confirming() && props.onRemoveDay}>
           <div class="no-print mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
             <span class="text-destructive">
-              Remove day {props.day.dayNumber} and its {props.day.stops.length} stops?
+              Remove day {props.day.dayNumber} and its {props.day.stops.length} stop
+              {props.day.stops.length === 1 ? "" : "s"}?
             </span>
             <div class="ml-auto flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>

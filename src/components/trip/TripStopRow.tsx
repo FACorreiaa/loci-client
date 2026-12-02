@@ -75,6 +75,14 @@ export interface TripStopRowProps {
    * tracking; without it the note is shown read-only and the menu has no note item.
    */
   onSetNote?: (note: string) => void | boolean | Promise<void | boolean>;
+  /**
+   * Whether the note editor is open, and its unsaved text. Held by the page:
+   * a conflict refetch rebuilds this row, and the page outlives that.
+   */
+  noting?: boolean;
+  onNotingChange?: (open: boolean) => void;
+  noteDraft?: string;
+  onNoteDraft?: (text: string) => void;
 }
 
 const timeInputClass =
@@ -95,7 +103,12 @@ export default function TripStopRow(props: TripStopRowProps) {
   const markable = () => !!props.onMark && !props.editing;
   const changes = () => props.changes ?? "direct";
   const suggesting = () => changes() === "suggest";
-  const [noting, setNoting] = createSignal(false);
+  const [localNoting, setLocalNoting] = createSignal(false);
+  const noting = () => props.noting ?? localNoting();
+  const setNoting = (open: boolean) => {
+    setLocalNoting(open);
+    props.onNotingChange?.(open);
+  };
   // Opening the note takes focus; the menu must not pull it back on close.
   let noteRequested = false;
 
@@ -105,6 +118,9 @@ export default function TripStopRow(props: TripStopRowProps) {
       editable={!!props.onSetNote && noting()}
       onCommit={(note) => props.onSetNote?.(note)}
       onDone={() => setNoting(false)}
+      draft={props.noteDraft}
+      onDraftChange={props.onNoteDraft}
+      own={changes() === "direct"}
     />
   );
 

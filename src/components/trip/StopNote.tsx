@@ -13,8 +13,17 @@ export interface StopNoteProps {
    * failed: the text stays in the field and blurring again retries it.
    */
   onCommit: (note: string) => void | boolean | Promise<void | boolean>;
-  /** The note was saved, so the field can close. A blur that changed nothing leaves it open. */
+  /** The field can close: the note was saved, nothing changed, or Escape was pressed. */
   onDone?: () => void;
+  /**
+   * Optional controlled draft, for a parent that outlives this component (the
+   * editor rebuilds its rows when a conflict refetches the trip). Without it
+   * the field keeps its own.
+   */
+  draft?: string;
+  onDraftChange?: (text: string) => void;
+  /** The viewer's own note ("Your note") or someone else's ("Note"). Read-only mode only. */
+  own?: boolean;
 }
 
 /**
@@ -29,7 +38,12 @@ export default function StopNote(props: StopNoteProps) {
   const saved = () => (props.note ?? "").trim();
   // A seed value, read once on purpose (hence `untrack`): the effect below
   // decides when a new saved note may replace the field.
-  const [draft, setDraft] = createSignal(untrack(() => props.note ?? ""));
+  const [local, setLocal] = createSignal(untrack(() => props.draft ?? props.note ?? ""));
+  const draft = () => props.draft ?? local();
+  const setDraft = (text: string) => {
+    setLocal(text);
+    props.onDraftChange?.(text);
+  };
   let focused = false;
   let failed = false;
   let baseline = "";
@@ -42,7 +56,7 @@ export default function StopNote(props: StopNoteProps) {
     () => props.note,
     (note) => {
       committed = undefined;
-      if (!focused && !failed) setDraft(note ?? "");
+      if (!focused && !failed && props.draft === undefined) setLocal(note ?? "");
     },
     { defer: true },
   );
@@ -53,8 +67,9 @@ export default function StopNote(props: StopNoteProps) {
   createEffect(
     () => props.editable,
     (editable) => {
-      // After the opening menu has finished closing and handing focus around.
-      const t = editable ? setTimeout(() => field?.focus(), 0) : undefined;
+      // Wait for the opening menu to finish closing: it hands focus around as it
+      // goes, and a blur then would read as the user leaving an untouched field.
+      const t = editable ? setTimeout(() => field?.focus(), 100) : undefined;
       return () => clearTimeout(t);
     },
   );
@@ -73,6 +88,7 @@ export default function StopNote(props: StopNoteProps) {
     const text = (field?.value ?? draft()).trim();
     if (text === baseline || sending === text) {
       failed = false;
+      props.onDone?.();
       return;
     }
     sending = text;
@@ -98,7 +114,9 @@ export default function StopNote(props: StopNoteProps) {
       fallback={
         <Show when={saved()}>
           <p class="mt-1.5 whitespace-pre-wrap break-words text-sm text-foreground">
-            <span class="font-medium text-primary">Your note: </span>
+            <span class="font-medium text-primary">
+              {props.own === false ? "Note: " : "Your note: "}
+            </span>
             {saved()}
           </p>
         </Show>
@@ -119,6 +137,14 @@ export default function StopNote(props: StopNoteProps) {
             const value = e.currentTarget.value.slice(0, MAX_STOP_NOTE);
             if (value !== e.currentTarget.value) e.currentTarget.value = value;
             setDraft(value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            // Leave without saving: what was typed is dropped on purpose.
+            e.preventDefault();
+            focused = false;
+            failed = false;
+            props.onDone?.();
           }}
           onFocusOut={() => void onFocusOut()}
         />

@@ -171,6 +171,8 @@ const choose = async (label: string) => {
   press(el, "Enter");
   await flush();
 };
+const closeAllMenus = () =>
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 const more = () => host.querySelector('[aria-label="More"]');
 const stopMenu = (name: string) => host.querySelector(`[aria-label="Actions for ${name}"]`)!;
 const button = (label: string) =>
@@ -286,6 +288,8 @@ describe("trip editor tracking controls", () => {
     await mount();
     const before = h.fetches;
     h.fail = new ConnectError("stale", Code.FailedPrecondition);
+    // Another device saved: the refetch brings a new trip object and version.
+    h.trip = makeTrip({ version: 6n });
     await openMenu(stopMenu("Stop s2"));
     await choose("Add note");
     const ta = host.querySelector("textarea")!;
@@ -295,8 +299,10 @@ describe("trip editor tracking controls", () => {
     ta.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     await vi.waitFor(() => expect(text()).toContain("This trip changed on another device"));
     await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(before));
-    // The typed note is still on screen to re-apply.
-    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Try the tart");
+    // The rows were rebuilt for the new trip; the typed note is still there to re-apply.
+    await vi.waitFor(() =>
+      expect(host.querySelector<HTMLTextAreaElement>("textarea")?.value).toBe("Try the tart"),
+    );
   });
 
   it("rename opens with the current title and a stale rename shows the banner", async () => {
@@ -305,10 +311,20 @@ describe("trip editor tracking controls", () => {
     await choose("Rename");
     await vi.waitFor(() => expect(document.body.textContent).toContain("Rename trip"));
     h.fail = new ConnectError("stale", Code.FailedPrecondition);
+    h.trip = makeTrip({ version: 6n });
     const input = document.body.querySelector("#rename-trip-title") as HTMLInputElement;
     expect(input.value).toBe("Lisbon weekend");
+    input.value = "Porto weekend";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
     button("Save")!.click();
     await vi.waitFor(() => expect(text()).toContain("This trip changed on another device"));
+    await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(1));
+    await flush();
+    // The dialog survived the new trip: typed title and its own message are intact.
+    expect(document.body.textContent).toContain("This trip changed. Try again.");
+    expect((document.body.querySelector("#rename-trip-title") as HTMLInputElement).value).toBe(
+      "Porto weekend",
+    );
   });
 
   it("delete confirms, then navigates to /trips after the delete resolves", async () => {
@@ -321,6 +337,60 @@ describe("trip editor tracking controls", () => {
     await vi.waitFor(() => expect(h.navigate).toHaveBeenCalledWith("/trips"));
     expect(h.calls.filter((c) => c.method === "DeleteTrip")).toHaveLength(1);
     expect(toasts[0]).toMatchObject({ title: "Trip deleted", action: { label: "Undo" } });
+  });
+
+  it("remove day confirmation survives a conflict refetch", async () => {
+    localStorage.setItem("loci.trip.editing.t1", "1");
+    await mount();
+    (host.querySelector('[aria-label="Remove day 2"]') as HTMLElement).click();
+    await flush();
+    h.trip = makeTrip({ version: 6n });
+    await qc.refetchQueries({ queryKey: ["trips", "detail", "t1"] });
+    await flush();
+    expect(text()).toContain("Remove day 2 and its 2 stops?");
+  });
+
+  it("a one-stop day reads 'its 1 stop'", async () => {
+    h.trip = makeTrip({ days: [day(1, [stop("s1")]), day(2, [stop("s2")])] });
+    localStorage.setItem("loci.trip.editing.t1", "1");
+    await mount();
+    (host.querySelector('[aria-label="Remove day 2"]') as HTMLElement).click();
+    await flush();
+    expect(text()).toContain("Remove day 2 and its 1 stop?");
+  });
+
+  it("a non-conflict note failure says so and keeps the text", async () => {
+    await mount();
+    h.fail = new ConnectError("boom", Code.Internal);
+    await openMenu(stopMenu("Stop s2"));
+    await choose("Add note");
+    const ta = host.querySelector("textarea")!;
+    ta.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    ta.value = "Try the tart";
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+    ta.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(toasts.map((t) => t.title)).toContain("Could not save the note. Try again."),
+    );
+    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Try the tart");
+  });
+
+  it("an opened note editor closes on an unchanged blur and on Escape", async () => {
+    await mount();
+    await openMenu(stopMenu("Stop s2"));
+    await choose("Add note");
+    let ta = host.querySelector("textarea")!;
+    ta.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    ta.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await vi.waitFor(() => expect(host.querySelector("textarea")).toBeNull());
+    expect(h.calls.filter((c) => c.method === "SetStopNote")).toHaveLength(0);
+
+    closeAllMenus();
+    await openMenu(stopMenu("Stop s3"));
+    await choose("Add note");
+    ta = host.querySelector("textarea")!;
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await vi.waitFor(() => expect(host.querySelector("textarea")).toBeNull());
   });
 
   it("a failed delete stays on the page", async () => {

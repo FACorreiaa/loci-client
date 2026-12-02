@@ -109,6 +109,11 @@ export default function TripEditor() {
   const [removeConfirmID, setRemoveConfirmID] = createSignal<string | null>(null);
   // Only which dialog is open is kept here; each gets the trip from the query,
   // so a retry after a conflict sends the refetched version.
+  // The note editor and the remove-day confirmation live here, not in their
+  // rows: a conflict refetch swaps in a new trip and rebuilds every row.
+  const [noteStopID, setNoteStopID] = createSignal<string | null>(null);
+  const [noteDraft, setNoteDraft] = createSignal<string | undefined>();
+  const [removeDayConfirmID, setRemoveDayConfirmID] = createSignal<string | null>(null);
   const [dialog, setDialog] = createSignal<"rename" | "history" | "delete" | null>(null);
 
   /**
@@ -294,6 +299,10 @@ export default function TripEditor() {
       return true;
     } catch (err) {
       onMutationError(err);
+      // A conflict has its banner; anything else needs saying.
+      if (!isTripConflict(err)) {
+        showToast({ id: `note-failed-${stop.id}`, title: "Could not save the note. Try again." });
+      }
       return false;
     }
   };
@@ -708,6 +717,8 @@ export default function TripEditor() {
                     tripCityName={t.cityName}
                     dayStart={dayStartFor(day.id)}
                     onRemoveDay={dayControls() ? () => removeDayById(day) : undefined}
+                    removeConfirming={removeDayConfirmID() === day.id}
+                    onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
                     removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
                     dotColor={colorForMapDay(day.dayNumber - 1)}
                     addSlot={
@@ -755,6 +766,13 @@ export default function TripEditor() {
                             marking={markingStopID() === stop.id}
                             dayDate={day.date}
                             onSetNote={ownerTools() ? (note) => saveNote(stop, note) : undefined}
+                            noting={noteStopID() === stop.id}
+                            onNotingChange={(open) => {
+                              setNoteStopID(open ? stop.id : null);
+                              setNoteDraft(undefined);
+                            }}
+                            noteDraft={noteStopID() === stop.id ? noteDraft() : undefined}
+                            onNoteDraft={setNoteDraft}
                           >
                             <PlacePicker
                               cityName={t.cityName}
@@ -806,31 +824,39 @@ export default function TripEditor() {
               {(leg) => <TripLegRow leg={leg} homeward />}
             </For>
 
-            <Show when={ownerTools() && dialog() === "rename"}>
+            {/* Packing and expenses are the owner's own lists. */}
+            <Show when={isOwner()}>
+              <TripChecklists tripId={params.id!} />
+            </Show>
+          </>
+        )}
+      </Show>
+
+      {/* Outside the keyed block above: a conflict refetch swaps in a new trip
+          object, and these must keep their typed text and messages. */}
+      <Show when={ownerTools() ? trip() : undefined}>
+        {(t) => (
+          <>
+            <Show when={dialog() === "rename"}>
               <RenameTripDialog
-                trip={trip()!}
+                trip={t()}
                 open
                 onClose={() => setDialog(null)}
                 onConflict={() => setConflict(true)}
               />
             </Show>
             <TripHistorySheet
-              tripId={t.id}
-              version={t.version}
-              open={ownerTools() && dialog() === "history"}
+              tripId={t().id}
+              version={t().version}
+              open={dialog() === "history"}
               onClose={() => setDialog(null)}
             />
             <DeleteTripDialog
-              title={t.title}
-              open={ownerTools() && dialog() === "delete"}
+              title={t().title}
+              open={dialog() === "delete"}
               onConfirm={deleteThisTrip}
               onClose={() => setDialog(null)}
             />
-
-            {/* Packing and expenses are the owner's own lists. */}
-            <Show when={isOwner()}>
-              <TripChecklists tripId={params.id!} />
-            </Show>
           </>
         )}
       </Show>
