@@ -34,8 +34,10 @@ export function planSave(input: PlanSaveInput): SaveStep[] {
 export interface SaveToAccountInput extends PlanSaveInput {
   /** Looks the trip up by session; called once, on a tracking server with no trip yet. */
   lookup: () => Promise<Trip | null | undefined>;
+  /** Resolves with the kept trip, or null when there was nothing to keep. */
   keep: () => Promise<unknown>;
-  bookmark: () => Promise<unknown>;
+  /** `withSession: false` is the retry for a chat session the server no longer has. */
+  bookmark: (withSession: boolean) => Promise<unknown>;
   /** An Unimplemented answer from keep: the server is older than the cache said. */
   onUnimplemented: (err: unknown) => void;
 }
@@ -53,8 +55,7 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
   let kept = false;
   if (steps.includes("keep")) {
     try {
-      await input.keep();
-      kept = true;
+      kept = (await input.keep()) != null;
     } catch (err) {
       if (!(err instanceof ConnectError && err.code === Code.Unimplemented)) throw err;
       input.onUnimplemented(err);
@@ -62,7 +63,7 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
   }
   if (steps.includes("bookmark")) {
     try {
-      await input.bookmark();
+      await bookmarkWithFallback(input.bookmark);
     } catch (err) {
       // A kept trip is saved; only the older-app twin is missing.
       if (!kept) throw err;
@@ -72,15 +73,31 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
   return { kept };
 }
 
+/**
+ * The bookmark's session id points at a chat session the server may have
+ * deleted, which fails the insert. Any failure but Unimplemented is retried
+ * once without it; the server dedupes that twin by title.
+ */
+async function bookmarkWithFallback(bookmark: (withSession: boolean) => Promise<unknown>) {
+  try {
+    await bookmark(true);
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.Unimplemented) throw err;
+    await bookmark(false);
+  }
+}
+
 /** Multi-city: the device copy records the trip id; a tracking server also keeps it. */
 export function planMultiCitySave(input: {
   signedIn: boolean;
   tracking: TripTracking;
   tripId?: string;
+  /** Whether the parent trip is the caller's own (a co-planner's is not kept). */
+  owned?: boolean;
 }): { recordTripId?: string; keep: boolean } {
   return {
     recordTripId: input.tripId || undefined,
-    keep: input.signedIn && input.tracking === "new" && !!input.tripId,
+    keep: input.signedIn && input.tracking === "new" && !!input.tripId && input.owned === true,
   };
 }
 

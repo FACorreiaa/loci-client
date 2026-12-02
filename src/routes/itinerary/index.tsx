@@ -605,6 +605,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   //
   // Single-city only for now: the multi-city page draws one list per city and
   // stays as generated; its trip is edited from /trips/:id.
+  let dateInFlight = false;
+  let notesSeeded = false;
+  let notesTouched = false;
   const tripView = createTripView({
     tripId: () => store.tripId || (searchParams.tripId as string | undefined) || undefined,
     sessionId: () =>
@@ -615,13 +618,18 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // saved itinerary opens offline in the order the traveller left it.
     onTrip: (trip) => {
       const id = (searchParams.sessionId as string | undefined) || store.data?.session_id;
-      // What the server holds wins over the device: its dates and its notes.
-      // Taken into the same signals the device copy fills, so typing is never
-      // overwritten mid-edit (the server only speaks after a commit or load).
-      const startDate = trip.startDate?.slice(0, 10);
-      const notes = serverStopNotes(trip);
+      // On a server that tracks trips, what it holds wins over the device:
+      // its start date, and its notes on the first load. Anywhere else the
+      // device keeps its say. A date being sent, or notes already typed in
+      // this tab, are never overwritten.
+      const serverHolds = tracking() === "new" && !trip.owner;
+      const startDate = serverHolds && !dateInFlight ? trip.startDate?.slice(0, 10) : undefined;
       if (startDate) setTripStartDate(startDate);
-      if (Object.keys(notes).length > 0) setStopNotes((prev) => ({ ...prev, ...notes }));
+      if (serverHolds && !notesSeeded && !notesTouched) {
+        notesSeeded = true;
+        const notes = serverStopNotes(trip);
+        if (Object.keys(notes).length > 0) setStopNotes((prev) => ({ ...prev, ...notes }));
+      }
       if (id) {
         void updateItineraryMeta(id, {
           tripId: trip.id,
@@ -930,10 +938,18 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       return;
     }
     const names = stops.map((st) => st.cityName).join(" + ");
+    // Only a trip that is the caller's own can be kept.
+    const owned =
+      isAuthenticated() && tracking() === "new" && r.tripId
+        ? await fetchTrip(r.tripId)
+            .then((t) => !t.owner)
+            .catch(() => false)
+        : false;
     const plan = planMultiCitySave({
       signedIn: isAuthenticated(),
       tracking: tracking(),
       tripId: r.tripId,
+      owned,
     });
     setSaving(true);
     try {
@@ -1046,14 +1062,14 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           return found;
         },
         keep: () => tripView.keep(),
-        bookmark: () =>
+        bookmark: (withSession) =>
           saveItineraryMutation.mutate({
             primary_city_name: city.city,
             title,
             description: city.description || `Itinerary for ${city.city}`,
             tags: [],
             is_public: false,
-            session_id: sessionId,
+            session_id: withSession ? sessionId : undefined,
           }),
         onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
       });
@@ -1514,13 +1530,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               const sessionId =
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;
               if (sessionId) void updateItineraryMeta(sessionId, { tripStartDate: d });
-              if (tracking() === "new") void tripView.setStartDate(d);
+              if (tracking() === "new") {
+                dateInFlight = true;
+                void tripView.setStartDate(d).finally(() => {
+                  dateInFlight = false;
+                });
+              }
             }}
-            onStopNoteCommit={(name, note) => {
-              if (tracking() === "new") void tripView.setNote(name, note);
-            }}
+            onStopNoteCommit={(name, note) =>
+              tracking() === "new" ? tripView.setNote(name, note) : true
+            }
             stopNotes={stopNotes()}
             onStopNotesChange={(notes) => {
+              notesTouched = true;
               setStopNotes(notes);
               const sessionId =
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;

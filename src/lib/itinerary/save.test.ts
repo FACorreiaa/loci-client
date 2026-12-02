@@ -29,7 +29,7 @@ const trip = (over: Partial<Trip> = {}, days = [[stop("s1", "Castelo")]]): Trip 
 
 const deps = () => ({
   lookup: vi.fn(async () => undefined as Trip | undefined),
-  keep: vi.fn(async () => undefined),
+  keep: vi.fn(async (): Promise<unknown> => ({ id: "t1" })),
   bookmark: vi.fn(async () => undefined),
   onUnimplemented: vi.fn(),
 });
@@ -123,6 +123,53 @@ describe("saveToAccount", () => {
     expect(none.bookmark).toHaveBeenCalledOnce();
   });
 
+  it("a keep that resolves null is not a keep, and a failing bookmark is reported", async () => {
+    const d = deps();
+    d.keep.mockResolvedValue(null);
+    d.bookmark.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    await expect(
+      saveToAccount({ signedIn: true, tracking: "new", trip: trip(), sessionId: "s", ...d }),
+    ).rejects.toThrow("down");
+    d.bookmark.mockResolvedValue(undefined);
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "new",
+      trip: trip(),
+      sessionId: "s",
+      ...d,
+    });
+    expect(out).toEqual({ kept: false });
+  });
+
+  it("new server bookmark is sent with the session id", async () => {
+    const d = deps();
+    await saveToAccount({ signedIn: true, tracking: "new", trip: trip(), sessionId: "s", ...d });
+    expect(d.bookmark).toHaveBeenCalledWith(true);
+  });
+
+  it("a bookmark with a stale session id is retried without it", async () => {
+    const d = deps();
+    d.bookmark.mockRejectedValueOnce(new ConnectError("fk", Code.Internal));
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "old",
+      trip: trip(),
+      sessionId: "s",
+      ...d,
+    });
+    expect(out).toEqual({ kept: false });
+    expect(d.bookmark.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("an Unimplemented bookmark is not retried", async () => {
+    const d = deps();
+    d.bookmark.mockRejectedValue(new ConnectError("x", Code.Unimplemented));
+    await expect(
+      saveToAccount({ signedIn: true, tracking: "old", trip: trip(), sessionId: "s", ...d }),
+    ).rejects.toThrow("x");
+    expect(d.bookmark).toHaveBeenCalledOnce();
+  });
+
   it("any other keep failure is reported", async () => {
     const d = deps();
     d.keep.mockRejectedValue(new ConnectError("down", Code.Unavailable));
@@ -159,15 +206,23 @@ describe("dates", () => {
 
 describe("multi-city", () => {
   it("records and keeps route.tripId", () => {
-    expect(planMultiCitySave({ signedIn: true, tracking: "new", tripId: "t9" })).toEqual({
+    expect(
+      planMultiCitySave({ signedIn: true, tracking: "new", tripId: "t9", owned: true }),
+    ).toEqual({
       recordTripId: "t9",
       keep: true,
     });
-    expect(planMultiCitySave({ signedIn: true, tracking: "old", tripId: "t9" })).toEqual({
+    expect(
+      planMultiCitySave({ signedIn: true, tracking: "old", tripId: "t9", owned: true }),
+    ).toEqual({
       recordTripId: "t9",
       keep: false,
     });
     expect(planMultiCitySave({ signedIn: true, tracking: "new" }).keep).toBe(false);
+    // A co-planner's trip is recorded but not kept.
+    expect(
+      planMultiCitySave({ signedIn: true, tracking: "new", tripId: "t9", owned: false }),
+    ).toEqual({ recordTripId: "t9", keep: false });
   });
 });
 

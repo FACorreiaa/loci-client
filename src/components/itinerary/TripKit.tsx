@@ -72,8 +72,11 @@ export interface TripKitProps {
    * was last committed. Unlike `onStopNotesChange` (every keystroke), this is
    * what to send to a server.
    */
-  onStopNoteCommit?: (stopName: string, note: string) => void;
+  onStopNoteCommit?: (stopName: string, note: string) => void | boolean | Promise<boolean | void>;
 }
+
+/** What the server accepts for one stop note. */
+const MAX_NOTE_LENGTH = 2000;
 
 const tomorrowValue = () => {
   const d = new Date();
@@ -94,12 +97,23 @@ export default function TripKit(props: TripKitProps) {
 
   // The last text each note was committed with; a blur with the same text
   // commits nothing.
+  // The baseline is what the field held when it was first focused (or what
+  // was last committed successfully), never the live prop: a parent that
+  // mirrors every keystroke would make the baseline equal the typed text.
   const committedNotes = new Map<string, string>();
+  const focusedWith = new Map<string, string>();
+  const sending = new Map<string, string>();
   const commitNote = (name: string, text: string) => {
-    const before = committedNotes.get(name) ?? props.stopNotes?.[name] ?? "";
-    if (text === before) return;
-    committedNotes.set(name, text);
-    props.onStopNoteCommit?.(name, text);
+    const before = committedNotes.get(name) ?? focusedWith.get(name) ?? "";
+    if (text === before || sending.get(name) === text) return;
+    sending.set(name, text);
+    // A send that fails stays uncommitted, so blurring again retries it.
+    void Promise.resolve(props.onStopNoteCommit?.(name, text))
+      .then((ok) => {
+        if (ok !== false) committedNotes.set(name, text);
+      })
+      .catch(() => {})
+      .finally(() => sending.delete(name));
   };
 
   const planState = () => props.planState ?? "known";
@@ -373,9 +387,12 @@ export default function TripKit(props: TripKitProps) {
               type="date"
               class="w-full rounded-lg border border-border bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               value={startValue()}
-              onInput={(e) => {
-                setStartValue(e.currentTarget.value);
-                props.onStartDateChange?.(e.currentTarget.value);
+              onInput={(e) => setStartValue(e.currentTarget.value)}
+              onChange={(e) => {
+                // Typing a year passes through 0002, 0020...: only a finished,
+                // plausible date is reported.
+                const year = Number(e.currentTarget.value.slice(0, 4));
+                if (year >= 2000 && year <= 2100) props.onStartDateChange?.(e.currentTarget.value);
               }}
             />
             <span class="text-xs text-muted-foreground">
@@ -527,6 +544,12 @@ export default function TripKit(props: TripKitProps) {
                           const updated = { ...localNotes(), [stop.name]: e.currentTarget.value };
                           setLocalNotes(updated);
                           props.onStopNotesChange?.(updated);
+                        }}
+                        maxlength={MAX_NOTE_LENGTH}
+                        onFocusIn={(e) => {
+                          if (!focusedWith.has(stop.name)) {
+                            focusedWith.set(stop.name, e.currentTarget.value);
+                          }
                         }}
                         onFocusOut={(e) => commitNote(stop.name, e.currentTarget.value)}
                       />

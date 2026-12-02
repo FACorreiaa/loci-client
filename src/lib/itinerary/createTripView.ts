@@ -12,7 +12,8 @@
    Suspense and blanks the whole page.
    ============================================================ */
 
-import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled } from "solid-js";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useQueryClient } from "@tanstack/solid-query";
 import {
   fetchTrip,
@@ -178,7 +179,10 @@ export function createTripView(opts: TripViewOptions) {
    * shown, and the traveller is told, rather than their edit silently
    * overwriting someone else's.
    */
-  const run = async (edit: (current: Trip) => Promise<Trip> | null): Promise<boolean> => {
+  const run = async (
+    edit: (current: Trip) => Promise<Trip> | null,
+    passThrough?: (err: unknown) => boolean,
+  ): Promise<boolean> => {
     const current = trip();
     if (!current || busy()) return false;
     const pending = edit(current);
@@ -188,6 +192,8 @@ export function createTripView(opts: TripViewOptions) {
       adopt(await pending);
       return true;
     } catch (err) {
+      // The caller has its own answer for this failure (Save's fallback).
+      if (passThrough?.(err)) throw err;
       if (isTripConflict(err)) {
         await load();
         showToast({
@@ -203,7 +209,69 @@ export function createTripView(opts: TripViewOptions) {
       return false;
     } finally {
       setBusy(false);
+      // Land the new trip and the free view now: the queued edits below read
+      // both, and a read before the flush would still see the old values.
+      flush();
+      void flushQueued();
     }
+  };
+
+  // An edit made while another is in flight is not dropped: the latest one
+  // per field waits here and goes out when the view is free. Its promise
+  // settles with the real outcome.
+  const queued = new Map<
+    string,
+    { send: () => Promise<boolean>; waiters: ((ok: boolean) => void)[] }
+  >();
+  const enqueue = (key: string, send: () => Promise<boolean>) =>
+    new Promise<boolean>((resolve) => {
+      const waiting = queued.get(key);
+      queued.set(key, { send, waiters: [...(waiting?.waiters ?? []), resolve] });
+    });
+  const flushQueued = async () => {
+    for (const [key, entry] of queued) {
+      if (busy()) return;
+      queued.delete(key);
+      const ok = await entry.send().catch(() => false);
+      for (const resolve of entry.waiters) resolve(ok);
+    }
+  };
+
+  const sendNote = async (stopName: string, note: string): Promise<boolean> => {
+    let sent = true;
+    const stuck = await run((t) => {
+      const found = t.owner ? undefined : stopForNote(t, stopName);
+      if (!found || (found.userNote ?? "") === note) return null;
+      sent = false;
+      return tripTracking
+        .setStopNote({
+          tripId: t.id,
+          stopId: found.id,
+          note: note.slice(0, MAX_NOTE_LENGTH),
+          baseVersion: t.version,
+        })
+        .catch((err: unknown) => {
+          noteTripTrackingUnimplemented(qc, err);
+          throw err;
+        });
+    });
+    // Nothing to send (device only, or unchanged) counts as done.
+    return sent || stuck;
+  };
+
+  const sendStartDate = async (isoDate: string): Promise<boolean> => {
+    let sent = true;
+    const stuck = await run((t) => {
+      if (t.owner || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+      if (t.startDate?.slice(0, 10) === isoDate) return null;
+      const year = Number(isoDate.slice(0, 4));
+      if (year < 2000 || year > 2100) return null;
+      sent = false;
+      return planApi
+        .setDates(t.id, isoDate, endDateFor(isoDate, t.days.length), t.version)
+        .then(mapTrip);
+    });
+    return sent || stuck;
   };
 
   return {
@@ -218,51 +286,42 @@ export function createTripView(opts: TripViewOptions) {
     refetch: load,
     adopt,
     /**
-     * Keeps the trip (Save). Owner-only; resolves with the kept trip, or null
-     * when there is nothing to keep. Throws on failure so Save can fall back:
-     * an Unimplemented answer means the server is older than assumed.
+     * Keeps the trip (Save). Owner-only: resolves with the kept trip, or null
+     * when there is no trip of the caller's to keep. Waits for an edit in
+     * flight, and throws when the keep fails; an Unimplemented answer is
+     * passed through so Save can fall back to the bookmark alone.
      */
     keep: async (): Promise<Trip | null> => {
-      const current = trip();
-      if (!current || current.owner || busy()) return null;
-      setBusy(true);
-      try {
-        return adopt(await tripTracking.setKept(current.id, true));
-      } finally {
-        setBusy(false);
+      for (let waited = 0; busy() && waited < 5000; waited += 50) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
       }
+      const current = trip();
+      if (!current || current.owner) return null;
+      const ok = await run(
+        (t) => tripTracking.setKept(t.id, true),
+        (err) => err instanceof ConnectError && err.code === Code.Unimplemented,
+      );
+      if (!ok) throw new Error("The trip could not be kept");
+      return trip() ?? null;
     },
     /**
-     * The traveller's note for the one stop with this name. Anything else
-     * (no such stop, the name on several, someone else's trip) stays on the
-     * device, which the caller has already written.
+     * The traveller's note for the one stop with this name; resolves with
+     * whether it is settled (sent, or nothing to send), so a failed send can
+     * be tried again. Several or no matching stops stay on the device.
      */
-    setNote: async (stopName: string, note: string): Promise<void> => {
-      await run((t) => {
-        const found = t.owner ? undefined : stopForNote(t, stopName);
-        if (!found || (found.userNote ?? "") === note) return null;
-        return tripTracking
-          .setStopNote({
-            tripId: t.id,
-            stopId: found.id,
-            note: note.slice(0, MAX_NOTE_LENGTH),
-            baseVersion: t.version,
-          })
-          .catch((err: unknown) => {
-            noteTripTrackingUnimplemented(qc, err);
-            throw err;
-          });
-      });
-    },
+    // eslint-disable-next-line solid/reactivity -- called from event handlers, reads the current state then
+    setNote: (stopName: string, note: string): Promise<boolean> =>
+      busy()
+        ? // eslint-disable-next-line solid/reactivity -- runs later, when the view is free
+          enqueue(`note:${stopName}`, () => sendNote(stopName, note))
+        : sendNote(stopName, note),
     /** Day 1 on this date; the last day follows from how many days there are. */
-    setStartDate: async (isoDate: string): Promise<void> => {
-      await run((t) => {
-        if (t.owner || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
-        return planApi
-          .setDates(t.id, isoDate, endDateFor(isoDate, t.days.length), t.version)
-          .then(mapTrip);
-      });
-    },
+    // eslint-disable-next-line solid/reactivity -- called from event handlers, reads the current state then
+    setStartDate: (isoDate: string): Promise<boolean> =>
+      busy()
+        ? // eslint-disable-next-line solid/reactivity -- runs later, when the view is free
+          enqueue("start", () => sendStartDate(isoDate))
+        : sendStartDate(isoDate),
     /** One place up or down within its day. */
     nudge: (tripStopId: string, direction: "up" | "down") =>
       run((t) => {
