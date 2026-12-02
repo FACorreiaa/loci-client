@@ -1,4 +1,4 @@
-import { createSignal, For, Show, createMemo } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { useParams, useNavigate } from "@solidjs/router";
 import {
   ArrowLeft,
@@ -101,9 +101,9 @@ export default function CityDetailsPage() {
 
   // Router 2 decodes params; decoding again would mangle a literal "%" in a name.
   const cityName = () => params.city || "";
-  // The hook takes a plain id, so it is created inside a memo: a new id
-  // makes a new query instead of leaving the first one on screen.
-  const cityDetailsQuery = createMemo(() => useCityDetails(cityName()));
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const cityDetailsQuery = useCityDetails(cityName);
   const myRankings = useMyRankings(cityName);
 
   return (
@@ -122,10 +122,10 @@ export default function CityDetailsPage() {
 
             <div class="flex-1 min-w-0">
               <h1 class="text-xl sm:text-2xl font-bold text-foreground truncate">{cityName()}</h1>
-              <Show when={cityDetailsQuery().data}>
+              <Show when={cityDetailsQuery.data}>
                 <p class="text-sm text-muted-foreground mt-1">
-                  {cityDetailsQuery().data?.interactions?.length || 0} interaction
-                  {(cityDetailsQuery().data?.interactions?.length || 0) !== 1 ? "s" : ""}
+                  {cityDetailsQuery.data?.interactions?.length || 0} interaction
+                  {(cityDetailsQuery.data?.interactions?.length || 0) !== 1 ? "s" : ""}
                 </p>
               </Show>
             </div>
@@ -164,7 +164,7 @@ export default function CityDetailsPage() {
                   : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              Interactions ({cityDetailsQuery().data?.interactions.length || 0})
+              Interactions ({cityDetailsQuery.data?.interactions.length || 0})
             </button>
           </div>
         </div>
@@ -172,7 +172,7 @@ export default function CityDetailsPage() {
 
       {/* Content */}
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <Show when={cityDetailsQuery().isLoading}>
+        <Show when={cityDetailsQuery.isLoading}>
           <div class="flex items-center justify-center py-12">
             <div class="flex items-center gap-3">
               <div class="w-6 h-6 border-3 border-primary border-t-transparent rounded-full animate-spin" />
@@ -181,7 +181,7 @@ export default function CityDetailsPage() {
           </div>
         </Show>
 
-        <Show when={cityDetailsQuery().isError}>
+        <Show when={cityDetailsQuery.isError}>
           <div class="text-center py-12">
             <div class="w-12 h-12 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-4">
               <TrendingUp class="w-6 h-6 text-destructive" />
@@ -189,7 +189,7 @@ export default function CityDetailsPage() {
             <h3 class="text-lg font-semibold text-foreground mb-2">Unable to load city details</h3>
             <p class="text-muted-foreground mb-4">Please try again later</p>
             <button
-              onClick={() => cityDetailsQuery().refetch()}
+              onClick={() => cityDetailsQuery.refetch()}
               class="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
             >
               Try Again
@@ -200,7 +200,7 @@ export default function CityDetailsPage() {
         {/* A city this account has no recent activity in: a stale link, a
             renamed city, or someone else's URL. Say so rather than render an
             empty page of zeros. */}
-        <Show when={cityDetailsQuery().isSuccess && !cityDetailsQuery().data}>
+        <Show when={cityDetailsQuery.isSuccess && !cityDetailsQuery.data}>
           <div class="text-center py-12">
             <MapPin class="w-12 h-12 text-muted-foreground/50 mx-auto mb-4" />
             <h3 class="text-lg font-semibold text-foreground mb-2">
@@ -218,7 +218,7 @@ export default function CityDetailsPage() {
           </div>
         </Show>
 
-        <Show when={cityDetailsQuery().isSuccess && cityDetailsQuery().data}>
+        <Show when={cityDetailsQuery.isSuccess && cityDetailsQuery.data}>
           {/* Overview Tab */}
           <Show when={activeTab() === "overview"}>
             <div class="space-y-6">
@@ -230,7 +230,7 @@ export default function CityDetailsPage() {
               <div class="bg-card rounded-lg shadow-sm border border-border p-6">
                 <h2 class="text-lg font-semibold text-foreground mb-4">Recent Activity</h2>
                 <div class="space-y-4">
-                  <For each={cityDetailsQuery().data?.interactions?.slice(0, 3) || []}>
+                  <For each={cityDetailsQuery.data?.interactions?.slice(0, 3) || []}>
                     {(interaction) => (
                       <div class="flex items-start gap-3">
                         <div class="w-2 h-2 bg-primary rounded-full mt-2 flex-shrink-0" />
@@ -246,12 +246,12 @@ export default function CityDetailsPage() {
                       </div>
                     )}
                   </For>
-                  <Show when={(cityDetailsQuery().data?.interactions?.length || 0) > 3}>
+                  <Show when={(cityDetailsQuery.data?.interactions?.length || 0) > 3}>
                     <button
                       onClick={() => setActiveTab("interactions")}
                       class="text-sm text-primary hover:text-primary/80 font-medium"
                     >
-                      View all {cityDetailsQuery().data?.interactions?.length || 0} interactions →
+                      View all {cityDetailsQuery.data?.interactions?.length || 0} interactions →
                     </button>
                   </Show>
                 </div>
@@ -262,7 +262,7 @@ export default function CityDetailsPage() {
           {/* Interactions Tab */}
           <Show when={activeTab() === "interactions"}>
             <div class="space-y-4">
-              <For each={cityDetailsQuery().data?.interactions || []}>
+              <For each={cityDetailsQuery.data?.interactions || []}>
                 {(interaction) => renderInteractionCard(interaction)}
               </For>
             </div>

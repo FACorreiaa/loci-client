@@ -36,14 +36,14 @@ export default function PlaceDetailPage() {
   const id = () => params.id ?? "";
 
   // An id that is not a UUID names no stored place; asking would only fail.
-  // The hook takes a plain id, so it is created inside a memo: a new id
-  // makes a new query instead of leaving the first one on screen.
-  const poiQuery = createMemo(() => usePOIDetails(isOpenableId(id()) ? id() : ""));
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const poiQuery = usePOIDetails(() => (isOpenableId(id()) ? id() : ""));
   const favoritesQuery = useFavoritesList({ enabled: () => isAuthenticated() });
 
   // Guarded reads: touching `.data` while pending suspends to the app-wide
   // Loading boundary and flashes the whole route.
-  const poi = () => (poiQuery().isSuccess ? (poiQuery().data ?? undefined) : undefined);
+  const poi = () => (poiQuery.isSuccess ? (poiQuery.data ?? undefined) : undefined);
   const saved = createMemo<ProtoFavorite | undefined>(() => {
     if (!favoritesQuery.isSuccess) return undefined;
     const list = (favoritesQuery.data?.favorites ?? []) as ProtoFavorite[];
@@ -72,7 +72,7 @@ export default function PlaceDetailPage() {
     };
   });
 
-  const poiSettled = () => !isOpenableId(id()) || !poiQuery().isPending;
+  const poiSettled = () => !isOpenableId(id()) || !poiQuery.isPending;
   const favoritesSettled = () => !isAuthenticated() || !favoritesQuery.isPending;
 
   // Pending until whichever source can still answer has answered; not found
@@ -88,7 +88,7 @@ export default function PlaceDetailPage() {
       return new Error("Place not found");
     },
     refetch: () => {
-      void poiQuery().refetch();
+      void poiQuery.refetch();
       void favoritesQuery.refetch();
     },
   };

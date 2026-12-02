@@ -23,10 +23,10 @@ const amenityIcon = (amenity: string) => {
 export default function HotelDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  // The hook takes a plain id, so it is created inside a memo: a new id
-  // makes a new query instead of leaving the first one on screen.
-  const hotelQuery = createMemo(() => useHotelDetails(params.id ?? ""));
-  const hotel = () => hotelQuery().data;
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const hotelQuery = useHotelDetails(() => params.id ?? "");
+  const hotel = () => hotelQuery.data;
 
   const stars = () => {
     const n = Math.round(hotel()?.star_rating ?? 0);
@@ -155,7 +155,7 @@ export default function HotelDetailPage() {
   return (
     <PlaceDetail
       domain="hotels"
-      status={hotelQuery()}
+      status={hotelQuery}
       place={
         hotel()
           ? {

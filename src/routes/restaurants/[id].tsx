@@ -19,10 +19,10 @@ const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "satu
 export default function RestaurantDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  // The hook takes a plain id, so it is created inside a memo: a new id
-  // makes a new query instead of leaving the first one on screen.
-  const restaurantQuery = createMemo(() => useRestaurantDetails(params.id ?? ""));
-  const restaurant = () => restaurantQuery().data;
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const restaurantQuery = useRestaurantDetails(() => params.id ?? "");
+  const restaurant = () => restaurantQuery.data;
 
   const today = () => todayHours(restaurant()?.hours);
   const open = () => isOpenNow(today());
@@ -159,7 +159,7 @@ export default function RestaurantDetailPage() {
   return (
     <PlaceDetail
       domain="restaurants"
-      status={restaurantQuery()}
+      status={restaurantQuery}
       place={
         restaurant()
           ? {
