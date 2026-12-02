@@ -191,7 +191,7 @@ export default function TripsList() {
                   href={`/trips/${trip.id}`}
                   class="group block min-h-52 overflow-hidden loci-card-interactive rounded-xl"
                 >
-                  <CardBody trip={trip} index={index()}>
+                  <CardBody trip={trip} index={index()} menu={chips() && !trip.owner}>
                     <span class="grid h-9 w-9 place-items-center rounded-full border border-border transition group-hover:border-accent group-hover:bg-accent group-hover:text-accent-foreground">
                       <ArrowRight class="h-4 w-4" />
                     </span>
@@ -237,12 +237,14 @@ export default function TripsList() {
 function CardBody(props: {
   trip: Trip;
   index: number;
+  /** The row has a menu at the top right; only then does the header make room for it. */
+  menu?: boolean;
   /** The control at the bottom right: the arrow on a link, Restore on a deleted row. */
   children: unknown;
 }) {
   return (
     <div class="flex h-full flex-col p-6">
-      <div class="flex items-start justify-between gap-4 pr-10">
+      <div class={cn("flex items-start justify-between gap-4", props.menu && "pr-10")}>
         <span class="font-coord text-[10px] uppercase tracking-[0.18em] text-accent">
           Route {String(props.index + 1).padStart(2, "0")}
         </span>

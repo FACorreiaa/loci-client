@@ -236,6 +236,32 @@ describe("My trips", () => {
     await vi.waitFor(() => expect(text()).toContain("Trip a"));
   });
 
+  it("only a row with a menu makes room for it", async () => {
+    h.capability = "old";
+    mount();
+    await flush();
+    // Today's card on an old server: no padding for a menu that is not there.
+    expect(host.querySelectorAll("li")).toHaveLength(2);
+    expect(host.querySelectorAll(".pr-10")).toHaveLength(0);
+    dispose();
+    host.innerHTML = "";
+
+    h.capability = "new";
+    h.db.kept = [trip("own"), trip("shared", { owner: { id: "u2", displayName: "Ana" } })];
+    mount();
+    await flush();
+    expect(host.querySelectorAll('[aria-label="Trip actions"]')).toHaveLength(1);
+    expect(host.querySelectorAll(".pr-10")).toHaveLength(1);
+  });
+
+  it("deleted rows have no room for a menu", async () => {
+    h.filterParam = "deleted";
+    mount();
+    await flush();
+    expect(text()).toContain("Trip x");
+    expect(host.querySelectorAll(".pr-10")).toHaveLength(0);
+  });
+
   it("deleted rows show Restore and the 30-day footer", async () => {
     h.filterParam = "deleted";
     mount();
