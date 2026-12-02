@@ -1189,11 +1189,16 @@ export const useDeleteTrip = () => {
   }));
 };
 
-/** A trip's saved versions, newest first. Enable only where tracking is "new". */
+/**
+ * A trip's saved versions, newest first. Enable only where tracking is "new".
+ * Every edit writes a version, from many places (the editor, the itinerary
+ * page, the Plan panel, chat), so the list is never fresh: each open refetches.
+ */
 export const useTripVersions = (id: () => string, enabled: () => boolean) =>
   useAppQuery(() => ({
     queryKey: tripKeys.versions(id()),
     enabled: enabled() && !!id(),
+    staleTime: 0,
     queryFn: () => tripTracking.listVersions(id()),
   }));
 

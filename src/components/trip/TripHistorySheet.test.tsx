@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createSignal } from "solid-js";
 import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -8,6 +9,7 @@ const wire = vi.hoisted(() => ({
   restores: [] as Record<string, unknown>[],
   restoreFail: undefined as undefined | Error,
   versions: [] as Record<string, unknown>[],
+  lists: 0,
 }));
 vi.mock("~/lib/connect-transport", () => ({
   transport: {
@@ -19,7 +21,10 @@ vi.mock("~/lib/connect-transport", () => ({
       message: Record<string, unknown>,
     ) => {
       let init: Record<string, unknown> = {};
-      if (method.name === "ListTripVersions") init = { versions: wire.versions };
+      if (method.name === "ListTripVersions") {
+        wire.lists++;
+        init = { versions: wire.versions };
+      }
       if (method.name === "RestoreTripVersion") {
         wire.restores.push(message);
         if (wire.restoreFail) throw wire.restoreFail;
@@ -83,6 +88,39 @@ afterEach(() => {
 });
 
 describe("TripHistorySheet", () => {
+  it("reopening after an edit shows the new version", async () => {
+    // Mount again on a client as fresh-keeping as the app's (five minutes).
+    dispose();
+    document.body.innerHTML = "";
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    qc = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } } });
+    const [open, setOpen] = createSignal(true);
+    dispose = render(
+      () => (
+        <QueryClientProvider client={qc}>
+          <TripHistorySheet tripId="t1" version={7n} open={open()} onClose={onClose} />
+        </QueryClientProvider>
+      ),
+      host,
+    );
+    await flush();
+    expect(document.body.textContent).toContain("Moved lunch");
+
+    setOpen(false);
+    await flush();
+    // An edit elsewhere wrote version 8.
+    wire.versions = [
+      { version: 8n, createdAt: ago(1000), source: "editor", summary: "Added a day" },
+      ...wire.versions,
+    ];
+    const before = wire.lists;
+    setOpen(true);
+    await flush();
+    expect(wire.lists).toBe(before + 1);
+    expect(document.body.textContent).toContain("Added a day");
+  });
+
   it("rows show summary, label and relative time", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Moved lunch");
