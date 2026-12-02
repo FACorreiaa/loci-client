@@ -41,11 +41,14 @@ export default function DeviceCopyReconciler() {
     (userId) => {
       if (!userId || started.has(userId)) return;
       started.add(userId);
+      // A different account is now signed in: the earlier one's pending run goes.
+      cancel?.();
 
       const run = () =>
         void reconcileWhenTracking("new", {
           userId,
           today: localToday(),
+          isCurrentUser: () => auth.user()?.id === userId,
           list: listOfflineItineraries,
           mark: markItineraryReconciled,
           fetchTrip,

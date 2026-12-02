@@ -98,7 +98,13 @@ export async function saveItineraryOffline(entry: OfflineItinerary): Promise<voi
   const db = await openDB();
   const tx = db.transaction(STORE_NAME, "readwrite");
   const store = tx.objectStore(STORE_NAME);
-  store.put(entry);
+  // A re-save must not lose which accounts were already reconciled.
+  const existingReq = store.get(entry.id);
+  existingReq.onsuccess = () => {
+    const existing = existingReq.result as OfflineItinerary | undefined;
+    const reconciledBy = { ...existing?.reconciledBy, ...entry.reconciledBy };
+    store.put(Object.keys(reconciledBy).length > 0 ? { ...entry, reconciledBy } : entry);
+  };
 
   // Evict oldest beyond MAX_ENTRIES
   const countReq = store.count();

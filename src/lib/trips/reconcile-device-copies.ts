@@ -32,6 +32,8 @@ export interface ReconcileDeps {
   setDates(a: { tripId: string; start: string; end: string; baseVersion: bigint }): Promise<Trip>;
   /** The server answered Unimplemented: it is older than the cache said. */
   onUnimplemented(): void;
+  /** False once the signed-in account is no longer `userId`; the run stops. */
+  isCurrentUser(): boolean;
   /** The user's local date, yyyy-mm-dd. */
   today: string;
 }
@@ -41,6 +43,11 @@ export interface ReconcileResult {
   skipped: number;
   aborted: boolean;
 }
+
+/** Failures that say nothing about this one record: the whole run stops. */
+const stopsRun = (err: unknown) =>
+  !(err instanceof ConnectError) ||
+  [Code.Unimplemented, Code.Unavailable, Code.DeadlineExceeded, Code.Unknown].includes(err.code);
 
 const hasCode = (err: unknown, code: Code) => err instanceof ConnectError && err.code === code;
 
@@ -79,9 +86,14 @@ async function pushRecord(deps: ReconcileDeps, rec: OfflineItinerary, first: Tri
 
 export async function reconcileDeviceCopies(deps: ReconcileDeps): Promise<ReconcileResult> {
   const result: ReconcileResult = { pushed: 0, skipped: 0, aborted: false };
+  if (!deps.isCurrentUser()) return { ...result, aborted: true };
   const records = (await deps.list()).filter((r) => r.tripId && !r.reconciledBy?.[deps.userId]);
 
   for (const rec of records) {
+    if (!deps.isCurrentUser()) {
+      result.aborted = true;
+      break;
+    }
     const tripId = rec.tripId as string;
     try {
       let pushed = 0;
@@ -117,6 +129,11 @@ export async function reconcileDeviceCopies(deps: ReconcileDeps): Promise<Reconc
       }
       if (pushed > 0) result.pushed += pushed;
     } catch (err) {
+      if (!stopsRun(err)) {
+        // This record fails for its own reasons; leave it unmarked and go on.
+        result.skipped++;
+        continue;
+      }
       if (hasCode(err, Code.Unimplemented)) deps.onUnimplemented();
       result.aborted = true;
       break;

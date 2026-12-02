@@ -53,6 +53,7 @@ function setup(records: OfflineItinerary[], trip: Trip | (() => Trip) = mkTrip()
   const deps = {
     userId: "u1",
     today: "2026-12-02",
+    isCurrentUser: vi.fn(() => true),
     list: vi.fn(async () => records),
     mark: vi.fn(async (id: string, u: string) => {
       marks.push([id, u]);
@@ -244,6 +245,45 @@ describe("reconcileDeviceCopies", () => {
     await reconcileDeviceCopies(deps);
     expect(deps.setDates).not.toHaveBeenCalled();
     expect(marks).toEqual([["r1", "u1"]]);
+  });
+});
+
+describe("reconcileDeviceCopies, failures and users", () => {
+  it("an InvalidArgument on one record does not block the next", async () => {
+    const { deps, marks } = setup([
+      rec({ id: "bad", tripId: "tb", stopNotes: { Louvre: "a" } }),
+      rec({ id: "good", tripId: "tg", stopNotes: { Cafe: "b" } }),
+    ]);
+    deps.setStopNote.mockRejectedValueOnce(new ConnectError("bad", Code.InvalidArgument));
+    const res = await reconcileDeviceCopies(deps);
+    expect(res.aborted).toBe(false);
+    expect(res.skipped).toBe(1);
+    expect(marks).toEqual([["good", "u1"]]);
+  });
+
+  it("stops before the next record when the user changes mid-run", async () => {
+    const { deps, marks } = setup([rec({ id: "a" }), rec({ id: "b" })]);
+    deps.isCurrentUser.mockReturnValueOnce(true).mockReturnValueOnce(true).mockReturnValue(false);
+    const res = await reconcileDeviceCopies(deps);
+    expect(res.aborted).toBe(true);
+    expect(marks).toEqual([["a", "u1"]]);
+  });
+
+  it("does nothing when the user already changed", async () => {
+    const { deps } = setup([rec()]);
+    deps.isCurrentUser.mockReturnValue(false);
+    expect((await reconcileDeviceCopies(deps)).aborted).toBe(true);
+    expect(deps.fetchTrip).not.toHaveBeenCalled();
+  });
+
+  it("a re-save keeps the reconciled marker", async () => {
+    await clearOfflineItineraries();
+    await saveItineraryOffline(rec());
+    await markItineraryReconciled("r1", "u1");
+    await saveItineraryOffline(rec({ title: "Renamed" }));
+    const [stored] = await listOfflineItineraries();
+    expect(stored.title).toBe("Renamed");
+    expect(Object.keys(stored.reconciledBy ?? {})).toEqual(["u1"]);
   });
 });
 
