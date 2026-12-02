@@ -49,6 +49,12 @@ export interface OfflineItinerary {
    * this store; the page that wrote it reads it back.
    */
   tripSnapshot?: unknown;
+  /**
+   * Account ids that have already had this copy's notes and start date pushed
+   * to the server, each with the ISO time it happened. The store is shared by
+   * every account on the device, so the marker is per account.
+   */
+  reconciledBy?: Record<string, string>;
 }
 
 // A request can fail without an error object; reject with an Error either way.
@@ -208,6 +214,28 @@ export async function detachTripFromDeviceCopies(tripId: string): Promise<void> 
       }
     };
     all.addEventListener("error", () => reject(failure(all)));
+    tx.addEventListener("complete", () => resolve());
+    tx.addEventListener("error", () => reject(failure(tx)));
+  });
+}
+
+/** Records that `userId` has had this copy reconciled with the server. Other accounts' marks stay. */
+export async function markItineraryReconciled(id: string, userId: string): Promise<void> {
+  if (!id || !userId) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result as OfflineItinerary | undefined;
+      if (!existing) return;
+      store.put({
+        ...existing,
+        reconciledBy: { ...existing.reconciledBy, [userId]: new Date().toISOString() },
+      });
+    };
+    getReq.addEventListener("error", () => reject(failure(getReq)));
     tx.addEventListener("complete", () => resolve());
     tx.addEventListener("error", () => reject(failure(tx)));
   });
