@@ -12,13 +12,14 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/itinerary/itinerary_pb.js";
 import { PaginationRequestSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/common/common_pb.js";
 import { transport } from "../connect-transport";
-import { queryKeys } from "./shared";
+import { queryKeys, read, type MaybeAccessor } from "./shared";
 import type {
   UserSavedItinerary,
   PaginatedItinerariesResponse,
   BookmarkRequest as BookmarkRequestType,
 } from "./types";
 import { useAppQuery } from "./authed-query";
+import { optimisticUpdate } from "./optimistic";
 
 const itineraryClient = createClient(ItineraryService, transport);
 
@@ -71,19 +72,22 @@ export const useAllUserItineraries = (options: { enabled?: boolean | (() => bool
 };
 
 // Query to get a single itinerary
-export const useItinerary = (itineraryId: string, options: { enabled?: boolean } = {}) => {
-  return useAppQuery(() => ({
-    queryKey: queryKeys.itinerary(itineraryId),
-    queryFn: async (): Promise<UserSavedItinerary> => {
-      const request = create(GetItineraryRequestSchema, { itineraryId });
-      const response = await itineraryClient.getItinerary(request);
-      if (!response.itinerary) {
-        throw new Error("Itinerary not found");
-      }
-      return mapProtoToItinerary(response.itinerary);
-    },
-    enabled: (options.enabled ?? true) && !!itineraryId,
-  }));
+export const useItinerary = (id: MaybeAccessor<string>, options: { enabled?: boolean } = {}) => {
+  return useAppQuery(() => {
+    const itineraryId = read(id);
+    return {
+      queryKey: queryKeys.itinerary(itineraryId),
+      queryFn: async (): Promise<UserSavedItinerary> => {
+        const request = create(GetItineraryRequestSchema, { itineraryId });
+        const response = await itineraryClient.getItinerary(request);
+        if (!response.itinerary) {
+          throw new Error("Itinerary not found");
+        }
+        return mapProtoToItinerary(response.itinerary);
+      },
+      enabled: (options.enabled ?? true) && !!itineraryId,
+    };
+  });
 };
 
 // Mutation to update an itinerary
@@ -146,6 +150,14 @@ export const useSaveItineraryMutation = () => {
 // Mutation to remove/delete a bookmarked itinerary
 export const useRemoveItineraryMutation = () => {
   const queryClient = useQueryClient();
+  const optimistic = optimisticUpdate<string, { itineraries?: Array<{ id: string }> }>(
+    queryClient,
+    () => queryKeys.userItineraries,
+    (old, itineraryId) =>
+      old?.itineraries
+        ? { ...old, itineraries: old.itineraries.filter((it) => it.id !== itineraryId) }
+        : old,
+  );
 
   return useMutation(() => ({
     mutationFn: async (itineraryId: string) => {
@@ -153,25 +165,9 @@ export const useRemoveItineraryMutation = () => {
       const response = await itineraryClient.deleteBookmark(request);
       return response;
     },
-    onMutate: async (itineraryId: string) => {
-      await queryClient.cancelQueries({ queryKey: queryKeys.userItineraries });
-      const previousItineraries = queryClient.getQueryData(queryKeys.userItineraries);
-
-      queryClient.setQueryData(queryKeys.userItineraries, (old: any) => {
-        if (!old?.itineraries) return old;
-        return {
-          ...old,
-          itineraries: old.itineraries.filter((itinerary: any) => itinerary.id !== itineraryId),
-        };
-      });
-
-      return { previousItineraries };
-    },
-    onError: (err, itineraryId, context) => {
-      if (context?.previousItineraries) {
-        queryClient.setQueryData(queryKeys.userItineraries, context.previousItineraries);
-      }
-    },
+    onMutate: optimistic.apply,
+    onError: (_err, itineraryId) => optimistic.rollback(itineraryId),
+    onSettled: (_data, _err, itineraryId) => optimistic.release(itineraryId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["itineraries"] });
       void queryClient.invalidateQueries({ queryKey: queryKeys.userItineraries });

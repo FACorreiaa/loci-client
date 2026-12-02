@@ -48,6 +48,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/social/social_pb.js";
 import { transport } from "../connect-transport";
 import { useAppInfiniteQuery, useAppQuery } from "./authed-query";
+import { optimisticUpdate } from "./optimistic";
 import { mapSummary, type AchievementSummary } from "./achievements";
 
 const client = createClient(SocialService, transport);
@@ -612,6 +613,17 @@ export const withCheer = (
 /** Cheers (or takes back a cheer on) a feed item, showing it at once. */
 export const useCheer = () => {
   const qc = useQueryClient();
+  // No cancel: the feed is a long infinite list, and dropping a page fetch that
+  // is under way to show a cheer would cost more than it saves.
+  const optimistic = optimisticUpdate<{ item: FeedItem; on: boolean }, InfiniteData<FeedPage>>(
+    qc,
+    () => socialKeys.feed(),
+    (feed, v) => {
+      const n = v.item.cheers + (v.on === v.item.cheeredByMe ? 0 : v.on ? 1 : -1);
+      return withCheer(feed, v.item.id, Math.max(0, n), v.on);
+    },
+    { cancel: false },
+  );
   return useMutation(() => ({
     mutationFn: async (v: { item: FeedItem; on: boolean }) => {
       const res = v.on
@@ -619,15 +631,9 @@ export const useCheer = () => {
         : await client.uncheer(create(UncheerRequestSchema, { itemId: v.item.id }));
       return { cheers: res.cheerCount, cheeredByMe: res.cheeredByMe };
     },
-    onMutate: (v) => {
-      const prev = qc.getQueryData<InfiniteData<FeedPage>>(socialKeys.feed());
-      const n = v.item.cheers + (v.on === v.item.cheeredByMe ? 0 : v.on ? 1 : -1);
-      qc.setQueryData(socialKeys.feed(), withCheer(prev, v.item.id, Math.max(0, n), v.on));
-      return { prev };
-    },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(socialKeys.feed(), ctx.prev);
-    },
+    onMutate: optimistic.apply,
+    onError: (_e, v) => optimistic.rollback(v),
+    onSettled: (_res, _e, v) => optimistic.release(v),
     onSuccess: (res, v) => {
       qc.setQueryData(
         socialKeys.feed(),

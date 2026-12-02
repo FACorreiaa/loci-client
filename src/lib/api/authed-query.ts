@@ -1,113 +1,305 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/solid-query";
+import {
+  InfiniteQueryObserver,
+  QueryObserver,
+  keepPreviousData,
+  useQueryClient,
+  type DefaultError,
+  type InfiniteData,
+  type InfiniteQueryObserverResult,
+  type QueryClient,
+  type QueryKey,
+  type QueryObserverResult,
+  type QueryOptions,
+  type UseInfiniteQueryOptions,
+} from "@tanstack/solid-query";
+import { createEffect, createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 
 /**
- * `useQuery`, but it never runs during server-side rendering.
+ * The app's query hooks: solid-query v5's result shape on top of the v6 cache.
  *
- * This app fetches everything client-side — no query is prefetched or
- * dehydrated on the server, which you can confirm by watching the API log
- * during an SSR request: it receives nothing. A query that never fetches also
- * never resolves its underlying resource, so any `<Suspense>` reading its
- * `.data` waits forever. Since `app.tsx` wraps the whole router in one
- * `<Suspense>`, a single such query stalls the entire render.
+ * solid-query v6 turned `query.data` into an async read. It suspends to the
+ * nearest `<Loading>` while the query is pending, parks forever while it is
+ * disabled, and throws to the nearest `<Errored>` on an error with nothing
+ * cached. It also runs every mutation inside a Solid `action`, which holds
+ * ordinary writes made in `onMutate` until the mutation settles, so an
+ * optimistic `setQueryData` would not show until the server had answered.
  *
- * On the client that is invisible. During SSR it is fatal: the response never
- * ends, and on Cloudflare the Workers runtime kills the request with
- * "your Worker's code had hung and would never generate a response". That is
- * what made `/pricing`, `/discover`, `/trips` and `/chat` dead routes in a
- * production build while `/about` (which mounts no query) was fine.
+ * The call sites in this app were written against v5, where a query is a plain
+ * object: `data` is `undefined` until there is some, and `isPending`/`isError`
+ * say why. These hooks keep that contract. They do not go through v6's
+ * `useQuery` at all. They drive query-core's own `QueryObserver` (the engine
+ * under every TanStack adapter, and the one v5 used) and mirror its result
+ * into signals, the way the React adapter does:
  *
- * So on the server we skip the query entirely and hand back a stable
- * "still loading" snapshot — the same state the client shows for the instant
- * before its first fetch resolves, which also keeps the two markups consistent.
+ *  - the result is derived from `observer.getOptimisticResult(options)`, so a
+ *    new key or `enabled` flip is reflected in the same pass that changed it;
+ *  - `observer.setOptions` and the subscription, which are what start and
+ *    stop fetches, happen just after setup and after every options change;
+ *  - every cache notification bumps a version signal that re-derives it.
  *
- * If you ever want real SSR data, the fix is to prefetch into the QueryClient
- * and dehydrate it, not to remove this wrapper.
+ * What a caller can rely on:
+ *
+ *  - Reading any field never suspends and never throws.
+ *  - `data` is `undefined` while pending, while disabled with nothing cached,
+ *    and after an error with nothing cached. After a failed refetch it stays
+ *    the last good value, with `isError` true.
+ *  - Every field is tracked on its own: an effect that reads only `data` does
+ *    not re-run when `isFetching` flips.
+ *  - The queries share the app's QueryClient, so `invalidateQueries`,
+ *    `setQueryData`, the devtools and v6's `useMutation` all see them.
  */
 
 /**
- * Are we rendering on the server?
+ * `QueryOptions`, plus `keepPrevious`.
  *
- * Deliberately a runtime check rather than solid-js/web's `isServer`. That
- * constant is resolved per bundle by export conditions, and under the Cloudflare
- * Workers preset the *client* bundle also resolved it to `true` — so every query
- * took the server branch in the browser and the whole app rendered with no data
- * (a signed-in /trips showed "0 ROUTES" with three trips saved). `window` cannot
- * be got wrong: it is absent exactly when there is no DOM.
+ * `keepPrevious: true` keeps showing the last data while a new key loads: the
+ * result reports `status: "success"`, `isPending: false` and
+ * `isPlaceholderData: true` until the new key answers. It is v5's
+ * `placeholderData: keepPreviousData`, which v6's `useQuery` ignores.
  */
-const renderingOnServer = () => typeof window === "undefined";
+export type AppQueryOptions<
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+> = QueryOptions<TQueryFnData, TError, TData, TQueryKey> & { keepPrevious?: boolean };
 
-export const useAppQuery: typeof useQuery = ((...args: unknown[]) => {
-  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  const anyUseQuery = useQuery as any;
+export type AppInfiniteQueryOptions<
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = InfiniteData<TQueryFnData>,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+> = ReturnType<UseInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>> & {
+  keepPrevious?: boolean;
+};
 
-  if (!renderingOnServer()) return anyUseQuery(...args);
+/** A v5-shaped query result: `data` is `TData | undefined` and never suspends. */
+export type AppQueryResult<TData = unknown, TError = DefaultError> = QueryObserverResult<
+  TData,
+  TError
+>;
 
-  // On the server, run a real query that resolves immediately to `null`.
-  // Going through useQuery (rather than handing back a hand-rolled object)
-  // means call sites still get a genuine TanStack result with all of its
-  // reactivity wiring intact — only the fetch is skipped. The resource
-  // resolves, so Suspense closes and the response can finish.
-  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  const optionsFn = args[0] as () => Record<string, any>;
-  return anyUseQuery(
-    () => {
-      const options = optionsFn();
-      return {
-        ...options,
-        // A DIFFERENT key from the real one. This matters more than it looks:
-        // the server's `null` result is hydrated into the client's cache, and
-        // the QueryClient's global staleTime is five minutes, so under the real
-        // key the browser considered that null "fresh" and refetchOnMount never
-        // fired. Every page then rendered with no data, no loading state and no
-        // error — a signed-in /trips reported "0 ROUTES" with three trips saved.
-        // Namespacing the key leaves the real one untouched and unpopulated, so
-        // the client fetches normally on mount.
-        queryKey: [...(options.queryKey ?? []), "__ssr_placeholder__"],
-        // `null`, not `undefined`: TanStack treats an undefined resolution as an
-        // invalid result and throws `data is undefined`, which surfaced as a
-        // console error for every query on every SSR render.
-        queryFn: async () => null,
-        enabled: true,
-        retry: false,
-        // Belt and braces: never let this placeholder linger or look fresh.
-        staleTime: 0,
-        gcTime: 0,
-      };
+export type AppInfiniteQueryResult<
+  TData = unknown,
+  TError = DefaultError,
+> = InfiniteQueryObserverResult<TData, TError>;
+
+/** The reactive fields of a result. Each gets its own memo. */
+const QUERY_FIELDS = [
+  "data",
+  "dataUpdatedAt",
+  "error",
+  "errorUpdatedAt",
+  "errorUpdateCount",
+  "failureCount",
+  "failureReason",
+  "fetchStatus",
+  "isEnabled",
+  "isError",
+  "isFetched",
+  "isFetchedAfterMount",
+  "isFetching",
+  "isInitialLoading",
+  "isLoading",
+  "isLoadingError",
+  "isPaused",
+  "isPending",
+  "isPlaceholderData",
+  "isRefetchError",
+  "isRefetching",
+  "isStale",
+  "isSuccess",
+  "status",
+] as const;
+
+const INFINITE_FIELDS = [
+  "hasNextPage",
+  "hasPreviousPage",
+  "isFetchNextPageError",
+  "isFetchPreviousPageError",
+  "isFetchingNextPage",
+  "isFetchingPreviousPage",
+] as const;
+
+type AnyOptions = Record<string, unknown> & { keepPrevious?: boolean };
+type AnyResult = Record<string, unknown>;
+
+/**
+ * Mirrors one query-core observer into a stable object of tracked getters.
+ *
+ * `methods` are the result's functions (`refetch`, `fetchNextPage`). They are
+ * bound to the observer and never change, so they are plain properties.
+ */
+function useObserverResult(
+  options: Accessor<AnyOptions>,
+  Observer: typeof QueryObserver,
+  fields: readonly string[],
+  methods: readonly string[],
+  queryClient?: Accessor<QueryClient>,
+): AnyResult {
+  // Resolved once. No call site swaps clients mid-life, and a query that
+  // outlived its client would have nothing to report to anyway.
+  const client = useQueryClient(queryClient?.());
+
+  const defaultedOptions = createMemo(() => {
+    const { keepPrevious, ...rest } = options();
+    if (keepPrevious && rest.placeholderData === undefined) {
+      rest.placeholderData = keepPreviousData;
+    }
+    const defaulted = client.defaultQueryOptions(rest as never);
+    // Report "fetching" from the first read of a query that is about to fetch
+    // on mount, instead of an idle frame before the subscription starts it.
+    // oxlint-disable-next-line no-underscore-dangle -- query-core's own option name
+    defaulted._optimisticResults = "optimistic";
+    return defaulted;
+  });
+
+  // Bumped by every notification from the observer.
+  const [version, setVersion] = createSignal(0);
+
+  // Built inside the memo rather than the hook body, because it needs the
+  // options and a hook body is not a tracking scope.
+  let observer: QueryObserver | undefined;
+  const result = createMemo(
+    (): AnyResult => {
+      version();
+      const opts = defaultedOptions();
+      observer ??= new Observer(client, opts);
+      return observer.getOptimisticResult(opts) as unknown as AnyResult;
     },
-    ...args.slice(1),
+    // The observer hands back a new object per change; the per-field memos
+    // below are what decide whether a reader re-runs.
+    { equals: false },
   );
-}) as typeof useQuery;
+
+  let disposed = false;
+  let unsubscribe: (() => void) | undefined;
+  let notifyQueued = false;
+  let syncQueued = false;
+
+  /**
+   * Notifications are applied from a microtask, never inline.
+   *
+   * The observer calls its listeners synchronously from wherever the cache was
+   * written. When that is a mutation's `onMutate`, the write happens inside
+   * v6's `action`, and Solid holds a signal written there until the mutation
+   * settles: the optimistic row would appear only once the server answered.
+   * A microtask is outside the action and outside any component body or memo
+   * that happened to touch the cache, so the write always lands at once.
+   */
+  const notify = () => {
+    if (notifyQueued || disposed) return;
+    notifyQueued = true;
+    queueMicrotask(() => {
+      notifyQueued = false;
+      if (!disposed) setVersion((v) => v + 1);
+    });
+  };
+
+  /**
+   * Hands the observer the current options and subscribes on the first call.
+   * Both can start a fetch, and a fetch calls `queryFn` synchronously. Query
+   * functions here read their inputs from accessors (`tripId()`), like an
+   * event handler does, so this also runs from a microtask: started straight
+   * from the hook body or an effect, each of those reads would be reported as
+   * an untracked read.
+   */
+  const sync = () => {
+    syncQueued = false;
+    if (disposed || !observer) return;
+    observer.setOptions(defaultedOptions());
+    if (!unsubscribe) {
+      unsubscribe = observer.subscribe(notify);
+      // Anything that changed between the first read and the subscription.
+      observer.updateResult();
+    }
+    notify();
+  };
+
+  // The first sync is queued here, not left to the effect below. An effect
+  // under a `<Loading>` boundary that is waiting on something else is held
+  // until that settles, and the first fetch should not wait with it.
+  syncQueued = true;
+  // eslint-disable-next-line solid/reactivity -- sync reads the options as they are when the microtask runs; the effect below re-queues it when they change
+  queueMicrotask(sync);
+  createEffect(
+    () => defaultedOptions(),
+    () => {
+      if (syncQueued || disposed) return;
+      syncQueued = true;
+      queueMicrotask(sync);
+    },
+  );
+
+  onCleanup(() => {
+    disposed = true;
+    unsubscribe?.();
+    unsubscribe = undefined;
+  });
+
+  const out: AnyResult = {};
+  for (const field of fields) {
+    const read = createMemo(() => result()[field]);
+    Object.defineProperty(out, field, { get: read, enumerable: true });
+  }
+  for (const method of methods) {
+    Object.defineProperty(out, method, {
+      // The observer exists by the time anything can call this: the result
+      // memo that builds it runs when it is created.
+      value: (...args: unknown[]) =>
+        (observer as unknown as Record<string, (...a: unknown[]) => unknown>)[method](...args),
+      enumerable: true,
+    });
+  }
+  return out;
+}
 
 /**
- * `useInfiniteQuery` with the same server-side guard as `useAppQuery`: on the
- * server it runs under a namespaced key, resolves at once and offers no next
- * page. Its single page is `null`, so callers must skip null pages.
+ * The app's `useQuery`. Takes v6's options (plus `keepPrevious`) and returns a
+ * v5-shaped result whose `data` is `undefined` until there is some. See the
+ * note at the top of this file for the exact contract.
  */
-export const useAppInfiniteQuery: typeof useInfiniteQuery = ((...args: unknown[]) => {
-  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  const anyUseInfiniteQuery = useInfiniteQuery as any;
+export function useAppQuery<
+  TQueryFnData = unknown,
+  TError = DefaultError,
+  TData = TQueryFnData,
+  TQueryKey extends QueryKey = QueryKey,
+>(
+  options: Accessor<AppQueryOptions<TQueryFnData, TError, TData, TQueryKey>>,
+  queryClient?: Accessor<QueryClient>,
+): AppQueryResult<TData, TError> {
+  return useObserverResult(
+    options as unknown as Accessor<AnyOptions>,
+    QueryObserver,
+    QUERY_FIELDS,
+    ["refetch"],
+    queryClient,
+  ) as unknown as AppQueryResult<TData, TError>;
+}
 
-  if (!renderingOnServer()) return anyUseInfiniteQuery(...args);
-
-  // oxlint-disable-next-line @typescript-eslint/no-explicit-any
-  const optionsFn = args[0] as () => Record<string, any>;
-  return anyUseInfiniteQuery(
-    () => {
-      const options = optionsFn();
-      return {
-        ...options,
-        queryKey: [...(options.queryKey ?? []), "__ssr_placeholder__"],
-        queryFn: async () => null,
-        getNextPageParam: () => undefined,
-        enabled: true,
-        retry: false,
-        staleTime: 0,
-        gcTime: 0,
-      };
-    },
-    ...args.slice(1),
-  );
-}) as typeof useInfiniteQuery;
+/**
+ * The app's `useInfiniteQuery`, with the same contract as `useAppQuery`:
+ * `data` (`{ pages, pageParams }`) is `undefined` until the first page lands.
+ */
+export function useAppInfiniteQuery<
+  TQueryFnData,
+  TError = DefaultError,
+  TData = InfiniteData<TQueryFnData>,
+  TQueryKey extends QueryKey = QueryKey,
+  TPageParam = unknown,
+>(
+  options: Accessor<AppInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>>,
+  queryClient?: Accessor<QueryClient>,
+): AppInfiniteQueryResult<TData, TError> {
+  return useObserverResult(
+    options as unknown as Accessor<AnyOptions>,
+    InfiniteQueryObserver as unknown as typeof QueryObserver,
+    [...QUERY_FIELDS, ...INFINITE_FIELDS],
+    ["refetch", "fetchNextPage", "fetchPreviousPage"],
+    queryClient,
+  ) as unknown as AppInfiniteQueryResult<TData, TError>;
+}
 
 /**
  * Kept as a named alias for queries that only make sense once authenticated.

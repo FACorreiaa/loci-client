@@ -22,6 +22,7 @@ import {
 import { transport } from "../connect-transport";
 import { queryKeys } from "./shared";
 import { useAppQuery } from "./authed-query";
+import { optimisticUpdate } from "./optimistic";
 import { withoutVisit, type VisitedPage } from "../visited/group";
 import { rankingKeys } from "./ranking";
 
@@ -207,9 +208,9 @@ export const getGlobeData = async (
 /**
  * Everything the globe dashboard renders, in one round trip.
  *
- * Goes through useAppQuery, not useQuery: on the server that swaps in a null
- * placeholder so no request is issued during SSR. Bypassing it is what once
- * hung the Cloudflare Worker (see authed-query.ts).
+ * Goes through useAppQuery, not useQuery, like every query in the app: its
+ * `data` is `undefined` until it lands instead of suspending the globe (see
+ * authed-query.ts).
  */
 export const useGlobeData = (limit = DEFAULT_GLOBE_LIMIT, periodDays = DEFAULT_PERIOD_DAYS) =>
   useAppQuery(() => ({
@@ -328,20 +329,19 @@ export const useRecordManualVisit = () => {
 export const useDeleteVisitedPlace = (page = 1) => {
   const queryClient = useQueryClient();
   const key = queryKeys.visitedPlaces(page);
+  const optimistic = optimisticUpdate<string, VisitedPage>(
+    queryClient,
+    () => key,
+    (previous, id) => previous && withoutVisit(previous, id),
+  );
   return useMutation(() => ({
     mutationFn: async (id: string) => {
       await historyClient.deleteVisitedPOI(create(DeleteVisitedPOIRequestSchema, { id }));
     },
-    onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<VisitedPage>(key);
-      if (previous) queryClient.setQueryData(key, withoutVisit(previous, id));
-      return { previous };
-    },
-    onError: (_err, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous);
-    },
-    onSettled: () => {
+    onMutate: optimistic.apply,
+    onError: (_err, id) => optimistic.rollback(id),
+    onSettled: (_data, _err, id) => {
+      optimistic.release(id);
       void queryClient.invalidateQueries({ queryKey: queryKeys.travelHistory });
       // The last visit to a place takes its ranking with it (server-side).
       void queryClient.invalidateQueries({ queryKey: rankingKeys.all });

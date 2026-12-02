@@ -1,11 +1,11 @@
 // POI queries and mutations (RPC). Favourites live in ./favorites.ts — there
 // used to be a second, parallel implementation here on a different cache key.
-import { createResource } from "solid-js";
+import { createMemo, refresh } from "solid-js";
 import { createClient } from "@connectrpc/connect";
 import { POIService } from "@buf/loci_loci-proto.bufbuild_es/loci/poi/poi_pb.js";
 import type { POIDetailedInfo as ProtoPOI } from "@buf/loci_loci-proto.bufbuild_es/loci/poi/poi_pb.js";
 import { transport } from "../connect-transport";
-import { queryKeys } from "./shared";
+import { queryKeys, read, type MaybeAccessor } from "./shared";
 import type { POI } from "./types";
 import { useAppQuery } from "./authed-query";
 import { fromProtoTasteMatch } from "../taste/match";
@@ -53,16 +53,19 @@ function mapProtoPOI(poi: ProtoPOI): POI {
 // POI QUERIES - RPC
 // ===============
 
-export const usePOIDetails = (poiId: string) => {
-  return useAppQuery(() => ({
-    queryKey: queryKeys.poiDetails(poiId),
-    queryFn: async (): Promise<POI | null> => {
-      const response = await poiClient.getPOI({ poiId });
-      return response.poi ? mapProtoPOI(response.poi) : null;
-    },
-    enabled: !!poiId,
-    staleTime: 30 * 60 * 1000,
-  }));
+export const usePOIDetails = (id: MaybeAccessor<string>) => {
+  return useAppQuery(() => {
+    const poiId = read(id);
+    return {
+      queryKey: queryKeys.poiDetails(poiId),
+      queryFn: async (): Promise<POI | null> => {
+        const response = await poiClient.getPOI({ poiId });
+        return response.poi ? mapProtoPOI(response.poi) : null;
+      },
+      enabled: !!poiId,
+      staleTime: 30 * 60 * 1000,
+    };
+  });
 };
 
 export interface NearbyParams {
@@ -102,14 +105,21 @@ export const fetchNearbyPlaces = async (params: NearbyParams): Promise<POI[]> =>
   return response.pois.map(mapProtoPOI);
 };
 
+/**
+ * The places around a point, as an async computation.
+ *
+ * Reading the accessor while the search is in flight suspends to the nearest
+ * `<Loading>`, and a failed search goes to the nearest `<Errored>`; there is no
+ * `.loading` or `.error` to check. `refetch` asks again.
+ */
 export const useNearbyPOIs = (params?: NearbyParams) => {
-  const [data, state] = createResource(async () => {
+  const pois = createMemo(async (): Promise<POI[]> => {
     const request = nearbySearchRequest(params);
     if (!request) return [];
     const response = await poiClient.searchPOI(request);
     return response.pois.map(mapProtoPOI);
   });
-  return [() => data() || [], state] as const;
+  return [pois, { refetch: () => refresh(pois) }] as const;
 };
 
 export const useSearchPOIs = (query: string, filters?: any) => {

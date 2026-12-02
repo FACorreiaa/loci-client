@@ -1,6 +1,20 @@
 // Shared utilities and types for API queries
 import { useQueryClient } from "@tanstack/solid-query";
 
+/**
+ * A value, or an accessor of one. Query hooks that take an id accept both: a
+ * plain string for an id that never changes, an accessor (`() => params.id`)
+ * for one that follows the route.
+ */
+export type MaybeAccessor<T> = T | (() => T);
+
+/**
+ * Reads a `MaybeAccessor`. Call it inside the query-options accessor, which is
+ * a tracking scope, so the query follows the id.
+ */
+export const read = <T>(value: MaybeAccessor<T>): T =>
+  typeof value === "function" ? (value as () => T)() : value;
+
 export const API_BASE_URL = import.meta.env.VITE_CONNECT_BASE_URL || "http://localhost:8000";
 
 // Query Keys for consistent cache invalidation

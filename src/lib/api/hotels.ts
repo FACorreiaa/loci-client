@@ -8,7 +8,7 @@ import {
   type HotelDetails,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/favorites/v1/favorites_pb.js";
 import { transport } from "../connect-transport";
-import { queryKeys } from "./shared";
+import { queryKeys, read, type MaybeAccessor } from "./shared";
 import type { HotelDetailedInfo, POIImageCredit } from "./types";
 import { useAppQuery } from "./authed-query";
 
@@ -97,20 +97,23 @@ export const useNearbyHotels = (lat: number, lng: number, radius?: number) => {
 export const HOTEL_NOT_FOUND = "Hotel not found";
 
 // Get hotel details
-export const useHotelDetails = (hotelId: string) => {
-  return useAppQuery(() => ({
-    queryKey: queryKeys.hotelDetails(hotelId),
-    queryFn: async (): Promise<HotelDetailedInfo> => {
-      const request = create(GetHotelDetailsRequestSchema, { hotelId });
-      const response = await favoritesClient.getHotelDetails(request);
-      if (!response.hotel) {
-        throw new Error(HOTEL_NOT_FOUND);
-      }
-      return mapProtoToHotel(response.hotel);
-    },
-    enabled: !!hotelId,
-    staleTime: 30 * 60 * 1000,
-  }));
+export const useHotelDetails = (id: MaybeAccessor<string>) => {
+  return useAppQuery(() => {
+    const hotelId = read(id);
+    return {
+      queryKey: queryKeys.hotelDetails(hotelId),
+      queryFn: async (): Promise<HotelDetailedInfo> => {
+        const request = create(GetHotelDetailsRequestSchema, { hotelId });
+        const response = await favoritesClient.getHotelDetails(request);
+        if (!response.hotel) {
+          throw new Error(HOTEL_NOT_FOUND);
+        }
+        return mapProtoToHotel(response.hotel);
+      },
+      enabled: !!hotelId,
+      staleTime: 30 * 60 * 1000,
+    };
+  });
 };
 
 // Note: useHotelsByPreferences is LLM-driven and uses streaming chat

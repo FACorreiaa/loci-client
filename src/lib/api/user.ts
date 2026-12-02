@@ -20,6 +20,8 @@ import { getAuthToken } from "../auth/tokens";
 import { transport } from "../connect-transport";
 import type { UserProfile, UserProfileResponse } from "./types";
 import { useAppQuery } from "./authed-query";
+import { useAuthGate } from "../auth/useAuthGate";
+import { useAuth } from "~/contexts/AuthContext";
 
 // Create the user service client
 const userClient = createClient(UserService, transport);
@@ -110,9 +112,30 @@ export const useCreateProfileMutation = () => {
 };
 
 /**
- * Fetch the authenticated user's profile via RPC
+ * Fetch the authenticated user's profile via RPC.
+ *
+ * Gated on auth: signed out, or while the session is still being restored, it
+ * does not run at all and reports `isPending` with `data` undefined
+ * (`fetchStatus: "idle"`, no error).
+ *
+ * The gate alone is not enough here. It reads the token from storage, which
+ * is not reactive, so it is only re-evaluated when `authReady` flips, and that
+ * happens once. This hook is mounted app-wide (LocaleContext,
+ * ProfilePreferencesSync) and outlives a sign-out: the query stayed enabled,
+ * and its next refetch (a window focus is enough) threw "Not authenticated".
+ * `isAuthenticated` is a signal, so signing out disables the query and
+ * signing in enables it.
  */
 export const useUserProfileQuery = () => {
+  const gate = useAuthGate();
+  // Like useAuthGate, degrade rather than throw when rendered outside the
+  // provider (tests): the token check in the gate still applies.
+  let isAuthenticated: () => boolean;
+  try {
+    isAuthenticated = useAuth().isAuthenticated;
+  } catch {
+    isAuthenticated = () => true;
+  }
   return useAppQuery(() => ({
     queryKey: ["userProfile", "rpc"],
     queryFn: async (): Promise<UserProfileResponse> => {
@@ -163,7 +186,9 @@ export const useUserProfileQuery = () => {
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     retry: 1,
-    enabled: !!getAuthToken(),
+    // `isAuthenticated()` first: the gate short-circuits on a missing token,
+    // and a signal that is never read is never tracked.
+    enabled: isAuthenticated() && gate(),
   }));
 };
 
