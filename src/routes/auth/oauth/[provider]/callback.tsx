@@ -1,4 +1,4 @@
-import { Component, onMount } from "solid-js";
+import { Component, onSettled } from "solid-js";
 import { useParams } from "@solidjs/router";
 import { oauthCallbackAction } from "~/lib/auth/oauth-callback-action";
 
@@ -25,7 +25,7 @@ import { oauthCallbackAction } from "~/lib/auth/oauth-callback-action";
 const OAuthCallback: Component = () => {
   const params = useParams();
 
-  onMount(() => {
+  onSettled(() => {
     const query = new URLSearchParams(window.location.search);
     const pathParts = window.location.pathname.split("/").filter(Boolean);
     const oauthIdx = pathParts.indexOf("oauth");

@@ -21,14 +21,16 @@ function TripRecapPage() {
   };
 
   let marked = false;
-  createEffect(() => {
-    const r = ready();
-    if (r && !marked) {
-      marked = true;
-      markRecapViewed(r.id);
-      capture("recap_opened", { kind: "owner" });
-    }
-  });
+  createEffect(
+    () => ready()?.id,
+    (recapId) => {
+      if (recapId && !marked) {
+        marked = true;
+        markRecapViewed(recapId);
+        capture("recap_opened", { kind: "owner" });
+      }
+    },
+  );
 
   const back = () => navigate(`/trips/${params.tripId}`);
 

@@ -19,12 +19,16 @@ export default function BoardPage() {
   const del = useDeleteBoard();
 
   const onDelete = () =>
-    confirmDelete("board and every post in it", () =>
-      del.mutate(params.slug, {
-        onSuccess: () => navigate("/boards"),
-        onError: (err) => showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-      }),
-    );
+    confirmDelete("board and every post in it", () => {
+      del
+        .mutate(params.slug)
+        .then(() => {
+          navigate("/boards");
+        })
+        .catch((err) => {
+          showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+        });
+    });
 
   return (
     <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6">

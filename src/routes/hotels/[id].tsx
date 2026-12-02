@@ -4,7 +4,7 @@ import { Star, Wifi, Car, Coffee, Utensils, Check } from "~/ui/icons";
 import { useHotelDetails } from "~/lib/api/hotels";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import PlaceDetail, { type PlaceTab } from "~/components/results/PlaceDetail";
-import { backFromSaved, decodeParam } from "~/lib/saved/collect";
+import { backFromSaved } from "~/lib/saved/collect";
 
 const amenityIcon = (amenity: string) => {
   const a = amenity.toLowerCase();
@@ -23,8 +23,10 @@ const amenityIcon = (amenity: string) => {
 export default function HotelDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const hotelQuery = useHotelDetails(decodeParam(params.id));
-  const hotel = () => hotelQuery.data;
+  // The hook takes a plain id, so it is created inside a memo: a new id
+  // makes a new query instead of leaving the first one on screen.
+  const hotelQuery = createMemo(() => useHotelDetails(params.id ?? ""));
+  const hotel = () => hotelQuery().data;
 
   const stars = () => {
     const n = Math.round(hotel()?.star_rating ?? 0);
@@ -153,7 +155,7 @@ export default function HotelDetailPage() {
   return (
     <PlaceDetail
       domain="hotels"
-      status={hotelQuery}
+      status={hotelQuery()}
       place={
         hotel()
           ? {

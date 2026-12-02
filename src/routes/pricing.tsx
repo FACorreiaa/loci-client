@@ -1,7 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 import { Check, Clock, Star, Zap, Crown, Heart, Plug } from "~/ui/icons";
-import { createSignal, Show, For } from "solid-js";
+import { createSignal, Show, For, flush } from "solid-js";
 import { useAuth } from "~/contexts/AuthContext";
 import { useCreateCheckoutSession, useUserSubscription } from "~/lib/api/billing";
 import { hasCheckoutConfigured, isProPlan, stripePriceIds } from "~/lib/subscription";
@@ -137,6 +137,9 @@ export default function Pricing() {
     }
 
     setLoading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const origin = window.location.origin;
       const result = await checkout.mutate({

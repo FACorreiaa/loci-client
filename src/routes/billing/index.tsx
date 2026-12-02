@@ -1,4 +1,4 @@
-import { createSignal, Show, For } from "solid-js";
+import { createSignal, Show, For, flush } from "solid-js";
 import {
   CreditCard,
   Crown,
@@ -79,6 +79,9 @@ function BillingPageContent() {
     }
 
     setIsUpgrading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const result = await createCheckoutMutation.mutate({
         priceId,
@@ -100,6 +103,9 @@ function BillingPageContent() {
 
   const handleManageBilling = async () => {
     setError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const result = await createPortalMutation.mutate({
         returnUrl: window.location.href,

@@ -24,7 +24,12 @@ function JournalPage() {
   const remove = useDeletePhoto(tripId);
   // Notes being typed outlive the refetches that saves and uploads trigger.
   const drafts = createDiaryDrafts();
-  createEffect(() => journal()?.days.forEach((d) => drafts.settle(d.id, d.diary)));
+  createEffect(
+    () => (journal()?.days ?? []).map((d) => [d.id, d.diary] as const),
+    (days) => {
+      days.forEach(([id, text]) => drafts.settle(id, text));
+    },
+  );
 
   const addPhotos = async (files: File[], dayId?: string, stopId?: string) => {
     const res = await photos
@@ -41,11 +46,13 @@ function JournalPage() {
     }
   };
 
-  const saveDiary = (dayId: string, text: string) =>
-    diary.mutate(
-      { dayId, text },
-      { onError: () => showToast({ id: "journal-diary", title: "Couldn't save that note." }) },
-    );
+  const saveDiary = async (dayId: string, text: string) => {
+    try {
+      await diary.mutate({ dayId, text });
+    } catch {
+      showToast({ id: "journal-diary", title: "Couldn't save that note." });
+    }
+  };
 
   return (
     <>
@@ -110,7 +117,7 @@ function JournalPage() {
                         onDraft={(text) => drafts.edit(day().id, text)}
                         onSaveDiary={(text) => saveDiary(day().id, text)}
                         onAddPhotos={(files, stopId) => void addPhotos(files, day().id, stopId)}
-                        onDeletePhoto={(id) => remove.mutate(id)}
+                        onDeletePhoto={(id) => void remove.mutate(id).catch(() => {})}
                       />
                     )}
                   </For>
@@ -120,7 +127,10 @@ function JournalPage() {
               <Show when={j().tripPhotos.length > 0 || j().photosEnabled}>
                 <section class="loci-card mt-6 rounded-3xl p-5 sm:p-6" aria-label="Trip photos">
                   <h2 class="kicker mb-1">From the trip</h2>
-                  <PhotoStrip photos={j().tripPhotos} onDelete={(id) => remove.mutate(id)} />
+                  <PhotoStrip
+                    photos={j().tripPhotos}
+                    onDelete={(id) => void remove.mutate(id).catch(() => {})}
+                  />
                   <Show when={j().photosEnabled}>
                     <div class="mt-3">
                       <AddPhotosButton

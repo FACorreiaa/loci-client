@@ -1,4 +1,4 @@
-import { createSignal, For, Show, createMemo } from "solid-js";
+import { createSignal, For, Show, createMemo, flush } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import {
   Folder,
@@ -141,6 +141,9 @@ export default function ListsPage() {
     };
 
     setFormError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       if (editingList()) {
         await updateMutation.mutate({
@@ -161,6 +164,9 @@ export default function ListsPage() {
 
   const handleDelete = async (listId: string) => {
     setDeleteError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       await deleteMutation.mutate(listId);
       setDeleteConfirmId(null);

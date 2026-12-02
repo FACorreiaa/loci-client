@@ -21,7 +21,14 @@ export default function FriendTripPage() {
       navigate(`/auth/signin?returnTo=${encodeURIComponent(`/friends/trips/${params.id}`)}`);
       return;
     }
-    copy.mutate({ tripId: params.id }, { onSuccess: (id) => navigate(`/trips/${id}`) });
+    copy
+      .mutate({ tripId: params.id })
+      .then((id) => {
+        navigate(`/trips/${id}`);
+      })
+      .catch(() => {
+        /* stays on the page; nothing was copied */
+      });
   };
 
   return (

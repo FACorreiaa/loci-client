@@ -63,7 +63,7 @@ export default function PreviewDiscoverPage() {
                       <input
                         type="text"
                         value="Tokyo, Japan"
-                        readOnly
+                        readonly
                         class="px-4 py-3 rounded-xl border-2 border-border bg-card/95 text-foreground w-40 md:w-48 backdrop-blur"
                       />
                       <Button type="submit" class="gap-2">

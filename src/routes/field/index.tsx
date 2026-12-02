@@ -261,7 +261,7 @@ function FieldPage() {
                               ? "bg-primary text-primary-foreground"
                               : "loci-chip--surface",
                           )}
-                          aria-pressed={metric() === m.id}
+                          aria-pressed={metric() === m.id ? "true" : "false"}
                           onClick={() =>
                             setParams({ metric: m.id === "overall" ? undefined : m.id })
                           }

@@ -28,14 +28,16 @@ function YearRecapPage() {
   };
 
   let marked = false;
-  createEffect(() => {
-    const r = ready();
-    if (r && !marked) {
-      marked = true;
-      markRecapViewed(r.id);
-      capture("recap_opened", { kind: "owner_year" });
-    }
-  });
+  createEffect(
+    () => ready()?.id,
+    (recapId) => {
+      if (recapId && !marked) {
+        marked = true;
+        markRecapViewed(recapId);
+        capture("recap_opened", { kind: "owner_year" });
+      }
+    },
+  );
 
   return (
     <main class="min-h-[70vh]">

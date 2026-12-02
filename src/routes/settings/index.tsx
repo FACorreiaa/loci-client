@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, For, Show, flush } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import {
   User,
@@ -163,16 +163,14 @@ function SettingsPageContent() {
     avatar: "",
   });
 
-  const userData = user();
-
-  createEffect(() => {
-    // isSuccess first: reading `.data` on a pending query suspends the
-    // root boundary and blanks the whole route (see ConnectionsPage).
-    const apiData = profileQuery.isSuccess ? profileQuery.data : undefined;
-    if (!apiData && !userData) return;
-
-    if (apiData) {
-      setUserProfile({
+  createEffect(
+    () => {
+      // isSuccess first: reading `.data` on a pending query suspends the
+      // root boundary and blanks the whole route (see ConnectionsPage).
+      const apiData = profileQuery.isSuccess ? profileQuery.data : undefined;
+      if (!apiData) return undefined;
+      const userData = user();
+      return {
         username: apiData.username || userData?.username || "",
         firstname: apiData.firstname || userData?.firstname || "",
         lastname: apiData.lastname || userData?.lastname || "",
@@ -182,9 +180,12 @@ function SettingsPageContent() {
         country: apiData.country || userData?.country || "",
         bio: apiData.about_you || userData?.about_you || "",
         avatar: apiData.profile_image_url || userData?.profile_image_url || "",
-      });
-    }
-  });
+      };
+    },
+    (loaded) => {
+      if (loaded) setUserProfile(loaded);
+    },
+  );
 
   const saveProfile = async () => {
     // The form starts as a set of empty strings and is filled in by the effect
@@ -363,6 +364,9 @@ function SettingsPageContent() {
 
   const uploadPhoto = async (file: File) => {
     setIsUploading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const result = await uploadAvatarMutation.mutate(file);
       //updateProfile('avatar', result.avatar_url);

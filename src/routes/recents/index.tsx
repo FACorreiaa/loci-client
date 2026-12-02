@@ -180,7 +180,7 @@ function ViewTab(props: {
     <button
       type="button"
       onClick={() => props.onClick()}
-      aria-pressed={props.active}
+      aria-pressed={props.active ? "true" : "false"}
       class={cn(
         "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm transition-colors",
         props.active

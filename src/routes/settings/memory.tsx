@@ -14,7 +14,7 @@ import { ProtectedRoute } from "~/contexts/AuthContext";
 /**
  * "What Loci remembers about you."
  *
- * Every belief is shown with the actions that produced it, and each can be
+ * Every belief is shown with the actions that led to it, and each can be
  * removed on its own. Deleting evidence rebuilds the rest of the profile from
  * what survives, so removing one thing never leaves the others asserting
  * something the record no longer supports.
@@ -209,7 +209,7 @@ function TraitRow(props: {
           type="button"
           onClick={() => props.onToggle()}
           class="flex-1 flex items-center gap-3 text-left min-w-0"
-          aria-expanded={props.expanded}
+          aria-expanded={props.expanded ? "true" : "false"}
         >
           <ChevronDown
             class={`w-4 h-4 shrink-0 text-muted-foreground transition-transform ${

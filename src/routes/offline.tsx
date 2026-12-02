@@ -1,4 +1,4 @@
-import { Component, For, Show, createSignal, onMount } from "solid-js";
+import { Component, For, Show, createSignal, onSettled } from "solid-js";
 import { Button } from "@/ui/button";
 import { Mascot } from "~/components/brand/Mascot";
 import { RefreshCw, Map, Trash2, Bookmark } from "~/ui/icons";
@@ -27,7 +27,9 @@ const OfflinePage: Component = () => {
       .catch(() => setItineraries([]));
   };
 
-  onMount(refresh);
+  onSettled(() => {
+    refresh();
+  });
 
   const handleClear = () => {
     clearOfflineTripCache(currentOfflineUserId());

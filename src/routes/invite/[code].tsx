@@ -1,4 +1,4 @@
-import { Match, onMount, Show, Switch } from "solid-js";
+import { Match, onSettled, Show, Switch } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useNavigate, useParams } from "@solidjs/router";
 import { Loader2 } from "~/ui/icons";
@@ -27,7 +27,9 @@ export default function InvitePage() {
   const inviter = () => data()?.invite?.inviter;
   const here = () => `/invite/${encodeURIComponent(params.code)}`;
 
-  onMount(() => rememberInvite(params.code));
+  onSettled(() => {
+    rememberInvite(params.code);
+  });
 
   const join = (to: "signup" | "signin") => {
     try {
@@ -40,13 +42,15 @@ export default function InvitePage() {
     );
   };
 
-  const acceptInvite = () =>
-    accept.mutate(params.code, {
-      onSuccess: (friend) => {
-        capture("friend_added", { via: "invite" });
-        navigate((friend && profilePath(friend)) || "/friends");
-      },
-    });
+  const acceptInvite = async () => {
+    try {
+      const friend = await accept.mutate(params.code);
+      capture("friend_added", { via: "invite" });
+      navigate((friend && profilePath(friend)) || "/friends");
+    } catch {
+      /* shown through accept.isError */
+    }
+  };
 
   return (
     <main class="mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-12">

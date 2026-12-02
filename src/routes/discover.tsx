@@ -1,4 +1,4 @@
-import { createSignal, For, Show, onCleanup, createEffect, onMount } from "solid-js";
+import { createSignal, For, Show, onCleanup, createEffect, onSettled } from "solid-js";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { StopBuilder } from "~/components/features/MultiCity/StopBuilder";
 import { formatStopsParam } from "~/components/features/MultiCity/multi-city-view";
@@ -134,11 +134,13 @@ export default function DiscoverPage() {
   const [gastronomies, setGastronomies] = createSignal<CityGastronomy[]>([]);
   const addGastronomy = (g: CityGastronomy | undefined, cacheKey: string) => {
     if (!hasGastronomy(g)) return;
-    const next = [
-      ...gastronomies().filter((x) => x.city_name.toLowerCase() !== g.city_name.toLowerCase()),
-      g,
-    ];
-    setGastronomies(next);
+    // Through the updater: it sees writes made earlier in this frame, which
+    // a read of gastronomies() would not until the flush.
+    let next: CityGastronomy[] = [];
+    setGastronomies((prev) => {
+      next = [...prev.filter((x) => x.city_name.toLowerCase() !== g.city_name.toLowerCase()), g];
+      return next;
+    });
     localGastronomyCache.set(cacheKey, next);
   };
   const [searchQuery, setSearchQuery] = createSignal("");
@@ -225,11 +227,14 @@ export default function DiscoverPage() {
     setSearchResults((current) => current.filter((item) => item.id !== poi.id));
   };
 
-  const handleSearch = async (e?: Event) => {
+  // `queryOverride` is for a caller that has just set the search box: that
+  // write is not readable from searchQuery() until the flush.
+  const handleSearch = async (e?: Event, queryOverride?: string) => {
     e?.preventDefault();
-    if (!searchQuery().trim() || dictating()) return;
+    const query = (queryOverride ?? searchQuery()).trim();
+    if (!query || dictating()) return;
     const filterSuffix = advancedFilterPromptSuffix(advancedFilters(), isPro());
-    const message = `${searchQuery().trim()}${filterSuffix}`;
+    const message = `${query}${filterSuffix}`;
     const cacheKey = `${streamDomain()}:${message.toLowerCase()}:${searchLocation().trim().toLowerCase()}`;
 
     if (localResultCache.has(cacheKey)) {
@@ -256,6 +261,9 @@ export default function DiscoverPage() {
     setPersistedTripCity("");
     setMultiRoute(null);
     setMultiPlanHref(null);
+    // The run's route, kept beside the signal: later events of the same run
+    // read it, possibly before the signal's write has landed.
+    let runRoute: RouteInfo | null = null;
 
     try {
       const loc = userLocation();
@@ -275,6 +283,7 @@ export default function DiscoverPage() {
           case "route":
             // Several cities: the outline is the progress line, and each
             // city's places are added to the list as they arrive.
+            runRoute = event.route;
             setMultiRoute(event.route);
             setProgressMessage(event.route.outline || "Planning several cities...");
             break;
@@ -314,14 +323,13 @@ export default function DiscoverPage() {
             const pois = attributeResults(event.cityResponse.points_of_interest || []);
             if (event.stopIndex !== undefined) {
               if (pois.length > 0) {
-                const have = new Set(searchResults().map((p) => p.id || p.name));
-                setSearchResults((prev) => [
-                  ...prev,
-                  ...pois.filter((p) => !have.has(p.id || p.name)),
-                ]);
+                setSearchResults((prev) => {
+                  const have = new Set(prev.map((p) => p.id || p.name));
+                  return [...prev, ...pois.filter((p) => !have.has(p.id || p.name))];
+                });
               }
               setProgressMessage(
-                `Drafting ${multiRoute()?.stops[event.stopIndex]?.cityName ?? "the next city"}...`,
+                `Drafting ${runRoute?.stops[event.stopIndex]?.cityName ?? "the next city"}...`,
               );
               break;
             }
@@ -331,7 +339,7 @@ export default function DiscoverPage() {
           }
           case "complete": {
             addGastronomy(event.result?.gastronomy, cacheKey);
-            const mr = multiRoute();
+            const mr = runRoute;
             if (mr) {
               const tripId = event.tripId || mr.tripId;
               if (tripId) {
@@ -351,10 +359,7 @@ export default function DiscoverPage() {
             if (event.tripId) {
               setPersistedTripId(event.tripId);
               setPersistedTripCity(
-                event.navigation?.queryParams?.cityName ||
-                  searchLocation().trim() ||
-                  searchQuery().trim() ||
-                  "",
+                event.navigation?.queryParams?.cityName || searchLocation().trim() || query || "",
               );
             }
             const sessionId =
@@ -362,7 +367,7 @@ export default function DiscoverPage() {
             const cityName =
               event.navigation?.queryParams?.cityName ||
               searchLocation().trim() ||
-              searchQuery().trim() ||
+              query ||
               "Unknown City";
             const newSession: ChatSession = {
               id: sessionId,
@@ -472,10 +477,10 @@ export default function DiscoverPage() {
       return;
     }
     setSearchQuery("Interesting places near me");
-    await handleSearch();
+    await handleSearch(undefined, "Interesting places near me");
   };
 
-  onMount(() => {
+  onSettled(() => {
     if (searchParams.category === "nearby") {
       void triggerNearbySearch();
     }
@@ -508,17 +513,22 @@ export default function DiscoverPage() {
     (discoverData.data as any)?.data?.recent_discoveries ||
     [];
 
-  createEffect(() => {
-    // Seed recents from initial page data
-    const recents = recentList() || [];
-    setRecentSessions(recents);
-    setRecentPage(1);
-    // Optimistic hasMore: if we filled a whole page, we can probably load more
-    setRecentHasMore(recents.length >= 10);
-    const trendingSeed =
-      discoverData.data?.trending || (discoverData.data as any)?.data?.trending || [];
-    setLocalTrending(trendingSeed);
-  });
+  createEffect(
+    () => ({
+      recents: (recentList() || []) as ChatSession[],
+      trendingSeed: (discoverData.data?.trending ||
+        (discoverData.data as any)?.data?.trending ||
+        []) as TrendingDiscovery[],
+    }),
+    ({ recents, trendingSeed }) => {
+      // Seed recents from initial page data
+      setRecentSessions(recents);
+      setRecentPage(1);
+      // Optimistic hasMore: if we filled a whole page, we can probably load more
+      setRecentHasMore(recents.length >= 10);
+      setLocalTrending(trendingSeed);
+    },
+  );
 
   const loadMoreRecents = async () => {
     if (recentLoadingMore() || !recentHasMore()) return;
@@ -527,9 +537,11 @@ export default function DiscoverPage() {
     try {
       const { sessions, pagination } = await fetchRecentDiscoveries(nextPage, 10);
       if (sessions.length > 0) {
-        const existing = new Map(recentSessions().map((s) => [s.id, s]));
-        sessions.forEach((s) => existing.set(s.id, s));
-        setRecentSessions(Array.from(existing.values()));
+        setRecentSessions((prev) => {
+          const existing = new Map(prev.map((s) => [s.id, s]));
+          sessions.forEach((s) => existing.set(s.id, s));
+          return Array.from(existing.values());
+        });
         setRecentPage(nextPage);
       }
       const hasMore = pagination?.has_more ?? sessions.length >= 10;

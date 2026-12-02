@@ -66,13 +66,16 @@ export default function PostPage() {
                       canDelete={mine() || session.isAdmin()}
                       canModerate={session.isAdmin() && !mine() && !!p().author}
                       onDelete={() =>
-                        confirmDelete("post", () =>
-                          del.mutate(p().id, {
-                            onSuccess: () => navigate(boardHref()),
-                            onError: (err) =>
-                              showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-                          }),
-                        )
+                        confirmDelete("post", () => {
+                          del
+                            .mutate(p().id)
+                            .then(() => {
+                              navigate(boardHref());
+                            })
+                            .catch((err) => {
+                              showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+                            });
+                        })
                       }
                       onSanction={(kind) => p().author && setTarget({ user: p().author!, kind })}
                     />

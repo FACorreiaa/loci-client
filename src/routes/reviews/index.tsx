@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Star } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
@@ -37,14 +37,12 @@ export default function MyReviewsPage() {
   const [hasMore, setHasMore] = createSignal(false);
   const [loadingMore, setLoadingMore] = createSignal(false);
   createEffect(
-    on(
-      () => mine.data,
-      (page) => {
-        setMore([]);
-        setNextPage(2);
-        setHasMore(page?.hasMore ?? false);
-      },
-    ),
+    () => mine.data,
+    (page) => {
+      setMore([]);
+      setNextPage(2);
+      setHasMore(page?.hasMore ?? false);
+    },
   );
 
   const rows = createMemo(() => {
@@ -78,6 +76,9 @@ export default function MyReviewsPage() {
     const target = editing();
     if (!target) return;
     setError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       await updateReview.mutate({ reviewId: target.id, ...values });
       capture("review_submitted", { rating: values.rating, is_edit: true });
@@ -90,6 +91,9 @@ export default function MyReviewsPage() {
   const remove = async (r: ReviewItem) => {
     if (!window.confirm(`Delete your review of ${r.poiName || "this place"}?`)) return;
     setError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       await deleteReview.mutate(r.id);
       setEditing(null);

@@ -23,12 +23,15 @@ export default function SharedRecapPage() {
   const recap = () => (query.isSuccess ? query.data : undefined);
 
   let opened = false;
-  createEffect(() => {
-    if (recap() && !opened) {
-      opened = true;
-      capture("recap_opened", { kind: "shared" });
-    }
-  });
+  createEffect(
+    () => !!recap(),
+    (loaded) => {
+      if (loaded && !opened) {
+        opened = true;
+        capture("recap_opened", { kind: "shared" });
+      }
+    },
+  );
 
   const title = () => (recap() ? recapName(recap()!) : "A trip recap");
   const description = DEFAULT_DESCRIPTION;

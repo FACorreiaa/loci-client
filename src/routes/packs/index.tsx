@@ -81,7 +81,7 @@ export default function PacksPage() {
               <button
                 type="button"
                 class="loci-chip loci-chip--surface"
-                aria-pressed={theme() === t}
+                aria-pressed={theme() === t ? "true" : "false"}
                 data-active={theme() === t}
                 onClick={() => toggle("theme", t)}
               >
@@ -101,7 +101,7 @@ export default function PacksPage() {
               <button
                 type="button"
                 class="loci-chip loci-chip--surface"
-                aria-pressed={month() === m}
+                aria-pressed={month() === m ? "true" : "false"}
                 data-active={month() === m}
                 onClick={() => toggle("month", String(m))}
               >
@@ -121,7 +121,7 @@ export default function PacksPage() {
           <button
             type="button"
             class="loci-chip loci-chip--surface"
-            aria-pressed={onlyFree()}
+            aria-pressed={onlyFree() ? "true" : "false"}
             data-active={onlyFree()}
             onClick={() => toggle("free", "1")}
           >

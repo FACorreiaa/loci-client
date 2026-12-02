@@ -1,9 +1,8 @@
-import { For, Show } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { useNavigate, useParams } from "@solidjs/router";
 import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "~/ui/icons";
 import { useItinerary, useRemoveItineraryMutation } from "~/lib/api/itineraries";
 import { savedItineraryHref } from "~/lib/saved-itineraries";
-import { decodeParam } from "~/lib/saved/collect";
 import { ShareMenu } from "~/components/ShareMenu";
 import { SHARE_HOME_URL } from "~/lib/share";
 import { Skeleton } from "~/ui/skeleton";
@@ -27,14 +26,20 @@ const COST = ["", "Budget", "Moderate", "Pricey", "Luxury"];
 export default function SavedItineraryPage() {
   const params = useParams();
   const navigate = useNavigate();
-  const id = () => decodeParam(params.id);
-  const query = useItinerary(id());
+  // Router 2 decodes params; decoding again would mangle a literal "%".
+  const id = () => params.id ?? "";
+  // The hook takes a plain id, so it is created inside a memo: a new id
+  // makes a new query instead of leaving the first one on screen.
+  const query = createMemo(() => useItinerary(id()));
   const remove = useRemoveItineraryMutation();
 
   // Guarded read: `.data` while pending suspends the whole route.
-  const it = () => (query.isSuccess ? query.data : undefined);
-  const notFound = () =>
-    query.isError && /not.?found/i.test(query.error instanceof Error ? query.error.message : "");
+  const it = () => (query().isSuccess ? query().data : undefined);
+  const errorMessage = () => {
+    const err = query().error;
+    return err instanceof Error ? err.message : undefined;
+  };
+  const notFound = () => query().isError && /not.?found/i.test(errorMessage() ?? "");
 
   const onRemove = async () => {
     await remove.mutate(id());
@@ -52,7 +57,7 @@ export default function SavedItineraryPage() {
           Back to Saved
         </a>
 
-        <Show when={query.isPending}>
+        <Show when={query().isPending}>
           <div class="space-y-3" aria-busy="true" aria-label="Loading">
             <Skeleton class="h-4 w-24" />
             <Skeleton class="h-9 w-2/3" />
@@ -61,7 +66,7 @@ export default function SavedItineraryPage() {
           </div>
         </Show>
 
-        <Show when={query.isError}>
+        <Show when={query().isError}>
           <Show
             when={!notFound()}
             fallback={
@@ -84,12 +89,10 @@ export default function SavedItineraryPage() {
               <AlertCircle class="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div class="min-w-0">
                 <p class="font-bold">Couldn't load this itinerary</p>
-                <p class="text-sm opacity-90">
-                  {query.error instanceof Error ? query.error.message : "Something went wrong."}
-                </p>
+                <p class="text-sm opacity-90">{errorMessage() ?? "Something went wrong."}</p>
                 <button
                   type="button"
-                  onClick={() => void query.refetch()}
+                  onClick={() => void query().refetch()}
                   class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-2 hover:no-underline"
                 >
                   <RefreshCw class="w-3.5 h-3.5" aria-hidden="true" />

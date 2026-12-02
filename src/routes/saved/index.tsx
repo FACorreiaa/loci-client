@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
 import { Loader2 } from "~/ui/icons";
@@ -45,6 +45,9 @@ export default function SavedPage() {
   const remove = async (item: SavedItem) => {
     setRemovingKey(item.key);
     setRemoveError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       if (item.kind === "place") {
         // Both values come from the server's own row. Recomputing either one

@@ -1,4 +1,4 @@
-import { For, Match, onMount, Show, Switch } from "solid-js";
+import { For, Match, onSettled, Show, Switch } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useNavigate, useParams } from "@solidjs/router";
 import { CalendarDays, Loader2, MapPin } from "~/ui/icons";
@@ -32,7 +32,9 @@ export default function TripInvitePage() {
     return i ? formatDateRange([i.startDate, i.endDate]) : undefined;
   };
 
-  onMount(() => capture("trip_invite_opened", { signed_in: isAuthenticated() }));
+  onSettled(() => {
+    capture("trip_invite_opened", { signed_in: isAuthenticated() });
+  });
 
   const signIn = (to: "signup" | "signin") => {
     try {
@@ -45,10 +47,14 @@ export default function TripInvitePage() {
     );
   };
 
-  const join = () =>
-    accept.mutate(params.code, {
-      onSuccess: (res) => navigate(`/trips/${encodeURIComponent(res.tripId)}`),
-    });
+  const join = async () => {
+    try {
+      const res = await accept.mutate(params.code);
+      navigate(`/trips/${encodeURIComponent(res.tripId)}`);
+    } catch {
+      /* shown through accept.isError */
+    }
+  };
 
   return (
     <main class="mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-12">

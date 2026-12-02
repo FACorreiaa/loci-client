@@ -38,7 +38,14 @@ export default function SharedTripPage() {
       navigate(`/auth/signin?returnTo=${encodeURIComponent(sharedTripPath(params.code))}`);
       return;
     }
-    copy.mutate({ shareCode: params.code }, { onSuccess: (id) => navigate(`/trips/${id}`) });
+    copy
+      .mutate({ shareCode: params.code })
+      .then((id) => {
+        navigate(`/trips/${id}`);
+      })
+      .catch(() => {
+        /* shown through copy.isError */
+      });
   };
 
   return (

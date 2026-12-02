@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show, type Component } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, type Component, flush } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import {
   Accessibility,
@@ -85,7 +85,12 @@ export default function TripSetup() {
 
   // Offered once per account: seen counts from the first look, finished or
   // not. The user can arrive before the profile call that fills user() does.
-  createEffect(() => markTripSetupSeen(user()?.id));
+  createEffect(
+    () => user()?.id,
+    (userId) => {
+      markTripSetupSeen(userId);
+    },
+  );
 
   const [step, setStep] = createSignal(0);
   const [budget, setBudget] = createSignal("2");
@@ -107,6 +112,9 @@ export default function TripSetup() {
     if (saving()) return;
     setSaveError(null);
     setSaving(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       // Every account already has the server-created default profile; update
       // it rather than adding a second one.

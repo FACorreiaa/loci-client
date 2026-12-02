@@ -1,4 +1,4 @@
-import { Component, createSignal, onMount } from "solid-js";
+import { Component, createSignal, onSettled } from "solid-js";
 import { ServerCrash, RefreshCw, Home, Wifi, AlertTriangle, Compass } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
@@ -32,7 +32,7 @@ const ServerDownPage: Component = () => {
   };
 
   // Auto-retry every 30 seconds
-  onMount(() => {
+  onSettled(() => {
     const interval = setInterval(() => {
       if (!isRetrying()) {
         void handleRetry();

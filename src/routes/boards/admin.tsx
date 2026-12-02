@@ -103,12 +103,11 @@ export default function BoardsAdminPage() {
                       variant="outline"
                       size="sm"
                       disabled={lift.isPending}
-                      onClick={() =>
-                        lift.mutate(s.id, {
-                          onError: (err) =>
-                            showToast({ id: "boards-lift", title: boardsErrorMessage(err) }),
-                        })
-                      }
+                      onClick={() => {
+                        lift.mutate(s.id).catch((err) => {
+                          showToast({ id: "boards-lift", title: boardsErrorMessage(err) });
+                        });
+                      }}
                     >
                       Lift
                     </Button>

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Meta, Title } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
 import { Users } from "~/ui/icons";
@@ -88,6 +88,9 @@ export default function ContributePage() {
 
   const selectTask = (task: VerificationTask) => {
     setSelected(task);
+    // Land the selection now: a page change below is a navigation, and a
+    // navigation holds the writes made in its own frame until it settles.
+    flush();
     const index = allTasks().findIndex((item) => item.poiId === task.poiId);
     if (index >= 0) {
       const page = pageOf(index);

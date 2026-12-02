@@ -34,12 +34,20 @@ function AchievementsPage() {
   // The "New" marks show once: a few seconds after the page shows them they
   // are cleared. The reveal dialog clears the backfilled ones itself.
   let seenTimer: ReturnType<typeof setTimeout> | undefined;
-  createEffect(() => {
-    const l = list();
-    const fresh = l?.achievements.filter((a) => a.isNew && !a.hidden) ?? [];
-    if (!own() || !fresh.length || l?.unseenBackfill || seenTimer) return;
-    seenTimer = setTimeout(() => markSeen.mutate(fresh.map((a) => a.id)), 4000);
-  });
+  createEffect(
+    () => {
+      const l = list();
+      const fresh = l?.achievements.filter((a) => a.isNew && !a.hidden) ?? [];
+      if (!own() || !fresh.length || l?.unseenBackfill) return [] as string[];
+      return fresh.map((a) => a.id);
+    },
+    (freshIds) => {
+      if (!freshIds.length || seenTimer) return;
+      seenTimer = setTimeout(() => {
+        markSeen.mutate(freshIds).catch(() => {});
+      }, 4000);
+    },
+  );
   onCleanup(() => clearTimeout(seenTimer));
 
   const shown = createMemo(() => {
@@ -102,7 +110,7 @@ function AchievementsPage() {
                   "border-border text-muted-foreground": filter() !== f,
                 },
               ]}
-              aria-pressed={filter() === f}
+              aria-pressed={filter() === f ? "true" : "false"}
               onClick={() => setFilter(f)}
             >
               {f === "all" ? "All" : f === "earned" ? "Earned" : "Up next"}

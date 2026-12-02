@@ -1,4 +1,4 @@
-import { createSignal, createMemo, Show, onMount, For, onCleanup } from "solid-js";
+import { createSignal, createMemo, Show, onSettled, For, onCleanup } from "solid-js";
 import { lazyChunk } from "@/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
 import { createSessionKey } from "~/lib/runs/session-key";
@@ -195,7 +195,7 @@ function NearmeView(props: { adopt: (sessionId: string) => void }) {
   // Request location on mount — unless the URL already names a session
   // (opened from a notification, or reloaded after the run finished), in
   // which case render that run's data instead of asking for geolocation.
-  onMount(() => {
+  onSettled(() => {
     const sessionIdFromUrl = searchParams.sessionId as string;
 
     if (sessionIdFromUrl) {

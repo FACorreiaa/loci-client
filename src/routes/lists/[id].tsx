@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Title } from "@solidjs/meta";
 import { useParams } from "@solidjs/router";
 import { ArrowLeft, Globe, Loader2, Lock, MapPin, Star, Trash2 } from "~/ui/icons";
@@ -60,13 +60,14 @@ export default function ListDetailPage() {
 
   const removeItem = (item: ListDetailItem) => {
     setRemoveError(null);
-    remove.mutate(
-      { listId: params.id, itemId: item.itemId, contentType: item.kind },
-      {
-        onError: (err) =>
-          setRemoveError(`Couldn't remove ${item.name}. ${friendlyError(err).message}`),
-      },
-    );
+    // Land these before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
+    remove
+      .mutate({ listId: params.id, itemId: item.itemId, contentType: item.kind })
+      .catch((err) => {
+        setRemoveError(`Couldn't remove ${item.name}. ${friendlyError(err).message}`);
+      });
   };
 
   return (

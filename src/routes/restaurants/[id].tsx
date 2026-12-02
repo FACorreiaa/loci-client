@@ -5,7 +5,7 @@ import { useRestaurantDetails } from "~/lib/api/restaurants";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import { isOpenNow, todayHours } from "~/lib/results/domain";
 import PlaceDetail, { type PlaceTab } from "~/components/results/PlaceDetail";
-import { backFromSaved, decodeParam } from "~/lib/saved/collect";
+import { backFromSaved } from "~/lib/saved/collect";
 
 const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -19,8 +19,10 @@ const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "satu
 export default function RestaurantDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const restaurantQuery = useRestaurantDetails(decodeParam(params.id));
-  const restaurant = () => restaurantQuery.data;
+  // The hook takes a plain id, so it is created inside a memo: a new id
+  // makes a new query instead of leaving the first one on screen.
+  const restaurantQuery = createMemo(() => useRestaurantDetails(params.id ?? ""));
+  const restaurant = () => restaurantQuery().data;
 
   const today = () => todayHours(restaurant()?.hours);
   const open = () => isOpenNow(today());
@@ -157,7 +159,7 @@ export default function RestaurantDetailPage() {
   return (
     <PlaceDetail
       domain="restaurants"
-      status={restaurantQuery}
+      status={restaurantQuery()}
       place={
         restaurant()
           ? {

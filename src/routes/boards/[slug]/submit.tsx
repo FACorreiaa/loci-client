@@ -1,4 +1,4 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, flush } from "solid-js";
 import { Title } from "@solidjs/meta";
 import { useNavigate, useParams } from "@solidjs/router";
 import { Button } from "~/ui/button";
@@ -34,6 +34,9 @@ export default function SubmitPostPage() {
   const submit = async (e: Event) => {
     e.preventDefault();
     setError("");
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const a = attachment();
       const post = await create.mutate({
@@ -78,7 +81,12 @@ export default function SubmitPostPage() {
             <Label class="mb-2 block">Title</Label>
             <TextField
               value={title()}
-              onInput={(e) => setTitle(e.currentTarget.value.slice(0, 200))}
+              onInput={(e) => {
+                // Written back: an unchanged signal would not revert the DOM.
+                const next = e.currentTarget.value.slice(0, 200);
+                e.currentTarget.value = next;
+                setTitle(next);
+              }}
               placeholder="Three days in Porto without a car"
               required
             />
@@ -88,9 +96,14 @@ export default function SubmitPostPage() {
             <Label class="mb-2 block">Link (optional)</Label>
             <TextField
               type="url"
-              inputMode="url"
+              inputmode="url"
               value={url()}
-              onInput={(e) => setUrl(e.currentTarget.value.slice(0, 2048))}
+              onInput={(e) => {
+                // Written back: an unchanged signal would not revert the DOM.
+                const next = e.currentTarget.value.slice(0, 2048);
+                e.currentTarget.value = next;
+                setUrl(next);
+              }}
               placeholder="https://"
             />
             <Show when={!urlOk()}>
@@ -102,7 +115,12 @@ export default function SubmitPostPage() {
             <Label class="mb-2 block">Text (optional)</Label>
             <TextArea
               value={body()}
-              onInput={(e) => setBody(e.currentTarget.value.slice(0, 10000))}
+              onInput={(e) => {
+                // Written back: an unchanged signal would not revert the DOM.
+                const next = e.currentTarget.value.slice(0, 10000);
+                e.currentTarget.value = next;
+                setBody(next);
+              }}
               rows={6}
               placeholder="Markdown works: **bold**, lists, [links](https://…)"
             />
