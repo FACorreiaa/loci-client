@@ -13,7 +13,7 @@ afterEach(() => {
 
 function mount(ui: () => import("@solidjs/web").JSX.Element) {
   const host = document.createElement("div");
-  document.body.append(host);
+  document.body.appendChild(host);
   dispose = render(ui, host);
   return host;
 }

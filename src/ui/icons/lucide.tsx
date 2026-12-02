@@ -33,7 +33,7 @@ export function createLucideIcon(iconNode: IconNode, name: string): LucideIcon {
       for (const [key, value] of Object.entries(attrs)) {
         if (value != null) child.setAttribute(key, String(value));
       }
-      svg.append(child);
+      svg.appendChild(child);
     }
   };
 
