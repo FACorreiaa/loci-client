@@ -155,3 +155,51 @@ describe("TripKit date range", () => {
     expect(routeDays()).toHaveLength(4);
   });
 });
+
+const openNotes = (onCommit: (name: string, note: string) => void) => {
+  dispose();
+  dispose = render(
+    () => (
+      <TripKit
+        title="Funchal"
+        cityName="Funchal"
+        stops={fourDays}
+        isPro={true}
+        visible={true}
+        startDate="2026-11-12"
+        onStopNoteCommit={onCommit}
+      />
+    ),
+    host,
+  );
+  [...host.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("Add notes to stops"))!
+    .click();
+  settle();
+};
+const type = (el: HTMLInputElement, value: string) => {
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+describe("TripKit note commits", () => {
+  it("typing without blur sends nothing", () => {
+    const calls: [string, string][] = [];
+    openNotes((n, t) => calls.push([n, t]));
+    type(input("note-D1a")!, "book ahead");
+    expect(calls).toEqual([]);
+  });
+
+  it("blur commits the changed text once, and unchanged text sends nothing", () => {
+    const calls: [string, string][] = [];
+    openNotes((n, t) => calls.push([n, t]));
+    const el = input("note-D1a")!;
+    type(el, "book ahead");
+    el.dispatchEvent(new Event("focusout", { bubbles: true }));
+    el.dispatchEvent(new Event("focusout", { bubbles: true }));
+    expect(calls).toEqual([["D1a", "book ahead"]]);
+    const other = input("note-D1b")!;
+    other.dispatchEvent(new Event("focusout", { bubbles: true }));
+    expect(calls).toHaveLength(1);
+  });
+});

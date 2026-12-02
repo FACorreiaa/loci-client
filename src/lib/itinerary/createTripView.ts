@@ -20,9 +20,14 @@ import {
   isTripConflict,
   tripEdits,
   tripKeys,
+  tripTracking,
+  mapTrip,
   type Trip,
   type TripStop,
 } from "@/lib/api/trips";
+import { planApi } from "@/lib/api/trip-plan";
+import { noteTripTrackingUnimplemented } from "@/lib/api/trip-capability-state";
+import { endDateFor, stopForNote } from "./save";
 import { showToast } from "@/lib/toast-store";
 import { findTripStop, orderAfterNudge } from "./trip-view";
 import { awaitingChecks } from "~/lib/stop-check";
@@ -30,6 +35,8 @@ import { awaitingChecks } from "~/lib/stop-check";
 /** "stale" is a copy kept on this device, shown because the trip could not be read. */
 /** How long after a first read to look again for the map's answers. */
 const CHECKS_RECHECK_MS = 10_000;
+/** What the server accepts for one stop note. */
+const MAX_NOTE_LENGTH = 2000;
 
 export type TripViewStatus = "idle" | "loading" | "ready" | "stale" | "none" | "error";
 
@@ -57,7 +64,7 @@ export function createTripView(opts: TripViewOptions) {
   // A load that finishes after a newer one started must not win.
   let loadSeq = 0;
 
-  const adopt = (next: Trip) => {
+  const adopt = (next: Trip): Trip => {
     const prev = trip();
     // Edit responses carry the trip but not who is looking at it; that does
     // not change with an edit, so it is kept from the trip as it was read.
@@ -70,10 +77,18 @@ export function createTripView(opts: TripViewOptions) {
             members: next.members ?? prev.members,
           }
         : next;
+    // The server keeps a draft on any edit: a changed savedAt means the lists
+    // behind /trips and Saved are out of date.
+    if (prev && prev.id === merged.id && prev.savedAt !== merged.savedAt) {
+      void qc.invalidateQueries({ queryKey: tripKeys.list() });
+    }
     setTrip(merged);
     setStatus("ready");
     qc.setQueryData(tripKeys.detail(merged.id), merged);
     opts.onTrip?.(merged);
+    // Returned because a read of `trip()` right after the write would still
+    // see the previous trip until the write lands.
+    return merged;
   };
 
   // The server looks a new trip's places up on the map behind the response
@@ -202,6 +217,52 @@ export function createTripView(opts: TripViewOptions) {
     },
     refetch: load,
     adopt,
+    /**
+     * Keeps the trip (Save). Owner-only; resolves with the kept trip, or null
+     * when there is nothing to keep. Throws on failure so Save can fall back:
+     * an Unimplemented answer means the server is older than assumed.
+     */
+    keep: async (): Promise<Trip | null> => {
+      const current = trip();
+      if (!current || current.owner || busy()) return null;
+      setBusy(true);
+      try {
+        return adopt(await tripTracking.setKept(current.id, true));
+      } finally {
+        setBusy(false);
+      }
+    },
+    /**
+     * The traveller's note for the one stop with this name. Anything else
+     * (no such stop, the name on several, someone else's trip) stays on the
+     * device, which the caller has already written.
+     */
+    setNote: async (stopName: string, note: string): Promise<void> => {
+      await run((t) => {
+        const found = t.owner ? undefined : stopForNote(t, stopName);
+        if (!found || (found.userNote ?? "") === note) return null;
+        return tripTracking
+          .setStopNote({
+            tripId: t.id,
+            stopId: found.id,
+            note: note.slice(0, MAX_NOTE_LENGTH),
+            baseVersion: t.version,
+          })
+          .catch((err: unknown) => {
+            noteTripTrackingUnimplemented(qc, err);
+            throw err;
+          });
+      });
+    },
+    /** Day 1 on this date; the last day follows from how many days there are. */
+    setStartDate: async (isoDate: string): Promise<void> => {
+      await run((t) => {
+        if (t.owner || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+        return planApi
+          .setDates(t.id, isoDate, endDateFor(isoDate, t.days.length), t.version)
+          .then(mapTrip);
+      });
+    },
     /** One place up or down within its day. */
     nudge: (tripStopId: string, direction: "up" | "down") =>
       run((t) => {

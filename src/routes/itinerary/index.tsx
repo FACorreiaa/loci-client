@@ -96,7 +96,15 @@ import {
   tripIdToAdopt,
   tripWideResponse,
 } from "@/components/features/MultiCity/multi-city-view";
-import { fetchTrip, type Trip } from "@/lib/api/trips";
+import { fetchTrip, fetchTripForSession, tripKeys, tripTracking, type Trip } from "@/lib/api/trips";
+import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
+import { useQueryClient } from "@tanstack/solid-query";
+import {
+  isSavedState,
+  planMultiCitySave,
+  saveToAccount,
+  serverStopNotes,
+} from "@/lib/itinerary/save";
 import { CityInfoHeader } from "@/components/ui/CityInfoHeader";
 import LocalWeather from "@/components/LocalWeather";
 import TripMoney from "@/components/TripMoney";
@@ -171,6 +179,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const cityName = () => asked.cityName;
   const profileId = () => asked.profileId;
   const { isAuthenticated } = useAuth();
+  const tracking = useTripTracking();
+  const queryClient = useQueryClient();
 
   // The stream that a search on `/` started is still running on the service
   // singleton; if its session id is the one in the URL, render it as it
@@ -605,8 +615,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // saved itinerary opens offline in the order the traveller left it.
     onTrip: (trip) => {
       const id = (searchParams.sessionId as string | undefined) || store.data?.session_id;
+      // What the server holds wins over the device: its dates and its notes.
+      // Taken into the same signals the device copy fills, so typing is never
+      // overwritten mid-edit (the server only speaks after a commit or load).
+      const startDate = trip.startDate?.slice(0, 10);
+      const notes = serverStopNotes(trip);
+      if (startDate) setTripStartDate(startDate);
+      if (Object.keys(notes).length > 0) setStopNotes((prev) => ({ ...prev, ...notes }));
       if (id) {
-        void updateItineraryMeta(id, { tripId: trip.id, tripSnapshot: trip }).catch(() => {});
+        void updateItineraryMeta(id, {
+          tripId: trip.id,
+          tripSnapshot: trip,
+          ...(startDate ? { tripStartDate: startDate } : {}),
+        }).catch(() => {});
       }
     },
     deviceCopy: async () => {
@@ -909,6 +930,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       return;
     }
     const names = stops.map((st) => st.cityName).join(" + ");
+    const plan = planMultiCitySave({
+      signedIn: isAuthenticated(),
+      tracking: tracking(),
+      tripId: r.tripId,
+    });
     setSaving(true);
     try {
       await saveItineraryOffline({
@@ -927,12 +953,29 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           typeof window !== "undefined"
             ? `${window.location.origin}/itinerary?sessionId=${encodeURIComponent(id)}${r.tripId ? `&tripId=${encodeURIComponent(r.tripId)}` : ""}`
             : "",
+        tripId: plan.recordTripId,
       });
       setSavedOffline(true);
+      let kept = false;
+      if (plan.keep && plan.recordTripId) {
+        try {
+          await tripTracking.setKept(plan.recordTripId, true);
+          kept = true;
+          void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
+        } catch (error) {
+          if (!noteTripTrackingUnimplemented(queryClient, error)) {
+            console.error("Failed to keep the trip:", error);
+            showStatus("Saved on this device · account sync failed");
+            return;
+          }
+        }
+      }
       showStatus(
-        r.tripId && isAuthenticated()
-          ? "Saved on this device · also in your trips"
-          : "Saved on this device",
+        kept
+          ? "Saved to your trips and on this device"
+          : r.tripId && isAuthenticated()
+            ? "Saved on this device · also in your trips"
+            : "Saved on this device",
       );
     } catch (error) {
       console.error("Failed to save on this device:", error);
@@ -946,8 +989,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // One Save. The device copy is the point — it is what makes the itinerary
   // open with no network — so it is written first and counts as success on
   // its own. The account bookmark follows when signed in; the server keeps
-  // only title and city (its session id is not accepted), so a failure there
-  // is reported, not treated as losing the save.
+  // title, city and session id; on a server that tracks trips the trip is kept
+  // as well. A failure there is reported, not treated as losing the save.
   const handleSave = async () => {
     if (isMulti()) return saveMultiCity();
     const sessionId = (searchParams.sessionId as string | undefined) || store.data?.session_id;
@@ -992,16 +1035,35 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // in its own frame until it settles.
     flush();
     try {
-      await saveItineraryMutation.mutate({
-        primary_city_name: city.city,
-        title,
-        description: city.description || `Itinerary for ${city.city}`,
-        tags: [],
-        is_public: false,
+      const { kept } = await saveToAccount({
+        signedIn: true,
+        tracking: tracking(),
+        trip: tripView.trip(),
+        sessionId,
+        lookup: async () => {
+          const found = await fetchTripForSession(sessionId);
+          if (found) tripView.adopt(found);
+          return found;
+        },
+        keep: () => tripView.keep(),
+        bookmark: () =>
+          saveItineraryMutation.mutate({
+            primary_city_name: city.city,
+            title,
+            description: city.description || `Itinerary for ${city.city}`,
+            tags: [],
+            is_public: false,
+            session_id: sessionId,
+          }),
+        onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
       });
-      showStatus("Saved on this device and to your account");
+      showStatus(
+        kept
+          ? "Saved to your trips and on this device"
+          : "Saved on this device and to your account",
+      );
     } catch (error) {
-      console.error("Failed to bookmark itinerary:", error);
+      console.error("Failed to save to your account:", error);
       showStatus("Saved on this device · account sync failed");
     } finally {
       setSaving(false);
@@ -1261,7 +1323,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         <ActionToolbar
           onDownload={handleDownload}
           onSave={() => void handleSave()}
-          isSaved={savedOffline()}
+          isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
           saving={saving()}
           status={saveStatus()}
           sharePayload={sharePayload()}
@@ -1445,13 +1507,17 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               streamPhase() === "done" || (itineraryModel().stops.length > 0 && !store.isLoading)
             }
             stopsPerDay={STOPS_PER_DAY}
-            isSaved={savedOffline()}
+            isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
             startDate={tripStartDate()}
             onStartDateChange={(d) => {
               setTripStartDate(d);
               const sessionId =
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;
               if (sessionId) void updateItineraryMeta(sessionId, { tripStartDate: d });
+              if (tracking() === "new") void tripView.setStartDate(d);
+            }}
+            onStopNoteCommit={(name, note) => {
+              if (tracking() === "new") void tripView.setNote(name, note);
             }}
             stopNotes={stopNotes()}
             onStopNotesChange={(notes) => {

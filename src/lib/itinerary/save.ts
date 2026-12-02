@@ -1,0 +1,118 @@
+/* ============================================================
+   What Save does, decided apart from the page.
+
+   The device copy always comes first. Past that, a server that
+   tracks trips keeps the trip AND still bookmarks it with the
+   chat session id, so older iOS builds see web saves (the
+   bookmark's twin is hidden by that session id on this side).
+   ============================================================ */
+
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { Trip } from "@/lib/api/trips";
+import type { TripTracking } from "@/lib/api/trip-capability";
+import { normalizeName } from "./trip-view";
+
+export type SaveStep = "device" | "keep" | "bookmark";
+
+export interface PlanSaveInput {
+  signedIn: boolean;
+  tracking: TripTracking;
+  /** The trip behind this itinerary, when it is known. */
+  trip?: Trip;
+  sessionId: string;
+}
+
+/** Only an owned trip on a tracking server can be kept; every save bookmarks. */
+export function planSave(input: PlanSaveInput): SaveStep[] {
+  const steps: SaveStep[] = ["device"];
+  if (!input.signedIn || !input.sessionId) return steps;
+  if (input.tracking === "new" && input.trip && !input.trip.owner) steps.push("keep");
+  steps.push("bookmark");
+  return steps;
+}
+
+export interface SaveToAccountInput extends PlanSaveInput {
+  /** Looks the trip up by session; called once, on a tracking server with no trip yet. */
+  lookup: () => Promise<Trip | null | undefined>;
+  keep: () => Promise<unknown>;
+  bookmark: () => Promise<unknown>;
+  /** An Unimplemented answer from keep: the server is older than the cache said. */
+  onUnimplemented: (err: unknown) => void;
+}
+
+/**
+ * The account half of Save (the device copy is already written).
+ * Resolves with whether the trip was kept; throws when nothing reached the account.
+ */
+export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: boolean }> {
+  let trip = input.trip;
+  if (input.signedIn && input.tracking === "new" && !trip) {
+    trip = (await input.lookup().catch(() => null)) ?? undefined;
+  }
+  const steps = planSave({ ...input, trip });
+  let kept = false;
+  if (steps.includes("keep")) {
+    try {
+      await input.keep();
+      kept = true;
+    } catch (err) {
+      if (!(err instanceof ConnectError && err.code === Code.Unimplemented)) throw err;
+      input.onUnimplemented(err);
+    }
+  }
+  if (steps.includes("bookmark")) {
+    try {
+      await input.bookmark();
+    } catch (err) {
+      // A kept trip is saved; only the older-app twin is missing.
+      if (!kept) throw err;
+      console.error("Failed to bookmark itinerary:", err);
+    }
+  }
+  return { kept };
+}
+
+/** Multi-city: the device copy records the trip id; a tracking server also keeps it. */
+export function planMultiCitySave(input: {
+  signedIn: boolean;
+  tracking: TripTracking;
+  tripId?: string;
+}): { recordTripId?: string; keep: boolean } {
+  return {
+    recordTripId: input.tripId || undefined,
+    keep: input.signedIn && input.tracking === "new" && !!input.tripId,
+  };
+}
+
+/** Saved on this device, or kept in the account (a kept trip needs no device copy). */
+export const isSavedState = (input: { savedOffline: boolean; trip?: Trip }): boolean =>
+  input.savedOffline || !!input.trip?.savedAt;
+
+/**
+ * The stop a note belongs to, matched by name. A name that matches no stop or
+ * several (the same place on two days) has no single answer: the note stays
+ * on the device.
+ */
+export function stopForNote(trip: Trip, stopName: string) {
+  const want = normalizeName(stopName);
+  if (!want) return undefined;
+  const found = trip.days.flatMap((d) => d.stops).filter((s) => normalizeName(s.name) === want);
+  return found.length === 1 ? found[0] : undefined;
+}
+
+/** Notes the server holds, by stop name; names that are ambiguous are left out. */
+export function serverStopNotes(trip: Trip | undefined): Record<string, string> {
+  const notes: Record<string, string> = {};
+  if (!trip) return notes;
+  for (const stop of trip.days.flatMap((d) => d.stops)) {
+    if (stop.userNote && stopForNote(trip, stop.name)) notes[stop.name] = stop.userNote;
+  }
+  return notes;
+}
+
+/** End date of a trip of `dayCount` days starting on `start` (yyyy-mm-dd). */
+export function endDateFor(start: string, dayCount: number): string {
+  const [y, m, d] = start.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m - 1, d + Math.max(dayCount, 1) - 1));
+  return end.toISOString().slice(0, 10);
+}

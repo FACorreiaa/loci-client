@@ -1,0 +1,180 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { describe, expect, it, vi } from "vite-plus/test";
+import type { Trip } from "@/lib/api/trips";
+import {
+  endDateFor,
+  isSavedState,
+  planMultiCitySave,
+  planSave,
+  saveToAccount,
+  serverStopNotes,
+  stopForNote,
+} from "./save";
+
+const stop = (id: string, name: string, userNote?: string) => ({
+  id,
+  name,
+  poiId: "",
+  orderIndex: 0,
+  notes: "",
+  userNote,
+});
+const trip = (over: Partial<Trip> = {}, days = [[stop("s1", "Castelo")]]): Trip =>
+  ({
+    id: "t1",
+    version: 4n,
+    days: days.map((stops, i) => ({ id: `d${i}`, dayNumber: i + 1, stops })),
+    ...over,
+  }) as unknown as Trip;
+
+const deps = () => ({
+  lookup: vi.fn(async () => undefined as Trip | undefined),
+  keep: vi.fn(async () => undefined),
+  bookmark: vi.fn(async () => undefined),
+  onUnimplemented: vi.fn(),
+});
+
+describe("planSave", () => {
+  it("keeps then bookmarks on a new server with an owned trip", () => {
+    expect(planSave({ signedIn: true, tracking: "new", trip: trip(), sessionId: "s" })).toEqual([
+      "device",
+      "keep",
+      "bookmark",
+    ]);
+  });
+  it("only bookmarks on an old or unknown server", () => {
+    for (const tracking of ["old", "unknown"] as const) {
+      expect(planSave({ signedIn: true, tracking, trip: trip(), sessionId: "s" })).toEqual([
+        "device",
+        "bookmark",
+      ]);
+    }
+  });
+  it("stops at the device when signed out, and never keeps a trip that is not the caller's", () => {
+    expect(planSave({ signedIn: false, tracking: "new", trip: trip(), sessionId: "s" })).toEqual([
+      "device",
+    ]);
+    const theirs = trip({ owner: { id: "u" } as Trip["owner"] });
+    expect(planSave({ signedIn: true, tracking: "new", trip: theirs, sessionId: "s" })).toEqual([
+      "device",
+      "bookmark",
+    ]);
+  });
+});
+
+describe("saveToAccount", () => {
+  it("new server keeps the trip and bookmarks with the session id", async () => {
+    const d = deps();
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "new",
+      trip: trip(),
+      sessionId: "sess",
+      ...d,
+    });
+    expect(out).toEqual({ kept: true });
+    expect(d.keep).toHaveBeenCalledOnce();
+    expect(d.bookmark).toHaveBeenCalledOnce();
+    expect(d.lookup).not.toHaveBeenCalled();
+  });
+
+  it("old server bookmarks with the session id and does not keep", async () => {
+    const d = deps();
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "old",
+      trip: trip(),
+      sessionId: "sess",
+      ...d,
+    });
+    expect(out).toEqual({ kept: false });
+    expect(d.keep).not.toHaveBeenCalled();
+    expect(d.lookup).not.toHaveBeenCalled();
+    expect(d.bookmark).toHaveBeenCalledOnce();
+  });
+
+  it("Unimplemented from keep falls back to the bookmark in the same click", async () => {
+    const d = deps();
+    const err = new ConnectError("nope", Code.Unimplemented);
+    d.keep.mockRejectedValue(err);
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "new",
+      trip: trip(),
+      sessionId: "sess",
+      ...d,
+    });
+    expect(out).toEqual({ kept: false });
+    expect(d.onUnimplemented).toHaveBeenCalledWith(err);
+    expect(d.bookmark).toHaveBeenCalledOnce();
+  });
+
+  it("looks the trip up once when a new server has none yet", async () => {
+    const d = deps();
+    d.lookup.mockResolvedValue(trip());
+    await saveToAccount({ signedIn: true, tracking: "new", sessionId: "sess", ...d });
+    expect(d.lookup).toHaveBeenCalledOnce();
+    expect(d.keep).toHaveBeenCalledOnce();
+
+    const none = deps();
+    const out = await saveToAccount({ signedIn: true, tracking: "new", sessionId: "s", ...none });
+    expect(out).toEqual({ kept: false });
+    expect(none.keep).not.toHaveBeenCalled();
+    expect(none.bookmark).toHaveBeenCalledOnce();
+  });
+
+  it("any other keep failure is reported", async () => {
+    const d = deps();
+    d.keep.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    await expect(
+      saveToAccount({ signedIn: true, tracking: "new", trip: trip(), sessionId: "s", ...d }),
+    ).rejects.toThrow("down");
+  });
+});
+
+describe("notes", () => {
+  it("a note commit finds the single stop with that name", () => {
+    expect(stopForNote(trip(), "castelo")?.id).toBe("s1");
+  });
+  it("an ambiguous stop name stays on the device", () => {
+    const twice = trip({}, [[stop("a", "Café")], [stop("b", "Cafe")]]);
+    expect(stopForNote(twice, "Café")).toBeUndefined();
+    expect(stopForNote(twice, "Nowhere")).toBeUndefined();
+  });
+  it("the server's notes win, minus ambiguous names", () => {
+    const t = trip({}, [
+      [stop("a", "Café", "x"), stop("c", "Castelo", "keep")],
+      [stop("b", "Cafe")],
+    ]);
+    expect(serverStopNotes(t)).toEqual({ Castelo: "keep" });
+  });
+});
+
+describe("dates", () => {
+  it("ends start + days - 1, across a month", () => {
+    expect(endDateFor("2026-11-29", 4)).toBe("2026-12-02");
+    expect(endDateFor("2026-11-29", 1)).toBe("2026-11-29");
+  });
+});
+
+describe("multi-city", () => {
+  it("records and keeps route.tripId", () => {
+    expect(planMultiCitySave({ signedIn: true, tracking: "new", tripId: "t9" })).toEqual({
+      recordTripId: "t9",
+      keep: true,
+    });
+    expect(planMultiCitySave({ signedIn: true, tracking: "old", tripId: "t9" })).toEqual({
+      recordTripId: "t9",
+      keep: false,
+    });
+    expect(planMultiCitySave({ signedIn: true, tracking: "new" }).keep).toBe(false);
+  });
+});
+
+describe("isSavedState", () => {
+  it("is true for a kept trip with no device copy", () => {
+    expect(isSavedState({ savedOffline: false, trip: trip({ savedAt: "2026-12-01" }) })).toBe(true);
+    expect(isSavedState({ savedOffline: false, trip: trip() })).toBe(false);
+    expect(isSavedState({ savedOffline: true })).toBe(true);
+  });
+});

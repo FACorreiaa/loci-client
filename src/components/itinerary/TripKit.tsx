@@ -67,6 +67,12 @@ export interface TripKitProps {
   stopNotes?: Record<string, string>;
   /** Called whenever a stop note changes. */
   onStopNotesChange?: (notes: Record<string, string>) => void;
+  /**
+   * A note was finished: the field lost focus and its text differs from what
+   * was last committed. Unlike `onStopNotesChange` (every keystroke), this is
+   * what to send to a server.
+   */
+  onStopNoteCommit?: (stopName: string, note: string) => void;
 }
 
 const tomorrowValue = () => {
@@ -85,6 +91,16 @@ export default function TripKit(props: TripKitProps) {
   const [localNotes, setLocalNotes] = createSignal<Record<string, string>>(
     (prev) => props.stopNotes ?? prev ?? {},
   );
+
+  // The last text each note was committed with; a blur with the same text
+  // commits nothing.
+  const committedNotes = new Map<string, string>();
+  const commitNote = (name: string, text: string) => {
+    const before = committedNotes.get(name) ?? props.stopNotes?.[name] ?? "";
+    if (text === before) return;
+    committedNotes.set(name, text);
+    props.onStopNoteCommit?.(name, text);
+  };
 
   const planState = () => props.planState ?? "known";
   // Exporting while the plan is still being fetched is what silently truncated
@@ -512,6 +528,7 @@ export default function TripKit(props: TripKitProps) {
                           setLocalNotes(updated);
                           props.onStopNotesChange?.(updated);
                         }}
+                        onFocusOut={(e) => commitNote(stop.name, e.currentTarget.value)}
                       />
                     </div>
                   )}
