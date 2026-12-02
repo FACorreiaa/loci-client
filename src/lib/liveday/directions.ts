@@ -131,6 +131,15 @@ export async function fetchDirections(req: DirectionsRequest): Promise<Direction
   return legs;
 }
 
+/**
+ * `fetchDirections` with the fetch and the token filled in: the shape the leg
+ * cache asks for. The token is read on each call, not when this is made.
+ */
+export const directionsFetcher =
+  (fetch: DirectionsFetch, token: () => string | undefined = mapboxToken) =>
+  (points: readonly Coord[], mode: TravelMode, signal?: AbortSignal): Promise<DirectionsLeg[]> =>
+    fetchDirections({ points, mode, token: token(), fetch, signal });
+
 const aborted = () => new DirectionsError("aborted", "The directions request was cancelled");
 
 async function fetchRun(

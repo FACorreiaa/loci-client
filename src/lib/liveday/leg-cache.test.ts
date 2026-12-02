@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { DirectionsError, isAborted, type DirectionsLeg } from "./directions";
+import {
+  DirectionsError,
+  directionsFetcher,
+  isAborted,
+  type DirectionsFetch,
+  type DirectionsLeg,
+} from "./directions";
 import {
   anchorStart,
   createLegCache,
@@ -219,6 +225,38 @@ describe("createLegCache", () => {
     cache.clear();
     await cache.route([S, A], "walk");
     expect(fetchLegs).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("with Mapbox behind it", () => {
+  it("asks Mapbox once for a day and estimates when there is no token", async () => {
+    const urls: string[] = [];
+    const mapbox: DirectionsFetch = async (url) => {
+      urls.push(url);
+      const legs = url.split("?")[0].split(";").slice(1);
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => ({
+          code: "Ok",
+          routes: [{ legs: legs.map(() => ({ distance: 250, duration: 200, steps: [] })) }],
+        }),
+      };
+    };
+    const cache = createLegCache(directionsFetcher(mapbox, () => "pk.test"));
+    const legs = await cache.route([S, A, B], "bike");
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain("/mapbox/cycling/");
+    expect(legs.map((l) => [l.meters, l.estimate])).toEqual([
+      [250, false],
+      [250, false],
+    ]);
+
+    const tokenless = createLegCache(directionsFetcher(mapbox, () => undefined));
+    const guessed = await tokenless.route([S, A], "walk");
+    expect(guessed[0]).toMatchObject({ estimate: true, failure: "no_token" });
+    expect(urls).toHaveLength(1);
   });
 });
 
