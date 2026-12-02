@@ -290,7 +290,28 @@ describe("TripKit note commits on the real page wiring", () => {
     expect(input("note-D1a")!.maxLength).toBe(2000);
   });
 
-  it("reports the start date on change, not on every keystroke", () => {
+  it("propagates every input to the device, a cleared date included", () => {
+    const seen: string[] = [];
+    dispose();
+    dispose = render(
+      () => (
+        <TripKit
+          title="Funchal"
+          cityName="Funchal"
+          stops={fourDays}
+          isPro={true}
+          visible={true}
+          startDate="2026-11-12"
+          onStartDateChange={(d) => seen.push(d)}
+        />
+      ),
+      host,
+    );
+    pick("trip-start-date", "", "input");
+    expect(seen).toEqual([""]);
+  });
+
+  it("offers the start date to a server on change, not on every keystroke", () => {
     const dates: string[] = [];
     dispose();
     dispose = render(
@@ -302,7 +323,7 @@ describe("TripKit note commits on the real page wiring", () => {
           isPro={true}
           visible={true}
           startDate="2026-11-12"
-          onStartDateChange={(d) => dates.push(d)}
+          onStartDateCommit={(d) => dates.push(d)}
         />
       ),
       host,

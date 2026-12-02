@@ -56,8 +56,10 @@ export interface TripKitProps {
    * any subsequent change also writes back via onStartDateChange.
    */
   startDate?: string;
-  /** Called whenever the user changes the trip start date. */
+  /** Called on every input, a cleared field included: keeps the device copy. */
   onStartDateChange?: (date: string) => void;
+  /** A finished, plausible date was picked (on change, not per keystroke): what to send to a server. */
+  onStartDateCommit?: (date: string) => void;
   /** When true, shows a "Saved on this device" indicator in the header. */
   isSaved?: boolean;
   /**
@@ -387,12 +389,15 @@ export default function TripKit(props: TripKitProps) {
               type="date"
               class="w-full rounded-lg border border-border bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               value={startValue()}
-              onInput={(e) => setStartValue(e.currentTarget.value)}
+              onInput={(e) => {
+                setStartValue(e.currentTarget.value);
+                props.onStartDateChange?.(e.currentTarget.value);
+              }}
               onChange={(e) => {
                 // Typing a year passes through 0002, 0020...: only a finished,
-                // plausible date is reported.
+                // plausible date is offered to a server.
                 const year = Number(e.currentTarget.value.slice(0, 4));
-                if (year >= 2000 && year <= 2100) props.onStartDateChange?.(e.currentTarget.value);
+                if (year >= 2000 && year <= 2100) props.onStartDateCommit?.(e.currentTarget.value);
               }}
             />
             <span class="text-xs text-muted-foreground">

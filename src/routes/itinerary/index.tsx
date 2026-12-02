@@ -101,7 +101,8 @@ import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-c
 import { useQueryClient } from "@tanstack/solid-query";
 import {
   isSavedState,
-  planMultiCitySave,
+  bookmarkRequest,
+  saveMultiCity as saveMultiCityTrip,
   saveToAccount,
   serverStopNotes,
 } from "@/lib/itinerary/save";
@@ -938,56 +939,45 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       return;
     }
     const names = stops.map((st) => st.cityName).join(" + ");
-    // Only a trip that is the caller's own can be kept.
-    const owned =
-      isAuthenticated() && tracking() === "new" && r.tripId
-        ? await fetchTrip(r.tripId)
-            .then((t) => !t.owner)
-            .catch(() => false)
-        : false;
-    const plan = planMultiCitySave({
-      signedIn: isAuthenticated(),
-      tracking: tracking(),
-      tripId: r.tripId,
-      owned,
-    });
     setSaving(true);
     try {
-      await saveItineraryOffline({
-        id,
-        cityName: names,
-        title: names,
-        description: r.outline,
-        payload: { kind: "multi", route: r, stops: stops.map((st) => ({ ...st })) },
-        stopCount: stops.reduce(
-          (n, st) =>
-            n + (tripWideResponse(st)?.itinerary_response?.points_of_interest?.length ?? 0),
-          0,
-        ),
-        savedAt: new Date().toISOString(),
-        sourceUrl:
-          typeof window !== "undefined"
-            ? `${window.location.origin}/itinerary?sessionId=${encodeURIComponent(id)}${r.tripId ? `&tripId=${encodeURIComponent(r.tripId)}` : ""}`
-            : "",
-        tripId: plan.recordTripId,
+      const outcome = await saveMultiCityTrip({
+        signedIn: isAuthenticated(),
+        tracking: tracking(),
+        tripId: r.tripId,
+        loadTrip: fetchTrip,
+        saveDevice: (recordTripId) =>
+          saveItineraryOffline({
+            id,
+            cityName: names,
+            title: names,
+            description: r.outline,
+            payload: { kind: "multi", route: r, stops: stops.map((st) => ({ ...st })) },
+            stopCount: stops.reduce(
+              (n, st) =>
+                n + (tripWideResponse(st)?.itinerary_response?.points_of_interest?.length ?? 0),
+              0,
+            ),
+            savedAt: new Date().toISOString(),
+            sourceUrl:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/itinerary?sessionId=${encodeURIComponent(id)}${r.tripId ? `&tripId=${encodeURIComponent(r.tripId)}` : ""}`
+                : "",
+            tripId: recordTripId,
+          }),
+        setKept: async (tripId) => {
+          await tripTracking.setKept(tripId, true);
+          void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
+        },
+        onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
       });
       setSavedOffline(true);
-      let kept = false;
-      if (plan.keep && plan.recordTripId) {
-        try {
-          await tripTracking.setKept(plan.recordTripId, true);
-          kept = true;
-          void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
-        } catch (error) {
-          if (!noteTripTrackingUnimplemented(queryClient, error)) {
-            console.error("Failed to keep the trip:", error);
-            showStatus("Saved on this device · account sync failed");
-            return;
-          }
-        }
+      if (outcome === "failed") {
+        showStatus("Saved on this device · account sync failed");
+        return;
       }
       showStatus(
-        kept
+        outcome === "synced"
           ? "Saved to your trips and on this device"
           : r.tripId && isAuthenticated()
             ? "Saved on this device · also in your trips"
@@ -1063,14 +1053,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         },
         keep: () => tripView.keep(),
         bookmark: (withSession) =>
-          saveItineraryMutation.mutate({
-            primary_city_name: city.city,
-            title,
-            description: city.description || `Itinerary for ${city.city}`,
-            tags: [],
-            is_public: false,
-            session_id: withSession ? sessionId : undefined,
-          }),
+          saveItineraryMutation.mutate(
+            bookmarkRequest(
+              {
+                primary_city_name: city.city,
+                title,
+                description: city.description || `Itinerary for ${city.city}`,
+                tags: [],
+                is_public: false,
+              },
+              sessionId,
+              withSession,
+            ),
+          ),
         onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
       });
       showStatus(
@@ -1530,12 +1525,13 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               const sessionId =
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;
               if (sessionId) void updateItineraryMeta(sessionId, { tripStartDate: d });
-              if (tracking() === "new") {
-                dateInFlight = true;
-                void tripView.setStartDate(d).finally(() => {
-                  dateInFlight = false;
-                });
-              }
+            }}
+            onStartDateCommit={(d) => {
+              if (tracking() !== "new") return;
+              dateInFlight = true;
+              void tripView.setStartDate(d).finally(() => {
+                dateInFlight = false;
+              });
             }}
             onStopNoteCommit={(name, note) =>
               tracking() === "new" ? tripView.setNote(name, note) : true

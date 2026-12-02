@@ -101,6 +101,61 @@ export function planMultiCitySave(input: {
   };
 }
 
+/** The bookmark request: the session id goes with it, except on the retry. */
+export function bookmarkRequest<T extends object>(
+  base: T,
+  sessionId: string,
+  withSession: boolean,
+) {
+  return { ...base, session_id: withSession ? sessionId : undefined };
+}
+
+export interface MultiCitySaveInput {
+  signedIn: boolean;
+  tracking: TripTracking;
+  tripId?: string;
+  /** The parent trip, to see whose it is. */
+  loadTrip: (tripId: string) => Promise<Trip>;
+  /** Writes the device copy, recording `tripId` on it. Throws when that fails. */
+  saveDevice: (tripId: string | undefined) => Promise<void>;
+  setKept: (tripId: string) => Promise<unknown>;
+  /** True when the error was Unimplemented (and the capability has been flipped). */
+  onUnimplemented: (err: unknown) => boolean;
+}
+
+/**
+ * A multi-city save: the device copy first, then, on a tracking server and the
+ * caller's own parent trip, the keep. "synced" when the trip was kept,
+ * "device" when only the device copy was written, "failed" when keep failed.
+ */
+export async function saveMultiCity(
+  input: MultiCitySaveInput,
+): Promise<"synced" | "device" | "failed"> {
+  const owned =
+    input.signedIn && input.tracking === "new" && input.tripId
+      ? await input
+          .loadTrip(input.tripId)
+          .then((t) => !t.owner)
+          .catch(() => false)
+      : false;
+  const plan = planMultiCitySave({
+    signedIn: input.signedIn,
+    tracking: input.tracking,
+    tripId: input.tripId,
+    owned,
+  });
+  await input.saveDevice(plan.recordTripId);
+  if (!plan.keep || !plan.recordTripId) return "device";
+  try {
+    await input.setKept(plan.recordTripId);
+    return "synced";
+  } catch (err) {
+    if (input.onUnimplemented(err)) return "device";
+    console.error("Failed to keep the trip:", err);
+    return "failed";
+  }
+}
+
 /** Saved on this device, or kept in the account (a kept trip needs no device copy). */
 export const isSavedState = (input: { savedOffline: boolean; trip?: Trip }): boolean =>
   input.savedOffline || !!input.trip?.savedAt;

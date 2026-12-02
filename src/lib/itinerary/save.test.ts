@@ -2,10 +2,12 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { Trip } from "@/lib/api/trips";
 import {
+  bookmarkRequest,
   endDateFor,
   isSavedState,
   planMultiCitySave,
   planSave,
+  saveMultiCity,
   saveToAccount,
   serverStopNotes,
   stopForNote,
@@ -231,5 +233,59 @@ describe("isSavedState", () => {
     expect(isSavedState({ savedOffline: false, trip: trip({ savedAt: "2026-12-01" }) })).toBe(true);
     expect(isSavedState({ savedOffline: false, trip: trip() })).toBe(false);
     expect(isSavedState({ savedOffline: true })).toBe(true);
+  });
+});
+
+describe("bookmarkRequest", () => {
+  it("carries session_id, and drops it on the retry", () => {
+    expect(bookmarkRequest({ title: "t" }, "sess", true)).toEqual({
+      title: "t",
+      session_id: "sess",
+    });
+    expect(bookmarkRequest({ title: "t" }, "sess", false).session_id).toBeUndefined();
+  });
+});
+
+const multi = (over: Partial<Parameters<typeof saveMultiCity>[0]> = {}) => {
+  const mocks = {
+    loadTrip: vi.fn(async () => trip()),
+    saveDevice: vi.fn(async () => undefined),
+    setKept: vi.fn(async () => undefined),
+    onUnimplemented: vi.fn(() => false),
+  };
+  return {
+    mocks,
+    input: { signedIn: true, tracking: "new" as const, tripId: "t9", ...mocks, ...over },
+  };
+};
+
+describe("saveMultiCity", () => {
+  it("records route.tripId on the device copy and keeps it", async () => {
+    const { mocks, input } = multi();
+    expect(await saveMultiCity(input)).toBe("synced");
+    expect(mocks.saveDevice).toHaveBeenCalledWith("t9");
+    expect(mocks.setKept).toHaveBeenCalledWith("t9");
+  });
+
+  it("records but does not keep on an old server or a trip that is not the caller's", async () => {
+    const old = multi({ tracking: "old" });
+    expect(await saveMultiCity(old.input)).toBe("device");
+    expect(old.mocks.saveDevice).toHaveBeenCalledWith("t9");
+    expect(old.mocks.setKept).not.toHaveBeenCalled();
+
+    const theirs = multi();
+    theirs.mocks.loadTrip.mockResolvedValue(trip({ owner: { id: "u" } as Trip["owner"] }));
+    expect(await saveMultiCity(theirs.input)).toBe("device");
+    expect(theirs.mocks.setKept).not.toHaveBeenCalled();
+  });
+
+  it("falls back on Unimplemented and reports other failures", async () => {
+    const a = multi();
+    a.mocks.setKept.mockRejectedValue(new ConnectError("no", Code.Unimplemented));
+    a.mocks.onUnimplemented.mockReturnValue(true);
+    expect(await saveMultiCity(a.input)).toBe("device");
+    const b = multi();
+    b.mocks.setKept.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    expect(await saveMultiCity(b.input)).toBe("failed");
   });
 });
