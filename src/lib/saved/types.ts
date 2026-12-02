@@ -40,6 +40,10 @@ export interface SavedItineraryItem extends SavedBase {
   offlineId?: string;
   /** The account has a bookmark for it. */
   cloudId?: string;
+  /** Set on a kept trip's row: it opens the trip and carries the row menu. */
+  tripId?: string;
+  /** A bookmark that matches no trip. Listed under "Older saves": open and delete only. */
+  legacy?: boolean;
 }
 
 export type SavedItem = SavedPlace | SavedItineraryItem;

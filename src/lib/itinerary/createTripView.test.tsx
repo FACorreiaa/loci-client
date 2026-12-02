@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { Code, ConnectError } from "@connectrpc/connect";
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
+import { render } from "@solidjs/web";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import type { Trip } from "@/lib/api/trips";
+
+const setKept = vi.fn();
+const setStopNote = vi.fn();
+const setDates = vi.fn();
+const fetchTrip = vi.fn();
+
+vi.mock("@/lib/api/trips", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/trips")>()),
+  fetchTrip: (id: string) => fetchTrip(id),
+  fetchTripForSession: async () => null,
+  mapTrip: (t: unknown) => t,
+  tripTracking: {
+    setKept: (...a: unknown[]) => setKept(...a),
+    setStopNote: (...a: unknown[]) => setStopNote(...a),
+  },
+}));
+vi.mock("@/lib/api/trip-plan", () => ({
+  planApi: { setDates: (...a: unknown[]) => setDates(...a) },
+}));
+vi.mock("@/lib/toast-store", () => ({ showToast: vi.fn() }));
+
+import { createTripView, type TripViewHandle } from "./createTripView";
+
+const stop = (id: string, name: string, userNote?: string) => ({
+  id,
+  name,
+  poiId: "",
+  orderIndex: 0,
+  notes: "",
+  userNote,
+});
+const base = (over: Partial<Trip> = {}) =>
+  ({
+    id: "t1",
+    version: 4n,
+    cityName: "Lisbon",
+    startDate: "2026-11-01",
+    days: [
+      { id: "d1", dayNumber: 1, stops: [stop("s1", "Castelo"), stop("s2", "Cafe")] },
+      { id: "d2", dayNumber: 2, stops: [stop("s3", "Cafe")] },
+    ],
+    ...over,
+  }) as unknown as Trip;
+
+let dispose: () => void = () => {};
+afterEach(() => {
+  dispose();
+  vi.clearAllMocks();
+});
+
+async function mountView(trip: Trip): Promise<TripViewHandle> {
+  fetchTrip.mockResolvedValue(trip);
+  let view!: TripViewHandle;
+  dispose = render(
+    () => (
+      <QueryClientProvider client={new QueryClient()}>
+        {(() => {
+          view = createTripView({
+            tripId: () => "t1",
+            sessionId: () => undefined,
+            enabled: () => true,
+          });
+          return null;
+        })()}
+      </QueryClientProvider>
+    ),
+    document.body,
+  );
+  await vi.waitFor(() => expect(view.trip()).toBeDefined());
+  return view;
+}
+
+describe("trip view keep, notes and dates", () => {
+  it("setNote sends the single stop's id and the base version", async () => {
+    const view = await mountView(base());
+    setStopNote.mockResolvedValue(base({ version: 5n }));
+    expect(await view.setNote("castelo", "book ahead")).toBe(true);
+    expect(setStopNote).toHaveBeenCalledWith({
+      tripId: "t1",
+      stopId: "s1",
+      note: "book ahead",
+      baseVersion: 4n,
+    });
+    expect(view.trip()?.version).toBe(5n);
+  });
+
+  it("an ambiguous stop name sends nothing", async () => {
+    const view = await mountView(base());
+    expect(await view.setNote("Cafe", "x")).toBe(true);
+    expect(setStopNote).not.toHaveBeenCalled();
+  });
+
+  it("a failed note send reports false so it can be retried", async () => {
+    const view = await mountView(base());
+    setStopNote.mockRejectedValue(new ConnectError("down", Code.Unavailable));
+    expect(await view.setNote("Castelo", "x")).toBe(false);
+  });
+
+  it("setStartDate sets end = start + days - 1", async () => {
+    const view = await mountView(base());
+    setDates.mockResolvedValue(base({ startDate: "2026-12-30", version: 5n }));
+    await view.setStartDate("2026-12-30");
+    expect(setDates).toHaveBeenCalledWith("t1", "2026-12-30", "2026-12-31", 4n);
+  });
+
+  it("an edit made while busy is queued and sent when the view frees up", async () => {
+    const view = await mountView(base());
+    let release!: (t: Trip) => void;
+    setDates.mockReturnValueOnce(new Promise<Trip>((resolve) => (release = resolve)));
+    const first = view.setStartDate("2026-12-01");
+    await vi.waitFor(() => expect(view.busy()).toBe(true));
+    setStopNote.mockResolvedValue(base({ version: 6n }));
+    const queued = view.setNote("Castelo", "later");
+    expect(setStopNote).not.toHaveBeenCalled();
+    release(base({ startDate: "2026-12-01", version: 5n }));
+    await first;
+    expect(await queued).toBe(true);
+    expect(setStopNote).toHaveBeenCalledWith(
+      expect.objectContaining({ stopId: "s1", note: "later", baseVersion: 5n }),
+    );
+  });
+
+  it("keep waits for an edit in flight, then keeps and returns the trip", async () => {
+    const view = await mountView(base());
+    let release!: (t: Trip) => void;
+    setDates.mockReturnValueOnce(new Promise<Trip>((resolve) => (release = resolve)));
+    const edit = view.setStartDate("2026-12-01");
+    await vi.waitFor(() => expect(view.busy()).toBe(true));
+    setKept.mockResolvedValue(base({ savedAt: "2026-12-02", version: 6n }));
+    const kept = view.keep();
+    release(base({ version: 5n }));
+    await edit;
+    expect((await kept)?.savedAt).toBe("2026-12-02");
+    expect(setKept).toHaveBeenCalledWith("t1", true);
+  });
+
+  it("keep passes Unimplemented through and throws on other failures", async () => {
+    const view = await mountView(base());
+    const unimplemented = new ConnectError("no", Code.Unimplemented);
+    setKept.mockRejectedValueOnce(unimplemented);
+    await expect(view.keep()).rejects.toBe(unimplemented);
+    setKept.mockRejectedValueOnce(new ConnectError("down", Code.Unavailable));
+    await expect(view.keep()).rejects.toThrow("could not be kept");
+  });
+
+  it("keep and notes do nothing on a trip that is not the caller's", async () => {
+    const view = await mountView(base({ owner: { id: "u" } as Trip["owner"] }));
+    expect(await view.keep()).toBeNull();
+    expect(await view.setNote("Castelo", "x")).toBe(true);
+    expect(setKept).not.toHaveBeenCalled();
+    expect(setStopNote).not.toHaveBeenCalled();
+  });
+});

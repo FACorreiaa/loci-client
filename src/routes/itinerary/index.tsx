@@ -96,7 +96,17 @@ import {
   tripIdToAdopt,
   tripWideResponse,
 } from "@/components/features/MultiCity/multi-city-view";
-import { fetchTrip, type Trip } from "@/lib/api/trips";
+import { fetchTrip, fetchTripForSession, tripKeys, tripTracking, type Trip } from "@/lib/api/trips";
+import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
+import { useQueryClient } from "@tanstack/solid-query";
+import {
+  isSavedState,
+  savedLabel,
+  bookmarkRequest,
+  saveMultiCity as saveMultiCityTrip,
+  saveToAccount,
+  serverStopNotes,
+} from "@/lib/itinerary/save";
 import { CityInfoHeader } from "@/components/ui/CityInfoHeader";
 import LocalWeather from "@/components/LocalWeather";
 import TripMoney from "@/components/TripMoney";
@@ -114,6 +124,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   saveItineraryOffline,
   getOfflineItinerary,
+  markItineraryReconciled,
   updateItineraryMeta,
 } from "@/lib/itinerary-offline-store";
 import { SHARE_HOME_URL, type SharePayload } from "@/lib/share";
@@ -170,7 +181,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const message = () => asked.message;
   const cityName = () => asked.cityName;
   const profileId = () => asked.profileId;
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const tracking = useTripTracking();
+  const queryClient = useQueryClient();
 
   // The stream that a search on `/` started is still running on the service
   // singleton; if its session id is the one in the URL, render it as it
@@ -595,6 +608,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   //
   // Single-city only for now: the multi-city page draws one list per city and
   // stays as generated; its trip is edited from /trips/:id.
+  let dateInFlight = false;
+  let notesSeeded = false;
+  let notesTouched = false;
   const tripView = createTripView({
     tripId: () => store.tripId || (searchParams.tripId as string | undefined) || undefined,
     sessionId: () =>
@@ -605,8 +621,24 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // saved itinerary opens offline in the order the traveller left it.
     onTrip: (trip) => {
       const id = (searchParams.sessionId as string | undefined) || store.data?.session_id;
+      // On a server that tracks trips, what it holds wins over the device:
+      // its start date, and its notes on the first load. Anywhere else the
+      // device keeps its say. A date being sent, or notes already typed in
+      // this tab, are never overwritten.
+      const serverHolds = tracking() === "new" && !trip.owner;
+      const startDate = serverHolds && !dateInFlight ? trip.startDate?.slice(0, 10) : undefined;
+      if (startDate) setTripStartDate(startDate);
+      if (serverHolds && !notesSeeded && !notesTouched) {
+        notesSeeded = true;
+        const notes = serverStopNotes(trip);
+        if (Object.keys(notes).length > 0) setStopNotes((prev) => ({ ...prev, ...notes }));
+      }
       if (id) {
-        void updateItineraryMeta(id, { tripId: trip.id, tripSnapshot: trip }).catch(() => {});
+        void updateItineraryMeta(id, {
+          tripId: trip.id,
+          tripSnapshot: trip,
+          ...(startDate ? { tripStartDate: startDate } : {}),
+        }).catch(() => {});
       }
     },
     deviceCopy: async () => {
@@ -897,6 +929,13 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     statusTimer = setTimeout(() => setSaveStatus(""), 4000);
   };
 
+  // A device copy a Save just wrote and kept holds nothing the server lacks:
+  // mark it for this account so the one-time reconcile leaves it alone.
+  const markReconciledHere = async (id: string) => {
+    const userId = user()?.id;
+    if (userId) await markItineraryReconciled(id, userId);
+  };
+
   // A multi-city trip is already in the account as its parent trip, so Save
   // keeps the whole thing — route and every city — on this device, keyed on
   // the first city's session (the one its URL names).
@@ -911,28 +950,49 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     const names = stops.map((st) => st.cityName).join(" + ");
     setSaving(true);
     try {
-      await saveItineraryOffline({
-        id,
-        cityName: names,
-        title: names,
-        description: r.outline,
-        payload: { kind: "multi", route: r, stops: stops.map((st) => ({ ...st })) },
-        stopCount: stops.reduce(
-          (n, st) =>
-            n + (tripWideResponse(st)?.itinerary_response?.points_of_interest?.length ?? 0),
-          0,
-        ),
-        savedAt: new Date().toISOString(),
-        sourceUrl:
-          typeof window !== "undefined"
-            ? `${window.location.origin}/itinerary?sessionId=${encodeURIComponent(id)}${r.tripId ? `&tripId=${encodeURIComponent(r.tripId)}` : ""}`
-            : "",
+      const outcome = await saveMultiCityTrip({
+        signedIn: isAuthenticated(),
+        tracking: tracking(),
+        tripId: r.tripId,
+        loadTrip: fetchTrip,
+        saveDevice: (recordTripId) =>
+          saveItineraryOffline({
+            id,
+            cityName: names,
+            title: names,
+            description: r.outline,
+            payload: { kind: "multi", route: r, stops: stops.map((st) => ({ ...st })) },
+            stopCount: stops.reduce(
+              (n, st) =>
+                n + (tripWideResponse(st)?.itinerary_response?.points_of_interest?.length ?? 0),
+              0,
+            ),
+            savedAt: new Date().toISOString(),
+            sourceUrl:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/itinerary?sessionId=${encodeURIComponent(id)}${r.tripId ? `&tripId=${encodeURIComponent(r.tripId)}` : ""}`
+                : "",
+            tripId: recordTripId,
+          }),
+        setKept: async (tripId) => {
+          await tripTracking.setKept(tripId, true);
+          void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
+        },
+        onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
+        hasCopy: () => getOfflineItinerary(id).then(Boolean),
+        markReconciled: () => markReconciledHere(id),
       });
       setSavedOffline(true);
+      if (outcome === "failed") {
+        showStatus("Saved on this device · account sync failed");
+        return;
+      }
       showStatus(
-        r.tripId && isAuthenticated()
-          ? "Saved on this device · also in your trips"
-          : "Saved on this device",
+        outcome === "synced"
+          ? "Saved to your trips and on this device"
+          : r.tripId && isAuthenticated()
+            ? "Saved on this device · also in your trips"
+            : "Saved on this device",
       );
     } catch (error) {
       console.error("Failed to save on this device:", error);
@@ -946,8 +1006,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // One Save. The device copy is the point — it is what makes the itinerary
   // open with no network — so it is written first and counts as success on
   // its own. The account bookmark follows when signed in; the server keeps
-  // only title and city (its session id is not accepted), so a failure there
-  // is reported, not treated as losing the save.
+  // title, city and session id; on a server that tracks trips the trip is kept
+  // as well. A failure there is reported, not treated as losing the save.
   const handleSave = async () => {
     if (isMulti()) return saveMultiCity();
     const sessionId = (searchParams.sessionId as string | undefined) || store.data?.session_id;
@@ -958,6 +1018,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     }
     const title = itineraryModel().title || `${city?.city || cityName()} Itinerary`;
     setSaving(true);
+    // Read before the write below: only a copy this Save creates is marked
+    // reconciled once the trip is kept. An unreadable store counts as a copy.
+    const hadCopy = await getOfflineItinerary(sessionId)
+      .then(Boolean)
+      .catch(() => true);
     try {
       await saveItineraryOffline({
         id: sessionId,
@@ -992,16 +1057,42 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // in its own frame until it settles.
     flush();
     try {
-      await saveItineraryMutation.mutate({
-        primary_city_name: city.city,
-        title,
-        description: city.description || `Itinerary for ${city.city}`,
-        tags: [],
-        is_public: false,
+      const { kept } = await saveToAccount({
+        signedIn: true,
+        tracking: tracking(),
+        trip: tripView.trip(),
+        sessionId,
+        lookup: async () => {
+          const found = await fetchTripForSession(sessionId);
+          if (found) tripView.adopt(found);
+          return found;
+        },
+        keep: () => tripView.keep(),
+        bookmark: (withSession) =>
+          saveItineraryMutation.mutate(
+            bookmarkRequest(
+              {
+                primary_city_name: city.city,
+                title,
+                description: city.description || `Itinerary for ${city.city}`,
+                tags: [],
+                is_public: false,
+              },
+              sessionId,
+              withSession,
+            ),
+          ),
+        onUnimplemented: (err) => noteTripTrackingUnimplemented(queryClient, err),
+        copyIsNew: !hadCopy,
+        markReconciled: () => markReconciledHere(sessionId),
       });
-      showStatus("Saved on this device and to your account");
+      showStatus(
+        kept
+          ? "Saved to your trips and on this device"
+          : "Saved on this device and to your account",
+      );
     } catch (error) {
-      console.error("Failed to bookmark itinerary:", error);
+      console.error("Failed to save to your account:", error);
       showStatus("Saved on this device · account sync failed");
     } finally {
       setSaving(false);
@@ -1261,7 +1352,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         <ActionToolbar
           onDownload={handleDownload}
           onSave={() => void handleSave()}
-          isSaved={savedOffline()}
+          isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
+          savedLabel={savedLabel({ savedOffline: savedOffline() })}
           saving={saving()}
           status={saveStatus()}
           sharePayload={sharePayload()}
@@ -1445,7 +1537,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               streamPhase() === "done" || (itineraryModel().stops.length > 0 && !store.isLoading)
             }
             stopsPerDay={STOPS_PER_DAY}
-            isSaved={savedOffline()}
+            isSaved={isSavedState({ savedOffline: savedOffline(), trip: tripView.trip() })}
+            savedLabel={savedLabel({ savedOffline: savedOffline() })}
             startDate={tripStartDate()}
             onStartDateChange={(d) => {
               setTripStartDate(d);
@@ -1453,8 +1546,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;
               if (sessionId) void updateItineraryMeta(sessionId, { tripStartDate: d });
             }}
+            onStartDateCommit={(d) => {
+              if (tracking() !== "new") return;
+              dateInFlight = true;
+              void tripView.setStartDate(d).finally(() => {
+                dateInFlight = false;
+              });
+            }}
+            onStopNoteCommit={(name, note) =>
+              tracking() === "new" ? tripView.setNote(name, note) : true
+            }
             stopNotes={stopNotes()}
             onStopNotesChange={(notes) => {
+              notesTouched = true;
               setStopNotes(notes);
               const sessionId =
                 (searchParams.sessionId as string | undefined) || store.data?.session_id;
@@ -1524,6 +1628,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           item={detailItem()}
           isOpen={detailOpen()}
           onClose={() => setDetailOpen(false)}
+          hideAddToTrip
         />
       </Show>
       <Show when={linkAsked() && tripView.trip()}>

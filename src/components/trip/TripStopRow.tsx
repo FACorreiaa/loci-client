@@ -1,9 +1,10 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
   MoreHorizontal,
+  NotebookPen,
   Replace as ReplaceIcon,
   Star,
   Trash2,
@@ -25,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "~/ui/dropdown-menu";
 import WhyThisStop from "~/components/poi/WhyThisStop";
+import StopNote from "~/components/trip/StopNote";
 import { CheckStamp } from "~/components/itinerary/LazyCheck";
 import { formatDuration, hhmmToMinutes, minutesToHHMM } from "~/lib/trip-format";
 import type { TripStop } from "~/lib/api/trips";
@@ -68,6 +70,19 @@ export interface TripStopRowProps {
   changes?: "direct" | "suggest" | "none";
   /** The day's ISO date, so a stamp can name the weekday a place is shut on. */
   dayDate?: string;
+  /**
+   * Saves the traveller's note. Given only to the owner on a server with trip
+   * tracking; without it the note is shown read-only and the menu has no note item.
+   */
+  onSetNote?: (note: string) => void | boolean | Promise<void | boolean>;
+  /**
+   * Whether the note editor is open, and its unsaved text. Held by the page:
+   * a conflict refetch rebuilds this row, and the page outlives that.
+   */
+  noting?: boolean;
+  onNotingChange?: (open: boolean) => void;
+  noteDraft?: string;
+  onNoteDraft?: (text: string) => void;
 }
 
 const timeInputClass =
@@ -88,6 +103,26 @@ export default function TripStopRow(props: TripStopRowProps) {
   const markable = () => !!props.onMark && !props.editing;
   const changes = () => props.changes ?? "direct";
   const suggesting = () => changes() === "suggest";
+  const [localNoting, setLocalNoting] = createSignal(false);
+  const noting = () => props.noting ?? localNoting();
+  const setNoting = (open: boolean) => {
+    setLocalNoting(open);
+    props.onNotingChange?.(open);
+  };
+  // Opening the note takes focus; the menu must not pull it back on close.
+  let noteRequested = false;
+
+  const noteBlock = () => (
+    <StopNote
+      note={props.stop.userNote}
+      editable={!!props.onSetNote && noting()}
+      onCommit={(note) => props.onSetNote?.(note)}
+      onDone={() => setNoting(false)}
+      draft={props.noteDraft}
+      onDraftChange={props.onNoteDraft}
+      own={changes() === "direct"}
+    />
+  );
 
   const overflowMenu = () => (
     <DropdownMenu placement="bottom-end">
@@ -100,7 +135,13 @@ export default function TripStopRow(props: TripStopRowProps) {
       >
         <MoreHorizontal class="h-4 w-4" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent class="w-52">
+      <DropdownMenuContent
+        class="w-52"
+        onCloseAutoFocus={(e: Event) => {
+          if (noteRequested) e.preventDefault();
+          noteRequested = false;
+        }}
+      >
         <Show when={markable()}>
           <Show
             when={mark() === "open"}
@@ -121,6 +162,17 @@ export default function TripStopRow(props: TripStopRowProps) {
             </DropdownMenuItem>
           </Show>
           <DropdownMenuSeparator />
+        </Show>
+        <Show when={props.onSetNote}>
+          <DropdownMenuItem
+            onSelect={() => {
+              noteRequested = true;
+              setNoting(true);
+            }}
+          >
+            <NotebookPen class="mr-2 h-4 w-4" aria-hidden="true" />
+            {props.stop.userNote ? "Edit note" : "Add note"}
+          </DropdownMenuItem>
         </Show>
         <Show when={changes() !== "none"}>
           <DropdownMenuItem onSelect={() => props.onToggleReplace()}>
@@ -262,6 +314,7 @@ export default function TripStopRow(props: TripStopRowProps) {
                   {(check) => <CheckStamp check={check()} dayDate={props.dayDate} />}
                 </Show>
                 <WhyThisStop reason={props.stop.notes} />
+                {noteBlock()}
               </div>
               <Show when={duration()}>
                 <Badge variant="secondary" class="mt-0.5 shrink-0 font-coord tabular-nums">
@@ -350,6 +403,7 @@ export default function TripStopRow(props: TripStopRowProps) {
           </div>
 
           <WhyThisStop reason={props.stop.notes} />
+          {noteBlock()}
         </Show>
 
         {/* Remove is a two-step confirmation: the menu arms it, this bar commits. */}

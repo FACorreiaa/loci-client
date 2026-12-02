@@ -1,11 +1,15 @@
-import { createMemo, createSignal, For, Show, flush } from "solid-js";
+import { createMemo, createSignal, For, Show, flush, Loading } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
 import { Loader2 } from "~/ui/icons";
+import { useQueryClient } from "@tanstack/solid-query";
 import { useAuth } from "~/contexts/AuthContext";
 import { deleteOfflineItinerary } from "~/lib/itinerary-offline-store";
 import { useRemoveFromFavorites } from "~/lib/api/favorites";
 import { useRemoveItineraryMutation } from "~/lib/api/itineraries";
+import { tripKeys, useCopyTrip, useSetTripKept, type Trip } from "~/lib/api/trips";
+import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
+import { lazyChunk } from "~/lib/lazyChunk";
 import { contentTypeToString } from "~/lib/saved/content-type";
 import { filterSaved } from "~/lib/saved/collect";
 import { useSavedItems } from "~/lib/saved/use-saved-items";
@@ -14,6 +18,12 @@ import SavedFilters from "~/components/saved/SavedFilters";
 import SavedRow from "~/components/saved/SavedRow";
 import SectionHeader from "~/components/ui/SectionHeader";
 import { EmptyState } from "~/components/shared/EmptyState";
+
+// Opened on demand, so its dialog and form code load only when asked for.
+const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
+
+// A failed mutation is already logged by the query client; nothing else to do.
+const ignore = () => {};
 
 const panel = "mt-4 rounded-xl border border-dashed border-border bg-card/70 px-5 py-10";
 
@@ -27,7 +37,18 @@ const panel = "mt-4 rounded-xl border border-dashed border-border bg-card/70 px-
  */
 export default function SavedPage() {
   const { isAuthenticated } = useAuth();
-  const { items, counts, status, errors } = useSavedItems();
+  const { items, counts, status, errors, keptTrips, tripAware } = useSavedItems();
+  const qc = useQueryClient();
+  const setKept = useSetTripKept();
+  const copy = useCopyTrip();
+  // Only the id is kept: the dialog's trip comes from the list on every
+  // render, so a retry after a conflict sends the refetched version.
+  const [renaming, setRenaming] = createSignal<string>();
+  const tripFor = (item: SavedItem): Trip | undefined =>
+    item.kind === "itinerary" && item.tripId
+      ? keptTrips().find((t) => t.id === item.tripId)
+      : undefined;
+  const refreshLists = () => void qc.invalidateQueries({ queryKey: tripKeys.list() });
   const [searchParams, setSearchParams] = useSearchParams();
 
   // The chip lives in the URL so the back button and a reload both work.
@@ -36,6 +57,8 @@ export default function SavedPage() {
     return isSavedView(v) ? v : "all";
   });
   const visible = createMemo(() => filterSaved(items(), view()));
+
+  const olderSaves = createMemo(() => visible().filter((i) => i.kind === "itinerary" && i.legacy));
 
   const removeFavorite = useRemoveFromFavorites();
   const removeCloudItinerary = useRemoveItineraryMutation();
@@ -67,6 +90,21 @@ export default function SavedPage() {
       setRemovingKey(null);
     }
   };
+
+  const TripAwareRow = (p: { item: SavedItem }) => (
+    <SavedRow
+      item={p.item}
+      removing={removingKey() === p.item.key}
+      onRemove={(i) => void remove(i)}
+      trip={tripFor(p.item)}
+      onRename={(t) => setRenaming(t.id)}
+      onDuplicate={(t) => void copy.mutate({ tripId: t.id }).catch(ignore)}
+      onDelete={(t) => void deleteTripWithUndo(qc, t).catch(ignore)}
+      onToggleKept={(t) =>
+        void setKept.mutate({ tripId: t.id, kept: !t.savedAt }).then(refreshLists, ignore)
+      }
+    />
+  );
 
   return (
     <>
@@ -168,26 +206,45 @@ export default function SavedPage() {
                 }
               >
                 <ul class="divide-y divide-border border-t border-border">
-                  <For each={visible()}>
-                    {(item) => (
-                      <SavedRow
-                        item={item}
-                        removing={removingKey() === item.key}
-                        onRemove={(i) => void remove(i)}
-                      />
-                    )}
+                  <For each={visible().filter((i) => !(i.kind === "itinerary" && i.legacy))}>
+                    {(item) => <TripAwareRow item={item} />}
                   </For>
                 </ul>
+                <Show when={olderSaves().length > 0}>
+                  <h2 class="mt-8 font-display text-lg text-foreground">Older saves</h2>
+                  <ul class="mt-2 divide-y divide-border border-t border-border">
+                    <For each={olderSaves()}>{(item) => <TripAwareRow item={item} />}</For>
+                  </ul>
+                </Show>
               </Show>
             </Show>
           </Show>
         </Show>
 
         <Show when={isAuthenticated()}>
-          <p class="mt-10 text-xs text-muted-foreground">
-            Account bookmarks keep the title only; the full itinerary lives on the device that saved
-            it.
-          </p>
+          <Show
+            when={tripAware()}
+            fallback={
+              <p class="mt-10 text-xs text-muted-foreground">
+                Account bookmarks keep the title only; the full itinerary lives on the device that
+                saved it.
+              </p>
+            }
+          >
+            <p class="mt-10 text-xs text-muted-foreground">
+              Kept trips are saved to your account with every stop. Older saves are bookmarks from
+              before trips were kept; they hold the title, and the full itinerary lives on the
+              device that saved it.
+            </p>
+          </Show>
+        </Show>
+
+        <Show when={keptTrips().find((t) => t.id === renaming())}>
+          {(t) => (
+            <Loading>
+              <RenameTripDialog trip={t()} open onClose={() => setRenaming(undefined)} />
+            </Loading>
+          )}
         </Show>
       </div>
     </>

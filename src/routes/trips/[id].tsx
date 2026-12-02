@@ -1,6 +1,15 @@
-import { createSignal, For, Show, createEffect, createMemo, flush, onCleanup } from "solid-js";
-import { useParams, useSearchParams } from "@solidjs/router";
-import { AlertTriangle, Sparkles } from "~/ui/icons";
+import {
+  createSignal,
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  flush,
+  onCleanup,
+  Loading,
+} from "solid-js";
+import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { AlertTriangle, Plus, Sparkles } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
 import {
   useTrip,
@@ -10,6 +19,9 @@ import {
   useSetConstraint,
   useAddStop,
   useRemoveStop,
+  useAddDay,
+  useRemoveDay,
+  useSetStopNote,
   useReplaceStop,
   type Trip,
   type TripDay,
@@ -17,6 +29,7 @@ import {
   type TripConstraint,
   rememberTrip,
   mayApplySuggestions,
+  isTripConflict,
 } from "~/lib/api/trips";
 import { useQueryClient } from "@tanstack/solid-query";
 import TripPlanPanel from "~/components/trip/TripPlanPanel";
@@ -31,6 +44,9 @@ import {
 } from "~/lib/api/recommendations";
 import PlacePicker from "~/components/trip/PlacePicker";
 import TripHero from "~/components/trip/TripHero";
+import { lazyChunk } from "~/lib/lazyChunk";
+import { useTripTracking } from "~/lib/api/trip-capability";
+import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import TripPreferences from "~/components/trip/TripPreferences";
 import TripDaySection from "~/components/trip/TripDaySection";
 import TripStopRow from "~/components/trip/TripStopRow";
@@ -65,6 +81,11 @@ import { planApi } from "~/lib/api/trip-plan";
 import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
 
+// Opened on demand from the More menu, so their code loads only when asked for.
+const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
+const DeleteTripDialog = lazyChunk(() => import("~/components/trip/DeleteTripDialog"));
+const TripHistorySheet = lazyChunk(() => import("~/components/trip/TripHistorySheet"));
+
 /** Per-trip edit-mode memory, so a reload mid-edit does not drop you back into read mode. */
 const editingKey = (tripId: string) => `loci.trip.editing.${tripId}`;
 
@@ -86,6 +107,11 @@ export default function TripEditor() {
   const add = useAddStop();
   const remove = useRemoveStop();
   const replace = useReplaceStop();
+  const addDay = useAddDay();
+  const removeDay = useRemoveDay();
+  const setStopNote = useSetStopNote();
+  const navigate = useNavigate();
+  const tracking = useTripTracking();
   const markStop = useMarkStop();
   const [markingStopID, setMarkingStopID] = createSignal<string | null>(null);
 
@@ -93,6 +119,14 @@ export default function TripEditor() {
   const [conflict, setConflict] = createSignal(false);
   const [replacingStopID, setReplacingStopID] = createSignal<string | null>(null);
   const [removeConfirmID, setRemoveConfirmID] = createSignal<string | null>(null);
+  // Only which dialog is open is kept here; each gets the trip from the query,
+  // so a retry after a conflict sends the refetched version.
+  // The note editor and the remove-day confirmation live here, not in their
+  // rows: a conflict refetch swaps in a new trip and rebuilds every row.
+  const [noteStopID, setNoteStopID] = createSignal<string | null>(null);
+  const [noteDraft, setNoteDraft] = createSignal<string | undefined>();
+  const [removeDayConfirmID, setRemoveDayConfirmID] = createSignal<string | null>(null);
+  const [dialog, setDialog] = createSignal<"rename" | "history" | "delete" | null>(null);
 
   /**
    * Read mode is the default: the page is read far more often than it is
@@ -129,6 +163,10 @@ export default function TripEditor() {
   const changes = () => (isOwner() ? "direct" : canSuggest() ? "suggest" : "none");
   const stopControls = () => (isOwner() ? editing() : canSuggest() && suggesting());
   const version = () => trip()?.version ?? 0n;
+  /** Rename, history, delete, days and notes: the owner, on a server that tracks trips. */
+  const ownerTools = () => isOwner() && tracking() === "new";
+  /** Days are added and removed on single-city trips only. */
+  const dayControls = () => ownerTools() && editing() && (trip()?.cities?.length ?? 0) <= 1;
 
   // Each stay's transport section loads on its own and hands back how every
   // day in its city begins from the hotel; the day sections draw that line.
@@ -256,11 +294,54 @@ export default function TripEditor() {
   );
 
   const onMutationError = (err: unknown) => {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.toLowerCase().includes("version") || msg.toLowerCase().includes("precondition")) {
+    if (isTripConflict(err)) {
       setConflict(true);
       void tripQuery.refetch();
     }
+  };
+
+  const saveNote = async (stop: TripStop, note: string): Promise<boolean> => {
+    try {
+      await setStopNote.mutate({
+        tripId: params.id!,
+        stopId: stop.id,
+        note,
+        baseVersion: version(),
+      });
+      return true;
+    } catch (err) {
+      onMutationError(err);
+      // A conflict has its banner; anything else needs saying.
+      if (!isTripConflict(err)) {
+        showToast({ id: `note-failed-${stop.id}`, title: "Could not save the note. Try again." });
+      }
+      return false;
+    }
+  };
+
+  const addDayAtEnd = () => {
+    const last = trip()?.days.at(-1);
+    void addDay
+      .mutate({ tripId: params.id!, baseVersion: version(), afterDayId: last?.id })
+      .catch(onMutationError);
+  };
+
+  const removeDayById = (day: TripDay) => {
+    // A mutation holds the writes made in the same frame until it settles;
+    // land the closed confirmation first so it does not wait on the server.
+    flush();
+    void removeDay
+      .mutate({ tripId: params.id!, dayId: day.id, baseVersion: version() })
+      .catch(onMutationError);
+  };
+
+  /** Deleting leaves the page only once the trip is gone; a failure already toasted. */
+  const deleteThisTrip = async () => {
+    const t = trip();
+    if (!t) return;
+    await deleteTripWithUndo(queryClient, t);
+    setDialog(null);
+    navigate("/trips");
   };
 
   /**
@@ -462,6 +543,15 @@ export default function TripEditor() {
               onEditingChange={setEditing}
               onShare={() => setSharing(true)}
               sharing={false}
+              more={
+                ownerTools()
+                  ? {
+                      onRename: () => setDialog("rename"),
+                      onHistory: () => setDialog("history"),
+                      onDelete: () => setDialog("delete"),
+                    }
+                  : undefined
+              }
             />
 
             <Show when={tripHasEnded(t)}>
@@ -638,6 +728,10 @@ export default function TripEditor() {
                     day={day}
                     tripCityName={t.cityName}
                     dayStart={dayStartFor(day.id)}
+                    onRemoveDay={dayControls() ? () => removeDayById(day) : undefined}
+                    removeConfirming={removeDayConfirmID() === day.id}
+                    onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
+                    removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
                     dotColor={colorForMapDay(day.dayNumber - 1)}
                     addSlot={
                       stopControls() ? (
@@ -683,6 +777,14 @@ export default function TripEditor() {
                             onMark={isOwner() ? (mark) => setStopMark(day, stop, mark) : undefined}
                             marking={markingStopID() === stop.id}
                             dayDate={day.date}
+                            onSetNote={ownerTools() ? (note) => saveNote(stop, note) : undefined}
+                            noting={noteStopID() === stop.id}
+                            onNotingChange={(open) => {
+                              setNoteStopID(open ? stop.id : null);
+                              setNoteDraft(undefined);
+                            }}
+                            noteDraft={noteStopID() === stop.id ? noteDraft() : undefined}
+                            onNoteDraft={setNoteDraft}
                           >
                             <PlacePicker
                               cityName={t.cityName}
@@ -710,6 +812,21 @@ export default function TripEditor() {
               )}
             </For>
 
+            <Show when={dayControls()}>
+              <div class="no-print mb-6">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  class="gap-1.5"
+                  disabled={addDay.isPending}
+                  onClick={addDayAtEnd}
+                >
+                  <Plus class="h-4 w-4" aria-hidden="true" />
+                  Add day
+                </Button>
+              </div>
+            </Show>
+
             <Show when={t.days.some((d) => d.stops.some((s) => s.check))}>
               <CheckSourceNote class="mb-6" />
             </Show>
@@ -722,6 +839,46 @@ export default function TripEditor() {
             {/* Packing and expenses are the owner's own lists. */}
             <Show when={isOwner()}>
               <TripChecklists tripId={params.id!} />
+            </Show>
+          </>
+        )}
+      </Show>
+
+      {/* Outside the keyed block above: a conflict refetch swaps in a new trip
+          object, and these must keep their typed text and messages. */}
+      <Show when={ownerTools() ? trip() : undefined}>
+        {(t) => (
+          <>
+            {/* Each is loaded the first time it opens, and mounted only while open. */}
+            <Show when={dialog() === "rename"}>
+              <Loading>
+                <RenameTripDialog
+                  trip={t()}
+                  open
+                  onClose={() => setDialog(null)}
+                  onConflict={() => setConflict(true)}
+                />
+              </Loading>
+            </Show>
+            <Show when={dialog() === "history"}>
+              <Loading>
+                <TripHistorySheet
+                  tripId={t().id}
+                  version={t().version}
+                  open
+                  onClose={() => setDialog(null)}
+                />
+              </Loading>
+            </Show>
+            <Show when={dialog() === "delete"}>
+              <Loading>
+                <DeleteTripDialog
+                  title={t().title}
+                  open
+                  onConfirm={deleteThisTrip}
+                  onClose={() => setDialog(null)}
+                />
+              </Loading>
             </Show>
           </>
         )}

@@ -141,6 +141,8 @@ export const queryUtils = {
       "pois",
       "lists",
       "settings",
+      // Every trip query: lists, details, history and the tracking capability.
+      "trips",
     ];
     userDataKeys.forEach((key) => {
       queryClient.removeQueries({ queryKey: [key] });

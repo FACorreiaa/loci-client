@@ -79,7 +79,10 @@ export function placesToSaved(favorites: KeptFavorite[] | undefined): SavedPlace
 }
 
 /** Already-merged device/cloud itineraries → rows. */
-export function itinerariesToSaved(items: SavedItinerary[]): SavedItineraryItem[] {
+export function itinerariesToSaved(
+  items: SavedItinerary[],
+  opts: { legacy?: boolean } = {},
+): SavedItineraryItem[] {
   return items.map((i) => ({
     kind: "itinerary" as const,
     key: i.key,
@@ -92,6 +95,7 @@ export function itinerariesToSaved(items: SavedItinerary[]): SavedItineraryItem[
     offlineId: i.offlineId,
     cloudId: i.cloudId,
     href: i.href,
+    ...(opts.legacy ? { legacy: true } : {}),
   }));
 }
 

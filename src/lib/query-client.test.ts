@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { APIError } from "./api";
-import { shouldRetryMutation, shouldRetryQuery } from "./query-client";
+import { queryClient, queryUtils, shouldRetryMutation, shouldRetryQuery } from "./query-client";
 
 const finalCodes = [
   Code.Unauthenticated,
@@ -54,5 +54,20 @@ describe("shouldRetryMutation", () => {
   it("keeps the APIError behaviour: any 4xx is final", () => {
     expect(shouldRetryMutation(0, new APIError("bad", 422))).toBe(false);
     expect(shouldRetryMutation(0, new APIError("boom", 503))).toBe(true);
+  });
+});
+
+describe("queryUtils.removeUserData", () => {
+  it("drops every trip query on sign-out, the capability answer included", () => {
+    const keys = [
+      ["trips", "list"],
+      ["trips", "list", "filter", "kept", "own"],
+      ["trips", "detail", "t1"],
+      ["trips", "versions", "t1"],
+      ["trips", "capability"],
+    ];
+    for (const key of keys) queryClient.setQueryData(key, "account A");
+    queryUtils.removeUserData();
+    for (const key of keys) expect(queryClient.getQueryData(key)).toBeUndefined();
   });
 });

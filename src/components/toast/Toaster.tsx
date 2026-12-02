@@ -42,7 +42,7 @@ export default function Toaster() {
                 type="button"
                 class="text-sm font-semibold text-primary"
                 onClick={() => {
-                  t.action!.run?.();
+                  void t.action!.run?.();
                   dismissToast(t.id);
                 }}
               >

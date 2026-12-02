@@ -4,6 +4,8 @@ import StopCard from "~/components/itinerary/StopCard";
 import MatchChip from "~/components/taste/MatchChip";
 import { showOnCard } from "~/lib/taste/match";
 import FavoriteButton from "~/components/shared/FavoriteButton";
+import AddToTripButton from "~/components/trip/AddToTripButton";
+import { toTripPoi } from "~/lib/trips/to-trip-poi";
 import AddToListButton from "~/components/lists/AddToListButton";
 import { stopFromPoi, type ItineraryStop } from "~/lib/itinerary/createItineraryStream";
 import type { POIDetailedInfo } from "~/lib/api/types";
@@ -122,6 +124,9 @@ export default function ResultsList(props: ResultsListProps) {
                     recommendationTrace={row.poi.recommendation_trace}
                     poiId={row.poi.id}
                   />
+                  <Show when={toTripPoi(row.poi)}>
+                    {(tripPoi) => <AddToTripButton poi={tripPoi()} size="sm" />}
+                  </Show>
                   <AddToListButton
                     itemId={row.poi.id}
                     itemName={row.poi.name}

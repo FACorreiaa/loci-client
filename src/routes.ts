@@ -1,7 +1,12 @@
 import { lazy, type Component } from "solid-js";
 import { createRouter, intentPreload, type RouteDefinition } from "@solidjs/router";
 
-const modules = import.meta.glob<{ default: Component }>("./routes/**/*.tsx");
+// Test files live beside their routes; they are not pages, and without the
+// negative pattern each one would ship as a lazy route chunk of its own.
+const modules = import.meta.glob<{ default: Component }>([
+  "./routes/**/*.tsx",
+  "!./routes/**/*.test.tsx",
+]);
 
 /**
  * Converts a file path under `./routes/` into a `@solidjs/router` path pattern:
