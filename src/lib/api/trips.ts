@@ -31,6 +31,16 @@ import {
   ExportFormat,
   TripPace,
   TripStopSchema,
+  SetTripKeptRequestSchema,
+  RenameTripRequestSchema,
+  DeleteTripRequestSchema,
+  RestoreDeletedTripRequestSchema,
+  AddDayRequestSchema,
+  RemoveDayRequestSchema,
+  SetStopNoteRequestSchema,
+  ListTripVersionsRequestSchema,
+  RestoreTripVersionRequestSchema,
+  TripListFilter,
   type TripDraft as ProtoTripDraft,
   type TripConstraint as ProtoTripConstraint,
   FlightCabin,
@@ -43,7 +53,9 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/members_pb.js";
 import { PaginationRequestSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/common/common_pb.js";
 import { transport } from "../connect-transport";
-import { cacheTripOffline, getCachedTrip } from "../trip-offline-cache";
+import { cacheTripOffline, getCachedTrip, removeCachedTrip } from "../trip-offline-cache";
+import { detachTripFromDeviceCopies } from "../itinerary-offline-store";
+import { noteTripTrackingUnimplemented } from "./trip-capability-state";
 import {
   fromProtoRecommendationTrace,
   recordRecommendationEvents,
@@ -552,10 +564,16 @@ export const toProtoTrip = (t: Trip) =>
   });
 
 // ---- query keys ----
+/** Which trips a list shows: kept ones, drafts, or the recently deleted. */
+export type TripFilter = "kept" | "drafts" | "deleted";
+
 export const tripKeys = {
   all: ["trips"] as const,
   list: () => ["trips", "list"] as const,
   listWithMember: () => ["trips", "list", "with-member"] as const,
+  listFiltered: (filter: TripFilter, includeMember: boolean) =>
+    ["trips", "list", "filter", filter, includeMember ? "with-member" : "own"] as const,
+  versions: (id: string) => ["trips", "versions", id] as const,
   detail: (id: string) => ["trips", "detail", id] as const,
   shared: (code: string) => ["trips", "shared", code] as const,
   friendFeed: () => ["trips", "friends", "feed"] as const,
@@ -565,21 +583,39 @@ export const tripKeys = {
 
 // ---- queries ----
 
+const PROTO_LIST_FILTER: Record<TripFilter, TripListFilter> = {
+  kept: TripListFilter.KEPT,
+  drafts: TripListFilter.DRAFTS,
+  deleted: TripListFilter.DELETED,
+};
+
+/** The ListTrips request for a list: no filter asks for every non-deleted trip. */
+export const listTripsRequest = (opts: { includeMember?: boolean; filter?: TripFilter } = {}) =>
+  create(ListTripsRequestSchema, {
+    pagination: create(PaginationRequestSchema, { page: 1, pageSize: 50 }),
+    includeMember: opts.includeMember ?? false,
+    filter: opts.filter ? PROTO_LIST_FILTER[opts.filter] : TripListFilter.UNSPECIFIED,
+  });
+
 /**
  * The caller's trips. `includeMember` mixes in the trips they joined, each
  * with `owner` and `viewerRole` set; pickers that only make sense for your
- * own trips leave it off.
+ * own trips leave it off. `filter` narrows to kept trips, drafts or deleted
+ * ones (a server without trip tracking ignores it); `enabled` holds the
+ * query back, for a caller that must wait for the capability probe.
  */
-export const useTrips = (opts: { includeMember?: boolean } = {}) =>
+export const useTrips = (
+  opts: { includeMember?: boolean; filter?: TripFilter; enabled?: () => boolean } = {},
+) =>
   useAppQuery(() => ({
-    queryKey: opts.includeMember ? tripKeys.listWithMember() : tripKeys.list(),
+    queryKey: opts.filter
+      ? tripKeys.listFiltered(opts.filter, opts.includeMember ?? false)
+      : opts.includeMember
+        ? tripKeys.listWithMember()
+        : tripKeys.list(),
+    enabled: opts.enabled?.() ?? true,
     queryFn: async () => {
-      const res = await tripClient.listTrips(
-        create(ListTripsRequestSchema, {
-          pagination: create(PaginationRequestSchema, { page: 1, pageSize: 50 }),
-          includeMember: opts.includeMember ?? false,
-        }),
-      );
+      const res = await tripClient.listTrips(listTripsRequest(opts));
       return res.trips.map(mapTrip);
     },
   }));
@@ -701,20 +737,40 @@ export const useSaveTrip = () => {
   }));
 };
 
+/**
+ * Cache a trip a mutation returned. The server keeps a draft on any edit, so
+ * when `savedAt` moved the lists (My trips, Saved) are stale too.
+ */
+const settleTrip = (qc: QueryClient, t: Trip) => {
+  const before = qc.getQueryData<Trip>(tripKeys.detail(t.id));
+  qc.setQueryData(tripKeys.detail(t.id), t);
+  if (before?.savedAt !== t.savedAt) void qc.invalidateQueries({ queryKey: tripKeys.list() });
+};
+
 // Each fine-grained mutation returns the updated trip (bumped version).
-const detailMutation = <TInput>(
-  fn: (input: TInput) => Promise<ProtoTripDraft>,
+const tripMutation = <TInput>(
+  fn: (input: TInput) => Promise<Trip>,
   afterSuccess?: (trip: Trip, input: TInput) => void,
+  opts: { tracking?: boolean } = {},
 ) => {
   const qc = useQueryClient();
   return useMutation(() => ({
-    mutationFn: async (input: TInput) => mapTrip(await fn(input)),
+    mutationFn: fn,
     onSuccess: (t: Trip, input: TInput) => {
-      qc.setQueryData(tripKeys.detail(t.id), t);
+      settleTrip(qc, t);
       afterSuccess?.(t, input);
+    },
+    // An Unimplemented answer means the server lost trip tracking: say so now.
+    onError: (err: unknown) => {
+      if (opts.tracking) noteTripTrackingUnimplemented(qc, err);
     },
   }));
 };
+
+const detailMutation = <TInput>(
+  fn: (input: TInput) => Promise<ProtoTripDraft>,
+  afterSuccess?: (trip: Trip, input: TInput) => void,
+) => tripMutation(async (input: TInput) => mapTrip(await fn(input)), afterSuccess);
 
 export const useReorderStops = () =>
   detailMutation(
@@ -1039,5 +1095,111 @@ async function exportTrip(tripId: string, format: ExportFormat, trip?: Trip) {
           })),
       ),
     );
+  }
+}
+
+// ---- trip tracking (kept/draft, delete and restore, days, notes, history) ----
+
+/** One saved version of a trip, as the history list shows it. */
+export interface TripVersionRow {
+  version: bigint;
+  createdAt: string;
+  source: string;
+  summary: string;
+}
+
+/**
+ * The tracking calls as plain async functions, like `tripEdits`. All are
+ * owner-only on the server. Rename, days, notes and restore carry the
+ * `baseVersion` the caller last saw (a stale one answers FailedPrecondition,
+ * see `isTripConflict`); keep, delete and restore-deleted do not.
+ */
+export const tripTracking = {
+  setKept: async (tripId: string, kept: boolean) =>
+    mapTrip(await tripClient.setTripKept(create(SetTripKeptRequestSchema, { tripId, kept }))),
+  rename: async (i: { tripId: string; title: string; baseVersion: bigint }) =>
+    mapTrip(await tripClient.renameTrip(create(RenameTripRequestSchema, i))),
+  remove: async (tripId: string): Promise<void> => {
+    await tripClient.deleteTrip(create(DeleteTripRequestSchema, { tripId }));
+  },
+  restoreDeleted: async (tripId: string) =>
+    mapTrip(
+      await tripClient.restoreDeletedTrip(create(RestoreDeletedTripRequestSchema, { tripId })),
+    ),
+  addDay: async (i: { tripId: string; baseVersion: bigint; afterDayId?: string }) =>
+    mapTrip(await tripClient.addDay(create(AddDayRequestSchema, i))),
+  removeDay: async (i: { tripId: string; dayId: string; baseVersion: bigint }) =>
+    mapTrip(await tripClient.removeDay(create(RemoveDayRequestSchema, i))),
+  setStopNote: async (i: { tripId: string; stopId: string; note: string; baseVersion: bigint }) =>
+    mapTrip(await tripClient.setStopNote(create(SetStopNoteRequestSchema, i))),
+  /** Newest first. The server keeps the last 50. */
+  listVersions: async (tripId: string): Promise<TripVersionRow[]> => {
+    const res = await tripClient.listTripVersions(
+      create(ListTripVersionsRequestSchema, {
+        tripId,
+        pagination: create(PaginationRequestSchema, { page: 1, pageSize: 50 }),
+      }),
+    );
+    return res.versions.map((v) => ({
+      version: v.version,
+      createdAt: v.createdAt ? timestampDate(v.createdAt).toISOString() : "",
+      source: v.source,
+      summary: v.summary,
+    }));
+  },
+  restoreVersion: async (i: { tripId: string; version: bigint; baseVersion: bigint }) =>
+    mapTrip(await tripClient.restoreTripVersion(create(RestoreTripVersionRequestSchema, i))),
+};
+
+const tracked = <TInput>(fn: (input: TInput) => Promise<Trip>) =>
+  tripMutation(fn, undefined, { tracking: true });
+
+export const useSetTripKept = () =>
+  tracked((i: { tripId: string; kept: boolean }) => tripTracking.setKept(i.tripId, i.kept));
+export const useRenameTrip = () => tracked(tripTracking.rename);
+export const useRestoreDeletedTrip = () => tracked(tripTracking.restoreDeleted);
+export const useAddDay = () => tracked(tripTracking.addDay);
+export const useRemoveDay = () => tracked(tripTracking.removeDay);
+export const useSetStopNote = () => tracked(tripTracking.setStopNote);
+export const useRestoreTripVersion = () => tracked(tripTracking.restoreVersion);
+
+/**
+ * Deletes a trip server side and marks the lists stale. It leaves the cached
+ * trip in place: the caller (which may be the open editor, about to navigate
+ * away) decides when to `evictTrip`.
+ */
+export const useDeleteTrip = () => {
+  const qc = useQueryClient();
+  return useMutation(() => ({
+    mutationFn: (tripId: string) => tripTracking.remove(tripId),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: tripKeys.list() }),
+    onError: (err: unknown) => void noteTripTrackingUnimplemented(qc, err),
+  }));
+};
+
+/** A trip's saved versions, newest first. Enable only where tracking is "new". */
+export const useTripVersions = (id: () => string, enabled: () => boolean) =>
+  useAppQuery(() => ({
+    queryKey: tripKeys.versions(id()),
+    enabled: enabled() && !!id(),
+    queryFn: () => tripTracking.listVersions(id()),
+  }));
+
+/**
+ * Forget a trip everywhere this browser holds it: its detail and history
+ * queries, its row in every cached list, its offline copy, and the link from
+ * any device copy. Then mark the lists stale.
+ */
+export async function evictTrip(qc: QueryClient, tripId: string, userId?: string): Promise<void> {
+  qc.removeQueries({ queryKey: tripKeys.detail(tripId) });
+  qc.removeQueries({ queryKey: tripKeys.versions(tripId) });
+  qc.setQueriesData<Trip[]>({ queryKey: tripKeys.list() }, (old) =>
+    Array.isArray(old) ? old.filter((t) => t.id !== tripId) : old,
+  );
+  removeCachedTrip(tripId, userId);
+  try {
+    await detachTripFromDeviceCopies(tripId);
+  } finally {
+    void qc.invalidateQueries({ queryKey: tripKeys.list() });
   }
 }

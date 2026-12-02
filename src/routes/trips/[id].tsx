@@ -17,6 +17,7 @@ import {
   type TripConstraint,
   rememberTrip,
   mayApplySuggestions,
+  isTripConflict,
 } from "~/lib/api/trips";
 import { useQueryClient } from "@tanstack/solid-query";
 import TripPlanPanel from "~/components/trip/TripPlanPanel";
@@ -256,8 +257,7 @@ export default function TripEditor() {
   );
 
   const onMutationError = (err: unknown) => {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.toLowerCase().includes("version") || msg.toLowerCase().includes("precondition")) {
+    if (isTripConflict(err)) {
       setConflict(true);
       void tripQuery.refetch();
     }

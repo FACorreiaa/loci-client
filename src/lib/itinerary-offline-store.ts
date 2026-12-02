@@ -186,3 +186,29 @@ export async function updateItineraryMeta(
     tx.addEventListener("error", () => reject(failure(tx)));
   });
 }
+
+/**
+ * A trip was deleted: unlink it from every device copy that pointed at it.
+ * The copies themselves stay (they are the traveller's own saves); only
+ * `tripId` and `tripSnapshot` are cleared, so the page no longer reopens a
+ * trip that is gone.
+ */
+export async function detachTripFromDeviceCopies(tripId: string): Promise<void> {
+  if (!tripId) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const all = store.getAll();
+    all.onsuccess = () => {
+      for (const rec of all.result as OfflineItinerary[]) {
+        if (rec.tripId !== tripId) continue;
+        const { tripId: _id, tripSnapshot: _snap, ...rest } = rec;
+        store.put(rest);
+      }
+    };
+    all.addEventListener("error", () => reject(failure(all)));
+    tx.addEventListener("complete", () => resolve());
+    tx.addEventListener("error", () => reject(failure(tx)));
+  });
+}
