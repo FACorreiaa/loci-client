@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onFlush, Show } from "solid-js";
 import { Star } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
@@ -95,15 +95,13 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
   const [loadingMore, setLoadingMore] = createSignal(false);
   const [moreError, setMoreError] = createSignal<string | null>(null);
   createEffect(
-    on(
-      () => reviews.data,
-      (page) => {
-        setMore([]);
-        setNextPage(2);
-        setHasMore(page?.hasMore ?? false);
-        setMoreError(null);
-      },
-    ),
+    () => reviews.data?.hasMore ?? false,
+    (firstHasMore) => {
+      setMore([]);
+      setNextPage(2);
+      setHasMore(firstHasMore);
+      setMoreError(null);
+    },
   );
 
   const firstPage = () => (reviews.isSuccess ? (reviews.data?.reviews ?? []) : []);
@@ -118,7 +116,14 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
   const isMine = (r: ReviewItem) =>
     r.id === myReview()?.id || (!!user()?.id && r.userId === user()!.id);
   const voteOf = (r: ReviewItem) => shownVote(r, votes()[r.id]);
-  const setVote = (id: string, v: ShownVote) => setVotes({ ...votes(), [id]: v });
+  const setVote = (id: string, v: ShownVote) => setVotes((prev) => ({ ...prev, [id]: v }));
+  // A write made in the same frame as mutate() is held until the mutation
+  // settles. These clear a stale error (or show a vote) as the request starts,
+  // so they get their own flush.
+  const clearWriteError = () =>
+    onFlush(() => {
+      setWriteError(null);
+    });
 
   const loadMore = async () => {
     if (loadingMore()) return;
@@ -126,7 +131,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
     setMoreError(null);
     try {
       const page = await fetchPOIReviewsPage(props.poiId, nextPage());
-      setMore([...more(), ...page.reviews]);
+      setMore((prev) => [...prev, ...page.reviews]);
       setNextPage(page.page + 1);
       setHasMore(page.hasMore);
     } catch (error) {
@@ -148,7 +153,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
   };
 
   const submit = async (values: ReviewWrite) => {
-    setWriteError(null);
+    clearWriteError();
     const target = composer()?.target;
     try {
       if (target) await updateReview.mutate({ reviewId: target.id, ...values });
@@ -162,11 +167,11 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
         try {
           const existing = await fetchMyPOIReview(props.poiId);
           if (existing) {
-            setComposer({
-              ...composer(),
+            setComposer((current) => ({
+              ...current,
               target: existing,
               notice: "You've already reviewed this place. Saving will update that review.",
-            });
+            }));
             void mine.refetch();
             return;
           }
@@ -183,7 +188,9 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
     const before = voteOf(r);
     const next = beginVote(before);
     if (!next) return;
-    setVote(r.id, next);
+    onFlush(() => {
+      setVote(r.id, next);
+    });
     try {
       const count = await likeReview.mutate({ reviewId: r.id, isLike: next.isLike });
       setVote(r.id, settleVote(next, count));
@@ -203,7 +210,7 @@ export default function PlaceReviews(props: PlaceReviewsProps) {
 
   const remove = async (r: ReviewItem) => {
     if (!window.confirm("Delete your review?")) return;
-    setWriteError(null);
+    clearWriteError();
     try {
       await deleteReview.mutate(r.id);
       closeComposer();

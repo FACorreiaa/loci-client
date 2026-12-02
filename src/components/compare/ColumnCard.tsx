@@ -134,7 +134,7 @@ export function ColumnCard(props: {
         type="button"
         class="mt-auto w-full gap-2"
         disabled={props.choosing}
-        onClick={props.onChoose}
+        onClick={() => props.onChoose()}
       >
         {props.choosing ? (
           <Loader2 class="w-4 h-4 animate-spin" />

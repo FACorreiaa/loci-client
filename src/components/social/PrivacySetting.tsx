@@ -20,7 +20,9 @@ export default function PrivacySetting() {
       <div class="flex items-start gap-3">
         <Checkbox
           checked={settings()?.isPrivate ?? false}
-          onChange={(value: boolean) => setPrivacy.mutate(value)}
+          onChange={(value: boolean) => {
+            void setPrivacy.mutate(value).catch(() => {});
+          }}
           disabled={!settings() || setPrivacy.isPending}
         >
           <CheckboxControl />

@@ -28,24 +28,22 @@ export function AddPlaceForm() {
 
   const ready = () => name().trim().length > 1 && cityName().trim().length > 0;
 
-  const onSubmit = (event: SubmitEvent) => {
+  const onSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!ready()) return;
-    submit.mutate(
-      {
+    try {
+      await submit.mutate({
         clientSubmissionId: draftId(),
         name: name().trim(),
         cityName: cityName().trim(),
         category: category().trim() || undefined,
-      },
-      {
-        onSuccess: () => {
-          capture("place_submitted", { city: cityName().trim() });
-          setName("");
-          setCategory("");
-        },
-      },
-    );
+      });
+      capture("place_submitted", { city: cityName().trim() });
+      setName("");
+      setCategory("");
+    } catch {
+      // submit.isError renders the error below the button.
+    }
   };
 
   return (

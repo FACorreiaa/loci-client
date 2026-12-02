@@ -1,4 +1,4 @@
-import { createResource, createSignal, Show } from "solid-js";
+import { createDeferred, createSignal, Show } from "solid-js";
 import { qrDataUrl } from "~/lib/qr";
 import { Copy, MessageSquare, Share2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
@@ -33,9 +33,15 @@ export default function InviteCard() {
   const showFallbacks = () => !hasShareSheet() || sheetFailed();
 
   // Rendered locally; the link is a credential, so no third-party QR service.
-  const [qr] = createResource(
-    () => invite()?.url,
-    (url) => qrDataUrl(url, 180),
+  // Deferred, with a loading value: it reads as "no code yet" while the image
+  // is drawn, never suspends the card, and never holds the link back. A plain
+  // async memo here made the link wait for the QR.
+  const qr = createDeferred<string | null | undefined>(
+    () => {
+      const url = invite()?.url;
+      return url ? qrDataUrl(url, 180) : undefined;
+    },
+    { loadingValue: undefined },
   );
 
   const copy = async (inv: ShareableInvite) => {
@@ -80,7 +86,7 @@ export default function InviteCard() {
             </Show>
             <div class="min-w-0 flex-1 space-y-3">
               <input
-                readOnly
+                readonly
                 value={inv().url}
                 aria-label="Invite link"
                 class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"

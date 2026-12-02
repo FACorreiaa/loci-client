@@ -29,7 +29,7 @@ import { FieldPicker } from "./FieldPicker";
  *
  * Everything here exists to make the submitted value canonical: the scout picks
  * from a vocabulary, and what goes on the wire is that selection sorted and
- * joined the one agreed way. Two scouts reporting the same thing then produce
+ * joined the one agreed way. Two scouts reporting the same thing then send
  * the same string, which is the only way the server can ever corroborate them.
  */
 export function ClaimForm(props: { task: VerificationTask }) {
@@ -40,13 +40,15 @@ export function ClaimForm(props: { task: VerificationTask }) {
 
   // A task can legitimately arrive with nothing left to ask, so the first field
   // is read reactively rather than assumed to exist.
-  createEffect(() => {
-    const requested = props.task.requestedFields;
-    setField(requested[0]);
-    setTokens([]);
-    setHours(defaultOpeningHours());
-    submit.reset();
-  });
+  createEffect(
+    () => props.task.requestedFields[0],
+    (first) => {
+      setField(first);
+      setTokens([]);
+      setHours(defaultOpeningHours());
+      submit.reset();
+    },
+  );
 
   const structured = createMemo(() => {
     const current = field();
@@ -67,25 +69,27 @@ export function ClaimForm(props: { task: VerificationTask }) {
     return tokens().length > 0;
   });
 
-  const onSubmit = (event: SubmitEvent) => {
+  const onSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
     const selectedField = field();
     if (!selectedField || !ready()) return;
     const values = claimValues();
-    submit.mutate(
-      { poiId: props.task.poiId, field: selectedField, values },
-      {
-        onSuccess: (result) => {
-          capture("place_claim_submitted", {
-            field: selectedField,
-            status: result.status,
-            poiId: props.task.poiId,
-            answers: values.length,
-          });
-          setTokens([]);
-        },
-      },
-    );
+    try {
+      const result = await submit.mutate({
+        poiId: props.task.poiId,
+        field: selectedField,
+        values,
+      });
+      capture("place_claim_submitted", {
+        field: selectedField,
+        status: result.status,
+        poiId: props.task.poiId,
+        answers: values.length,
+      });
+      setTokens([]);
+    } catch {
+      // submit.isError renders the error below the button.
+    }
   };
 
   return (

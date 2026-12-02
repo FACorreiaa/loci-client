@@ -10,12 +10,11 @@ import {
   Trees,
   Utensils,
   Waves,
+  type LucideIcon,
 } from "~/ui/icons";
-import type { Component } from "solid-js";
 import { Dynamic } from "@solidjs/web";
-import type { JSX } from "@solidjs/web";
 
-type IconComponent = Component<JSX.SvgSVGAttributes<SVGSVGElement>>;
+type IconComponent = LucideIcon;
 
 /**
  * One icon per place category, shared by every surface that lists stops.

@@ -52,7 +52,12 @@ export default function CommentComposer(props: {
           <TextFieldRoot>
             <TextArea
               value={body()}
-              onInput={(e) => setBody(e.currentTarget.value.slice(0, MAX))}
+              onInput={(e) => {
+                // Written back by hand: an unchanged signal would not trim the box.
+                const next = e.currentTarget.value.slice(0, MAX);
+                e.currentTarget.value = next;
+                setBody(next);
+              }}
               placeholder={props.parentId ? "Write a reply" : "Add a comment"}
               rows={props.parentId ? 2 : 3}
               autofocus={props.autofocus}

@@ -38,11 +38,11 @@ function CommentItem(props: TreeProps & { node: CommentNode }) {
 
   const onDelete = () =>
     // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
-    confirmDelete("comment", () =>
-      del.mutate(c().id, {
-        onError: (err) => showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-      }),
-    );
+    confirmDelete("comment", () => {
+      void del.mutate(c().id).catch((err: unknown) => {
+        showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+      });
+    });
 
   return (
     <li>

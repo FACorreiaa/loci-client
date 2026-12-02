@@ -35,7 +35,7 @@ export default function ModerationMenu(props: {
         </DropdownMenuTrigger>
         <DropdownMenuContent class="w-48">
           <Show when={props.canDelete}>
-            <DropdownMenuItem onSelect={props.onDelete} class="text-destructive">
+            <DropdownMenuItem onSelect={() => props.onDelete()} class="text-destructive">
               <Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />
               Delete
             </DropdownMenuItem>

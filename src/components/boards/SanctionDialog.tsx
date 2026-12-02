@@ -35,13 +35,16 @@ export default function SanctionDialog(props: { target?: SanctionTarget; onClose
   const [days, setDays] = createSignal(7);
   const [reason, setReason] = createSignal("");
 
-  createEffect(() => {
-    if (props.target) {
-      setKind(props.target.kind);
-      setDays(props.target.kind === "ban" ? 0 : 7);
+  // Each time the dialog is opened on someone, start from what was asked for.
+  createEffect(
+    () => props.target?.kind,
+    (asked) => {
+      if (!asked) return;
+      setKind(asked);
+      setDays(asked === "ban" ? 0 : 7);
       setReason("");
-    }
-  });
+    },
+  );
 
   const submit = async () => {
     const t = props.target;
@@ -81,7 +84,7 @@ export default function SanctionDialog(props: { target?: SanctionTarget; onClose
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={kind() === k}
+                  aria-checked={kind() === k ? "true" : "false"}
                   class={cn(
                     "rounded-lg border px-3 py-2 text-sm font-medium capitalize",
                     kind() === k ? "border-primary bg-primary/10 text-primary" : "border-border",
@@ -100,7 +103,7 @@ export default function SanctionDialog(props: { target?: SanctionTarget; onClose
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={days() === d.days}
+                  aria-checked={days() === d.days ? "true" : "false"}
                   class={cn(
                     "rounded-full border px-3 py-1 text-xs",
                     days() === d.days
@@ -119,14 +122,19 @@ export default function SanctionDialog(props: { target?: SanctionTarget; onClose
             <Label class="mb-2 block">Reason (only admins see it)</Label>
             <TextArea
               value={reason()}
-              onInput={(e) => setReason(e.currentTarget.value.slice(0, 500))}
+              onInput={(e) => {
+                // Written back by hand: an unchanged signal would not trim the box.
+                const next = e.currentTarget.value.slice(0, 500);
+                e.currentTarget.value = next;
+                setReason(next);
+              }}
               rows={2}
             />
           </TextFieldRoot>
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={props.onClose}>
+          <Button variant="ghost" onClick={() => props.onClose()}>
             Cancel
           </Button>
           <Button

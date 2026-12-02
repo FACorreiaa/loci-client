@@ -42,11 +42,11 @@ function CheerButton(props: { item: FeedItem }) {
           "border-border text-muted-foreground hover:text-foreground": !on(),
         },
       ]}
-      aria-pressed={on()}
+      aria-pressed={on() ? "true" : "false"}
       aria-label={on() ? "Take back your cheer" : "Cheer"}
       onClick={() => {
         const next = !on();
-        cheer.mutate({ item: props.item, on: next });
+        void cheer.mutate({ item: props.item, on: next }).catch(() => {});
         if (next) capture("cheer", { kind: props.item.detail.kind });
       }}
     >

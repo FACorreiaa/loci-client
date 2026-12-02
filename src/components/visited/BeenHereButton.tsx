@@ -36,9 +36,9 @@ export default function BeenHereButton(props: {
     <Show when={auth.isAuthenticated() && buildManualVisit(props.place)}>
       <button
         type="button"
-        onClick={onClick}
+        onClick={() => void onClick()}
         disabled={record.isPending}
-        aria-pressed={done()}
+        aria-pressed={done() ? "true" : "false"}
         title={record.isError ? "Couldn't save that — try again" : "Add to the places you've been"}
         class={[
           "inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium transition-colors",

@@ -84,7 +84,7 @@ const FavoriteButton: Component<FavoriteButtonProps> = (props) => {
       `}
       title={isFavorited() ? "Remove from favorites" : "Add to favorites"}
       aria-label={isFavorited() ? "Remove from favorites" : "Add to favorites"}
-      aria-pressed={isFavorited()}
+      aria-pressed={isFavorited() ? "true" : "false"}
     >
       <Show
         when={!isLoading()}

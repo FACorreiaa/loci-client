@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onFlush, Show } from "solid-js";
 import { Check, Link2, Loader2, MapPin } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { useLists } from "~/lib/api/lists";
@@ -34,21 +34,23 @@ export default function ImportFromLink() {
   const saver = useSaveImported();
   const lists = useLists();
 
-  const read = (e: Event) => {
+  const read = async (e: Event) => {
     e.preventDefault();
     if (!url().trim()) return;
-    setOutcome(undefined);
-    importer.mutate(
-      { url: url(), cityHint: city() },
-      {
-        onSuccess: (v) => {
-          setView(v);
-          setPicked(defaultSelection(v.places));
-          setListChoice(NEW_LIST);
-          setListName(defaultListName(v));
-        },
-      },
-    );
+    // On its own flush: a write made in the same frame as mutate() is held
+    // until the mutation settles.
+    onFlush(() => {
+      setOutcome(undefined);
+    });
+    try {
+      const v = await importer.mutate({ url: url(), cityHint: city() });
+      setView(v);
+      setPicked(defaultSelection(v.places));
+      setListChoice(NEW_LIST);
+      setListName(defaultListName(v));
+    } catch {
+      // importer.isError renders the message under the form.
+    }
   };
 
   const toggle = (key: string) =>
@@ -61,26 +63,24 @@ export default function ImportFromLink() {
 
   const chosen = () => (view()?.places ?? []).filter((p) => p.poiId && picked().has(p.key));
 
-  const save = () => {
+  const save = async () => {
     const places = chosen();
     if (places.length === 0) return;
     const target =
       listChoice() === NEW_LIST
         ? { newListName: listName().trim() || defaultListName(view()!) }
         : { listId: listChoice() };
-    saver.mutate(
-      { target, places },
-      {
-        onSuccess: (o) => {
-          setOutcome(o);
-          const made = o.created;
-          if (made) setCreated((prev) => [...prev, made]);
-          const next = retryAfterSave(o);
-          setListChoice(next.listChoice);
-          setPicked(next.picked);
-        },
-      },
-    );
+    try {
+      const o = await saver.mutate({ target, places });
+      setOutcome(o);
+      const made = o.created;
+      if (made) setCreated((prev) => [...prev, made]);
+      const next = retryAfterSave(o);
+      setListChoice(next.listChoice);
+      setPicked(next.picked);
+    } catch {
+      // saver.isError renders the message under the button.
+    }
   };
 
   const savableLists = () => {
@@ -215,7 +215,7 @@ export default function ImportFromLink() {
               <Button
                 class="gap-2"
                 disabled={saver.isPending || chosen().length === 0}
-                onClick={save}
+                onClick={() => void save()}
                 data-testid="import-save"
               >
                 <Show when={saver.isPending} fallback={<MapPin class="w-4 h-4" />}>

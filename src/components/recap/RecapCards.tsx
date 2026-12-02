@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createSignal, onSettled } from "solid-js";
 import { RecapKind, type Recap, type RecapCard } from "~/lib/api/recap";
 import { evidenceLine, formatKm, initials, routeBasisCaption, trendLabel } from "~/lib/recap/recap";
 import {
@@ -17,10 +17,11 @@ import type { JSX } from "@solidjs/web";
  * first paint show the final value, so the card reads correctly at rest.
  */
 function CountUp(props: { value: number }) {
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [shown, setShown] = createSignal(props.value);
-  onMount(() => {
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  // Derived from the prop, so it starts (and rests) at the final value; the
+  // count-up writes over it.
+  const [shown, setShown] = createSignal(() => props.value);
+  onSettled(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return undefined;
     const target = props.value;
     const t0 = performance.now();
     let raf = 0;
@@ -31,7 +32,9 @@ function CountUp(props: { value: number }) {
     };
     setShown(0);
     raf = requestAnimationFrame(step);
-    onCleanup(() => cancelAnimationFrame(raf));
+    return () => {
+      cancelAnimationFrame(raf);
+    };
   });
   return <>{shown().toLocaleString("en-GB")}</>;
 }

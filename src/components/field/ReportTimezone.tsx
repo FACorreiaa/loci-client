@@ -10,9 +10,12 @@ import { useAuthGate } from "~/lib/auth/useAuthGate";
 export default function ReportTimezone() {
   const gate = useAuthGate();
   const report = useReportTimezone();
-  createEffect(() => {
-    if (!gate() || reportedTimezoneToday() || report.isPending || report.isSuccess) return;
-    report.mutate();
-  });
+  createEffect(
+    () => gate() && !report.isPending && !report.isSuccess,
+    (due) => {
+      if (!due || reportedTimezoneToday()) return;
+      void report.mutate().catch(() => {});
+    },
+  );
   return null;
 }

@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show, untrack } from "solid-js";
 import { Loader2, GitCompare } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { useEntitlements } from "~/lib/api/entitlements";
@@ -29,18 +29,26 @@ interface CompareFormProps {
 
 export function CompareForm(props: CompareFormProps) {
   const entitlements = useEntitlements();
-  // Guarded: `.data` suspends while pending, up to the router-level <Suspense>.
+  // Guarded: `.data` suspends while pending, up to the router-level `Loading` boundary.
   // With gating off nobody waits for the entitlements query; with it on, an
   // unresolved query must not read as Pro.
   const isPro = () =>
     PLAN_GATING_ENABLED ? entitlements.isSuccess && isProPlan(entitlements.data?.plan) : true;
   const maxCandidates = () => (isPro() ? PRO_MAX_CANDIDATES : FREE_MAX_CANDIDATES);
 
-  const [origin, setOrigin] = createSignal<CitySelection | null>(props.initialOrigin ?? null);
-  const [candidates, setCandidates] = createSignal<CitySelection[]>(props.initialCandidates ?? []);
+  // untrack, on purpose: the initial* props are seeds, read once. The route
+  // prefills by remounting this form under a new key, never by changing them
+  // under a live form, where following them would wipe what the user entered.
+  const seed = untrack(() => ({
+    origin: props.initialOrigin ?? null,
+    candidates: props.initialCandidates ?? [],
+    window: props.initialWindow,
+  }));
+  const [origin, setOrigin] = createSignal<CitySelection | null>(seed.origin);
+  const [candidates, setCandidates] = createSignal<CitySelection[]>(seed.candidates);
   // Computed at construction rather than at module scope, so a page left open
   // over a weekend does not go on offering the one that has passed.
-  const [window, setWindow] = createSignal<DateWindow>(props.initialWindow ?? defaultWeekend());
+  const [window, setWindow] = createSignal<DateWindow>(seed.window ?? defaultWeekend());
 
   const enoughCandidates = () => candidates().length >= 2;
   const windowValid = () => window().end > window().start;

@@ -67,12 +67,17 @@ export default function MascotScene(props: { class?: string; alt?: string }): JS
     inViewRef(el);
   };
 
-  createEffect(() => {
-    if (started || !inView() || !host) return;
-    if (prefersReducedMotion() || !webglAvailable()) return;
-    started = true;
-    void run(host);
-  });
+  // The scene is not this effect's cleanup: that would dispose it whenever
+  // inView changes again. It is torn down once, with the component, below.
+  createEffect(
+    () => inView(),
+    (visible) => {
+      if (started || !visible || !host) return;
+      if (prefersReducedMotion() || !webglAvailable()) return;
+      started = true;
+      void run(host);
+    },
+  );
 
   onCleanup(() => {
     disposed = true;

@@ -1,5 +1,5 @@
 import { Component, Show, For } from "solid-js";
-import { FiArrowLeft, FiCheck } from "solid-icons/fi";
+import { ArrowLeft, Check } from "~/ui/icons";
 import { LociLogo } from "~/components/brand/Logo";
 import { LociLockup } from "~/components/brand/Lockup";
 import Mascot3D from "~/components/brand/Mascot3DSlot";
@@ -58,7 +58,7 @@ const AuthLayout: Component<{ children: any; showBackButton?: boolean; onBack?: 
                 >
                   {(item) => (
                     <li class="flex items-start gap-2 rounded-xl p-3 bg-muted/50 border border-border">
-                      <FiCheck class="w-4 h-4 text-primary mt-0.5 shrink-0" aria-hidden="true" />
+                      <Check class="w-4 h-4 text-primary mt-0.5 shrink-0" aria-hidden="true" />
                       <span class="text-sm text-foreground">{item}</span>
                     </li>
                   )}
@@ -78,7 +78,7 @@ const AuthLayout: Component<{ children: any; showBackButton?: boolean; onBack?: 
                 onClick={() => props.onBack?.()}
                 class="flex items-center gap-2 mb-4 sm:mb-6 text-muted-foreground hover:text-primary transition-colors"
               >
-                <FiArrowLeft class="w-4 h-4" aria-hidden="true" />
+                <ArrowLeft class="w-4 h-4" aria-hidden="true" />
                 <span class="text-sm font-medium">Back</span>
               </button>
             </Show>

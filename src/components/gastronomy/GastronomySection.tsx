@@ -76,7 +76,7 @@ export default function GastronomySection(props: GastronomySectionProps) {
                   <button
                     type="button"
                     class={chipClass(filter().categories.includes(c))}
-                    aria-pressed={filter().categories.includes(c)}
+                    aria-pressed={filter().categories.includes(c) ? "true" : "false"}
                     onClick={() =>
                       setFilter((f) => ({ ...f, categories: toggle(f.categories, c) }))
                     }
@@ -98,7 +98,7 @@ export default function GastronomySection(props: GastronomySectionProps) {
                   <button
                     type="button"
                     class={cn(chipClass(filter().tags.includes(t)), "capitalize")}
-                    aria-pressed={filter().tags.includes(t)}
+                    aria-pressed={filter().tags.includes(t) ? "true" : "false"}
                     onClick={() => setFilter((f) => ({ ...f, tags: toggle(f.tags, t) }))}
                   >
                     {t}

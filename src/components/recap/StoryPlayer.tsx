@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
 import { X } from "~/ui/icons";
 import type { Recap, RecapCard } from "~/lib/api/recap";
 import { isLightCard, playableCards } from "~/lib/recap/recap";
@@ -41,8 +41,10 @@ export default function StoryPlayer(props: StoryPlayerProps) {
   const go = (i: number) => {
     const n = cards().length;
     if (n === 0) return;
-    setIndex(Math.max(0, Math.min(n - 1, i)));
-    props.onCardShown?.(cards()[index()], index());
+    // The local value, not index(): a read in this frame still sees the old one.
+    const to = Math.max(0, Math.min(n - 1, i));
+    setIndex(to);
+    props.onCardShown?.(cards()[to], to);
   };
   const next = () => {
     if (index() < cards().length - 1) go(index() + 1);
@@ -102,17 +104,17 @@ export default function StoryPlayer(props: StoryPlayerProps) {
 
   const onVisibility = () => document.hidden && setPaused(true);
 
-  onMount(() => {
+  onSettled(() => {
     root?.focus();
     props.onCardShown?.(cards()[0], 0);
     document.addEventListener("visibilitychange", onVisibility);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    onCleanup(() => {
+    return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       document.body.style.overflow = overflow;
       clearTimeout(holdTimer);
-    });
+    };
   });
 
   return (

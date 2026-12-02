@@ -22,7 +22,7 @@ export function TaskCard(props: {
     <button
       type="button"
       onClick={() => props.onSelect(props.task)}
-      aria-pressed={props.selected}
+      aria-pressed={props.selected ? "true" : "false"}
       class={cn(
         "loci-card-interactive motion-press w-full rounded-xl p-4 text-left",
         props.selected && "border-accent ring-2 ring-accent/15",

@@ -1,4 +1,4 @@
-import { createSignal, Show, For } from "solid-js";
+import { createSignal, onFlush, Show, For } from "solid-js";
 import { Portal } from "@solidjs/web";
 import { Plus, FolderPlus, X, Check } from "~/ui/icons";
 import { useLists, useCreateListMutation, useAddToListMutation } from "~/lib/api/lists";
@@ -61,8 +61,12 @@ export default function AddToListButton(props: AddToListButtonProps) {
     setNewListName("");
   };
 
+  // Writes made in the same frame as mutate() are held until the mutation
+  // settles; these have to show while it runs, so they get their own flush.
   const addToList = async (listId: string, listName: string) => {
-    setError(null);
+    onFlush(() => {
+      setError(null);
+    });
     try {
       await addToListMutation.mutate({
         listId,
@@ -84,8 +88,10 @@ export default function AddToListButton(props: AddToListButtonProps) {
   const createNewList = async () => {
     const name = newListName().trim();
     if (!name) return;
-    setIsCreating(true);
-    setError(null);
+    onFlush(() => {
+      setIsCreating(true);
+      setError(null);
+    });
     try {
       // No city and no description: both are optional now, and a description
       // like "List created for X" was noise the owner then had to delete.

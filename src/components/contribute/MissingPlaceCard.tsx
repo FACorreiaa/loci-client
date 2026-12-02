@@ -106,7 +106,7 @@ export function MissingPlaceCard(props: {
                 <button
                   type="button"
                   class="flex min-h-11 w-full items-start gap-3 bg-background px-3 py-2.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  aria-pressed={props.activePoiId === poi.id}
+                  aria-pressed={props.activePoiId === poi.id ? "true" : "false"}
                   onClick={() => props.onSelect(poi)}
                 >
                   <MapPin class="mt-0.5 h-4 w-4 shrink-0 text-accent" />

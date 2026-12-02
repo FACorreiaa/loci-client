@@ -27,7 +27,7 @@ export default function SavedFilters(props: Props) {
           return (
             <button
               type="button"
-              aria-pressed={selected()}
+              aria-pressed={selected() ? "true" : "false"}
               onClick={() => props.onSelect(chip.view)}
               class={`rounded-full border px-3 py-1.5 font-coord text-[11px] uppercase tracking-[0.12em] transition-colors ${
                 selected()

@@ -54,7 +54,7 @@ export default function AttachmentPicker(props: {
             type="button"
             class="text-sm font-medium text-primary hover:underline"
             onClick={() => setOpen(!open())}
-            aria-expanded={open()}
+            aria-expanded={open() ? "true" : "false"}
           >
             {open() ? "Hide saved items" : "Attach something from Saved"}
           </button>
