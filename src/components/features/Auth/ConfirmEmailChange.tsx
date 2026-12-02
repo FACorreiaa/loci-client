@@ -1,7 +1,7 @@
 import { Button } from "@/ui/button";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { FiCheck, FiMail } from "solid-icons/fi";
-import { Component, createSignal, onMount, Show } from "solid-js";
+import { Check, Mail } from "~/ui/icons";
+import { Component, createSignal, onSettled, Show } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { useConfirmEmailChangeMutation } from "~/lib/api/auth-connect";
 
@@ -21,40 +21,36 @@ const ConfirmEmailChange: Component = () => {
     return (Array.isArray(t) ? t[0] : t)?.trim() ?? "";
   };
 
-  onMount(() => {
-    if (!token()) {
+  const expired = "This link has expired. Start the change again from Settings.";
+
+  onSettled(() => {
+    const value = token();
+    if (!value) {
       setMessage("This link is missing its token. Start the change again from Settings.");
       setState("failed");
       return;
     }
-    confirm.mutate(
-      { token: token() },
-      {
-        onSuccess: (r) => {
-          if (r.success) setState("done");
-          else {
-            setMessage(r.message || "This link has expired. Start the change again from Settings.");
-            setState("failed");
-          }
-        },
-        onError: (e) => {
-          setMessage(
-            e instanceof Error
-              ? e.message
-              : "This link has expired. Start the change again from Settings.",
-          );
+    void (async () => {
+      try {
+        const r = await confirm.mutate({ token: value });
+        if (r.success) setState("done");
+        else {
+          setMessage(r.message || expired);
           setState("failed");
-        },
-      },
-    );
+        }
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : expired);
+        setState("failed");
+      }
+    })();
   });
 
   return (
     <AuthLayout showBackButton onBack={() => navigate("/auth/signin")}>
       <div class="text-center space-y-4">
         <div class="w-16 h-16 bg-primary/15 rounded-2xl flex items-center justify-center mx-auto border border-primary/20">
-          <Show when={state() === "done"} fallback={<FiMail class="w-8 h-8 text-primary" />}>
-            <FiCheck class="w-8 h-8 text-primary" />
+          <Show when={state() === "done"} fallback={<Mail class="w-8 h-8 text-primary" />}>
+            <Check class="w-8 h-8 text-primary" />
           </Show>
         </div>
         <Show when={state() === "working"}>

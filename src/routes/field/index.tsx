@@ -1,7 +1,7 @@
-import { For, Match, Show, Switch, type JSX } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useSearchParams } from "@solidjs/router";
-import { Flame } from "lucide-solid";
+import { useSearchParams } from "@solidjs/router";
+import { Flame } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import SectionHeader from "~/components/ui/SectionHeader";
 import UserAvatar from "~/components/social/UserAvatar";
@@ -18,6 +18,7 @@ import {
   type Rank,
 } from "~/lib/api/gamification";
 import { useAuthGate } from "~/lib/auth/useAuthGate";
+import type { JSX } from "@solidjs/web";
 
 const SCOPES: { id: BoardScope; label: string }[] = [
   { id: "city", label: "This week in the city" },
@@ -151,9 +152,9 @@ function FieldPage() {
                 <Flame class="h-4 w-4 text-primary" aria-hidden="true" />
                 {weekStreakLine(p().weekStreak)}
               </span>
-              <A href="/achievements" class="loci-chip loci-chip--surface inline-flex text-sm">
+              <a href="/achievements" class="loci-chip loci-chip--surface inline-flex text-sm">
                 Achievements
-              </A>
+              </a>
             </div>
           )}
         </Show>
@@ -219,9 +220,9 @@ function FieldPage() {
           <Match when={scope() === "friends" && !board()?.friendsAvailable}>
             <Quiet>
               Your following board opens once you follow someone on Loci.{" "}
-              <A href="/friends?tab=add" class="underline">
+              <a href="/friends?tab=add" class="underline">
                 Invite someone you travel with
-              </A>
+              </a>
               .
             </Quiet>
           </Match>
@@ -229,9 +230,9 @@ function FieldPage() {
           <Match when={scope() === "city" && !board()?.cityId}>
             <Quiet>
               No city yet. Plan a trip or look up a city, and its board opens here.{" "}
-              <A href="/trips" class="underline">
+              <a href="/trips" class="underline">
                 Your trips
-              </A>
+              </a>
             </Quiet>
           </Match>
 
@@ -260,7 +261,7 @@ function FieldPage() {
                               ? "bg-primary text-primary-foreground"
                               : "loci-chip--surface",
                           )}
-                          aria-pressed={metric() === m.id}
+                          aria-pressed={metric() === m.id ? "true" : "false"}
                           onClick={() =>
                             setParams({ metric: m.id === "overall" ? undefined : m.id })
                           }
@@ -308,9 +309,9 @@ function FieldPage() {
                 <Show when={scope() === "city" && b().meHidden}>
                   <p class="mt-3 text-xs text-muted-foreground">
                     You are hidden from other people on city boards.{" "}
-                    <A href="/settings" class="underline">
+                    <a href="/settings" class="underline">
                       Change it in Settings
-                    </A>
+                    </a>
                     .
                   </p>
                 </Show>

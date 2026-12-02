@@ -1,6 +1,6 @@
 import { createSignal, Match, Switch } from "solid-js";
-import { A, useLocation, useNavigate } from "@solidjs/router";
-import { UserCheck, UserPlus, Users } from "lucide-solid";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { UserCheck, UserPlus, Users } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import {
   isFriend,
@@ -34,11 +34,28 @@ export default function FollowButton(props: {
   const state = () => (gate() ? props.edge.state : "unknown");
   const busy = () => follow.isPending || unfollow.isPending || unblock.isPending;
 
-  const doFollow = () =>
-    follow.mutate(props.user.id, {
-      onSuccess: (e) =>
-        capture("follow", { state: e.state, friends: isFriend(e), back: props.edge.followsYou }),
-    });
+  const doFollow = async () => {
+    try {
+      const e = await follow.mutate(props.user.id);
+      capture("follow", { state: e.state, friends: isFriend(e), back: props.edge.followsYou });
+    } catch {
+      // Nothing to add: the button goes back to "Follow".
+    }
+  };
+
+  const onFollowingClick = async () => {
+    if (!confirm()) {
+      setConfirm(true);
+      return;
+    }
+    try {
+      await unfollow.mutate(props.user.id);
+    } catch {
+      // Still following; asking again starts over.
+    } finally {
+      setConfirm(false);
+    }
+  };
 
   return (
     <Switch>
@@ -53,7 +70,7 @@ export default function FollowButton(props: {
         </Button>
       </Match>
       <Match when={state() === "none"}>
-        <Button size={props.size} class="gap-1.5" disabled={busy()} onClick={doFollow}>
+        <Button size={props.size} class="gap-1.5" disabled={busy()} onClick={() => void doFollow()}>
           <UserPlus class="h-4 w-4" aria-hidden="true" />
           {props.edge.followsYou ? "Follow back" : "Follow"}
         </Button>
@@ -63,7 +80,7 @@ export default function FollowButton(props: {
           size={props.size}
           variant="outline"
           disabled={busy()}
-          onClick={() => unfollow.mutate(props.user.id)}
+          onClick={() => void unfollow.mutate(props.user.id).catch(() => {})}
           aria-label={`Requested. Cancel your request to follow ${props.user.displayName}`}
         >
           Requested
@@ -75,11 +92,7 @@ export default function FollowButton(props: {
           variant={confirm() ? "destructive" : "outline"}
           class="gap-1.5"
           disabled={busy()}
-          onClick={() =>
-            confirm()
-              ? unfollow.mutate(props.user.id, { onSettled: () => setConfirm(false) })
-              : setConfirm(true)
-          }
+          onClick={() => void onFollowingClick()}
           onBlur={() => setConfirm(false)}
         >
           {props.edge.followsYou ? (
@@ -95,13 +108,13 @@ export default function FollowButton(props: {
           size={props.size}
           variant="outline"
           disabled={busy()}
-          onClick={() => unblock.mutate(props.user.id)}
+          onClick={() => void unblock.mutate(props.user.id).catch(() => {})}
         >
           Unblock
         </Button>
       </Match>
       <Match when={state() === "self"}>
-        <Button as={A} href="/settings" size={props.size} variant="outline">
+        <Button as="a" href="/settings" size={props.size} variant="outline">
           Edit profile
         </Button>
       </Match>

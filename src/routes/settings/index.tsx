@@ -1,5 +1,5 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { A, useSearchParams } from "@solidjs/router";
+import { createEffect, createSignal, For, Show, flush, untrack } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
 import {
   User,
   Tag,
@@ -22,7 +22,7 @@ import {
   Sparkles,
   ExternalLink,
   Plug,
-} from "lucide-solid";
+} from "~/ui/icons";
 import {
   type UpdateUserProfileParams,
   useUpdateProfileMutation,
@@ -102,14 +102,14 @@ const renderMemoryLink = () => (
       Everything Loci has learned about your travel taste, the actions that taught it, and a delete
       button on each one.
     </p>
-    <A
+    <a
       href="/settings/memory"
       class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity"
     >
       <Brain class="w-4 h-4" />
       Open
       <ChevronRight class="w-4 h-4" />
-    </A>
+    </a>
   </div>
 );
 
@@ -163,16 +163,17 @@ function SettingsPageContent() {
     avatar: "",
   });
 
-  const userData = user();
-
-  createEffect(() => {
-    // isSuccess first: reading `.data` on a pending query suspends the
-    // root boundary and blanks the whole route (see ConnectionsPage).
-    const apiData = profileQuery.isSuccess ? profileQuery.data : undefined;
-    if (!apiData && !userData) return;
-
-    if (apiData) {
-      setUserProfile({
+  createEffect(
+    () => {
+      // isSuccess first: reading `.data` on a pending query suspends the
+      // root boundary and blanks the whole route (see ConnectionsPage).
+      const apiData = profileQuery.isSuccess ? profileQuery.data : undefined;
+      if (!apiData) return undefined;
+      // Untracked on purpose: the auth user only fills gaps in the profile.
+      // Tracking it would re-seed the form (wiping unsaved edits) whenever
+      // auth refreshes while the page is open, e.g. retryAuth on focus.
+      const userData = untrack(user);
+      return {
         username: apiData.username || userData?.username || "",
         firstname: apiData.firstname || userData?.firstname || "",
         lastname: apiData.lastname || userData?.lastname || "",
@@ -182,9 +183,12 @@ function SettingsPageContent() {
         country: apiData.country || userData?.country || "",
         bio: apiData.about_you || userData?.about_you || "",
         avatar: apiData.profile_image_url || userData?.profile_image_url || "",
-      });
-    }
-  });
+      };
+    },
+    (loaded) => {
+      if (loaded) setUserProfile(loaded);
+    },
+  );
 
   const saveProfile = async () => {
     // The form starts as a set of empty strings and is filled in by the effect
@@ -224,7 +228,7 @@ function SettingsPageContent() {
         // Note: avatar is handled separately via uploadAvatarMutation
       };
 
-      await updateProfileMutation.mutateAsync(profileUpdateData);
+      await updateProfileMutation.mutate(profileUpdateData);
       await profileQuery.refetch(); // Sync UI with backend
 
       // Show success notification
@@ -363,8 +367,11 @@ function SettingsPageContent() {
 
   const uploadPhoto = async (file: File) => {
     setIsUploading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
-      const result = await uploadAvatarMutation.mutateAsync(file);
+      const result = await uploadAvatarMutation.mutate(file);
       //updateProfile('avatar', result.avatar_url);
       setUserProfile((prev) => ({ ...prev, avatar: result.avatar_url }));
       await profileQuery.refetch();
@@ -776,7 +783,7 @@ function SettingsPageContent() {
   };
 
   const handleCreateTag = async (data: any) => {
-    await createTagMutation.mutateAsync(data);
+    await createTagMutation.mutate(data);
     setNotification({ message: "Tag created successfully!", type: "success" });
     setTimeout(() => setNotification(null), 3000);
   };
@@ -791,7 +798,7 @@ function SettingsPageContent() {
   };
 
   const handleUpdateTag = async (data: any) => {
-    await updateTagMutation.mutateAsync(data);
+    await updateTagMutation.mutate(data);
     setNotification({ message: "Tag updated successfully!", type: "success" });
     setTimeout(() => setNotification(null), 3000);
   };
@@ -808,7 +815,7 @@ function SettingsPageContent() {
 
     if (confirm(`Are you sure you want to delete the tag "${tag.name}"?`)) {
       try {
-        await deleteTagMutation.mutateAsync(tag.id);
+        await deleteTagMutation.mutate(tag.id);
       } catch {
         notifyFailed("Couldn't delete the tag. Please try again.");
         return;
@@ -824,7 +831,7 @@ function SettingsPageContent() {
   const handleToggleTag = async (tag: any) => {
     const currentActive = tag.active ?? false;
     try {
-      await toggleTagActiveMutation.mutateAsync({
+      await toggleTagActiveMutation.mutate({
         id: tag.id,
         active: !currentActive,
       });
@@ -859,7 +866,7 @@ function SettingsPageContent() {
   };
 
   const handleCreateInterest = async (data: any) => {
-    await createInterestMutation.mutateAsync(data);
+    await createInterestMutation.mutate(data);
     setNotification({
       message: "Interest created successfully!",
       type: "success",
@@ -868,7 +875,7 @@ function SettingsPageContent() {
   };
 
   const handleUpdateInterest = async (data: any) => {
-    await updateInterestMutation.mutateAsync(data);
+    await updateInterestMutation.mutate(data);
     setNotification({
       message: "Interest updated successfully!",
       type: "success",
@@ -888,7 +895,7 @@ function SettingsPageContent() {
 
     if (confirm(`Are you sure you want to delete the interest "${interest.name}"?`)) {
       try {
-        await deleteInterestMutation.mutateAsync(interest.id);
+        await deleteInterestMutation.mutate(interest.id);
       } catch {
         notifyFailed("Couldn't delete the interest. Please try again.");
         return;
@@ -904,7 +911,7 @@ function SettingsPageContent() {
   const handleToggleInterest = async (interest: any) => {
     const currentActive = interest.active ?? false;
     try {
-      await toggleInterestActiveMutation.mutateAsync({
+      await toggleInterestActiveMutation.mutate({
         id: interest.id,
         active: !currentActive,
       });
@@ -988,7 +995,7 @@ function SettingsPageContent() {
       </Show>
 
       <div class="grid gap-3 sm:grid-cols-2">
-        <A
+        <a
           href="/billing"
           class="loci-card group flex items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:border-primary/40"
         >
@@ -1002,9 +1009,9 @@ function SettingsPageContent() {
               Current plan, payment method, invoices and cancellation.
             </span>
           </span>
-        </A>
+        </a>
 
-        <A
+        <a
           href="/pricing"
           class="loci-card group flex items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:border-primary/40"
         >
@@ -1018,7 +1025,7 @@ function SettingsPageContent() {
               What Pro adds, including higher daily request limits.
             </span>
           </span>
-        </A>
+        </a>
       </div>
     </div>
   );

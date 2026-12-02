@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => {
@@ -74,7 +74,7 @@ describe("dictationHintText", () => {
   });
 });
 
-// onMount runs in a microtask after render; supported() flips then.
+// The hook checks for a recorder once the component has settled; supported() flips then.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("DictationButton", () => {

@@ -1,8 +1,8 @@
 import { Button } from "@/ui/button";
 import { TextField, TextFieldRoot } from "@/ui/textfield";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { FiCheck, FiLock } from "solid-icons/fi";
-import { Component, createSignal, Show, onMount } from "solid-js";
+import { Check, Lock } from "~/ui/icons";
+import { Component, createSignal, Show, onSettled, onFlush } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { useResetPasswordMutation } from "~/lib/api/auth-connect";
 import { type AuthErrorField, describeAuthError } from "~/lib/auth/auth-errors";
@@ -32,7 +32,7 @@ const ResetPassword: Component = () => {
     return Array.isArray(t) ? t[0] : t;
   };
 
-  onMount(() => {
+  onSettled(() => {
     if (!token()) {
       setGeneralError("This reset link is incomplete. Request a new one from the sign-in page.");
     }
@@ -92,9 +92,17 @@ const ResetPassword: Component = () => {
     if (!pwdValid || !confirmValid) {
       return;
     }
+    // The clears above are plain writes in the same frame as the mutation, which
+    // is an action and would hold them until it settles. Land them now.
+    onFlush(() => {
+      setGeneralError("");
+      setServerField(null);
+      setPasswordError("");
+      setConfirmError("");
+    });
 
     try {
-      await resetPasswordMutation.mutateAsync({
+      await resetPasswordMutation.mutate({
         token: token(),
         newPassword: password(),
       });
@@ -119,7 +127,7 @@ const ResetPassword: Component = () => {
         fallback={
           <div class="text-center space-y-4">
             <div class="w-16 h-16 bg-primary/15 rounded-2xl flex items-center justify-center mx-auto border border-primary/30">
-              <FiCheck class="w-8 h-8 text-primary" />
+              <Check class="w-8 h-8 text-primary" />
             </div>
             <h1 class="text-2xl font-bold tracking-tight text-foreground">Password reset!</h1>
             <p class="text-muted-foreground">
@@ -138,7 +146,7 @@ const ResetPassword: Component = () => {
       >
         <div class="text-left mb-6 space-y-2">
           <div class="flex items-center gap-2 mb-2">
-            <FiLock class="w-5 h-5 text-primary" />
+            <Lock class="w-5 h-5 text-primary" />
             <p class="text-xs uppercase tracking-[0.2em] text-primary">Secure reset</p>
           </div>
           <h1 class="text-2xl font-bold text-foreground tracking-tight">Create new password</h1>

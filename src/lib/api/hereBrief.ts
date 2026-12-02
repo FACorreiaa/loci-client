@@ -2,7 +2,6 @@
 // short headline lists, from one GetHereBrief call. Only ever asked with a
 // real position — never the hero's Lisbon stand-in.
 import { createClient } from "@connectrpc/connect";
-import { keepPreviousData } from "@tanstack/solid-query";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
@@ -79,9 +78,12 @@ export const placeLabel = (d: HereBriefData | undefined): string =>
   d?.place.locality || d?.place.region || "";
 
 /**
- * The brief once the query has settled. Reading `.data` on a pending
- * solid-query suspends to the app-wide Suspense and blanks the whole
- * dashboard, so check `isPending` first and only then touch `data`.
+ * The brief once the query has settled, and `undefined` before that.
+ *
+ * `useHereBrief` goes through `useAppQuery`, whose `data` is already
+ * `undefined` while pending, so this is now only a guard for a caller holding
+ * a raw solid-query result, where reading `.data` on a pending query suspends
+ * to the nearest `<Loading>`.
  */
 export const settledBrief = (q: {
   isPending: boolean;
@@ -104,7 +106,9 @@ export const useHereBrief = (lat: () => number | undefined, lon: () => number | 
       staleTime: 15 * 60 * 1000,
       refetchInterval: (query: { state: { data?: HereBriefData } }) =>
         hereRefetchInterval(query.state.data),
-      placeholderData: keepPreviousData,
+      // Moving to a new pair of coordinates keeps the last town's brief on
+      // screen until the new one lands, rather than blanking the band.
+      keepPrevious: true,
       queryFn: async (): Promise<HereBriefData> =>
         toHereBrief(
           await client.getHereBrief(

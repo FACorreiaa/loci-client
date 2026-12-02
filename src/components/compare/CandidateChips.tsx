@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { X } from "lucide-solid";
+import { X } from "~/ui/icons";
 import type { CitySelection } from "./CityAutocomplete";
 
 interface CandidateChipsProps {

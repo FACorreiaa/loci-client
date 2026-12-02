@@ -18,7 +18,11 @@ import { readCompletedSession } from "./restore-session";
  */
 export function resumeLiveSession(sessionId: string | undefined): boolean {
   if (!sessionId) return false;
-  if (isLiveSession(sessionId)) return true;
+  // The service is asked as well as the store: the store's writes are staged,
+  // so a run started earlier in this same frame (RunWatcher resuming every
+  // run while a page mounts and resumes its own) is not listed there yet, and
+  // would be started a second time.
+  if (isLiveSession(sessionId) || streamingService.isRunning(sessionId)) return true;
   // Finished sessions restore from sessionStorage; resuming would re-open a
   // stream the server has already closed.
   if (readCompletedSession(sessionId)) return false;

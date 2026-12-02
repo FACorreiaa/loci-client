@@ -1,6 +1,5 @@
 // What the traveller has kept: saved places and the routes not already on the band.
 import { createMemo, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import type { Trip } from "~/lib/api/trips";
 import { contentTypeLabel, recentFavorites, type KeptFavorite } from "~/lib/dashboard/kept";
 import { otherTrips, tripDateRange } from "~/lib/dashboard/next-trip";
@@ -35,12 +34,12 @@ export default function KeptSection(props: Props) {
             <p class="mt-2 max-w-md text-sm text-muted-foreground">
               Start with a city, a mood, or one stop you refuse to miss.
             </p>
-            <A
+            <a
               href="/discover"
               class="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
             >
               Open Discover
-            </A>
+            </a>
           </div>
         }
       >
@@ -52,9 +51,9 @@ export default function KeptSection(props: Props) {
                 kicker="kept"
                 title="Saved places"
                 action={
-                  <A href="/saved?view=places" class={listAction}>
+                  <a href="/saved?view=places" class={listAction}>
                     All saved
-                  </A>
+                  </a>
                 }
               />
               <ul class="divide-y divide-border border-t border-border">
@@ -82,16 +81,16 @@ export default function KeptSection(props: Props) {
                 kicker="kept"
                 title="Other routes"
                 action={
-                  <A href="/trips" class={listAction}>
+                  <a href="/trips" class={listAction}>
                     All routes
-                  </A>
+                  </a>
                 }
               />
               <ul class="divide-y divide-border border-t border-border">
                 <For each={routes()}>
                   {(t) => (
                     <li>
-                      <A
+                      <a
                         href={`/trips/${t.id}`}
                         class="flex items-baseline justify-between gap-4 py-3 transition-colors hover:text-primary"
                       >
@@ -106,7 +105,7 @@ export default function KeptSection(props: Props) {
                         <span class={rowMeta}>
                           {tripDateRange(t) ?? plural(t.days.length, "day")}
                         </span>
-                      </A>
+                      </a>
                     </li>
                   )}
                 </For>

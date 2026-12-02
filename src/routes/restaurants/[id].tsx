@@ -1,11 +1,11 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Clock, Check } from "lucide-solid";
+import { Clock, Check } from "~/ui/icons";
 import { useRestaurantDetails } from "~/lib/api/restaurants";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import { isOpenNow, todayHours } from "~/lib/results/domain";
 import PlaceDetail, { type PlaceTab } from "~/components/results/PlaceDetail";
-import { backFromSaved, decodeParam } from "~/lib/saved/collect";
+import { backFromSaved } from "~/lib/saved/collect";
 
 const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -19,7 +19,9 @@ const DAY_ORDER = ["monday", "tuesday", "wednesday", "thursday", "friday", "satu
 export default function RestaurantDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const restaurantQuery = useRestaurantDetails(decodeParam(params.id));
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const restaurantQuery = useRestaurantDetails(() => params.id ?? "");
   const restaurant = () => restaurantQuery.data;
 
   const today = () => todayHours(restaurant()?.hours);

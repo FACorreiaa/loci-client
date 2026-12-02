@@ -1,7 +1,6 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
-import { ChevronLeft, Footprints, Trash2 } from "lucide-solid";
+import { ChevronLeft, Footprints, Trash2 } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import {
   useDeleteVisitedPlace,
@@ -46,13 +45,13 @@ function VisitedContent() {
       <Title>Places I've been · Loci</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-        <A
+        <a
           href="/globe"
           class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
         >
           <ChevronLeft class="w-4 h-4" />
           Where you've been
-        </A>
+        </a>
 
         <header class="mb-8">
           <div class="flex items-center gap-3 mb-2">

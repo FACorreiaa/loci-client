@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useParams } from "@solidjs/router";
-import { ArrowLeft, Globe, Loader2, Lock, MapPin, Star, Trash2 } from "lucide-solid";
+import { useParams } from "@solidjs/router";
+import { ArrowLeft, Globe, Loader2, Lock, MapPin, Star, Trash2 } from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useList, useRemoveFromListMutation } from "~/lib/api/lists";
 import type { ListDetailItem } from "~/lib/lists/list-detail";
@@ -60,25 +60,26 @@ export default function ListDetailPage() {
 
   const removeItem = (item: ListDetailItem) => {
     setRemoveError(null);
-    remove.mutate(
-      { listId: params.id, itemId: item.itemId, contentType: item.kind },
-      {
-        onError: (err) =>
-          setRemoveError(`Couldn't remove ${item.name}. ${friendlyError(err).message}`),
-      },
-    );
+    // Land these before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
+    remove
+      .mutate({ listId: params.id, itemId: item.itemId, contentType: item.kind })
+      .catch((err) => {
+        setRemoveError(`Couldn't remove ${item.name}. ${friendlyError(err).message}`);
+      });
   };
 
   return (
     <main class="mx-auto w-full max-w-6xl px-4 py-8">
       <Title>{list()?.name ? `${list()!.name} | Loci` : "List | Loci"}</Title>
 
-      <A
+      <a
         href="/lists"
         class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft class="h-4 w-4" /> All lists
-      </A>
+      </a>
 
       <Show when={listQuery.isLoading}>
         <div class="flex items-center justify-center py-16" aria-busy="true">
@@ -94,9 +95,9 @@ export default function ListDetailPage() {
       <Show when={listQuery.isSuccess && !list()}>
         <p class="mt-8 text-sm text-muted-foreground">
           That list doesn&apos;t exist, or it isn&apos;t yours.{" "}
-          <A href="/lists" class="underline">
+          <a href="/lists" class="underline">
             Back to your lists
-          </A>
+          </a>
         </p>
       </Show>
 
@@ -139,9 +140,9 @@ export default function ListDetailPage() {
                   <p class="mt-1 text-sm text-muted-foreground">
                     Use &ldquo;Add to list&rdquo; on any place, from a search or its own page.
                   </p>
-                  <A href="/discover" class="mt-3 inline-block text-sm text-primary underline">
+                  <a href="/discover" class="mt-3 inline-block text-sm text-primary underline">
                     Discover places
-                  </A>
+                  </a>
                 </div>
               }
             >
@@ -174,9 +175,9 @@ export default function ListDetailPage() {
                             fallback={<p class="truncate font-medium">{item.name}</p>}
                           >
                             {(href) => (
-                              <A href={href()} class="block truncate font-medium hover:underline">
+                              <a href={href()} class="block truncate font-medium hover:underline">
                                 {item.name}
-                              </A>
+                              </a>
                             )}
                           </Show>
                           <p class="truncate text-xs text-muted-foreground">

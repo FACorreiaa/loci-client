@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { ShieldCheck, Sparkles } from "lucide-solid";
+import { ShieldCheck, Sparkles } from "~/ui/icons";
 
 /**
  * Says whether a recommendation came from Loci's own data or from the model.

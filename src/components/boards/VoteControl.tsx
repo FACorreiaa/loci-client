@@ -1,5 +1,5 @@
-import { createEffect, createSignal } from "solid-js";
-import { ArrowBigDown, ArrowBigUp } from "lucide-solid";
+import { createSignal } from "solid-js";
+import { ArrowBigDown, ArrowBigUp } from "~/ui/icons";
 import { applyVote, boardsErrorMessage, votePost, type Vote } from "~/lib/api/boards";
 import { showToast } from "~/lib/toast-store";
 import { cn } from "~/lib/utils";
@@ -16,12 +16,9 @@ export default function VoteControl(props: {
   signedIn: boolean;
   class?: string;
 }) {
-  const [state, setState] = createSignal(
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    { score: props.score, myVote: props.myVote },
-  );
-  // A refetch brings the server's numbers back in.
-  createEffect(() => setState({ score: props.score, myVote: props.myVote }));
+  // Derived from the props and writable on top: a press shows at once, and a
+  // refetch brings the server's numbers back in.
+  const [state, setState] = createSignal(() => ({ score: props.score, myVote: props.myVote }));
   const [busy, setBusy] = createSignal(false);
 
   const press = async (dir: 1 | -1) => {
@@ -61,7 +58,7 @@ export default function VoteControl(props: {
         type="button"
         class={arrow(1)}
         aria-label="Upvote"
-        aria-pressed={state().myVote === 1}
+        aria-pressed={state().myVote === 1 ? "true" : "false"}
         disabled={busy()}
         onClick={() => press(1)}
       >
@@ -79,7 +76,7 @@ export default function VoteControl(props: {
         type="button"
         class={arrow(-1)}
         aria-label="Downvote"
-        aria-pressed={state().myVote === -1}
+        aria-pressed={state().myVote === -1 ? "true" : "false"}
         disabled={busy()}
         onClick={() => press(-1)}
       >

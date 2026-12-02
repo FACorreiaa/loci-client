@@ -1,6 +1,7 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
-import { Clock3, Globe2, LogOut, Map as MapIcon, Settings, User } from "lucide-solid";
+import { useLinkState } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { Clock3, Globe2, LogOut, Map as MapIcon, Settings, User } from "~/ui/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "~/ui/tooltip";
 import { useAuth } from "~/contexts/AuthContext";
 
@@ -11,6 +12,29 @@ const RAIL = [
   { href: "/profile", label: "Profile", icon: User },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+/**
+ * A rail item: an exact-match link styled while its page is open.
+ *
+ * Router 2 decorates only anchors the compiler sees (`data-active`,
+ * `aria-current`); this one is rendered by Kobalte through `as="a"`, so its
+ * state is read with useLinkState instead. `end` keeps the exact match that
+ * `<A end>` gave.
+ */
+function RailLink(props: { href: string; label: string; class: string; children: JSX.Element }) {
+  const link = useLinkState(() => props.href, { end: true });
+  return (
+    <TooltipTrigger
+      as="a"
+      href={props.href}
+      aria-label={props.label}
+      aria-current={link.current() ? "page" : undefined}
+      class={[props.class, { "bg-primary/15 text-foreground": link.active() }]}
+    >
+      {props.children}
+    </TooltipTrigger>
+  );
+}
 
 /**
  * Icon rail for the chromeless globe route, which renders no Nav.
@@ -37,16 +61,9 @@ export default function GlobeRail() {
           {(entry) => (
             <li>
               <Tooltip placement="right">
-                <TooltipTrigger
-                  as={A}
-                  href={entry.href}
-                  aria-label={entry.label}
-                  class={item}
-                  activeClass="bg-primary/15 text-foreground"
-                  end
-                >
+                <RailLink href={entry.href} label={entry.label} class={item}>
                   <entry.icon class="h-5 w-5" aria-hidden="true" />
-                </TooltipTrigger>
+                </RailLink>
                 <TooltipContent>{entry.label}</TooltipContent>
               </Tooltip>
             </li>

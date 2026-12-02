@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Ban, MoreHorizontal, Trash2, VolumeX } from "lucide-solid";
+import { Ban, MoreHorizontal, Trash2, VolumeX } from "~/ui/icons";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -35,7 +35,7 @@ export default function ModerationMenu(props: {
         </DropdownMenuTrigger>
         <DropdownMenuContent class="w-48">
           <Show when={props.canDelete}>
-            <DropdownMenuItem onSelect={props.onDelete} class="text-destructive">
+            <DropdownMenuItem onSelect={() => props.onDelete()} class="text-destructive">
               <Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />
               Delete
             </DropdownMenuItem>

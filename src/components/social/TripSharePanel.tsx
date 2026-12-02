@@ -1,5 +1,5 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { Check, Copy, Globe2, Link as LinkIcon, Lock, Users } from "lucide-solid";
+import { createSignal, For, onFlush, Show } from "solid-js";
+import { Check, Copy, Globe2, Link as LinkIcon, Lock, Users } from "~/ui/icons";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/ui/dialog";
 import { Button } from "~/ui/button";
 import { useSetTripVisibility, type TripVisibility } from "~/lib/api/trips";
@@ -30,34 +30,28 @@ export default function TripSharePanel(props: {
   onChanged?: (now: { visibility: TripVisibility; shareCode?: string }) => void;
 }) {
   const setVisibility = useSetTripVisibility();
-  const [level, setLevel] = createSignal<TripVisibility>(
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    props.visibility ?? "private",
-  );
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [code, setCode] = createSignal(props.shareCode ?? "");
+  // Derived from the props and writable on top: a choice shows at once, and
+  // whatever the parent says next replaces it.
+  const [level, setLevel] = createSignal<TripVisibility>(() => props.visibility ?? "private");
+  const [code, setCode] = createSignal(() => props.shareCode ?? "");
   const [copied, setCopied] = createSignal(false);
 
-  createEffect(() => {
-    setLevel(props.visibility ?? "private");
-    setCode(props.shareCode ?? "");
-  });
-
-  const choose = (v: TripVisibility) => {
+  const choose = async (v: TripVisibility) => {
     if (v === level() || setVisibility.isPending) return;
     const previous = level();
-    setLevel(v);
-    setVisibility.mutate(
-      { tripId: props.tripId, visibility: v },
-      {
-        onSuccess: (r) => {
-          setCode(r.shareCode);
-          props.onChanged?.({ visibility: r.visibility, shareCode: r.shareCode || undefined });
-          if (v !== "private") capture("share_link_created", { content_type: "trip" });
-        },
-        onError: () => setLevel(previous),
-      },
-    );
+    // On its own flush: a write made in the same frame as mutate() is held
+    // until the mutation settles, and the choice has to show while it runs.
+    onFlush(() => {
+      setLevel(v);
+    });
+    try {
+      const r = await setVisibility.mutate({ tripId: props.tripId, visibility: v });
+      setCode(r.shareCode);
+      props.onChanged?.({ visibility: r.visibility, shareCode: r.shareCode || undefined });
+      if (v !== "private") capture("share_link_created", { content_type: "trip" });
+    } catch {
+      setLevel(previous);
+    }
   };
 
   const url = () => (code() ? sharedTripUrl(code()) : "");
@@ -71,7 +65,7 @@ export default function TripSharePanel(props: {
   };
 
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
       <DialogContent class="max-w-md">
         <DialogHeader>
           <DialogTitle>Share this trip</DialogTitle>
@@ -89,9 +83,9 @@ export default function TripSharePanel(props: {
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={selected()}
+                  aria-checked={selected() ? "true" : "false"}
                   disabled={setVisibility.isPending}
-                  onClick={() => choose(o.value)}
+                  onClick={() => void choose(o.value)}
                   class={cn(
                     "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors",
                     selected() ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
@@ -120,7 +114,7 @@ export default function TripSharePanel(props: {
         <Show when={hasShareLink(level()) && url()}>
           <div class="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
             <input
-              readOnly
+              readonly
               value={url()}
               aria-label="Trip link"
               class="min-w-0 flex-1 bg-transparent px-1 text-sm outline-none"

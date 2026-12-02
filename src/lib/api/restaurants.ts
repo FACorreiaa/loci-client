@@ -8,7 +8,7 @@ import {
   type RestaurantDetails,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/favorites/v1/favorites_pb.js";
 import { transport } from "../connect-transport";
-import { queryKeys } from "./shared";
+import { queryKeys, read, type MaybeAccessor } from "./shared";
 import type { POIImageCredit, RestaurantDetailedInfo } from "./types";
 import { useAppQuery } from "./authed-query";
 
@@ -100,20 +100,23 @@ export const useNearbyRestaurants = (lat: number, lng: number, radius?: number) 
 export const RESTAURANT_NOT_FOUND = "Restaurant not found";
 
 // Get restaurant details
-export const useRestaurantDetails = (restaurantId: string) => {
-  return useAppQuery(() => ({
-    queryKey: queryKeys.restaurantDetails(restaurantId),
-    queryFn: async (): Promise<RestaurantDetailedInfo> => {
-      const request = create(GetRestaurantDetailsRequestSchema, { restaurantId });
-      const response = await favoritesClient.getRestaurantDetails(request);
-      if (!response.restaurant) {
-        throw new Error(RESTAURANT_NOT_FOUND);
-      }
-      return mapProtoToRestaurant(response.restaurant);
-    },
-    enabled: !!restaurantId,
-    staleTime: 30 * 60 * 1000,
-  }));
+export const useRestaurantDetails = (id: MaybeAccessor<string>) => {
+  return useAppQuery(() => {
+    const restaurantId = read(id);
+    return {
+      queryKey: queryKeys.restaurantDetails(restaurantId),
+      queryFn: async (): Promise<RestaurantDetailedInfo> => {
+        const request = create(GetRestaurantDetailsRequestSchema, { restaurantId });
+        const response = await favoritesClient.getRestaurantDetails(request);
+        if (!response.restaurant) {
+          throw new Error(RESTAURANT_NOT_FOUND);
+        }
+        return mapProtoToRestaurant(response.restaurant);
+      },
+      enabled: !!restaurantId,
+      staleTime: 30 * 60 * 1000,
+    };
+  });
 };
 
 // Note: useRestaurantsByPreferences is LLM-driven and uses streaming chat

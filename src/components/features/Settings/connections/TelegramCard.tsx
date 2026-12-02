@@ -1,5 +1,5 @@
-import { createEffect, createSignal, on, Show } from "solid-js";
-import { Send, Unlink } from "lucide-solid";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { Send, Unlink } from "~/ui/icons";
 import { Badge } from "~/ui/badge";
 import { Button } from "~/ui/button";
 import { CodeBlock } from "~/ui/code-block";
@@ -55,18 +55,22 @@ export function TelegramCard(props: TelegramCardProps) {
   const [confirmUnlink, setConfirmUnlink] = createSignal(false);
 
   // The link appearing while a code is out is the bot reporting the chat.
+  // A memo, so the effect runs when the link appears or goes and not on every
+  // poll that returns the same answer in a new object.
+  const hasLink = createMemo(() => Boolean(link()));
   createEffect(
-    on(link, (linked, previous) => {
-      if (linked && !previous && issued()) {
+    () => hasLink(),
+    (isLinked, wasLinked) => {
+      if (isLinked && !wasLinked && issued()) {
         setIssued(null);
         props.onNotification("Telegram connected.", "success");
       }
-    }),
+    },
   );
 
   const handleCreateCode = async () => {
     try {
-      setIssued(await createCode.mutateAsync());
+      setIssued(await createCode.mutate());
     } catch (err) {
       props.onNotification(
         err instanceof Error ? err.message : "Couldn't get a link code.",
@@ -77,7 +81,7 @@ export function TelegramCard(props: TelegramCardProps) {
 
   const handleUnlink = async () => {
     try {
-      await unlink.mutateAsync();
+      await unlink.mutate();
       setConfirmUnlink(false);
       setIssued(null);
       props.onNotification("Telegram disconnected.", "success");

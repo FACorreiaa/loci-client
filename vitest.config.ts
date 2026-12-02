@@ -1,6 +1,6 @@
 import path from "node:path";
 import { configDefaults, defineConfig } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 
 /**
  * Vitest previously ran on bare defaults, which worked only because every test
@@ -15,25 +15,22 @@ import solid from "vite-plugin-solid";
 export default defineConfig({
   // Compiles .tsx with Solid's JSX transform so component tests can render the
   // real components. Without it esbuild emits React.createElement calls.
-  // `hot: false` — HMR wiring is meaningless under vitest.
-  plugins: [solid({ hot: false })],
-  // solid-js ships a server build selected by the "node" condition, whose
-  // createEffect/onMount are inert and whose isServer is true. Tests of hooks
-  // and stores need the browser build, the one the app actually runs. Pinned
-  // by alias rather than `resolve.conditions`: vitest externalizes some solid
-  // entry points to Node's resolver and inlines others, and a dev `store` on
-  // top of a prod core throws at import ("registerGraph" of undefined).
+  //
+  // The plugin also picks the browser + development builds of solid-js and
+  // @solidjs/web under vitest (the "node" condition would select the inert
+  // server build) and inlines them — which is why there are no solid aliases
+  // here any more. That client posture depends on `test.environment` NOT being
+  // set explicitly: an explicit "node" switches the plugin to SSR codegen.
+  plugins: [solid()],
   resolve: {
     alias: [
-      { find: /^solid-js$/, replacement: "solid-js/dist/solid.js" },
-      { find: /^solid-js\/store$/, replacement: "solid-js/store/dist/store.js" },
-      { find: /^solid-js\/web$/, replacement: "solid-js/web/dist/web.js" },
       { find: /^@\//, replacement: `${path.resolve(__dirname, "./src")}/` },
       { find: /^~\//, replacement: `${path.resolve(__dirname, "./src")}/` },
     ],
   },
   test: {
-    environment: "node",
+    // Deliberately unset (vitest defaults to node); see the plugin note above.
+    // Component tests opt into happy-dom with a `@vitest-environment` docblock.
     setupFiles: ["./src/test/happy-dom-setup.ts"],
     exclude: ["**/node_modules/**", "**/.claude/**", "**/.output/**"],
     // CI runs `vitest run --changed <base>` on pull requests: only the tests
@@ -51,7 +48,7 @@ export default defineConfig({
     ],
     server: {
       deps: {
-        inline: [/solid-js/],
+        inline: [/solid-js/, /@solidjs\//],
       },
     },
   },

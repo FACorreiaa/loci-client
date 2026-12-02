@@ -16,6 +16,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { transport } from "../connect-transport";
 import { useAppQuery } from "./authed-query";
+import { optimisticUpdate } from "./optimistic";
 import { useAuthGate } from "../auth/useAuthGate";
 import {
   clearLegacyChecklist,
@@ -119,19 +120,19 @@ function useChecklistMutation<TInput>(
   send: (tripId: string, input: TInput) => Promise<unknown>,
 ) {
   const qc = useQueryClient();
+  const optimistic = optimisticUpdate<TInput, TripChecklist>(
+    qc,
+    () => checklistKey(tripId()),
+    (previous, input) => apply(previous ?? { items: [], dismissed: [] }, input),
+  );
   return useMutation(() => ({
     mutationFn: (input: TInput) => send(tripId(), input),
-    onMutate: async (input: TInput) => {
-      const key = checklistKey(tripId());
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueryData<TripChecklist>(key);
-      qc.setQueryData<TripChecklist>(key, apply(previous ?? { items: [], dismissed: [] }, input));
-      return { previous };
-    },
-    onError: (_err: unknown, _input: TInput, ctx: { previous?: TripChecklist } | undefined) => {
-      if (ctx?.previous) qc.setQueryData(checklistKey(tripId()), ctx.previous);
+    onMutate: optimistic.apply,
+    onError: (_err: unknown, input: TInput) => {
+      optimistic.rollback(input);
       void qc.invalidateQueries({ queryKey: checklistKey(tripId()) });
     },
+    onSettled: (_data: unknown, _err: unknown, input: TInput) => optimistic.release(input),
   }));
 }
 

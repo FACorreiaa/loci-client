@@ -1,4 +1,4 @@
-import { A, useLocation } from "@solidjs/router";
+import { useLinkState, useLocation } from "@solidjs/router";
 import ProPlanBadge from "~/components/ProPlanBadge";
 import { LociLogo, LociMark } from "~/components/brand/Logo";
 import {
@@ -22,9 +22,9 @@ import {
   Users,
   UtensilsCrossed,
   X,
-} from "lucide-solid";
-import { createSignal, For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
+} from "~/ui/icons";
+import { createSignal, For, Show, onFlush } from "solid-js";
+import { Dynamic } from "@solidjs/web";
 import { useAuth } from "~/contexts/AuthContext";
 import ThemeSelector from "~/components/ThemeSelector";
 import SocialXLink from "~/components/SocialXLink";
@@ -81,9 +81,9 @@ const accountItems = [
 
 function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
   return (
-    <A
+    <a
       href="/mcp"
-      onClick={props.onClick}
+      onClick={() => props.onClick?.()}
       onMouseEnter={() => handleLinkPreload("/mcp")}
       class={`flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-accent hover:bg-accent/20 ${props.class ?? ""}`}
     >
@@ -92,7 +92,7 @@ function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
       </span>
       <Plug class="h-4 w-4 text-accent" />
       Connect your agent
-    </A>
+    </a>
   );
 }
 
@@ -101,6 +101,20 @@ export default function Nav() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const [accountOpen, setAccountOpen] = createSignal(false);
+
+  // Both run from a link's click, in the same frame as the navigation it
+  // starts. On their own flush the menu closes at once; written directly, the
+  // close would be held until the new page has loaded.
+  const closeAccount = () => {
+    onFlush(() => {
+      setAccountOpen(false);
+    });
+  };
+  const closeMobile = () => {
+    onFlush(() => {
+      setMobileOpen(false);
+    });
+  };
 
   const initials = () =>
     (user()?.display_name || user()?.username || user()?.email || "Traveler")
@@ -112,10 +126,10 @@ export default function Nav() {
       <ReportTimezone />
       <nav class="sticky top-0 z-50 island-nav">
         <div class="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <A href="/" class="group flex shrink-0 items-center" aria-label="Loci home">
+          <a href="/" class="group flex shrink-0 items-center" aria-label="Loci home">
             <LociMark class="h-8 w-auto sm:hidden" />
             <LociLogo class="hidden h-8 w-auto text-foreground sm:block" />
-          </A>
+          </a>
 
           {/* The links render on the server and on first paint. Gating them on
               the auth round trip shipped HTML with a logo and nothing else, so
@@ -127,13 +141,18 @@ export default function Nav() {
             <For each={isAuthenticated() ? journeyItems : publicItems}>
               {(item) => {
                 const Icon = "icon" in item ? (item.icon as typeof Compass) : undefined;
+                // Router 2 dropped <A activeClass>; useLinkState().active is the
+                // same prefix match <A> applied (the root link is exact-only).
+                const link = useLinkState(() => item.href);
                 return (
-                  <A
+                  <a
                     {...holdFor(item.href)}
                     href={item.href}
                     onMouseEnter={() => handleLinkPreload(item.href)}
-                    class={`jb-tab flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground ${holdClass(item.href)}`}
-                    activeClass="jb-tab-active"
+                    class={[
+                      `jb-tab flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground ${holdClass(item.href)}`,
+                      { "jb-tab-active": link.active() },
+                    ]}
                   >
                     <Show when={Icon}>
                       <Dynamic component={Icon} class="h-4 w-4" />
@@ -142,7 +161,7 @@ export default function Nav() {
                     <Show when={item.href === "/friends"}>
                       <FriendRequestBadge />
                     </Show>
-                  </A>
+                  </a>
                 );
               }}
             </For>
@@ -160,15 +179,15 @@ export default function Nav() {
                 when={isAuthenticated()}
                 fallback={
                   <>
-                    <A href="/auth/signin" class="px-3 py-2 text-sm font-semibold text-foreground">
+                    <a href="/auth/signin" class="px-3 py-2 text-sm font-semibold text-foreground">
                       Sign in
-                    </A>
-                    <A href="/auth/signup">
+                    </a>
+                    <a href="/auth/signup">
                       <Button class="gap-2 rounded-lg">
                         <Sparkles class="h-4 w-4" />
                         Start exploring
                       </Button>
-                    </A>
+                    </a>
                   </>
                 }
               >
@@ -176,9 +195,9 @@ export default function Nav() {
                 <div class="relative">
                   <button
                     type="button"
-                    onClick={() => setAccountOpen(!accountOpen())}
+                    onClick={() => setAccountOpen((open) => !open)}
                     class="flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1.5 text-sm font-semibold hover:border-accent"
-                    aria-expanded={accountOpen()}
+                    aria-expanded={accountOpen() ? "true" : "false"}
                   >
                     <span class="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs text-secondary-foreground">
                       {initials()}
@@ -195,9 +214,9 @@ export default function Nav() {
                       </p>
                       <For each={accountItems}>
                         {(item) => (
-                          <A
+                          <a
                             href={item.href}
-                            onClick={() => setAccountOpen(false)}
+                            onClick={closeAccount}
                             class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                           >
                             <Dynamic component={item.icon} class="h-4 w-4" />
@@ -205,7 +224,7 @@ export default function Nav() {
                             <Show when={item.href === "/friends"}>
                               <FriendRequestBadge />
                             </Show>
-                          </A>
+                          </a>
                         )}
                       </For>
                       <div class="my-2 border-t border-border" />
@@ -229,7 +248,7 @@ export default function Nav() {
           <button
             type="button"
             class="grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen())}
+            onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen() ? "Close navigation" : "Open navigation"}
           >
             {mobileOpen() ? <X class="h-5 w-5" /> : <Menu class="h-5 w-5" />}
@@ -243,9 +262,9 @@ export default function Nav() {
                 {(item) => {
                   const Icon = "icon" in item ? (item.icon as typeof Compass) : undefined;
                   return (
-                    <A
+                    <a
                       href={item.href}
-                      onClick={() => setMobileOpen(false)}
+                      onClick={closeMobile}
                       class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-foreground hover:bg-secondary"
                     >
                       <Show when={Icon}>
@@ -255,20 +274,17 @@ export default function Nav() {
                       <Show when={item.href === "/friends"}>
                         <FriendRequestBadge />
                       </Show>
-                    </A>
+                    </a>
                   );
                 }}
               </For>
-              <ConnectAgentCta
-                onClick={() => setMobileOpen(false)}
-                class="mt-1 justify-center px-3 py-3"
-              />
+              <ConnectAgentCta onClick={closeMobile} class="mt-1 justify-center px-3 py-3" />
               <div class="mt-3 flex items-center justify-between border-t border-border pt-3">
                 <ThemeSelector />
                 <Show when={!isAuthenticated()}>
-                  <A href="/auth/signup" onClick={() => setMobileOpen(false)}>
+                  <a href="/auth/signup" onClick={closeMobile}>
                     <Button>Start exploring</Button>
-                  </A>
+                  </a>
                 </Show>
               </div>
             </div>
@@ -283,14 +299,14 @@ export default function Nav() {
               const Icon = item.icon;
               const active = () => location.pathname.startsWith(item.href);
               return (
-                <A
+                <a
                   {...holdFor(item.href)}
                   href={item.href}
                   class={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${holdClass(item.href)} ${active() ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
                 >
                   <Icon class="h-4 w-4" />
                   {item.name === "Ask Loci" ? "Ask" : item.name}
-                </A>
+                </a>
               );
             }}
           </For>

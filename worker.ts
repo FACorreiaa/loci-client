@@ -12,9 +12,6 @@ const DEFAULT_API_BASE = "https://api.lociai.fyi";
 const escapeAttr = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const escapeText = (value: string): string =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
 interface OgPayload {
   title: string;
   description: string;
@@ -23,10 +20,11 @@ interface OgPayload {
   noindex?: boolean;
 }
 
+const shareTitle = (og: OgPayload): string => `${og.title} · Loci`;
+
+/** Everything but the <title>, which replaces index.html's own (see fetch). */
 function buildMetaHtml(og: OgPayload): string {
-  const fullTitle = `${og.title} · Loci`;
   return [
-    `<title>${escapeText(fullTitle)}</title>`,
     `<meta name="description" content="${escapeAttr(og.description)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="Loci" />`,
@@ -83,13 +81,24 @@ export default {
       if (og) {
         const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));
         const metaHtml = buildMetaHtml(og);
-        return new HTMLRewriter()
-          .on("head", {
-            element(head) {
-              head.append(metaHtml, { html: true });
-            },
-          })
-          .transform(indexRes);
+        const title = shareTitle(og);
+        return (
+          new HTMLRewriter()
+            // index.html ships a <title> (the client's head registry needs one
+            // there), so rewrite it rather than append a second: a crawler that
+            // sees two takes the first, which would be the generic "Loci".
+            .on("head > title", {
+              element(el) {
+                el.setInnerContent(title);
+              },
+            })
+            .on("head", {
+              element(head) {
+                head.append(metaHtml, { html: true });
+              },
+            })
+            .transform(indexRes)
+        );
       }
     }
 

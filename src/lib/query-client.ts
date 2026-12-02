@@ -1,5 +1,5 @@
 // Query Client Configuration for @tanstack/solid-query
-import { QueryClient } from "@tanstack/solid-query";
+import { MutationCache, QueryClient } from "@tanstack/solid-query";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { APIError } from "./api";
 
@@ -73,20 +73,22 @@ const defaultQueryOptions = {
   mutations: {
     // Retry mutations once on network error
     retry: shouldRetryMutation,
-
-    // Show error notifications by default
-    onError: (error: any) => {
-      console.error("Mutation failed:", error);
-
-      // You could integrate with a toast notification system here
-      // For example: toast.error(error.message || 'Something went wrong');
-    },
   },
 };
 
 // Create the query client with our configuration
 export const queryClient = new QueryClient({
   defaultOptions: defaultQueryOptions,
+  // Log every failed mutation. This lives on the cache, not in
+  // `defaultOptions.mutations.onError`, because solid-query v6 builds each
+  // mutation with an explicit `onError: undefined` (it re-runs the hook's own
+  // callbacks itself), and that overrides a default: the default never ran.
+  // A cache-level callback is not an option of the mutation, so it still does.
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      console.error("Mutation failed:", error);
+    },
+  }),
 });
 
 // Query client utilities for common operations
@@ -223,8 +225,9 @@ export const errorUtils = {
 // Performance monitoring utilities
 export const performanceUtils = {
   // Log slow queries for debugging
+  // Returns the unsubscribe function.
   logSlowQueries: (threshold: number = 3000) => {
-    queryClient.getQueryCache().subscribe((event) => {
+    return queryClient.getQueryCache().subscribe((event) => {
       if (event?.query?.state?.dataUpdatedAt && event?.query?.state?.dataUpdateCount) {
         const duration = Date.now() - (event.query.state.dataUpdatedAt || 0);
         if (duration > threshold) {

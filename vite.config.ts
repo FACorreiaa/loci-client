@@ -1,6 +1,6 @@
 // vp migrate: merged .oxlintrc.json (e994a731ba1a23d756e7d522628233ec).
 import { defineConfig, lazyPlugins } from "vite-plus";
-import solid from "vite-plugin-solid";
+import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
@@ -145,6 +145,11 @@ export default defineConfig(({ command, mode }) => ({
       typeAware: true,
       typeCheck: true,
     },
+    // Switches eslint-plugin-solid's version-aware rules (reactivity, imports,
+    // event-handlers, jsx-no-undef, no-unknown-namespaces) to Solid 2 semantics.
+    settings: {
+      solid: { version: 2 },
+    },
     env: {
       browser: true,
       node: true,
@@ -257,16 +262,28 @@ export default defineConfig(({ command, mode }) => ({
           "solid/no-destructure": "error",
           "solid/prefer-for": "error",
           "solid/reactivity": "error",
-          "solid/event-handlers": "warn",
+          "solid/event-handlers": "error",
           "solid/imports": "warn",
           "solid/style-prop": "warn",
-          "solid/no-react-deps": "warn",
-          "solid/no-react-specific-props": "warn",
+          "solid/no-react-deps": "off",
+          "solid/no-react-specific-props": "error",
           "solid/self-closing-comp": "warn",
           "solid/no-array-handlers": "off",
           "solid/prefer-show": "off",
           "solid/no-proxy-apis": "off",
           "solid/prefer-classlist": "off",
+          // Solid 2.0 rules — the `eslint-plugin-solid/configs/v2` set, listed by
+          // hand because oxlint's jsPlugins cannot consume an ESLint flat config.
+          // Not v2-strict: its no-module-scope-reactive-primitive would flag the
+          // deliberate module-scope stores (toast-store, live-stream-store).
+          "solid/removed-api": "error",
+          "solid/no-single-arg-create-effect": "error",
+          "solid/no-store-mutation-outside-setter": "error",
+          "solid/no-write-in-pure-computation": "error",
+          "solid/no-accessor-as-prop": "error",
+          "solid/no-boolean-enumerated-attribute": "error",
+          "solid/no-unused-signal": "warn",
+          "solid/prefer-structured-class": "warn",
         },
         jsPlugins: ["eslint-plugin-solid"],
       },

@@ -1,5 +1,5 @@
 import { Component, createMemo, Show } from "solid-js";
-import { Heart, Loader2 } from "lucide-solid";
+import { Heart, Loader2 } from "~/ui/icons";
 import { useFavoritesList, useToggleFavorite, type FavoriteItem } from "~/lib/api/favorites";
 import { recordRecommendationEvents, type RecommendationTrace } from "~/lib/api/recommendations";
 
@@ -84,7 +84,7 @@ const FavoriteButton: Component<FavoriteButtonProps> = (props) => {
       `}
       title={isFavorited() ? "Remove from favorites" : "Add to favorites"}
       aria-label={isFavorited() ? "Remove from favorites" : "Add to favorites"}
-      aria-pressed={isFavorited()}
+      aria-pressed={isFavorited() ? "true" : "false"}
     >
       <Show
         when={!isLoading()}

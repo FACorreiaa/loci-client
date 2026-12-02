@@ -3,8 +3,8 @@
 // The consent gate as a person meets it: the real section, a real checkbox,
 // and the request fields a save would send.
 
-import { createSignal } from "solid-js";
-import { render } from "solid-js/web";
+import { createSignal, flush } from "solid-js";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import AccessibilityNeedsSection from "./AccessibilityNeedsSection";
 import {
@@ -33,6 +33,8 @@ const toggle = (label: string) => {
     .find((l) => l.textContent?.trim() === label)!
     .querySelector("input")!;
   box.click();
+  // Writes are staged until the next flush; apply them before asserting.
+  flush();
 };
 
 beforeEach(() => {
@@ -57,6 +59,7 @@ describe("AccessibilityNeedsSection", () => {
   it("unlocks once consent is given, and records the choice", () => {
     mount(accessibilityFormFor(null));
     consent()!.click();
+    flush();
     expect(fields().disabled).toBe(false);
     toggle("Blind");
     expect(state().consentGiven).toBe(true);
@@ -79,6 +82,7 @@ describe("AccessibilityNeedsSection", () => {
   it("deletes stored needs, locks the form and asks for consent again", () => {
     mount(accessibilityFormFor({ ...emptyNeeds(), blind: true }));
     q<HTMLButtonElement>('[data-testid="accessibility-delete"]')!.click();
+    flush();
     expect(fields().disabled).toBe(true);
     expect(consent()!.checked).toBe(false);
     expect(host.textContent).toContain("will be deleted when you save");

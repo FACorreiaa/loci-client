@@ -1,5 +1,5 @@
-import { Show, For, createSignal } from "solid-js";
-import { User, Check, ChevronDown, Plus } from "lucide-solid";
+import { Show, For, createSignal, onFlush } from "solid-js";
+import { User, Check, ChevronDown, Plus } from "~/ui/icons";
 import {
   useSearchProfiles,
   useDefaultSearchProfile,
@@ -40,7 +40,7 @@ export default function ProfileQuickSelect() {
     }
 
     try {
-      await setDefaultMutation.mutateAsync(profileId);
+      await setDefaultMutation.mutate(profileId);
       setIsOpen(false);
     } catch (error) {
       console.error("Failed to set default profile:", error);
@@ -62,7 +62,7 @@ export default function ProfileQuickSelect() {
         onClick={() => setIsOpen(!isOpen())}
         disabled={profilesQuery.isLoading || isChangingProfile()}
         aria-haspopup="menu"
-        aria-expanded={isOpen()}
+        aria-expanded={isOpen() ? "true" : "false"}
         class="inline-flex max-w-full items-center gap-2 rounded-full border border-hero-foreground/25 bg-hero-foreground/10 px-3 py-1.5 text-left text-sm text-hero-foreground transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <User class="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />
@@ -105,7 +105,7 @@ export default function ProfileQuickSelect() {
                 <button
                   type="button"
                   onClick={() => {
-                    setIsOpen(false);
+                    onFlush(() => setIsOpen(false));
                     navigate("/profiles");
                   }}
                   class="text-sm font-medium text-primary hover:text-primary/80"
@@ -123,7 +123,7 @@ export default function ProfileQuickSelect() {
                   <button
                     type="button"
                     role="menuitemradio"
-                    aria-checked={isSelected()}
+                    aria-checked={isSelected() ? "true" : "false"}
                     onClick={() => handleSelectProfile(profile.id)}
                     disabled={isChangingProfile()}
                     class={`flex w-full items-center gap-3 px-4 py-3 text-left transition-colors disabled:opacity-50 ${
@@ -169,7 +169,7 @@ export default function ProfileQuickSelect() {
             <button
               type="button"
               onClick={() => {
-                setIsOpen(false);
+                onFlush(() => setIsOpen(false));
                 navigate("/profiles");
               }}
               role="menuitem"

@@ -1,6 +1,6 @@
 import { Component, Show } from "solid-js";
 import type { MusePhase } from "~/lib/chat/museState";
-import { Menu, Plus } from "lucide-solid";
+import { Menu, Plus } from "~/ui/icons";
 
 export interface ChatHeaderProps {
   onNewChat: () => void;

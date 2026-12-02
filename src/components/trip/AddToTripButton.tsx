@@ -1,6 +1,5 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { CalendarPlus, Check } from "lucide-solid";
+import { createSignal, For, Show } from "solid-js";
+import { CalendarPlus, Check } from "~/ui/icons";
 import { useQueryClient } from "@tanstack/solid-query";
 import { fetchTrip, tripKeys, useAddStop, useTrips } from "~/lib/api/trips";
 import type { POI } from "~/lib/api/types";
@@ -15,21 +14,20 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
   const qc = useQueryClient();
   const [fetching, setFetching] = createSignal(false);
   const [open, setOpen] = createSignal(false);
-  const [tripID, setTripID] = createSignal("");
-  const [dayID, setDayID] = createSignal("");
   const [message, setMessage] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
 
   const trips = () => tripsQuery.data ?? [];
+  // Both selections are writable derived state: they default from the trips
+  // list and keep whatever the selects wrote for as long as it is still valid.
+  // The first trip, until one is picked.
+  const [tripID, setTripID] = createSignal<string>((prev) => prev || (trips()[0]?.id ?? ""));
   const selectedTrip = () => trips().find((trip) => trip.id === tripID());
-
-  createEffect(() => {
-    if (!tripID() && trips().length > 0) setTripID(trips()[0].id);
-  });
-
-  createEffect(() => {
+  // The picked day, or the trip's first once the pick is not one of its days.
+  const [dayID, setDayID] = createSignal<string>((prev = "") => {
     const trip = selectedTrip();
-    if (trip && !trip.days.some((day) => day.id === dayID())) setDayID(trip.days[0]?.id ?? "");
+    if (!trip || trip.days.some((day) => day.id === prev)) return prev;
+    return trip.days[0]?.id ?? "";
   });
 
   const add = async () => {
@@ -56,8 +54,8 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
       return;
     }
-    addStop.mutate(
-      {
+    try {
+      await addStop.mutate({
         tripId: trip.id,
         dayId: day.id,
         baseVersion: trip.version,
@@ -72,18 +70,15 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
             "Added from Discover",
           recommendationTrace: props.poi.recommendation_trace,
         },
-      },
-      {
-        onSuccess: () => {
-          // The list carries each trip's days, stops and version; keep it in
-          // step so the next add (or the /trips page) is not a version behind.
-          void qc.invalidateQueries({ queryKey: tripKeys.list() });
-          setMessage(`Added to Day ${day.dayNumber}`);
-          setOpen(false);
-        },
-        onError: () => setError("We couldn't add this place. Refresh the trip and try again."),
-      },
-    );
+      });
+      // The list carries each trip's days, stops and version; keep it in
+      // step so the next add (or the /trips page) is not a version behind.
+      void qc.invalidateQueries({ queryKey: tripKeys.list() });
+      setMessage(`Added to Day ${day.dayNumber}`);
+      setOpen(false);
+    } catch {
+      setError("We couldn't add this place. Refresh the trip and try again.");
+    }
   };
 
   return (
@@ -96,7 +91,7 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
           setMessage(null);
           setError(null);
         }}
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
       >
         <CalendarPlus class="h-3.5 w-3.5" />
         Add to trip
@@ -119,12 +114,12 @@ export default function AddToTripButton(props: AddToTripButtonProps) {
               fallback={
                 <div class="mt-3 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
                   <p>Create a trip first, then bring this place along.</p>
-                  <A
+                  <a
                     href="/trips"
                     class="mt-2 inline-block font-medium text-primary hover:underline"
                   >
                     Open trips
-                  </A>
+                  </a>
                 </div>
               }
             >

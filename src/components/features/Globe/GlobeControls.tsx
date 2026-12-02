@@ -1,4 +1,4 @@
-import { Box, Layers, Minus, Plus } from "lucide-solid";
+import { Box, Layers, Minus, Plus } from "~/ui/icons";
 
 interface GlobeControlsProps {
   projection: "globe" | "mercator";
@@ -36,7 +36,7 @@ export default function GlobeControls(props: GlobeControlsProps) {
         <button
           type="button"
           role="radio"
-          aria-checked={props.projection === "globe"}
+          aria-checked={props.projection === "globe" ? "true" : "false"}
           class={radio(props.projection === "globe")}
           onClick={() => props.onProjection("globe")}
         >
@@ -46,7 +46,7 @@ export default function GlobeControls(props: GlobeControlsProps) {
         <button
           type="button"
           role="radio"
-          aria-checked={props.projection === "mercator"}
+          aria-checked={props.projection === "mercator" ? "true" : "false"}
           class={radio(props.projection === "mercator")}
           onClick={() => props.onProjection("mercator")}
         >

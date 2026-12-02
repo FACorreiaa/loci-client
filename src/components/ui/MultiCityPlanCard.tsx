@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { ArrowRight, Car, Clock, Info, Lock, MapPin } from "lucide-solid";
+import { ArrowRight, Car, Clock, Info, Lock, MapPin } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import type { MultiCityPlan } from "@buf/loci_loci-proto.bufbuild_es/loci/compare/v1/compare_pb.js";
 

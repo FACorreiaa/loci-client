@@ -1,5 +1,4 @@
-import { createSignal, Show, For } from "solid-js";
-import { A } from "@solidjs/router";
+import { createSignal, Show, For, flush } from "solid-js";
 import {
   CreditCard,
   Crown,
@@ -9,7 +8,7 @@ import {
   FileText,
   AlertCircle,
   Sparkles,
-} from "lucide-solid";
+} from "~/ui/icons";
 import {
   useUserSubscription,
   useCreateCheckoutSession,
@@ -80,8 +79,11 @@ function BillingPageContent() {
     }
 
     setIsUpgrading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
-      const result = await createCheckoutMutation.mutateAsync({
+      const result = await createCheckoutMutation.mutate({
         priceId,
         successUrl: `${window.location.origin}/billing?success=true`,
         cancelUrl: `${window.location.origin}/billing?canceled=true`,
@@ -101,8 +103,11 @@ function BillingPageContent() {
 
   const handleManageBilling = async () => {
     setError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
-      const result = await createPortalMutation.mutateAsync({
+      const result = await createPortalMutation.mutate({
         returnUrl: window.location.href,
       });
       if (result.url) {
@@ -253,7 +258,7 @@ function BillingPageContent() {
                     <ArrowUpRight class="w-4 h-4 text-muted-foreground" />
                   </button>
                 </Show>
-                <A
+                <a
                   href="/pricing"
                   class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-muted text-foreground border border-border hover:border-primary/30 transition-all"
                 >
@@ -262,7 +267,7 @@ function BillingPageContent() {
                     Compare plans
                   </span>
                   <ArrowUpRight class="w-4 h-4 text-muted-foreground" />
-                </A>
+                </a>
               </div>
             </div>
 

@@ -2,7 +2,7 @@
 //
 // Walking legs sit between the two cards they connect, and nowhere else.
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import ItineraryStreamView from "./ItineraryStreamView";
 import type { ItineraryStop } from "~/lib/itinerary/createItineraryStream";

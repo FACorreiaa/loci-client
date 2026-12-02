@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
-import { CloudSun, GitCompare } from "lucide-solid";
+import { CloudSun, GitCompare } from "~/ui/icons";
 import {
   useCompareWeekendMutation,
   recommendationLabel,
@@ -53,7 +53,10 @@ export default function ComparePage() {
 
   const runCompare = (input: CompareWeekendInput) => {
     setLastInput(input);
-    compareMutation.mutate(input);
+    // Land these before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
+    void compareMutation.mutate(input);
   };
 
   // A preset is one tap: it fills the form and runs. The remounted form starts
@@ -87,6 +90,9 @@ export default function ComparePage() {
   const saveFromColumn = async (col: CityCompareColumn, dual?: boolean) => {
     setChoosingCity(col.cityName);
     setSaveError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const stops = col.topPois.slice(0, 4).map((p: { id: string; name: string }, i: number) => ({
         id: "",
@@ -127,7 +133,7 @@ export default function ComparePage() {
         updatedAt: new Date().toISOString(),
       };
 
-      const saved = await saveTrip.mutateAsync({
+      const saved = await saveTrip.mutate({
         trip: tripPayload,
         baseVersion: 0n,
       });
@@ -154,6 +160,9 @@ export default function ComparePage() {
 
     setChoosingCity("__route__");
     setSaveError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const columnFor = (cityName: string) => columns().find((c) => c.cityName === cityName);
 
@@ -211,7 +220,7 @@ export default function ComparePage() {
         updatedAt: new Date().toISOString(),
       };
 
-      const saved = await saveTrip.mutateAsync({ trip: tripPayload, baseVersion: 0n });
+      const saved = await saveTrip.mutate({ trip: tripPayload, baseVersion: 0n });
       navigate(`/trips/${saved.id}`);
     } catch (err) {
       if (!handleEntitlementError(err)) {
@@ -267,7 +276,7 @@ export default function ComparePage() {
               error={compareMutation.error}
               onRetry={() => {
                 const input = lastInput();
-                if (input) compareMutation.mutate(input);
+                if (input) void compareMutation.mutate(input);
               }}
             />
             <Show when={suggestions().length > 0}>

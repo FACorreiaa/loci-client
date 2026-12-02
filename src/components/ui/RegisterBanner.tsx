@@ -1,7 +1,7 @@
-import { A } from "@solidjs/router";
-import type { Component, JSX } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { ArrowRight, Lock } from "lucide-solid";
+import type { Component } from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import { ArrowRight, Lock } from "~/ui/icons";
+import type { JSX } from "@solidjs/web";
 
 interface RegisterBannerProps {
   title: string;
@@ -34,13 +34,13 @@ export default function RegisterBanner(props: RegisterBannerProps): JSX.Element 
       <p class="text-sm leading-relaxed text-muted-foreground">{props.description}</p>
 
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <A
+        <a
           href={props.ctaHref || "/auth/signin"}
           class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
           {props.ctaLabel || "Register to unlock"}
           <ArrowRight class="w-4 h-4" />
-        </A>
+        </a>
         {props.helper}
       </div>
     </div>

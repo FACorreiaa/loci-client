@@ -1,5 +1,5 @@
 import { createSignal, For, Show, Switch, Match, createMemo } from "solid-js";
-import { User, Mail, MapPin, Calendar, Camera, Edit3, Save, X, Tag, Heart } from "lucide-solid";
+import { User, Mail, MapPin, Calendar, Camera, Edit3, Save, X, Tag, Heart } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
   useUpdateProfileMutation,
@@ -15,7 +15,6 @@ import { useRecentInteractions } from "~/lib/api/recents";
 import { useLists } from "~/lib/api/lists";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { recentFavorites } from "~/lib/dashboard/kept";
-import { A } from "@solidjs/router";
 import { fieldLine, useFieldProfile } from "~/lib/api/gamification";
 import { useAchievements } from "~/lib/api/achievements";
 import RevealDialog from "~/components/achievements/RevealDialog";
@@ -143,7 +142,7 @@ function ProfilePageContent() {
     const file = target.files?.[0];
     if (file) {
       try {
-        await uploadAvatarMutation.mutateAsync(file);
+        await uploadAvatarMutation.mutate(file);
         await profileQuery.refetch(); // Refresh profile to show new avatar
         setNotification({ message: "Avatar updated!", type: "success" });
         setTimeout(() => setNotification(null), 3000);
@@ -177,7 +176,7 @@ function ProfilePageContent() {
         location: formData.location,
       };
 
-      await updateProfileMutation.mutateAsync(profileUpdateData);
+      await updateProfileMutation.mutate(profileUpdateData);
       // Manually refetch the profile data to get updated values
       // const { authAPI } = await import('~/lib/api');
 
@@ -590,22 +589,22 @@ function ProfilePageContent() {
                         </div>
                         <Show when={field()}>
                           {(f) => (
-                            <A
+                            <a
                               href="/field"
                               class="loci-chip loci-chip--surface mt-2 inline-flex text-sm"
                             >
                               {fieldLine(f())}
-                            </A>
+                            </a>
                           )}
                         </Show>
                         <Show when={achievements()}>
                           {(a) => (
-                            <A
+                            <a
                               href="/achievements"
                               class="loci-chip loci-chip--surface ml-2 mt-2 inline-flex text-sm"
                             >
                               {a().earned} of {a().total} achievements
-                            </A>
+                            </a>
                           )}
                         </Show>
                         <RevealDialog list={achievements()} />

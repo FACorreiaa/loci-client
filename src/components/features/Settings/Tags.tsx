@@ -1,5 +1,5 @@
-import { createSignal, For, Show } from "solid-js";
-import { Plus, X, Save } from "lucide-solid";
+import { createSignal, For, Show, onFlush } from "solid-js";
+import { Plus, X, Save } from "~/ui/icons";
 import { Switch } from "@/ui/switch";
 import type { PersonalTag } from "~/lib/api/types";
 
@@ -80,7 +80,9 @@ export default function TagsComponent(props: TagsUIProps) {
       setNewTagErrors(errors);
       return;
     }
-    setNewTagErrors({});
+    // onFlush: the save below runs a mutation, which is an action, and a plain
+    // write made in the same frame would be held until it settles.
+    onFlush(() => setNewTagErrors({}));
 
     try {
       await props.onCreateTag({ name, description, tag_type });
@@ -120,7 +122,9 @@ export default function TagsComponent(props: TagsUIProps) {
       setEditTagErrors(errors);
       return;
     }
-    setEditTagErrors({});
+    // onFlush: the save below runs a mutation, which is an action, and a plain
+    // write made in the same frame would be held until it settles.
+    onFlush(() => setEditTagErrors({}));
 
     if (tag) {
       try {
@@ -155,7 +159,7 @@ export default function TagsComponent(props: TagsUIProps) {
         <h3 class="text-lg font-semibold text-foreground mb-2">Error Loading Tags</h3>
         <p class="text-muted-foreground mb-4">Unable to load tags. Please try again.</p>
         <button
-          onClick={props.onRetry}
+          onClick={() => props.onRetry()}
           class="px-4 py-2 bg-primary hover:opacity-90 text-primary-foreground rounded-lg"
         >
           Retry

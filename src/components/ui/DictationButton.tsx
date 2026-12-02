@@ -1,6 +1,6 @@
 // A microphone for a text box: records, transcribes, and hands the words back.
-import { createEffect, createSignal, on, Show } from "solid-js";
-import { Loader2, Mic } from "lucide-solid";
+import { createEffect, createSignal, Show } from "solid-js";
+import { Loader2, Mic } from "~/ui/icons";
 import { cn } from "~/lib/utils";
 import { useDictation, type DictationState } from "~/lib/hooks/useDictation";
 
@@ -43,7 +43,7 @@ export interface DictationButtonProps {
   /**
    * Receives what was said. The host puts it in its box — normally through
    * {@link appendTranscript} — and never sends it on its own: speech
-   * recognition mangles place names, and a wrong city produces a confident
+   * recognition mangles place names, and a wrong city yields a confident
    * itinerary for somewhere nobody asked about.
    */
   onTranscript: (text: string) => void;
@@ -77,21 +77,19 @@ export default function DictationButton(props: DictationButtonProps) {
   const dictation = useDictation((text) => props.onTranscript(text));
 
   createEffect(
-    on(
-      () => dictation.errorKind(),
-      (kind) => {
-        if (kind === "not-configured") setServerUnavailable(true);
-      },
-      { defer: true },
-    ),
+    () => dictation.errorKind(),
+    (kind) => {
+      if (kind === "not-configured") setServerUnavailable(true);
+    },
+    { defer: true },
   );
 
   createEffect(
-    on(
-      () => ({ state: dictation.state(), error: dictation.error() }),
-      (status) => props.onStatusChange?.(status),
-      { defer: true },
-    ),
+    () => ({ state: dictation.state(), error: dictation.error() }),
+    (status) => {
+      props.onStatusChange?.(status);
+    },
+    { defer: true },
   );
 
   const recording = () => dictation.state() === "recording";
@@ -113,7 +111,7 @@ export default function DictationButton(props: DictationButtonProps) {
         // since become busy; otherwise the microphone would stay open.
         disabled={transcribing() || (!!props.disabled && !recording())}
         aria-label={label()}
-        aria-pressed={recording()}
+        aria-pressed={recording() ? "true" : "false"}
         title={label()}
         data-testid="dictation-button"
         class={cn(
@@ -126,7 +124,7 @@ export default function DictationButton(props: DictationButtonProps) {
         <Show
           when={transcribing()}
           fallback={
-            <Mic class="h-4 w-4" classList={{ "animate-pulse": recording() }} aria-hidden="true" />
+            <Mic class={["h-4 w-4", { "animate-pulse": recording() }]} aria-hidden="true" />
           }
         >
           <Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />

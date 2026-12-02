@@ -1,5 +1,6 @@
-import { Show, type JSX } from "solid-js";
+import { Show } from "solid-js";
 import { cn } from "@/cn";
+import type { JSX } from "@solidjs/web";
 
 /**
  * Editorial section header — kicker label over a tight display title,

@@ -1,5 +1,4 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 
 // Linked from the App Store listing as the privacy policy URL. Keep it in step
@@ -113,9 +112,9 @@ export default function Privacy() {
                 {CONTACT}
               </a>
               . We will tell you here if this policy changes. For help with the app itself, see{" "}
-              <A class="text-primary underline underline-offset-4" href="/support">
+              <a class="text-primary underline underline-offset-4" href="/support">
                 Support
-              </A>
+              </a>
               .
             </p>
           </section>

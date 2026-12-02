@@ -1,6 +1,6 @@
 // One hook behind /saved: favourites from the account, itineraries from the
 // account and from this device, folded into a single list of rows.
-import { createMemo, createResource } from "solid-js";
+import { createMemo, createSignal, onCleanup } from "solid-js";
 import { useAuth } from "~/contexts/AuthContext";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useAllUserItineraries } from "~/lib/api/itineraries";
@@ -18,13 +18,27 @@ export function useSavedItems() {
   const itinerariesQuery = useAllUserItineraries({ enabled: () => isAuthenticated() });
 
   // Device copies do not need an account, and must still list when signed out.
-  const [offline] = createResource<OfflineItinerary[]>(
-    () => listOfflineItineraries().catch(() => []),
-    { initialValue: [] },
-  );
+  // Loaded into plain signals rather than read as an async value: a pending
+  // async read in `items` or `status` would hold the whole page behind the
+  // nearest loading boundary, for a list that is empty until it arrives anyway.
+  const [offline, setOffline] = createSignal<OfflineItinerary[]>([]);
+  const [offlineLoading, setOfflineLoading] = createSignal(true);
+  // Asked for straight away, as the page is set up, not once it has settled:
+  // the account's queries can keep it unsettled for as long as they take.
+  let gone = false;
+  onCleanup(() => {
+    gone = true;
+  });
+  void listOfflineItineraries()
+    .catch((): OfflineItinerary[] => [])
+    .then((list) => {
+      if (gone) return;
+      setOffline(list);
+      setOfflineLoading(false);
+    });
 
   // Guarded reads: touching `.data` while a query is pending suspends up to the
-  // app-wide <Suspense>, which would flash the whole route.
+  // app-wide loading boundary, which would flash the whole route.
   const favorites = () => (favoritesQuery.isSuccess ? (favoritesQuery.data?.favorites ?? []) : []);
   const cloud = () =>
     itinerariesQuery.isSuccess ? (itinerariesQuery.data?.itineraries ?? []) : [];
@@ -49,7 +63,7 @@ export function useSavedItems() {
    * having nothing to show AND a reason why.
    */
   const status = createMemo<SavedStatus>(() => {
-    if (offline.loading) return "loading";
+    if (offlineLoading()) return "loading";
     if (!isAuthenticated()) return offline().length > 0 ? "ready" : "signed-out";
     if (favoritesQuery.isLoading || itinerariesQuery.isLoading) return "loading";
     const failed = favoritesQuery.isError && itinerariesQuery.isError;

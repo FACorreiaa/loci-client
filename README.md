@@ -4,8 +4,11 @@ Every AI can write you an itinerary. Loci is the one that knows the museum is
 shut for a public holiday, the transit strike is on, and what the trip actually
 costs today — and then keeps the plan when the chat is gone.
 
-Web client for the Loci API. SolidStart on Vinxi, deployed to Cloudflare
-Workers. See `DESIGN.md` for the design system, `docs/UI_AUDIT_2026-09.md` for
+Web client for the Loci API. A Solid 2 single-page app (Vite 8 via vite-plus,
+`@solidjs/router` 2, Kobalte 2, TanStack Query 6), deployed to Cloudflare
+Workers static assets. Agents writing Solid code should read
+`node_modules/solid-js/skills/solid-2.0/SKILL.md` first: Solid 2 is not Solid 1.
+See `DESIGN.md` for the design system, `docs/UI_AUDIT_2026-09.md` for
 the current state of the interface, and the workspace `README.md` for how the
 repositories fit together.
 
@@ -16,8 +19,8 @@ pnpm install
 pnpm dev          # dev server
 pnpm test         # unit tests
 pnpm typecheck    # tsgo --noEmit
-pnpm run lint     # oxlint --type-aware (bug-finding profile, .oxlintrc.json)
-pnpm lint:solid   # ESLint, eslint-plugin-solid rules only
+pnpm run lint     # oxlint --type-aware, incl. eslint-plugin-solid's Solid 2 rules
+pnpm lint:solid   # the same oxlint run without --type-aware (faster)
 pnpm build        # production build (vite build; typecheck is its own step)
 ```
 

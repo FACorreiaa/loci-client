@@ -1,5 +1,4 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { Checkbox, CheckboxControl } from "~/ui/checkbox";
 import { Label } from "~/ui/label";
 import { useSetAccountPrivacy, useSocialSettings } from "~/lib/api/social";
@@ -21,7 +20,9 @@ export default function PrivacySetting() {
       <div class="flex items-start gap-3">
         <Checkbox
           checked={settings()?.isPrivate ?? false}
-          onChange={(value: boolean) => setPrivacy.mutate(value)}
+          onChange={(value: boolean) => {
+            void setPrivacy.mutate(value).catch(() => {});
+          }}
           disabled={!settings() || setPrivacy.isPending}
         >
           <CheckboxControl />
@@ -35,12 +36,12 @@ export default function PrivacySetting() {
           </p>
           <Show when={settings()?.pendingRequests}>
             {(n) => (
-              <A
+              <a
                 href="/friends?tab=requests"
                 class="mt-1 inline-block text-sm text-primary underline-offset-4 hover:underline"
               >
                 {n()} waiting for you
-              </A>
+              </a>
             )}
           </Show>
         </div>

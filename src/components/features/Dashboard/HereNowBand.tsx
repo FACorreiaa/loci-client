@@ -1,7 +1,8 @@
 // Where the traveller is standing: today's weather, alerts, and three short
 // headline lists. Only for a real position; absent when there is nothing to say.
 import { For, Show, createMemo } from "solid-js";
-import { TriangleAlert } from "lucide-solid";
+import { Dynamic } from "@solidjs/web";
+import { TriangleAlert } from "~/ui/icons";
 import { useUserLocation } from "~/contexts/LocationContext";
 import {
   hasAnything,
@@ -49,24 +50,25 @@ function Today(props: { data: HereBriefData }) {
   return (
     <div class="min-w-0">
       <Show when={today()}>
-        {(t) => {
-          const Icon = conditionIcon(t().condition);
-          return (
-            <div class="mb-3 flex items-center gap-3">
-              <Icon class="h-8 w-8 text-primary" aria-hidden="true" />
-              <div>
-                <p class="text-2xl tabular-nums">
-                  {Math.round(t().highC)}°{" "}
-                  <span class="text-base text-muted-foreground">/ {Math.round(t().lowC)}°</span>
-                </p>
-                <p class="text-xs text-muted-foreground">
-                  {t().condition}
-                  <Show when={props.data.estimated}> · estimated</Show>
-                </p>
-              </div>
+        {(t) => (
+          <div class="mb-3 flex items-center gap-3">
+            <Dynamic
+              component={conditionIcon(t().condition)}
+              class="h-8 w-8 text-primary"
+              aria-hidden="true"
+            />
+            <div>
+              <p class="text-2xl tabular-nums">
+                {Math.round(t().highC)}°{" "}
+                <span class="text-base text-muted-foreground">/ {Math.round(t().lowC)}°</span>
+              </p>
+              <p class="text-xs text-muted-foreground">
+                {t().condition}
+                <Show when={props.data.estimated}> · estimated</Show>
+              </p>
             </div>
-          );
-        }}
+          </div>
+        )}
       </Show>
       <Show when={props.data.weather.length > 1}>
         <div class="mb-3 flex gap-3 text-xs text-muted-foreground">

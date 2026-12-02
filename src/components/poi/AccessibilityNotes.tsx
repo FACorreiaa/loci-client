@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { CarTaxiFront, Footprints, Info, OctagonAlert, TriangleAlert } from "lucide-solid";
+import { Dynamic } from "@solidjs/web";
+import { CarTaxiFront, Footprints, Info, OctagonAlert, TriangleAlert } from "~/ui/icons";
 import { cn } from "~/cn";
 import {
   bySeverity,

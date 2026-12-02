@@ -1,4 +1,4 @@
-import { batch, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AssistantApi, AskParams } from "../api/assistant";
 import { SentenceChunker } from "./sentences";
@@ -35,10 +35,8 @@ export function createAssistantSession(api: AssistantApi, speaker: Speaker) {
     const ctrl = new AbortController();
     inflight = ctrl;
     const id = nextId++;
-    batch(() => {
-      setTurns((all) => [...all, newTurn(id, question)]);
-      setAsking(true);
-    });
+    setTurns((all) => [...all, newTurn(id, question)]);
+    setAsking(true);
 
     const aloud = voice || speakTyped();
     const chunker = new SentenceChunker();

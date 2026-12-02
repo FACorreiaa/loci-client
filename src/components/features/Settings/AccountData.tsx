@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { Download, ShieldAlert, Trash2 } from "lucide-solid";
+import { Download, ShieldAlert, Trash2 } from "~/ui/icons";
 import { exportUserData, deleteAccount } from "~/lib/api/user";
 import { useAuth } from "~/contexts/AuthContext";
 import { Button } from "~/ui/button";

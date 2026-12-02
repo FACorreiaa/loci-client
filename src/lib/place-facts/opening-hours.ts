@@ -7,7 +7,7 @@
  * are always present, days are always in Monday-first order, intervals within a
  * day are sorted and merged, and consecutive days with identical hours always
  * collapse into a range. Two scouts who describe the same week through the
- * picker cannot produce two different strings.
+ * picker cannot give two different strings.
  *
  * Times are local wall-clock at the place, zero-padded, 24-hour. A close at
  * midnight is `24:00` rather than `00:00`, so an interval always reads

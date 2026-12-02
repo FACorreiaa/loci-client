@@ -1,6 +1,7 @@
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { prefersReducedMotion, useInView } from "~/lib/hooks/useInView";
 import { MASCOT_3D_URL } from "~/lib/mascot3d/flag";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The 3D Loci mascot (BRD-001). See docs/MASCOT_3D.md.
@@ -36,6 +37,17 @@ function webglAvailable(): boolean {
   }
 }
 
+function allowed(minWidth: number | undefined): boolean {
+  return (
+    !import.meta.env.SSR &&
+    MASCOT_3D_URL !== "" &&
+    !prefersReducedMotion() &&
+    !savesData() &&
+    (minWidth === undefined || window.matchMedia(`(min-width: ${minWidth}px)`).matches) &&
+    webglAvailable()
+  );
+}
+
 export default function Mascot3D(props: {
   /** Sizing classes; the box keeps the still's 3:4 shape. */
   class?: string;
@@ -60,21 +72,17 @@ export default function Mascot3D(props: {
     inViewRef(el);
   };
 
-  const allowed = () =>
-    !import.meta.env.SSR &&
-    MASCOT_3D_URL !== "" &&
-    !prefersReducedMotion() &&
-    !savesData() &&
-    (props.minWidth === undefined ||
-      window.matchMedia(`(min-width: ${props.minWidth}px)`).matches) &&
-    webglAvailable();
-
   // Effects never run on the server, so allowed() only ever reads the browser.
-  createEffect(() => {
-    if (started || !inView() || !host || !allowed()) return;
-    started = true;
-    void run(host);
-  });
+  // The scene is not this effect's cleanup: that would dispose it whenever the
+  // inputs change again. It is torn down once, with the component, below.
+  createEffect(
+    () => ({ visible: inView(), minWidth: props.minWidth }),
+    ({ visible, minWidth }) => {
+      if (started || !visible || !host || !allowed(minWidth)) return;
+      started = true;
+      void run(host);
+    },
+  );
 
   onCleanup(() => {
     disposed = true;
@@ -142,8 +150,10 @@ export default function Mascot3D(props: {
   return (
     <div
       ref={attach}
-      class={`mascot-3d relative aspect-[3/4] ${props.class ?? ""}`}
-      classList={{ "mascot-3d--live": live() }}
+      class={[
+        `mascot-3d relative aspect-[3/4] ${props.class ?? ""}`,
+        { "mascot-3d--live": live() },
+      ]}
     >
       <img
         src={STILL_SRC}

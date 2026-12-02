@@ -175,7 +175,7 @@ export const fieldLabel = (field: PlaceFactField): string =>
  * throw that agreement away. Sending each answer separately counts it on its
  * own.
  *
- * Tokens are cleaned and sorted so the same selection always produces the same
+ * Tokens are cleaned and sorted so the same selection always gives the same
  * claims in the same order. The server applies the matching rules in
  * `normalizeValue`.
  */

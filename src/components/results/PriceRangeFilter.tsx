@@ -102,11 +102,13 @@ export default function PriceRangeFilter(props: PriceRangeFilterProps) {
               <For each={bars()}>
                 {(count, i) => (
                   <div
-                    class="flex-1 rounded-t-sm transition-colors"
-                    classList={{
-                      "bg-primary": barInRange(i()),
-                      "bg-muted": !barInRange(i()),
-                    }}
+                    class={[
+                      "flex-1 rounded-t-sm transition-colors",
+                      {
+                        "bg-primary": barInRange(i()),
+                        "bg-muted": !barInRange(i()),
+                      },
+                    ]}
                     style={{ height: count === 0 ? "2px" : `${(count / peak()) * 100}%` }}
                     data-testid="price-bar"
                   />

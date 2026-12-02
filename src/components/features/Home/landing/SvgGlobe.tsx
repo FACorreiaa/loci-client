@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { greatCircle, type LngLat } from "~/components/features/Map/geo";
 import { prefersReducedMotion } from "~/lib/hooks/useInView";
 
@@ -88,10 +88,10 @@ export default function SvgGlobe() {
   const [lon0, setLon0] = createSignal(-20);
   const lat0 = 18;
 
-  onMount(() => {
+  onSettled(() => {
     // No rotation under reduced motion. Static is a complete state here, not a
     // degraded one — every city and arc is still drawn.
-    if (prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return undefined;
 
     let frame: number;
     let last = performance.now();
@@ -107,7 +107,7 @@ export default function SvgGlobe() {
       setLon0((v) => (v + (dt / 1000) * 6) % 360);
     };
     frame = requestAnimationFrame(step);
-    onCleanup(() => cancelAnimationFrame(frame));
+    return () => cancelAnimationFrame(frame);
   });
 
   // Densified once; only the projection changes as the globe turns.

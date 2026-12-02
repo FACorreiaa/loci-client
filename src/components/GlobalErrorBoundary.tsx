@@ -1,10 +1,11 @@
 // Global Error Boundary component for catching unhandled errors
-import { ErrorBoundary as SolidErrorBoundary, Component, JSX, Show, createSignal } from "solid-js";
+import { Errored, Component, Show, createEffect, createSignal } from "solid-js";
 import { Mascot } from "~/components/brand/Mascot";
 import { capture, captureException } from "~/lib/analytics";
 import { DISCORD_URL } from "~/lib/links";
+import type { JSX } from "@solidjs/web";
 
-interface ErrorBoundaryProps {
+interface BoundaryProps {
   children: JSX.Element;
 }
 
@@ -17,8 +18,21 @@ const handleRefresh = () => {
   window.location.reload();
 };
 
+const toError = (value: unknown): Error =>
+  value instanceof Error ? value : new Error(String(value));
+
 const ErrorFallback: Component<ErrorFallbackProps> = (props) => {
   const [showDetails, setShowDetails] = createSignal(false);
+
+  // Reporting is a side effect, so it lives in an effect rather than in the
+  // boundary's fallback: once per caught error, again if a different one lands.
+  createEffect(
+    () => props.error,
+    (error) => {
+      console.error("GlobalErrorBoundary caught error:", error);
+      captureException(error);
+    },
+  );
 
   // Use window.location (not useNavigate): this fallback can render ABOVE the
   // Router, where router primitives throw "can only be used inside a Route".
@@ -62,7 +76,7 @@ const ErrorFallback: Component<ErrorFallbackProps> = (props) => {
             production errors are reported via captureException instead. */}
         <Show when={import.meta.env.DEV}>
           <button
-            onClick={() => setShowDetails(!showDetails())}
+            onClick={() => setShowDetails((shown) => !shown)}
             class="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
           >
             {showDetails() ? "Hide" : "Show"} technical details
@@ -108,20 +122,11 @@ const ErrorFallback: Component<ErrorFallbackProps> = (props) => {
  * Global Error Boundary wrapper that catches unhandled errors
  * and displays a user-friendly error page.
  */
-export const GlobalErrorBoundary: Component<ErrorBoundaryProps> = (props) => {
+export const GlobalErrorBoundary: Component<BoundaryProps> = (props) => {
   return (
-    <SolidErrorBoundary
-      fallback={(error, reset) => {
-        // Log error for debugging
-        console.error("GlobalErrorBoundary caught error:", error);
-
-        captureException(error);
-
-        return <ErrorFallback error={error} reset={reset} />;
-      }}
-    >
+    <Errored fallback={(err, reset) => <ErrorFallback error={toError(err())} reset={reset} />}>
       {props.children}
-    </SolidErrorBoundary>
+    </Errored>
   );
 };
 

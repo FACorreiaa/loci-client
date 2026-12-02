@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Banknote } from "lucide-solid";
+import { Banknote } from "~/ui/icons";
 import { useDriveCost, useFxRates } from "~/lib/api/localContext";
 
 interface TripMoneyProps {

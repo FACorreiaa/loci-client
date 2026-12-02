@@ -1,4 +1,4 @@
-import { lazy, Show, Suspense } from "solid-js";
+import { lazy, Show, Loading } from "solid-js";
 import type { CheckStampProps } from "./CheckStamp";
 import type { DayTally } from "~/lib/stop-check";
 
@@ -18,9 +18,9 @@ const Source = lazy(() => import("./CheckStamp").then((m) => ({ default: m.Check
  */
 export function CheckStamp(props: CheckStampProps) {
   return (
-    <Suspense>
+    <Loading>
       <Stamp {...props} />
-    </Suspense>
+    </Loading>
   );
 }
 
@@ -29,17 +29,17 @@ export function DayVerdictLine(props: { tally: DayTally }) {
   // with no checks must not be what fetches the chunk.
   return (
     <Show when={props.tally.total > 0}>
-      <Suspense>
+      <Loading>
         <Verdict {...props} />
-      </Suspense>
+      </Loading>
     </Show>
   );
 }
 
 export function CheckSourceNote(props: { class?: string }) {
   return (
-    <Suspense>
+    <Loading>
       <Source {...props} />
-    </Suspense>
+    </Loading>
   );
 }

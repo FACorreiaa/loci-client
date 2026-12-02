@@ -1,6 +1,5 @@
-import { createSignal, For, Show, createMemo } from "solid-js";
+import { createSignal, For, Show, createMemo, flush } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
 import {
   Folder,
   Plus,
@@ -16,7 +15,7 @@ import {
   CheckSquare,
   Square,
   Link2,
-} from "lucide-solid";
+} from "~/ui/icons";
 import {
   useLists,
   useCreateListMutation,
@@ -142,14 +141,17 @@ export default function ListsPage() {
     };
 
     setFormError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       if (editingList()) {
-        await updateMutation.mutateAsync({
+        await updateMutation.mutate({
           listId: editingList().id,
           data,
         });
       } else {
-        await createMutation.mutateAsync(data);
+        await createMutation.mutate(data);
       }
       closeModal();
     } catch (error) {
@@ -162,8 +164,11 @@ export default function ListsPage() {
 
   const handleDelete = async (listId: string) => {
     setDeleteError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
-      await deleteMutation.mutateAsync(listId);
+      await deleteMutation.mutate(listId);
       setDeleteConfirmId(null);
     } catch (error) {
       setDeleteError(`Couldn't delete that list. ${friendlyError(error).message}`);
@@ -199,14 +204,14 @@ export default function ListsPage() {
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <A
+                  <a
                     href="/lists/import"
                     class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
                     data-testid="lists-import"
                   >
                     <Link2 class="w-5 h-5" />
                     Import from a link
-                  </A>
+                  </a>
                   <Button onClick={openCreateModal} variant="secondary" class="gap-2">
                     <Plus class="w-5 h-5" />
                     New List
@@ -216,10 +221,10 @@ export default function ListsPage() {
 
               {/* Quick Links */}
               <div class="flex items-center gap-3 flex-wrap">
-                <A href="/saved" class="loci-hero__action px-4 py-2">
+                <a href="/saved" class="loci-hero__action px-4 py-2">
                   <Bookmark class="w-4 h-4" />
                   View saved
-                </A>
+                </a>
               </div>
             </div>
           </div>
@@ -400,13 +405,13 @@ export default function ListsPage() {
                       </Show>
                     </div>
 
-                    <A
+                    <a
                       href={`/lists/${list.id}`}
                       class="flex items-center justify-center gap-2 w-full py-2.5 bg-muted hover:bg-primary/10 text-foreground hover:text-primary rounded-xl font-medium text-sm transition-colors"
                     >
                       View List
                       <ChevronRight class="w-4 h-4" />
-                    </A>
+                    </a>
                   </div>
                 )}
               </For>

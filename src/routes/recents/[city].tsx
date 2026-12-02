@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { A, useParams, useNavigate } from "@solidjs/router";
+import { useParams, useNavigate } from "@solidjs/router";
 import {
   ArrowLeft,
   MapPin,
@@ -10,7 +10,7 @@ import {
   Coffee,
   Share2,
   Bookmark,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { useCityDetails } from "~/lib/api/recents";
 import { useMyRankings } from "~/lib/api/ranking";
 import { TOP_N } from "~/lib/ranking/flow";
@@ -99,8 +99,11 @@ export default function CityDetailsPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = createSignal("overview"); // 'overview' | 'interactions'
 
-  const cityName = () => decodeURIComponent(params.city || "");
-  const cityDetailsQuery = useCityDetails(cityName());
+  // Router 2 decodes params; decoding again would mangle a literal "%" in a name.
+  const cityName = () => params.city || "";
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const cityDetailsQuery = useCityDetails(cityName);
   const myRankings = useMyRankings(cityName);
 
   return (
@@ -206,12 +209,12 @@ export default function CityDetailsPage() {
             <p class="text-muted-foreground mb-4">
               We couldn&apos;t find any recent activity for this city.
             </p>
-            <A
+            <a
               href="/recents"
               class="inline-block px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
             >
               Back to recent activity
-            </A>
+            </a>
           </div>
         </Show>
 

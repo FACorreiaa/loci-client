@@ -1,9 +1,8 @@
 import { For, Show } from "solid-js";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "~/ui/icons";
 import { useItinerary, useRemoveItineraryMutation } from "~/lib/api/itineraries";
 import { savedItineraryHref } from "~/lib/saved-itineraries";
-import { decodeParam } from "~/lib/saved/collect";
 import { ShareMenu } from "~/components/ShareMenu";
 import { SHARE_HOME_URL } from "~/lib/share";
 import { Skeleton } from "~/ui/skeleton";
@@ -27,30 +26,36 @@ const COST = ["", "Budget", "Moderate", "Pricey", "Luxury"];
 export default function SavedItineraryPage() {
   const params = useParams();
   const navigate = useNavigate();
-  const id = () => decodeParam(params.id);
-  const query = useItinerary(id());
+  // Router 2 decodes params; decoding again would mangle a literal "%".
+  const id = () => params.id ?? "";
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const query = useItinerary(id);
   const remove = useRemoveItineraryMutation();
 
   // Guarded read: `.data` while pending suspends the whole route.
   const it = () => (query.isSuccess ? query.data : undefined);
-  const notFound = () =>
-    query.isError && /not.?found/i.test(query.error instanceof Error ? query.error.message : "");
+  const errorMessage = () => {
+    const err = query.error;
+    return err instanceof Error ? err.message : undefined;
+  };
+  const notFound = () => query.isError && /not.?found/i.test(errorMessage() ?? "");
 
   const onRemove = async () => {
-    await remove.mutateAsync(id());
+    await remove.mutate(id());
     navigate(BACK, { replace: true });
   };
 
   return (
     <div class="min-h-screen bg-background">
       <div class="max-w-3xl mx-auto px-4 sm:px-6 py-6">
-        <A
+        <a
           href={BACK}
           class="inline-flex items-center gap-2 text-sm text-primary hover:text-primary/80 mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
         >
           <ArrowLeft class="w-4 h-4" aria-hidden="true" />
           Back to Saved
-        </A>
+        </a>
 
         <Show when={query.isPending}>
           <div class="space-y-3" aria-busy="true" aria-label="Loading">
@@ -71,9 +76,9 @@ export default function SavedItineraryPage() {
                 <p class="text-sm text-muted-foreground">
                   It may have been removed from your account.
                 </p>
-                <A href={BACK} class="loci-hero__action mx-auto">
+                <a href={BACK} class="loci-hero__action mx-auto">
                   Back to Saved
-                </A>
+                </a>
               </div>
             }
           >
@@ -84,9 +89,7 @@ export default function SavedItineraryPage() {
               <AlertCircle class="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div class="min-w-0">
                 <p class="font-bold">Couldn't load this itinerary</p>
-                <p class="text-sm opacity-90">
-                  {query.error instanceof Error ? query.error.message : "Something went wrong."}
-                </p>
+                <p class="text-sm opacity-90">{errorMessage() ?? "Something went wrong."}</p>
                 <button
                   type="button"
                   onClick={() => void query.refetch()}
@@ -151,13 +154,13 @@ export default function SavedItineraryPage() {
 
               <Show when={i().session_id}>
                 {(sessionId) => (
-                  <A
+                  <a
                     href={savedItineraryHref(sessionId(), "")}
                     class="loci-hero__action mt-6 inline-flex items-center gap-2"
                   >
                     <Map class="w-4 h-4" aria-hidden="true" />
                     Open the full plan
-                  </A>
+                  </a>
                 )}
               </Show>
 

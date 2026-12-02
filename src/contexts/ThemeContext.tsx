@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useContext,
-  createSignal,
-  createEffect,
-  onCleanup,
-  onMount,
-  JSX,
-} from "solid-js";
+import { createContext, useContext, createSignal, createEffect, onSettled } from "solid-js";
 import {
   type ColorTheme,
   type DesignTheme,
@@ -16,6 +8,7 @@ import {
   serializeThemePreference,
   themePreferenceFromLocalStorage,
 } from "~/lib/theme-preference";
+import type { JSX } from "@solidjs/web";
 
 interface ThemeContextType {
   isDark: () => boolean;
@@ -100,7 +93,7 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     const savedPreference = themePreferenceFromLocalStorage();
     if (savedPreference) {
       applyThemePreference(savedPreference, { persistLocal: false });
@@ -120,14 +113,19 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
 
     mediaQuery.addEventListener("change", handleSystemThemeChange);
 
-    // onCleanup, not a returned function: Solid ignores onMount's return.
-    onCleanup(() => mediaQuery.removeEventListener("change", handleSystemThemeChange));
+    // The returned function is the cleanup: it runs when the provider is disposed.
+    return () => {
+      mediaQuery.removeEventListener("change", handleSystemThemeChange);
+    };
   });
 
-  createEffect(() => {
-    if (!initialized()) return;
-    applyToDocument(isDark(), designTheme());
-  });
+  createEffect(
+    () => ({ ready: initialized(), dark: isDark(), design: designTheme() }),
+    (theme) => {
+      if (!theme.ready) return;
+      applyToDocument(theme.dark, theme.design);
+    },
+  );
 
   const toggleTheme = () => {
     const nextColor: ColorTheme = isDark() ? "light" : "dark";
@@ -154,7 +152,7 @@ export const ThemeProvider = (props: ThemeProviderProps) => {
     getThemePreference,
   };
 
-  return <ThemeContext.Provider value={themeValue}>{props.children}</ThemeContext.Provider>;
+  return <ThemeContext value={themeValue}>{props.children}</ThemeContext>;
 };
 
 /** Apply a stored profile theme value (e.g. `loci:dark`). */

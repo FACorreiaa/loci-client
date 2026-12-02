@@ -1,4 +1,4 @@
-import { For, Show, Component, type JSX } from "solid-js";
+import { For, Show, Component } from "solid-js";
 import {
   MapPin,
   Sparkles,
@@ -9,7 +9,8 @@ import {
   Backpack,
   Smartphone,
   Zap,
-} from "lucide-solid";
+} from "~/ui/icons";
+import type { JSX } from "@solidjs/web";
 
 export interface ChatSessionSummary {
   id: string;

@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ChatMessage as ChatMessageType } from "~/lib/hooks/useChat";
 import ChatHeader from "./ChatHeader";
 import ChatMessage from "./ChatMessage";
 import { formatMessageContent } from "./format-message-content";
 
-// lucide-solid's barrel is ~1,600 icon modules; transforming them costs ~25s per
-// run. Every icon becomes a bare <svg>, which is all these tests look for.
-vi.mock("lucide-solid", () => {
+// Icons are irrelevant to these assertions; stub them so the test does not
+// depend on icon rendering. Every icon becomes a bare <svg>.
+vi.mock("~/ui/icons", () => {
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- vitest hoists this factory above the module scope, so it cannot reach a module-level function
   const Icon = () => document.createElementNS("http://www.w3.org/2000/svg", "svg");
   return new Proxy(
@@ -59,7 +59,7 @@ describe("formatMessageContent", () => {
     const orderA = `[city_data]\n${CITY}\n\n[general_pois]\n${POIS}\n\n[itinerary]\n${ITINERARY}`;
     const orderB = `[itinerary]\n${ITINERARY}\n\n[city_data]\n${CITY}\n\n[general_pois]\n${POIS}`;
 
-    it("produces the same sentence regardless of section order", () => {
+    it("gives the same sentence regardless of section order", () => {
       expect(formatMessageContent(orderA)).toBe(formatMessageContent(orderB));
     });
 

@@ -1,8 +1,9 @@
-import { For, Show, type Component, type JSX } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { Bot, Loader2, MessageCircle, Mic, Send, User, X } from "lucide-solid";
+import { For, Show, type Component } from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import { Bot, Loader2, MessageCircle, Mic, Send, User, X } from "~/ui/icons";
 import type { ChatMessage } from "~/lib/hooks/useChatSession";
 import { useDictation } from "~/lib/hooks/useDictation";
+import type { JSX } from "@solidjs/web";
 
 /** A line of the thread; `card` replaces the bubble with whatever it draws. */
 export type ChatInterfaceMessage = ChatMessage & { card?: () => JSX.Element };
@@ -81,7 +82,7 @@ export default function ChatInterface(props: ChatInterfaceProps) {
           role="dialog"
           aria-modal="true"
           aria-label={title()}
-          tabIndex={-1}
+          tabindex={-1}
         >
           <div class="flex items-center justify-between border-b border-border px-4 py-3">
             <div class="flex items-center gap-2">
@@ -176,11 +177,13 @@ export default function ChatInterface(props: ChatInterfaceProps) {
                   type="button"
                   onClick={dictation.toggle}
                   disabled={props.isLoading || dictation.state() === "transcribing"}
-                  class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input bg-background motion-settle motion-press disabled:opacity-50"
-                  classList={{
-                    "text-destructive": dictation.state() === "recording",
-                    "text-muted-foreground": dictation.state() !== "recording",
-                  }}
+                  class={[
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-input bg-background motion-settle motion-press disabled:opacity-50",
+                    {
+                      "text-destructive": dictation.state() === "recording",
+                      "text-muted-foreground": dictation.state() !== "recording",
+                    },
+                  ]}
                   aria-label={micLabel()}
                   title={micLabel()}
                 >
@@ -188,8 +191,7 @@ export default function ChatInterface(props: ChatInterfaceProps) {
                     when={dictation.state() === "transcribing"}
                     fallback={
                       <Mic
-                        class="h-4 w-4"
-                        classList={{ "animate-pulse": dictation.state() === "recording" }}
+                        class={["h-4 w-4", { "animate-pulse": dictation.state() === "recording" }]}
                       />
                     }
                   >
@@ -220,11 +222,13 @@ export default function ChatInterface(props: ChatInterfaceProps) {
             <Show when={dictation.error() ?? dictationHint()}>
               {(note) => (
                 <p
-                  class="mt-2 text-xs"
-                  classList={{
-                    "text-destructive": !!dictation.error(),
-                    "text-muted-foreground": !dictation.error(),
-                  }}
+                  class={[
+                    "mt-2 text-xs",
+                    {
+                      "text-destructive": !!dictation.error(),
+                      "text-muted-foreground": !dictation.error(),
+                    },
+                  ]}
                   aria-live="polite"
                 >
                   {note()}

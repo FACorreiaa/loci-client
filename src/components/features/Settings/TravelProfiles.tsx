@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, onFlush, Show } from "solid-js";
 import {
   Plus,
   Edit3,
@@ -16,7 +16,7 @@ import {
   Activity,
   Power,
   Accessibility,
-} from "lucide-solid";
+} from "~/ui/icons";
 import {
   useSearchProfiles,
   useCreateSearchProfileMutation,
@@ -117,7 +117,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
   });
 
   // `.data` on a solid-query result suspends while the query is pending, and
-  // the nearest <Suspense> is the one around the whole router outlet — so an
+  // the nearest loading boundary is the one around the whole router outlet — so an
   // unguarded read here swaps the entire settings route for the page spinner.
   // Checking `isPending` first is what keeps that read from happening.
   const profiles = () => (profilesQuery.isPending ? [] : profilesQuery.data || []);
@@ -290,21 +290,23 @@ export default function TravelProfiles(props: TravelProfilesProps) {
       setActiveSection("basic");
       return;
     }
-    setProfileNameError("");
+    // onFlush: the save below is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => setProfileNameError(""));
 
     try {
       const data = formData();
 
       if (editingProfile()) {
         // Update profile with all domain preferences in a single transaction
-        await updateProfileMutation.mutateAsync({
+        await updateProfileMutation.mutate({
           profileId: editingProfile()!,
           data,
         });
         props.onNotification("Profile updated successfully!", "success");
       } else {
         // Create new profile with all domain preferences
-        await createProfileMutation.mutateAsync(data);
+        await createProfileMutation.mutate(data);
         props.onNotification("Profile created successfully!", "success");
       }
 
@@ -317,7 +319,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
   const deleteProfile = async (profileId: string, profileName: string) => {
     if (confirm(`Are you sure you want to delete "${profileName}"?`)) {
       try {
-        await deleteProfileMutation.mutateAsync(profileId);
+        await deleteProfileMutation.mutate(profileId);
         props.onNotification("Profile deleted successfully!", "success");
       } catch (error) {
         props.onNotification(errorMessage(error, "Failed to delete profile"), "error");
@@ -327,7 +329,7 @@ export default function TravelProfiles(props: TravelProfilesProps) {
 
   const setDefaultProfile = async (profileId: string, profileName: string) => {
     try {
-      await setDefaultProfileMutation.mutateAsync(profileId);
+      await setDefaultProfileMutation.mutate(profileId);
       props.onNotification(`"${profileName}" set as default profile!`, "success");
     } catch (error) {
       props.onNotification(errorMessage(error, "Failed to set default profile"), "error");

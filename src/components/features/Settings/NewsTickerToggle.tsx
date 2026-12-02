@@ -1,6 +1,6 @@
 // The per-user switch for the desk's breaking-news band.
 import { Show } from "solid-js";
-import { Newspaper } from "lucide-solid";
+import { Newspaper } from "~/ui/icons";
 import { useNewsTicker, useSetNewsTickerEnabled } from "~/lib/api/newsTicker";
 
 export default function NewsTickerToggle() {
@@ -29,8 +29,11 @@ export default function NewsTickerToggle() {
             class="h-5 w-9 accent-primary"
             checked={enabled()}
             disabled={setEnabled.isPending}
-            aria-checked={enabled()}
-            onChange={(e) => setEnabled.mutate(e.currentTarget.checked)}
+            aria-checked={enabled() ? "true" : "false"}
+            onChange={(e) => {
+              // The failure is shown below from `setEnabled.isError`.
+              setEnabled.mutate(e.currentTarget.checked).catch(() => {});
+            }}
           />
         </label>
       </div>

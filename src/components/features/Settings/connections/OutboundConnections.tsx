@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { AlertTriangle, Plug, TestTube2, Trash2, X } from "lucide-solid";
+import { createMemo, createSignal, For, Show, onFlush } from "solid-js";
+import { AlertTriangle, Plug, TestTube2, Trash2, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
@@ -65,7 +65,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
       return;
     }
     try {
-      await connectMutation.mutateAsync({
+      await connectMutation.mutate({
         provider: provider(),
         endpoint: url,
         accessToken: token().trim() || undefined,
@@ -79,9 +79,11 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
   };
 
   const handleTest = async (name: string) => {
-    setTesting(name);
+    // onFlush: show the row as testing now. The mutation below is an action, and
+    // a plain write in the same frame would be held until it settles.
+    onFlush(() => setTesting(name));
     try {
-      const result = await testMutation.mutateAsync(name);
+      const result = await testMutation.mutate(name);
       if (result.ok) {
         // The tool list is the only real proof this is the right endpoint.
         setTools((prev) => ({ ...prev, [name]: result.toolNames }));
@@ -106,7 +108,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
 
   const handleDisconnect = async (name: string) => {
     try {
-      await disconnectMutation.mutateAsync(name);
+      await disconnectMutation.mutate(name);
       setConfirmProvider(null);
       setTools((prev) => {
         const next = { ...prev };
@@ -242,7 +244,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
                   placeholder={selectedMeta()?.endpointPlaceholder ?? "https://…/mcp"}
                   value={endpoint()}
                   onInput={(e) => setEndpoint(e.currentTarget.value)}
-                  maxLength={500}
+                  maxlength={500}
                 />
               </TextFieldRoot>
             </div>
@@ -267,7 +269,7 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
                 placeholder="Bearer token, if the server wants one"
                 value={token()}
                 onInput={(e) => setToken(e.currentTarget.value)}
-                maxLength={4096}
+                maxlength={4096}
               />
             </TextFieldRoot>
           </div>

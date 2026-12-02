@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Info } from "lucide-solid";
+import { Info } from "~/ui/icons";
 import type { GoScore } from "@buf/loci_loci-proto.bufbuild_es/loci/localcontext/localcontext_pb.js";
 
 interface GoScoreCardProps {
@@ -81,8 +81,10 @@ export function GoScoreCard(props: GoScoreCardProps) {
                   <div class="flex items-baseline justify-between gap-2">
                     <span class="font-medium text-foreground">{factor.label}</span>
                     <span
-                      class="tabular-nums text-muted-foreground"
-                      classList={{ "text-destructive": negative() }}
+                      class={[
+                        "tabular-nums text-muted-foreground",
+                        { "text-destructive": negative() },
+                      ]}
                     >
                       {negative()
                         ? factor.contribution
@@ -92,8 +94,10 @@ export function GoScoreCard(props: GoScoreCardProps) {
                   <Show when={factor.maxContribution > 0}>
                     <div class="mt-1 h-1 w-full overflow-hidden rounded-full bg-border/60">
                       <div
-                        class="h-full rounded-full bg-current opacity-70"
-                        classList={{ "text-accent": !negative(), "text-destructive": negative() }}
+                        class={[
+                          "h-full rounded-full bg-current opacity-70",
+                          { "text-accent": !negative(), "text-destructive": negative() },
+                        ]}
                         style={{ width: `${pct()}%` }}
                       />
                     </div>

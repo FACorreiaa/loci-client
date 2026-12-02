@@ -2,8 +2,8 @@
 //
 // Solid Router keeps a route mounted when only the query changes, so Open on
 // a toast for /hotels?sessionId=B, while /hotels?sessionId=A is on screen,
-// changed the URL and nothing else: the restore/hydrate logic lives in
-// onMount and never ran for B. The routes now render their body inside
+// changed the URL and nothing else: the restore/hydrate logic runs once
+// when the body mounts and never ran for B. The routes now render their body inside
 // <Show when={key()} keyed>, which remounts it whenever the key changes.
 //
 // The one URL change that must NOT remount: a page that starts its own
@@ -11,7 +11,7 @@
 // server names it. Remounting then would throw away the component that is
 // reading that stream. So the page "adopts" that id first, and the step
 // from its query to its own adopted id keeps the key.
-import { createMemo, untrack, type Accessor } from "solid-js";
+import { createMemo, type Accessor } from "solid-js";
 
 export interface SessionKeyParams {
   sessionId?: string;
@@ -54,15 +54,19 @@ export function createSessionKey(
     const p = params();
     return { sessionId: str(p.sessionId), message: str(p.message), cityName: str(p.cityName) };
   };
-  let state = stepSessionKey(undefined, untrack(read));
+  // Stepped by the memo, from nothing on its first run.
+  let state: SessionKeyState | undefined;
   const key = createMemo<string>(() => {
     state = stepSessionKey(state, read());
     return state.key;
-  }, state.key);
+  });
   return {
     key,
     adopt: (sessionId: string) => {
-      state = { ...state, adopted: sessionId };
+      // Called from a stream callback, never while rendering. Reading the key
+      // first makes sure the memo has stepped at least once.
+      const current = state ?? { key: key() };
+      state = { ...current, adopted: sessionId };
     },
   };
 }

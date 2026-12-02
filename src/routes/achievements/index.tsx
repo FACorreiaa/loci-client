@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import AchievementCard from "~/components/achievements/AchievementCard";
 import RevealDialog from "~/components/achievements/RevealDialog";
@@ -34,12 +34,20 @@ function AchievementsPage() {
   // The "New" marks show once: a few seconds after the page shows them they
   // are cleared. The reveal dialog clears the backfilled ones itself.
   let seenTimer: ReturnType<typeof setTimeout> | undefined;
-  createEffect(() => {
-    const l = list();
-    const fresh = l?.achievements.filter((a) => a.isNew && !a.hidden) ?? [];
-    if (!own() || !fresh.length || l?.unseenBackfill || seenTimer) return;
-    seenTimer = setTimeout(() => markSeen.mutate(fresh.map((a) => a.id)), 4000);
-  });
+  createEffect(
+    () => {
+      const l = list();
+      const fresh = l?.achievements.filter((a) => a.isNew && !a.hidden) ?? [];
+      if (!own() || !fresh.length || l?.unseenBackfill) return [] as string[];
+      return fresh.map((a) => a.id);
+    },
+    (freshIds) => {
+      if (!freshIds.length || seenTimer) return;
+      seenTimer = setTimeout(() => {
+        markSeen.mutate(freshIds).catch(() => {});
+      }, 4000);
+    },
+  );
   onCleanup(() => clearTimeout(seenTimer));
 
   const shown = createMemo(() => {
@@ -67,9 +75,9 @@ function AchievementsPage() {
       </Show>
       <header class="mb-6">
         <p class="font-coord mb-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          <A href={own() ? "/field" : "/friends"} class="hover:underline">
+          <a href={own() ? "/field" : "/friends"} class="hover:underline">
             {own() ? "Field notebook" : "People"}
-          </A>
+          </a>
         </p>
         <h1 class="text-3xl">
           {own() ? "Achievements" : `${params.name ?? "Their"} achievements`}
@@ -95,12 +103,14 @@ function AchievementsPage() {
           {(f) => (
             <button
               type="button"
-              class="rounded-full border px-3 py-1 text-sm"
-              classList={{
-                "border-primary bg-primary/10 text-primary": filter() === f,
-                "border-border text-muted-foreground": filter() !== f,
-              }}
-              aria-pressed={filter() === f}
+              class={[
+                "rounded-full border px-3 py-1 text-sm",
+                {
+                  "border-primary bg-primary/10 text-primary": filter() === f,
+                  "border-border text-muted-foreground": filter() !== f,
+                },
+              ]}
+              aria-pressed={filter() === f ? "true" : "false"}
               onClick={() => setFilter(f)}
             >
               {f === "all" ? "All" : f === "earned" ? "Earned" : "Up next"}

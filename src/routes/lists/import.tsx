@@ -1,6 +1,5 @@
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
-import { ChevronLeft, Link2 } from "lucide-solid";
+import { ChevronLeft, Link2 } from "~/ui/icons";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import ImportFromLink from "~/components/import/ImportFromLink";
 
@@ -10,13 +9,13 @@ function ImportPage() {
       <Title>Import from a link · Loci</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-2xl mx-auto px-4 py-8 sm:py-12">
-        <A
+        <a
           href="/lists"
           class="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ChevronLeft class="w-4 h-4" />
           My Lists
-        </A>
+        </a>
         <header class="mb-8">
           <div class="flex items-center gap-3 mb-2">
             <div class="w-10 h-10 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">

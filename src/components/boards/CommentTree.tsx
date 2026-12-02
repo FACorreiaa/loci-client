@@ -1,5 +1,4 @@
 import { createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
 import UserAvatar from "~/components/social/UserAvatar";
 import { profilePath } from "~/lib/api/social";
 import { timeAgo } from "~/lib/news/ticker";
@@ -39,11 +38,11 @@ function CommentItem(props: TreeProps & { node: CommentNode }) {
 
   const onDelete = () =>
     // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
-    confirmDelete("comment", () =>
-      del.mutate(c().id, {
-        onError: (err) => showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-      }),
-    );
+    confirmDelete("comment", () => {
+      void del.mutate(c().id).catch((err: unknown) => {
+        showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+      });
+    });
 
   return (
     <li>
@@ -52,16 +51,16 @@ function CommentItem(props: TreeProps & { node: CommentNode }) {
           <p class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <Show when={c().author} fallback={<span>[deleted]</span>}>
               {(a) => (
-                <A
+                <a
                   href={profilePath(a()) ?? "#"}
                   class="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
                 >
                   <UserAvatar user={a()} size="sm" class="h-5 w-5 text-[9px]" />
                   {a().displayName}
-                </A>
+                </a>
               )}
             </Show>
-            <time dateTime={c().createdAt}>{timeAgo(c().createdAt, new Date())}</time>
+            <time datetime={c().createdAt}>{timeAgo(c().createdAt, new Date())}</time>
           </p>
           <Show when={!c().deleted}>
             <p class="mt-1 whitespace-pre-wrap break-words text-sm">{c().body}</p>

@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { X, Mail, Smartphone, CheckCircle } from "lucide-solid";
+import { X, Mail, Smartphone, CheckCircle } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "~/ui/card";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
@@ -75,7 +75,7 @@ export default function WaitlistModal(props: WaitlistModalProps) {
             <Button
               variant="ghost"
               size="icon"
-              onClick={props.onClose}
+              onClick={() => props.onClose()}
               class="absolute right-4 top-4"
               aria-label="Close modal"
             >

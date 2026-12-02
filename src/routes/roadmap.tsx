@@ -1,7 +1,6 @@
 import { For } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { CheckCircle2, Rocket, Zap, Globe, Share2, Download, Mic, Calendar } from "lucide-solid";
-import { A } from "@solidjs/router";
+import { CheckCircle2, Rocket, Zap, Globe, Share2, Download, Mic, Calendar } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 interface Phase {
@@ -236,11 +235,11 @@ export default function Roadmap() {
             </div>
 
             <div class="flex flex-col gap-4">
-              <A href="/auth/signup">
+              <a href="/auth/signup">
                 <Button class="bg-background text-primary hover:bg-background/90 font-bold px-8 py-4 rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all text-lg w-full md:w-auto h-auto">
                   Get Loci for Free
                 </Button>
-              </A>
+              </a>
               <div class="flex items-center gap-4 opacity-75 grayscale hover:grayscale-0 transition-all cursor-not-allowed">
                 <img
                   src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"

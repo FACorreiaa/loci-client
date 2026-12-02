@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Globe2 } from "lucide-solid";
+import { Globe2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
@@ -62,7 +62,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
   const handleSave = async (e: Event) => {
     e.preventDefault();
     try {
-      await updateProfile.mutateAsync({
+      await updateProfile.mutate({
         timezone: currentTimezone(),
         units: currentUnits(),
         currency: currentCurrency(),
@@ -106,7 +106,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
                   placeholder="Atlantic/Madeira"
                   value={currentTimezone()}
                   onInput={(e) => setTimezone(e.currentTarget.value)}
-                  maxLength={64}
+                  maxlength={64}
                 />
               </TextFieldRoot>
               <p class="text-xs text-muted-foreground mt-1">
@@ -155,7 +155,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
             {(option) => (
               <button
                 type="button"
-                aria-pressed={currentUnits() === option.value}
+                aria-pressed={currentUnits() === option.value ? "true" : "false"}
                 onClick={() => setUnits(option.value)}
                 class={`rounded-lg border p-3 text-left transition-colors ${
                   currentUnits() === option.value

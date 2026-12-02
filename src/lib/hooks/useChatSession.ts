@@ -1,4 +1,4 @@
-import { createSignal, batch } from "solid-js";
+import { createSignal, onFlush } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import { useAuth } from "~/contexts/AuthContext";
 import { streamChatEvents, type LociStreamEvent } from "~/lib/streaming/chatStream";
@@ -124,12 +124,38 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const [chatHistory, setChatHistory] = createSignal<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = createSignal(false);
   // Initialize sessionId from options if provided (e.g., from URL params)
-  const [sessionId, setSessionId] = createSignal<string | null>(options.initialSessionId || null);
+  // Read once: a seed. The hook owns the id from here on.
+  const initialSessionId = options.initialSessionId || null;
+  const [sessionId, writeSessionId] = createSignal<string | null>(initialSessionId);
+  // The session id as last set. A write to the signal is staged until the
+  // next flush (and held longer when the same frame starts a navigation), so
+  // the stream handlers below, which set the id and go on to use it, read
+  // this instead of `sessionId()`.
+  let sessionIdNow: string | null = initialSessionId;
+  const setSessionId = (id: string | null) => {
+    sessionIdNow = id;
+    writeSessionId(id);
+  };
+
+  /**
+   * Applies a change to the page's streaming data and returns the data as it
+   * now stands. The page's setter stages its write, so `getStreamingData()`
+   * called right after it still returns the old data; the result is taken
+   * from the updater itself. Without a setter the data is returned unchanged.
+   */
+  const updateStreaming = (change: (prev: any) => any): any => {
+    let next: any = options.getStreamingData?.();
+    options.setStreamingData?.((prev: any) => {
+      next = change(prev);
+      return next;
+    });
+    return next;
+  };
   const [isUpdatingItinerary, setIsUpdatingItinerary] = createSignal(false);
 
   // Log initial session ID for debugging
-  if (options.initialSessionId) {
-    console.log("🔗 useChatSession initialized with session ID:", options.initialSessionId);
+  if (initialSessionId) {
+    console.log("🔗 useChatSession initialized with session ID:", initialSessionId);
   }
 
   // Chunk buffer for progressive JSON parsing (similar to StreamingChatService)
@@ -275,66 +301,64 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             const derivedLists2 = deriveDomainLists(itineraryData2);
 
             if (itineraryData2) {
-              if (options.setStreamingData) {
-                options.setStreamingData((prev: any) => {
-                  const hasAuthoritativeList = true;
-                  const mergedHotels = hasAuthoritativeList
-                    ? derivedLists2.hotels
-                    : mergeUniqueById(prev?.hotels, itineraryData2.hotels || derivedLists2.hotels);
+              const after = updateStreaming((prev: any) => {
+                const hasAuthoritativeList = true;
+                const mergedHotels = hasAuthoritativeList
+                  ? derivedLists2.hotels
+                  : mergeUniqueById(prev?.hotels, itineraryData2.hotels || derivedLists2.hotels);
 
-                  const mergedRestaurants = hasAuthoritativeList
-                    ? derivedLists2.restaurants
-                    : mergeUniqueById(
-                        prev?.restaurants,
-                        itineraryData2.restaurants || derivedLists2.restaurants,
-                      );
+                const mergedRestaurants = hasAuthoritativeList
+                  ? derivedLists2.restaurants
+                  : mergeUniqueById(
+                      prev?.restaurants,
+                      itineraryData2.restaurants || derivedLists2.restaurants,
+                    );
 
-                  const mergedActivities = hasAuthoritativeList
-                    ? derivedLists2.activities
-                    : mergeUniqueById(
-                        prev?.activities,
-                        itineraryData2.activities || derivedLists2.activities,
-                      );
+                const mergedActivities = hasAuthoritativeList
+                  ? derivedLists2.activities
+                  : mergeUniqueById(
+                      prev?.activities,
+                      itineraryData2.activities || derivedLists2.activities,
+                    );
 
-                  return {
-                    ...prev,
-                    ...(itineraryData2.general_city_data && {
-                      general_city_data: itineraryData2.general_city_data,
-                    }),
-                    ...(itineraryData2.points_of_interest && {
-                      points_of_interest: itineraryData2.points_of_interest,
-                    }),
-                    ...(itineraryData2.itinerary_response && {
-                      itinerary_response: itineraryData2.itinerary_response,
-                    }),
-                    ...(mergedActivities.length && {
-                      activities: mergedActivities,
-                    }),
-                    ...(mergedRestaurants.length && {
-                      restaurants: mergedRestaurants,
-                    }),
-                    ...(mergedHotels.length && {
-                      hotels: mergedHotels,
-                    }),
-                  };
-                });
-              }
+                return {
+                  ...prev,
+                  ...(itineraryData2.general_city_data && {
+                    general_city_data: itineraryData2.general_city_data,
+                  }),
+                  ...(itineraryData2.points_of_interest && {
+                    points_of_interest: itineraryData2.points_of_interest,
+                  }),
+                  ...(itineraryData2.itinerary_response && {
+                    itinerary_response: itineraryData2.itinerary_response,
+                  }),
+                  ...(mergedActivities.length && {
+                    activities: mergedActivities,
+                  }),
+                  ...(mergedRestaurants.length && {
+                    restaurants: mergedRestaurants,
+                  }),
+                  ...(mergedHotels.length && {
+                    hotels: mergedHotels,
+                  }),
+                };
+              });
 
               const mergedHotels = mergeUniqueById(
-                options.getStreamingData?.()?.hotels,
+                after?.hotels,
                 itineraryData2.hotels || derivedLists2.hotels,
               );
               const mergedRestaurants = mergeUniqueById(
-                options.getStreamingData?.()?.restaurants,
+                after?.restaurants,
                 itineraryData2.restaurants || derivedLists2.restaurants,
               );
               const mergedActivities = mergeUniqueById(
-                options.getStreamingData?.()?.activities,
+                after?.activities,
                 itineraryData2.activities || derivedLists2.activities,
               );
 
               const mergedDataForPersistence = {
-                ...options.getStreamingData?.(),
+                ...after,
                 ...itineraryData2,
                 hotels: mergedHotels,
                 restaurants: mergedRestaurants,
@@ -342,7 +366,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
               };
 
               persistCompletedSession(
-                sessionId() || itineraryData2.session_id,
+                sessionIdNow || itineraryData2.session_id,
                 mergedDataForPersistence,
               );
 
@@ -422,7 +446,7 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
   const sendChatMessage = async () => {
     if (!chatMessage().trim() || isLoading()) return;
 
-    const currentSessionId = sessionId();
+    const currentSessionId = sessionIdNow;
     console.log("🔍 sendChatMessage - Current session ID:", currentSessionId);
     console.log(
       "🔍 sendChatMessage - Session storage:",
@@ -536,7 +560,14 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
             const startData = decodeEventData(eventData.Data || eventData.data);
             if (startData && startData.session_id) {
               console.log("🚀 New session started with ID:", startData.session_id);
-              setSessionId(startData.session_id);
+              // This frame may navigate below, and a navigation holds every
+              // write made beside it until it settles. The id is written
+              // after the frame's flush so it lands on its own.
+              const startedId: string = startData.session_id;
+              sessionIdNow = startedId;
+              onFlush(() => {
+                writeSessionId(startedId);
+              });
 
               // Reset chunk buffer for new session
               chunkBuffer.general_pois = "";
@@ -634,82 +665,70 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
                 // Process the parsed data based on part type
                 if (options.setStreamingData) {
-                  batch(() => {
-                    switch (part) {
-                      case "city_data":
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          general_city_data: parsedData,
-                        }));
-                        updateStreamingData({ general_city_data: parsedData });
-                        break;
+                  switch (part) {
+                    case "city_data":
+                      options.setStreamingData?.((prev: any) => ({
+                        ...prev,
+                        general_city_data: parsedData,
+                      }));
+                      updateStreamingData({ general_city_data: parsedData });
+                      break;
 
-                      case "general_pois": {
-                        const pois = parsedData.points_of_interest || [];
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          points_of_interest: pois,
-                        }));
-                        updateStreamingData({ points_of_interest: pois });
-                        break;
-                      }
-
-                      case "itinerary":
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          itinerary_response: parsedData,
-                        }));
-                        updateStreamingData({ itinerary_response: parsedData });
-
-                        // Trigger POI update for the map
-                        if (options.setPoisUpdateTrigger) {
-                          options.setPoisUpdateTrigger((prev) => prev + 1);
-                        }
-                        break;
-
-                      case "hotels": {
-                        const hotels = parsedData.hotels || [];
-                        const mergedHotels = mergeUniqueById(
-                          options.getStreamingData?.()?.hotels,
-                          hotels,
-                        );
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          hotels: mergedHotels,
-                        }));
-                        updateStreamingData({ hotels: mergedHotels });
-                        break;
-                      }
-
-                      case "restaurants": {
-                        const restaurants = parsedData.restaurants || [];
-                        const mergedRestaurants = mergeUniqueById(
-                          options.getStreamingData?.()?.restaurants,
-                          restaurants,
-                        );
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          restaurants: mergedRestaurants,
-                        }));
-                        updateStreamingData({ restaurants: mergedRestaurants });
-                        break;
-                      }
-
-                      case "activities": {
-                        const activities = parsedData.activities || [];
-                        const mergedActivities = mergeUniqueById(
-                          options.getStreamingData?.()?.activities,
-                          activities,
-                        );
-                        options.setStreamingData?.((prev: any) => ({
-                          ...prev,
-                          activities: mergedActivities,
-                        }));
-                        updateStreamingData({ activities: mergedActivities });
-                        break;
-                      }
+                    case "general_pois": {
+                      const pois = parsedData.points_of_interest || [];
+                      options.setStreamingData?.((prev: any) => ({
+                        ...prev,
+                        points_of_interest: pois,
+                      }));
+                      updateStreamingData({ points_of_interest: pois });
+                      break;
                     }
-                  });
+
+                    case "itinerary":
+                      options.setStreamingData?.((prev: any) => ({
+                        ...prev,
+                        itinerary_response: parsedData,
+                      }));
+                      updateStreamingData({ itinerary_response: parsedData });
+
+                      // Trigger POI update for the map
+                      if (options.setPoisUpdateTrigger) {
+                        options.setPoisUpdateTrigger((prev) => prev + 1);
+                      }
+                      break;
+
+                    case "hotels": {
+                      const hotels = parsedData.hotels || [];
+                      // Merged inside the update, against the data as it
+                      // stands with every earlier write applied.
+                      const after = updateStreaming((prev: any) => ({
+                        ...prev,
+                        hotels: mergeUniqueById(prev?.hotels, hotels),
+                      }));
+                      updateStreamingData({ hotels: after?.hotels });
+                      break;
+                    }
+
+                    case "restaurants": {
+                      const restaurants = parsedData.restaurants || [];
+                      const after = updateStreaming((prev: any) => ({
+                        ...prev,
+                        restaurants: mergeUniqueById(prev?.restaurants, restaurants),
+                      }));
+                      updateStreamingData({ restaurants: after?.restaurants });
+                      break;
+                    }
+
+                    case "activities": {
+                      const activities = parsedData.activities || [];
+                      const after = updateStreaming((prev: any) => ({
+                        ...prev,
+                        activities: mergeUniqueById(prev?.activities, activities),
+                      }));
+                      updateStreamingData({ activities: after?.activities });
+                      break;
+                    }
+                  }
                 }
               }
             }
@@ -752,22 +771,20 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
             if (restaurantsData) {
               const currentSession =
-                sessionId() ||
+                sessionIdNow ||
                 eventData.SessionId ||
                 eventData.sessionId ||
                 (Array.isArray(restaurantsData) && restaurantsData[0]?.session_id);
               let mergedRestaurants = restaurantsData;
-              if (options.setStreamingData) {
-                options.setStreamingData((prev: any) => {
-                  mergedRestaurants = mergeUniqueById(prev?.restaurants, restaurantsData);
-                  return {
-                    ...prev,
-                    domain: "dining",
-                    session_id: prev?.session_id || currentSession,
-                    restaurants: mergedRestaurants,
-                  };
-                });
-              }
+              const after = updateStreaming((prev: any) => {
+                mergedRestaurants = mergeUniqueById(prev?.restaurants, restaurantsData);
+                return {
+                  ...prev,
+                  domain: "dining",
+                  session_id: prev?.session_id || currentSession,
+                  restaurants: mergedRestaurants,
+                };
+              });
 
               updateStreamingData({
                 session_id: currentSession,
@@ -777,10 +794,10 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
               // Persist for deep links
               const snapshot = {
                 session_id: currentSession,
-                ...options.getStreamingData?.(),
+                ...after,
                 restaurants: mergedRestaurants,
               };
-              persistCompletedSession(currentSession || sessionId(), snapshot);
+              persistCompletedSession(currentSession || sessionIdNow, snapshot);
               assistantMessage += "Updated restaurant picks. ";
             }
             break;
@@ -792,33 +809,30 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
             if (hotelsData) {
               const currentSession =
-                sessionId() ||
+                sessionIdNow ||
                 eventData.SessionId ||
                 eventData.sessionId ||
                 (Array.isArray(hotelsData) && hotelsData[0]?.session_id);
-              let mergedHotels = hotelsData;
-              if (options.setStreamingData) {
-                options.setStreamingData((prev: any) => ({
-                  ...prev,
-                  domain: "accommodation",
-                  session_id: prev?.session_id || currentSession,
-                  hotels: mergeUniqueById(prev?.hotels, hotelsData),
-                }));
-              }
+              const after = updateStreaming((prev: any) => ({
+                ...prev,
+                domain: "accommodation",
+                session_id: prev?.session_id || currentSession,
+                hotels: mergeUniqueById(prev?.hotels, hotelsData),
+              }));
+              const mergedHotels = mergeUniqueById(after?.hotels, hotelsData);
 
               updateStreamingData({
                 session_id: currentSession,
-                hotels: mergeUniqueById(options.getStreamingData?.()?.hotels, hotelsData),
+                hotels: mergedHotels,
               });
 
               // Persist for deep links
-              mergedHotels = mergeUniqueById(options.getStreamingData?.()?.hotels, hotelsData);
               const snapshot = {
                 session_id: currentSession,
-                ...options.getStreamingData?.(),
+                ...after,
                 hotels: mergedHotels,
               };
-              persistCompletedSession(currentSession || sessionId(), snapshot);
+              persistCompletedSession(currentSession || sessionIdNow, snapshot);
               assistantMessage += "Updated hotel options. ";
             }
             break;
@@ -830,24 +844,17 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
 
             if (activitiesData) {
               const currentSession =
-                sessionId() ||
+                sessionIdNow ||
                 eventData.SessionId ||
                 eventData.sessionId ||
                 (Array.isArray(activitiesData) && activitiesData[0]?.session_id);
-              let mergedActivities = activitiesData;
-              if (options.setStreamingData) {
-                options.setStreamingData((prev: any) => ({
-                  ...prev,
-                  domain: "activities",
-                  session_id: prev?.session_id || currentSession,
-                  activities: mergeUniqueById(prev?.activities, activitiesData),
-                }));
-              }
-
-              mergedActivities = mergeUniqueById(
-                options.getStreamingData?.()?.activities,
-                activitiesData,
-              );
+              const after = updateStreaming((prev: any) => ({
+                ...prev,
+                domain: "activities",
+                session_id: prev?.session_id || currentSession,
+                activities: mergeUniqueById(prev?.activities, activitiesData),
+              }));
+              const mergedActivities = mergeUniqueById(after?.activities, activitiesData);
 
               updateStreamingData({
                 session_id: currentSession,
@@ -857,10 +864,10 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
               // Persist for deep links
               const snapshot = {
                 session_id: currentSession,
-                ...options.getStreamingData?.(),
+                ...after,
                 activities: mergedActivities,
               };
-              persistCompletedSession(currentSession || sessionId(), snapshot);
+              persistCompletedSession(currentSession || sessionIdNow, snapshot);
               assistantMessage += "Updated activities list. ";
             }
             break;
@@ -895,116 +902,114 @@ export function useChatSession(options: UseChatSessionOptions = {}) {
                 // Store partial data in streaming session for progressive loading
                 updateStreamingData(itineraryData);
 
-                // Batch all related updates to prevent multiple re-renders
-                batch(() => {
-                  // Temporarily disable map during updates if available
-                  if (options.setMapDisabled) {
-                    options.setMapDisabled(true);
-                  }
+                // These land together: writes in one frame are applied as one.
+                // Temporarily disable map during updates if available
+                if (options.setMapDisabled) {
+                  options.setMapDisabled(true);
+                }
 
-                  // Show update indicator
-                  setIsUpdatingItinerary(true);
-                  options.onUpdateStart?.();
+                // Show update indicator
+                setIsUpdatingItinerary(true);
+                options.onUpdateStart?.();
 
-                  // Update the streaming data with new itinerary information
-                  if (options.setStreamingData) {
-                    // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
-                    options.setStreamingData((prev: any) => {
-                      if (!prev) return itineraryData;
+                // Update the streaming data with new itinerary information
+                if (options.setStreamingData) {
+                  // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
+                  options.setStreamingData((prev: any) => {
+                    if (!prev) return itineraryData;
 
-                      // Use the helper function to detect incremental updates
-                      const incremental = isIncrementalUpdate(itineraryData, prev);
+                    // Use the helper function to detect incremental updates
+                    const incremental = isIncrementalUpdate(itineraryData, prev);
 
-                      console.log(
-                        "🔍 Update type:",
-                        incremental ? "INCREMENTAL (add to itinerary)" : "FULL (new query)",
-                      );
-                      if (incremental) {
-                        console.log("✅ Updating ONLY custom itinerary, preserving general POIs");
-                      }
+                    console.log(
+                      "🔍 Update type:",
+                      incremental ? "INCREMENTAL (add to itinerary)" : "FULL (new query)",
+                    );
+                    if (incremental) {
+                      console.log("✅ Updating ONLY custom itinerary, preserving general POIs");
+                    }
 
-                      const mergedHotels = mergeUniqueById(
-                        prev?.hotels,
-                        itineraryData.hotels || derivedLists.hotels,
-                      );
+                    const mergedHotels = mergeUniqueById(
+                      prev?.hotels,
+                      itineraryData.hotels || derivedLists.hotels,
+                    );
 
-                      const mergedRestaurants = mergeUniqueById(
-                        prev?.restaurants,
-                        itineraryData.restaurants || derivedLists.restaurants,
-                      );
+                    const mergedRestaurants = mergeUniqueById(
+                      prev?.restaurants,
+                      itineraryData.restaurants || derivedLists.restaurants,
+                    );
 
-                      const mergedActivities = mergeUniqueById(
-                        prev?.activities,
-                        itineraryData.activities || derivedLists.activities,
-                      );
+                    const mergedActivities = mergeUniqueById(
+                      prev?.activities,
+                      itineraryData.activities || derivedLists.activities,
+                    );
 
-                      console.log(
-                        "🔄 BEFORE update - prev itinerary POIs:",
-                        prev?.itinerary_response?.points_of_interest?.length,
-                      );
-                      console.log(
-                        "🔄 INCOMING itinerary POIs:",
-                        itineraryData?.itinerary_response?.points_of_interest?.length,
-                      );
-                      console.log(
-                        "🔄 INCOMING full itinerary data:",
-                        itineraryData?.itinerary_response,
-                      );
+                    console.log(
+                      "🔄 BEFORE update - prev itinerary POIs:",
+                      prev?.itinerary_response?.points_of_interest?.length,
+                    );
+                    console.log(
+                      "🔄 INCOMING itinerary POIs:",
+                      itineraryData?.itinerary_response?.points_of_interest?.length,
+                    );
+                    console.log(
+                      "🔄 INCOMING full itinerary data:",
+                      itineraryData?.itinerary_response,
+                    );
 
-                      const updatedData = {
-                        ...prev,
-                        // Update general city data if provided
-                        ...(itineraryData.general_city_data && {
-                          general_city_data: itineraryData.general_city_data,
-                        }),
-                        // Only update general points of interest for NEW queries, not incremental updates
-                        // This prevents new POIs from appearing in the general list when they should only be in the custom itinerary
-                        ...(!incremental && itineraryData.points_of_interest
-                          ? {
-                              points_of_interest: itineraryData.points_of_interest,
-                            }
-                          : {}),
-                        // ALWAYS update itinerary response (this is the custom itinerary)
-                        ...(itineraryData.itinerary_response && {
-                          itinerary_response: itineraryData.itinerary_response,
-                        }),
-                        // ALWAYS update domain-specific lists with merged data
-                        // This ensures hotels/restaurants pages get the accumulated POIs
-                        hotels: mergedHotels,
-                        restaurants: mergedRestaurants,
-                        activities: mergedActivities,
-                      };
+                    const updatedData = {
+                      ...prev,
+                      // Update general city data if provided
+                      ...(itineraryData.general_city_data && {
+                        general_city_data: itineraryData.general_city_data,
+                      }),
+                      // Only update general points of interest for NEW queries, not incremental updates
+                      // This prevents new POIs from appearing in the general list when they should only be in the custom itinerary
+                      ...(!incremental && itineraryData.points_of_interest
+                        ? {
+                            points_of_interest: itineraryData.points_of_interest,
+                          }
+                        : {}),
+                      // ALWAYS update itinerary response (this is the custom itinerary)
+                      ...(itineraryData.itinerary_response && {
+                        itinerary_response: itineraryData.itinerary_response,
+                      }),
+                      // ALWAYS update domain-specific lists with merged data
+                      // This ensures hotels/restaurants pages get the accumulated POIs
+                      hotels: mergedHotels,
+                      restaurants: mergedRestaurants,
+                      activities: mergedActivities,
+                    };
 
-                      console.log("🔧 Updated data with merged lists:", {
-                        hotelsCount: mergedHotels.length,
-                        restaurantsCount: mergedRestaurants.length,
-                        activitiesCount: mergedActivities.length,
-                      });
-
-                      console.log(
-                        "✅ AFTER update - updatedData itinerary POIs:",
-                        updatedData?.itinerary_response?.points_of_interest?.length,
-                      );
-                      console.log("✅ AFTER update - full updatedData:", updatedData);
-
-                      // Persist for cross-page usage
-                      persistCompletedSession(
-                        sessionId() || workingSessionId || itineraryData.session_id,
-                        updatedData,
-                      );
-
-                      // Keep streaming state in sync for cross-page navigation
-                      updateStreamingData(updatedData);
-
-                      return updatedData;
+                    console.log("🔧 Updated data with merged lists:", {
+                      hotelsCount: mergedHotels.length,
+                      restaurantsCount: mergedRestaurants.length,
+                      activitiesCount: mergedActivities.length,
                     });
-                  }
 
-                  // Trigger POI update without causing full re-render
-                  if (options.setPoisUpdateTrigger) {
-                    options.setPoisUpdateTrigger((prev) => prev + 1);
-                  }
-                });
+                    console.log(
+                      "✅ AFTER update - updatedData itinerary POIs:",
+                      updatedData?.itinerary_response?.points_of_interest?.length,
+                    );
+                    console.log("✅ AFTER update - full updatedData:", updatedData);
+
+                    // Persist for cross-page usage
+                    persistCompletedSession(
+                      sessionIdNow || workingSessionId || itineraryData.session_id,
+                      updatedData,
+                    );
+
+                    // Keep streaming state in sync for cross-page navigation
+                    updateStreamingData(updatedData);
+
+                    return updatedData;
+                  });
+                }
+
+                // Trigger POI update without causing full re-render
+                if (options.setPoisUpdateTrigger) {
+                  options.setPoisUpdateTrigger((prev) => prev + 1);
+                }
 
                 // Re-enable map after a short delay
                 setTimeout(() => {

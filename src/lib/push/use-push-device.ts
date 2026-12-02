@@ -9,7 +9,7 @@
 // a server default of "on" for a brand-new user, on a browser that has never
 // granted permission, is not a lie so long as the UI says so plainly next to
 // it, rendered from current state rather than only right after a click.
-import { createSignal, onMount } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import {
   getNotificationPermission,
   type BrowserNotificationPermission,
@@ -76,8 +76,14 @@ export function usePushDeviceState() {
   );
   const [actionMessage, setActionMessage] = createSignal<string | null>(null);
 
-  onMount(() => {
-    void getVapidKey().then(setVapidKey);
+  onSettled(() => {
+    let cancelled = false;
+    void getVapidKey().then((key) => {
+      if (!cancelled) setVapidKey(key);
+    });
+    return () => {
+      cancelled = true;
+    };
   });
 
   /**

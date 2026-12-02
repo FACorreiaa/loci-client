@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Download, X, CheckSquare } from "lucide-solid";
+import { Download, X, CheckSquare } from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 interface SelectionToolbarProps {
@@ -37,7 +37,7 @@ export function SelectionToolbar(props: SelectionToolbarProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={props.onSelectAll}
+                onClick={() => props.onSelectAll?.()}
                 class="h-8 gap-1.5 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
               >
                 <CheckSquare class="w-3.5 h-3.5" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function SelectionToolbar(props: SelectionToolbarProps) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={props.onExport}
+                onClick={() => props.onExport?.()}
                 class="h-8 gap-1.5 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
               >
                 <Download class="w-3.5 h-3.5" aria-hidden="true" />
@@ -60,7 +60,7 @@ export function SelectionToolbar(props: SelectionToolbarProps) {
             <Button
               variant="ghost"
               size="sm"
-              onClick={props.onClear}
+              onClick={() => props.onClear()}
               class="h-8 gap-1.5 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
             >
               <X class="w-3.5 h-3.5" aria-hidden="true" />

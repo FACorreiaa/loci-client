@@ -100,7 +100,7 @@ describe("encodeOpeningHours", () => {
 
   // Two scouts entering the same week in a different order are the case this
   // whole module exists for.
-  it("produces one string for one week however it was entered", () => {
+  it("gives one string for one week however it was entered", () => {
     const first = week({
       sat: {
         closed: false,

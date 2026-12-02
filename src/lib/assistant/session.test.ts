@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createRoot } from "solid-js";
+import { createRoot, flush } from "solid-js";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
@@ -61,6 +61,7 @@ describe("createAssistantSession", () => {
     expect(speaker.say).not.toHaveBeenCalled();
 
     session.setSpeakTyped(true);
+    flush();
     await session.ask("again?", false, input);
     expect(speaker.say).toHaveBeenCalledWith("Yes.");
   });
@@ -99,6 +100,7 @@ describe("createAssistantSession", () => {
 
     session.settleCard(session.turns()[0].id, first.id, "Done.");
     session.settleCard(session.turns()[0].id, second.id);
+    flush();
 
     expect(session.turns()[0].cards).toEqual([{ kind: "note", id: first.id, text: "Done." }]);
   });

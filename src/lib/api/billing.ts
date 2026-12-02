@@ -94,7 +94,8 @@ function mapInvoice(invoice: PaymentInvoice): Invoice {
 /** Pass `getEnabled` so Solid Query re-evaluates when auth changes. */
 export function useUserSubscription(getEnabled?: () => boolean) {
   // useAppQuery, not useQuery: this is mounted by the public /pricing route,
-  // so during SSR it would otherwise be a disabled query that hangs the render.
+  // where it is disabled for a signed-out visitor. A disabled v6 useQuery
+  // parks any reader of `.data` on its <Loading> boundary for good.
   return useAppQuery(() => ({
     queryKey: ["user-subscription"],
     enabled: getEnabled ? getEnabled() : true,

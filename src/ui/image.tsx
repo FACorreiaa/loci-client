@@ -2,8 +2,8 @@ import { cn } from "../cn";
 import type { ImageFallbackProps, ImageImgProps, ImageRootProps } from "@kobalte/core/image";
 import { Image as ImagePrimitive } from "@kobalte/core/image";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 type imageRootProps<T extends ValidComponent = "span"> = ImageRootProps<T> & {
   class?: string;
@@ -12,11 +12,12 @@ type imageRootProps<T extends ValidComponent = "span"> = ImageRootProps<T> & {
 export const ImageRoot = <T extends ValidComponent = "span">(
   props: PolymorphicProps<T, imageRootProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as imageRootProps, ["class"]);
+  const p = props as imageRootProps;
+  const rest = omit(p, "class");
 
   return (
     <ImagePrimitive
-      class={cn("relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full", local.class)}
+      class={cn("relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full", p.class)}
       {...rest}
     />
   );
@@ -29,9 +30,10 @@ type imageProps<T extends ValidComponent = "img"> = ImageImgProps<T> & {
 export const Image = <T extends ValidComponent = "img">(
   props: PolymorphicProps<T, imageProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as imageProps, ["class"]);
+  const p = props as imageProps;
+  const rest = omit(p, "class");
 
-  return <ImagePrimitive.Img class={cn("aspect-square h-full w-full", local.class)} {...rest} />;
+  return <ImagePrimitive.Img class={cn("aspect-square h-full w-full", p.class)} {...rest} />;
 };
 
 type imageFallbackProps<T extends ValidComponent = "span"> = ImageFallbackProps<T> & {
@@ -41,14 +43,12 @@ type imageFallbackProps<T extends ValidComponent = "span"> = ImageFallbackProps<
 export const ImageFallback = <T extends ValidComponent = "span">(
   props: PolymorphicProps<T, imageFallbackProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as imageFallbackProps, ["class"]);
+  const p = props as imageFallbackProps;
+  const rest = omit(p, "class");
 
   return (
     <ImagePrimitive.Fallback
-      class={cn(
-        "flex h-full w-full items-center justify-center rounded-full bg-muted",
-        local.class,
-      )}
+      class={cn("flex h-full w-full items-center justify-center rounded-full bg-muted", p.class)}
       {...rest}
     />
   );

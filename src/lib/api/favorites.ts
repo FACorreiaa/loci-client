@@ -290,9 +290,9 @@ export function useToggleFavorite() {
     const isFavorited = favorites?.items.includes(stableId);
 
     if (isFavorited) {
-      await removeMutation.mutateAsync({ itemId: stableId, contentType: item.contentType });
+      await removeMutation.mutate({ itemId: stableId, contentType: item.contentType });
     } else {
-      await addMutation.mutateAsync(item);
+      await addMutation.mutate(item);
     }
   };
 

@@ -1,7 +1,7 @@
 // The question box: where a trip starts. Streams the prompt and hands off to the result route.
-import { createEffect, createSignal, on, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { Send, Loader2, Settings } from "lucide-solid";
+import { Send, Loader2, Settings } from "~/ui/icons";
 import { detectDomain } from "~/lib/api/llm";
 import { startErrorMessage } from "~/lib/errors";
 import { createStreamingSession, getDomainRoute, streamingService } from "~/lib/chat-stream";
@@ -41,19 +41,17 @@ export default function DeskHero() {
   // Discover. Nonce 0 is the untouched initial value, so the box is not
   // cleared on mount.
   createEffect(
-    on(
-      heroPrompt,
-      (p) => {
-        if (!p.nonce) return;
-        setCurrentMessage(p.text);
-        textareaRef?.focus();
-        textareaRef?.scrollIntoView({
-          block: "center",
-          behavior: prefersReducedMotion() ? "auto" : "smooth",
-        });
-      },
-      { defer: true },
-    ),
+    () => heroPrompt(),
+    (p) => {
+      if (!p.nonce) return;
+      setCurrentMessage(p.text);
+      textareaRef?.focus();
+      textareaRef?.scrollIntoView({
+        block: "center",
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+      });
+    },
+    { defer: true },
   );
 
   const { userLocation } = useUserLocation();

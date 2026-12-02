@@ -3,8 +3,11 @@
 // The filter as a person uses it: the histogram, the slider's keyboard, the
 // unpriced toggle and the sort select.
 
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { createSignal } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import PriceRangeFilter from "./PriceRangeFilter";
 import type { PriceRange, PriceSort } from "~/lib/results/price-filter";
@@ -83,6 +86,7 @@ describe("PriceRangeFilter", () => {
     expect(thumbs).toHaveLength(2);
     expect(thumbs[0].getAttribute("aria-label")).toBe("Minimum price");
     thumbs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    settle();
     expect(state.range?.[0]).toBe(90);
     expect(state.range?.[1]).toBe(310);
   });
@@ -92,6 +96,7 @@ describe("PriceRangeFilter", () => {
     const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(box.parentElement?.textContent).toContain("3 places without a live price");
     box.click();
+    settle();
     expect(state.include).toBe(true);
 
     // Typed as an element with a value: the DOM lib's HTMLSelectElement and
@@ -99,6 +104,7 @@ describe("PriceRangeFilter", () => {
     const select = host.querySelector("select") as unknown as HTMLElement & { value: string };
     select.value = "price_asc";
     select.dispatchEvent(new Event("change", { bubbles: true }));
+    settle();
     expect(state.sort).toBe("price_asc");
   });
 

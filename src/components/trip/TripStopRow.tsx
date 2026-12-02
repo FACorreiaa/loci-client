@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show } from "solid-js";
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +10,7 @@ import {
   Check,
   Undo2,
   SkipForward,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { cn } from "~/cn";
 import { Badge } from "~/ui/badge";
 import { Button, buttonVariants } from "~/ui/button";
@@ -29,6 +29,7 @@ import { CheckStamp } from "~/components/itinerary/LazyCheck";
 import { formatDuration, hhmmToMinutes, minutesToHHMM } from "~/lib/trip-format";
 import type { TripStop } from "~/lib/api/trips";
 import type { RecommendationEventName } from "~/lib/api/recommendations";
+import type { JSX } from "@solidjs/web";
 
 const RATINGS = [1, 2, 3, 4, 5];
 
@@ -122,7 +123,7 @@ export default function TripStopRow(props: TripStopRowProps) {
           <DropdownMenuSeparator />
         </Show>
         <Show when={changes() !== "none"}>
-          <DropdownMenuItem onSelect={props.onToggleReplace}>
+          <DropdownMenuItem onSelect={() => props.onToggleReplace()}>
             <ReplaceIcon class="mr-2 h-4 w-4" aria-hidden="true" />
             {props.replacing ? "Close search" : suggesting() ? "Suggest a swap" : "Replace stop"}
           </DropdownMenuItem>
@@ -175,7 +176,7 @@ export default function TripStopRow(props: TripStopRowProps) {
 
         <Show when={changes() !== "none"}>
           <DropdownMenuSeparator />
-          <DropdownMenuItem class="text-destructive" onSelect={props.onRemove}>
+          <DropdownMenuItem class="text-destructive" onSelect={() => props.onRemove()}>
             <Trash2 class="mr-2 h-4 w-4" aria-hidden="true" />
             {suggesting() ? "Suggest removing" : "Remove"}
           </DropdownMenuItem>
@@ -216,7 +217,7 @@ export default function TripStopRow(props: TripStopRowProps) {
                 ? `${props.stop.name}: walked. Mark not walked`
                 : `Mark ${props.stop.name} walked`
             }
-            aria-pressed={mark() === "done"}
+            aria-pressed={mark() === "done" ? "true" : "false"}
             disabled={props.marking}
             onClick={() => props.onMark?.(mark() === "done" ? "open" : "done")}
           >
@@ -358,10 +359,10 @@ export default function TripStopRow(props: TripStopRowProps) {
               {suggesting() ? "Suggest removing this stop?" : "Remove this stop?"}
             </span>
             <div class="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={props.onCancelRemove}>
+              <Button variant="ghost" size="sm" onClick={() => props.onCancelRemove()}>
                 Cancel
               </Button>
-              <Button variant="destructive" size="sm" onClick={props.onRemove}>
+              <Button variant="destructive" size="sm" onClick={() => props.onRemove()}>
                 {suggesting() ? "Suggest" : "Remove"}
               </Button>
             </div>

@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useSearchParams } from "@solidjs/router";
-import { Loader2 } from "lucide-solid";
+import { useSearchParams } from "@solidjs/router";
+import { Loader2 } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import { deleteOfflineItinerary } from "~/lib/itinerary-offline-store";
 import { useRemoveFromFavorites } from "~/lib/api/favorites";
@@ -45,18 +45,21 @@ export default function SavedPage() {
   const remove = async (item: SavedItem) => {
     setRemovingKey(item.key);
     setRemoveError(null);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       if (item.kind === "place") {
         // Both values come from the server's own row. Recomputing either one
         // is how un-favouriting used to delete nothing: a hard-coded "poi"
         // content type never matched a saved hotel or restaurant.
-        await removeFavorite.mutateAsync({
+        await removeFavorite.mutate({
           itemId: item.itemId,
           contentType: contentTypeToString(item.contentType),
         });
       } else {
         if (item.offlineId) await deleteOfflineItinerary(item.offlineId);
-        if (item.cloudId) await removeCloudItinerary.mutateAsync(item.cloudId);
+        if (item.cloudId) await removeCloudItinerary.mutate(item.cloudId);
       }
     } catch {
       setRemoveError("That could not be removed. Try again in a moment.");
@@ -80,9 +83,9 @@ export default function SavedPage() {
           subtitle="Places you starred and itineraries you kept. Copies on this device open without a connection."
           size="lg"
           action={
-            <A href="/discover" class="text-sm font-medium text-primary hover:underline">
+            <a href="/discover" class="text-sm font-medium text-primary hover:underline">
               Plan another
-            </A>
+            </a>
           }
         />
 
@@ -99,9 +102,9 @@ export default function SavedPage() {
                   Your saved places and itineraries live with your account. Anything kept on this
                   device will show here too.
                 </p>
-                <A href="/auth/signin" class="mt-4 inline-block text-sm font-medium text-primary">
+                <a href="/auth/signin" class="mt-4 inline-block text-sm font-medium text-primary">
                   Sign in
-                </A>
+                </a>
               </div>
             }
           >
@@ -156,9 +159,9 @@ export default function SavedPage() {
                           : "Try another filter, or start something new."
                       }
                       action={
-                        <A href="/discover" class="text-sm font-medium text-primary">
+                        <a href="/discover" class="text-sm font-medium text-primary">
                           Open Discover
-                        </A>
+                        </a>
                       }
                     />
                   </div>

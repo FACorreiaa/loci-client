@@ -1,6 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { MapPin, Route, X } from "lucide-solid";
+import { MapPin, Route, X } from "~/ui/icons";
 import { ContentType } from "@buf/loci_loci-proto.bufbuild_es/loci/favorites/v1/favorites_pb.js";
 import { useSavedItems } from "~/lib/saved/use-saved-items";
 import { isOpenableId } from "~/lib/saved/collect";
@@ -55,7 +54,7 @@ export default function AttachmentPicker(props: {
             type="button"
             class="text-sm font-medium text-primary hover:underline"
             onClick={() => setOpen(!open())}
-            aria-expanded={open()}
+            aria-expanded={open() ? "true" : "false"}
           >
             {open() ? "Hide saved items" : "Attach something from Saved"}
           </button>
@@ -94,9 +93,9 @@ export default function AttachmentPicker(props: {
           <Show when={saved.status() !== "loading" && options().length === 0}>
             <p class="p-4 text-sm text-muted-foreground">
               Nothing to attach yet. Save an itinerary or a place first —{" "}
-              <A href="/saved" class="text-primary underline">
+              <a href="/saved" class="text-primary underline">
                 see Saved
-              </A>
+              </a>
               .
             </p>
           </Show>

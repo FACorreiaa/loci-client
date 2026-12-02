@@ -1,5 +1,6 @@
-import { createEffect, createSignal, onCleanup, type JSX } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { prefersReducedMotion, useInView } from "~/lib/hooks/useInView";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The Loci mascot as a 2.5D scene: the approved render on a plane, with a
@@ -66,12 +67,17 @@ export default function MascotScene(props: { class?: string; alt?: string }): JS
     inViewRef(el);
   };
 
-  createEffect(() => {
-    if (started || !inView() || !host) return;
-    if (prefersReducedMotion() || !webglAvailable()) return;
-    started = true;
-    void run(host);
-  });
+  // The scene is not this effect's cleanup: that would dispose it whenever
+  // inView changes again. It is torn down once, with the component, below.
+  createEffect(
+    () => inView(),
+    (visible) => {
+      if (started || !visible || !host) return;
+      if (prefersReducedMotion() || !webglAvailable()) return;
+      started = true;
+      void run(host);
+    },
+  );
 
   onCleanup(() => {
     disposed = true;
@@ -110,8 +116,10 @@ export default function MascotScene(props: { class?: string; alt?: string }): JS
         // Below the fold and never the LCP element, so it waits its turn.
         loading="lazy"
         decoding="async"
-        class="h-full w-full object-contain transition-opacity duration-500"
-        classList={{ "opacity-0": live() }}
+        class={[
+          "h-full w-full object-contain transition-opacity duration-500",
+          { "opacity-0": live() },
+        ]}
       />
     </div>
   );

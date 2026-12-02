@@ -4,12 +4,14 @@ import {
   createEffect,
   Show,
   For,
-  Suspense,
+  Loading,
   onCleanup,
-  onMount,
+  onSettled,
+  untrack,
+  flush,
 } from "solid-js";
 import { lazyChunk } from "@/lib/lazyChunk";
-import { A, useSearchParams, useNavigate } from "@solidjs/router";
+import { useSearchParams, useNavigate } from "@solidjs/router";
 import { createSessionKey } from "~/lib/runs/session-key";
 import { useStreamedRpc } from "@/lib/hooks/useStreamedRpc";
 import { useTypedText } from "@/lib/hooks/useTypedText";
@@ -29,7 +31,7 @@ import {
 } from "@/lib/itinerary/trip-view";
 import { buildGooglePlaceUrl } from "@/lib/trip-kit";
 import { capture } from "@/lib/analytics";
-import { Plus } from "lucide-solid";
+import { Plus } from "~/ui/icons";
 import TripKit from "@/components/itinerary/TripKit";
 import EditTripCTA from "@/components/trip/EditTripCTA";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -43,7 +45,7 @@ import {
   type StreamPhase,
 } from "@/lib/itinerary/createItineraryStream";
 // Editing panels open on demand, so they stay out of the route's first load.
-// Each sits in its own <Suspense>: a lazy chunk must not suspend to the
+// Each sits in its own Loading boundary: a lazy chunk must not suspend to the
 // app-wide boundary and blank the page.
 const EatNearbyPanel = lazyChunk(() => import("@/components/itinerary/EatNearbyPanel"));
 const AddPlacePanel = lazyChunk(() => import("@/components/itinerary/AddPlacePanel"));
@@ -61,8 +63,19 @@ import { getStoredSession, persistCompletedSession } from "@/lib/utils/chatUtils
 // It used to be the rule rather than the fallback, which had the dependency
 // backwards: days were derived from how many places came back, so a four-day
 // trip with twenty-four places rendered as six. The server now assigns a day
-// per stop; this only covers answers produced before it did.
+// per stop; this only covers answers generated before it did.
 const STOPS_PER_DAY = 4;
+
+// Writes a result onto the page store the way the Solid 1 path setter did
+// (data or route, by key): an object is merged into the one already
+// there, anything else (or a first value) replaces it. Partial stream payloads
+// rely on the merge: a later frame that omits a section must not drop it.
+const mergeable = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+const assignMerged = (draft: any, key: "data" | "route", value: unknown): void => {
+  const current = draft[key];
+  if (mergeable(current) && mergeable(value)) Object.assign(current, value);
+  else draft[key] = value;
+};
 
 // dayOf is which day a stop belongs to: the server's answer when there is one,
 // otherwise the old bucketing.
@@ -142,9 +155,21 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // itinerary to somebody who had asked about Funchal. Streaming the wrong city
   // is worse than showing nothing, so an absent query renders the empty state
   // instead.
-  const [message] = createSignal((searchParams.message as string | undefined) || "");
-  const [cityName] = createSignal((searchParams.cityName as string | undefined) || "");
-  const [profileId] = createSignal((searchParams.profileId as string | undefined) || "");
+  //
+  // Read once on purpose (hence untrack): this view is keyed on its session
+  // (see ItineraryPage), and what was asked must not change under a running
+  // search when the page later rewrites its own URL.
+  const asked = untrack(() => ({
+    message: (searchParams.message as string | undefined) || "",
+    cityName: (searchParams.cityName as string | undefined) || "",
+    profileId: (searchParams.profileId as string | undefined) || "",
+    // A multi-city search from the stop builder: ?stops=Lisbon:3,Porto:2&suggest=1
+    stops: parseStopsParam(searchParams.stops as string | undefined),
+    suggest: searchParams.suggest === "1",
+  }));
+  const message = () => asked.message;
+  const cityName = () => asked.cityName;
+  const profileId = () => asked.profileId;
   const { isAuthenticated } = useAuth();
 
   // The stream that a search on `/` started is still running on the service
@@ -161,9 +186,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // are on its page, and a reload or Open from a toast restores it — and
   // render it from the live store like any other run. A `start` that lands
   // after you left must not touch the URL of wherever you are now.
-  // A multi-city search from the stop builder: ?stops=Lisbon:3,Porto:2&suggest=1
-  const [stopsParam] = createSignal(parseStopsParam(searchParams.stops as string | undefined));
-  const [suggestOrder] = createSignal(searchParams.suggest === "1");
+  const stopsParam = () => asked.stops;
+  const suggestOrder = () => asked.suggest;
   const { store, connect, setStore } = useStreamedRpc(
     message,
     cityName,
@@ -214,7 +238,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           normalized &&
           (parsed.sessionId === sessionIdFromUrl || parsedData?.session_id === sessionIdFromUrl)
         ) {
-          setStore("data", normalized);
+          setStore((d) => {
+            assignMerged(d, "data", normalized);
+          });
           return true;
         }
       } catch (e) {
@@ -227,14 +253,18 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     if (activeSession?.data) {
       const normalizedActive = normalizeItineraryPayload(activeSession.data);
       if (normalizedActive) {
-        setStore("data", normalizedActive);
+        setStore((d) => {
+          assignMerged(d, "data", normalizedActive);
+        });
         return true;
       }
     }
 
     const storedSession = normalizeItineraryPayload(getStoredSession(sessionIdFromUrl));
     if (storedSession) {
-      setStore("data", storedSession);
+      setStore((d) => {
+        assignMerged(d, "data", storedSession);
+      });
       return true;
     }
 
@@ -250,8 +280,10 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
    * so the caller owns that choice. See restoreOrHydrateSession.
    */
   const hydrateFromServer = async (sessionIdFromUrl: string): Promise<boolean> => {
-    setStore("error", null);
-    setStore("isLoading", true);
+    setStore((d) => {
+      d.error = null;
+      d.isLoading = true;
+    });
 
     try {
       const itinerary = await getChatSession(sessionIdFromUrl);
@@ -263,16 +295,22 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       // Stops but nothing to show them from would leave the page on its
       // skeleton for good; let the caller fall through instead.
       if (!normalizedData) return false;
-      setStore("data", normalizedData);
+      setStore((d) => {
+        assignMerged(d, "data", normalizedData);
+      });
       persistCompletedSession(sessionIdFromUrl, normalizedData);
       return true;
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "Could not load your itinerary. Please try again.";
-      setStore("error", new Error(errorMessage));
+      setStore((d) => {
+        d.error = new Error(errorMessage);
+      });
       return true;
     } finally {
-      setStore("isLoading", false);
+      setStore((d) => {
+        d.isLoading = false;
+      });
     }
   };
 
@@ -285,10 +323,13 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       const saved = await getOfflineItinerary(sessionIdFromUrl);
       if (saved && isMultiPayload(saved.payload)) {
         // A multi-city trip: every city's result was kept, so it opens whole.
-        setStore("route", saved.payload.route);
-        setStore("stops", saved.payload.stops);
-        const first = saved.payload.stops[0]?.data;
-        if (first) setStore("data", normalizeItineraryPayload(first) ?? (first as any));
+        const multi = saved.payload;
+        const first = multi.stops[0]?.data;
+        setStore((d) => {
+          assignMerged(d, "route", multi.route);
+          d.stops = multi.stops;
+          if (first) assignMerged(d, "data", normalizeItineraryPayload(first) ?? (first as any));
+        });
         setSavedOffline(true);
         // Restore Trip Kit meta
         if (saved.tripStartDate) setTripStartDate(saved.tripStartDate);
@@ -298,7 +339,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       }
       const normalized = saved ? normalizeItineraryPayload(saved.payload) : null;
       if (!normalized || !hasItineraryContent(normalized)) return false;
-      setStore("data", normalized);
+      setStore((d) => {
+        assignMerged(d, "data", normalized);
+      });
       setSavedOffline(true);
       // Restore Trip Kit meta
       if (saved!.tripStartDate) setTripStartDate(saved!.tripStartDate);
@@ -318,7 +361,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       const trip = await fetchTrip(tripId);
       if ((trip.cities?.length ?? 0) < 2) return false;
       const { route: r, stops } = routeFromTrip(trip);
-      setStore("isLoading", true);
+      setStore((d) => {
+        d.isLoading = true;
+      });
       const loaded = await Promise.all(
         stops.map(async (st) => {
           if (!st.sessionId) return { ...st, error: "This city's plan is no longer available." };
@@ -330,17 +375,21 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           }
         }),
       );
-      setStore("route", { ...r, tripId });
-      setStore("stops", loaded);
       const first = loaded.find((st) => st.data)?.data;
-      if (first) setStore("data", first);
-      setStore("tripId", tripId);
+      setStore((d) => {
+        assignMerged(d, "route", { ...r, tripId });
+        d.stops = loaded;
+        if (first) assignMerged(d, "data", first);
+        d.tripId = tripId;
+      });
       return true;
     } catch (e) {
       console.warn("Could not reopen the trip:", e);
       return false;
     } finally {
-      setStore("isLoading", false);
+      setStore((d) => {
+        d.isLoading = false;
+      });
     }
   };
 
@@ -376,10 +425,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       return;
     }
 
-    setStore(
-      "error",
-      new Error("This session has no saved itinerary yet. Try starting a new search."),
-    );
+    setStore((d) => {
+      d.error = new Error("This session has no saved itinerary yet. Try starting a new search.");
+    });
   };
 
   // Connect on mount - but only if we don't already have data from navigation
@@ -390,30 +438,44 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // A run that finished with no data listed was resumed after the server's
   // buffer was gone (load_from_session): the result is not in the store, so
   // load it from the server, once. Only if that finds nothing is it an error.
-  createEffect(() => {
-    if (!boundLive()) return;
-    const data = live.data();
-    const phase = live.phase();
-    if (data) setStore("data", normalizeItineraryPayload(data) ?? (data as any));
-    setStore("isLoading", phase === "connecting" || phase === "streaming");
-    const err = live.error();
-    if (err) setStore("error", new Error(err));
-    if (phase === "complete" && (!data || !hasItineraryContent(store.data))) {
-      const sessionId = searchParams.sessionId as string | undefined;
-      if (hydratedAfterLive || !sessionId) return;
-      hydratedAfterLive = true;
-      void hydrateFromServer(sessionId).then((found) => {
-        if (!found && !hasItineraryContent(store.data)) {
-          setStore(
-            "error",
-            new Error("This search finished without an itinerary. Try a new search."),
-          );
-        }
+  createEffect(
+    () =>
+      boundLive()
+        ? {
+            data: live.data(),
+            phase: live.phase(),
+            err: live.error(),
+            sessionId: searchParams.sessionId as string | undefined,
+          }
+        : undefined,
+    (snap) => {
+      if (!snap) return;
+      const { data, phase, err, sessionId } = snap;
+      const next = data ? (normalizeItineraryPayload(data) ?? (data as any)) : undefined;
+      // Checked on the draft: the store itself does not show this write
+      // until the flush.
+      let hasContent = false;
+      setStore((d) => {
+        if (next) assignMerged(d, "data", next);
+        d.isLoading = phase === "connecting" || phase === "streaming";
+        if (err) d.error = new Error(err);
+        hasContent = hasItineraryContent(d.data);
       });
-    }
-  });
+      if (phase === "complete" && (!next || !hasContent)) {
+        if (hydratedAfterLive || !sessionId) return;
+        hydratedAfterLive = true;
+        void hydrateFromServer(sessionId).then((found) => {
+          if (!found && !hasItineraryContent(store.data)) {
+            setStore((d) => {
+              d.error = new Error("This search finished without an itinerary. Try a new search.");
+            });
+          }
+        });
+      }
+    },
+  );
 
-  onMount(() => {
+  onSettled(() => {
     const sessionIdFromUrl = searchParams.sessionId as string;
 
     // Check if this itinerary is already saved offline
@@ -429,7 +491,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       // to bind to either, the same guard the list routes carry.
       if (resumeLiveSession(sessionIdFromUrl) && live.phase() !== "error") {
         setBoundLive(true);
-        setStore("isLoading", true);
+        setStore((d) => {
+          d.isLoading = true;
+        });
         return;
       }
       void restoreOrHydrateSession(sessionIdFromUrl);
@@ -441,10 +505,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     // itinerary — spending a request and showing the wrong city to somebody
     // who asked about somewhere else. Say what is missing instead.
     if (!message().trim() || !cityName().trim()) {
-      setStore(
-        "error",
-        new Error("Tell Loci where you're going and we'll plot it. Try a search to start."),
-      );
+      setStore((d) => {
+        d.error = new Error(
+          "Tell Loci where you're going and we'll plot it. Try a search to start.",
+        );
+      });
       return;
     }
 
@@ -463,10 +528,12 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const isMulti = createMemo(() => cityStops().length >= 2);
   // Once the server has saved the trip, name it in the URL: a reload then
   // reopens every city rather than the first city's session alone.
-  createEffect(() => {
-    const tripId = tripIdToAdopt(searchParams.tripId as string | undefined, route()?.tripId);
-    if (tripId && mounted) setSearchParams({ tripId }, { replace: true });
-  });
+  createEffect(
+    () => tripIdToAdopt(searchParams.tripId as string | undefined, route()?.tripId),
+    (tripId) => {
+      if (tripId && mounted) setSearchParams({ tripId }, { replace: true });
+    },
+  );
   const [activeStop, setActiveStop] = createSignal<number | "all">("all");
   const activeCity = createMemo(() => {
     const a = activeStop();
@@ -700,18 +767,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
   // A trip already pinned to dates starts there, unless this itinerary has a
   // start of its own. Best effort: without it Trip Kit keeps its default.
-  createEffect(() => {
-    const tripId = store.tripId || (searchParams.tripId as string | undefined);
-    if (!tripId) return;
-    void fetchTrip(tripId)
-      // eslint-disable-next-line solid/reactivity -- runs when the promise settles and reads the current value then
-      .then((trip) => {
-        if (tripStartDate()) return;
-        const pinned = pinnedTripStart(trip.days, parseTripDate);
-        if (pinned) setTripStartDate(pinned);
-      })
-      .catch(() => {});
-  });
+  createEffect(
+    () => store.tripId || (searchParams.tripId as string | undefined),
+    (tripId) => {
+      if (!tripId) return;
+      void fetchTrip(tripId)
+        .then((trip) => {
+          if (tripStartDate()) return;
+          const pinned = pinnedTripStart(trip.days, parseTripDate);
+          if (pinned) setTripStartDate(pinned);
+        })
+        .catch(() => {});
+    },
+  );
 
   // Trip Kit stops: itinerary order + geo/address from full POI map.
   // If a saved stop order exists (from a previous session), reorder to match.
@@ -813,9 +881,12 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   // stays mounted so the dialog can close with its own motion.
   const [linkOpen, setLinkOpen] = createSignal(false);
   const [linkAsked, setLinkAsked] = createSignal(false);
-  createEffect(() => {
-    if (linkOpen()) setLinkAsked(true);
-  });
+  createEffect(
+    () => linkOpen(),
+    (open) => {
+      if (open) setLinkAsked(true);
+    },
+  );
 
   const [saving, setSaving] = createSignal(false);
   const [saveStatus, setSaveStatus] = createSignal("");
@@ -917,8 +988,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       setSaving(false);
       return;
     }
+    // Land these before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         primary_city_name: city.city,
         title,
         description: city.description || `Itinerary for ${city.city}`,
@@ -986,7 +1060,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           }}
         />
         <Show when={eatFor() === eatKey}>
-          <Suspense>
+          <Loading>
             <EatNearbyPanel
               stopName={stop.name}
               cityName={cityOf(stop)}
@@ -1023,7 +1097,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               }
               onClose={() => setEatFor(undefined)}
             />
-          </Suspense>
+          </Loading>
         </Show>
       </>
     );
@@ -1062,7 +1136,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
   const dayFooter = (day: ItineraryDayMeta) => (
     <Show when={tripView.canEdit()}>
-      <Suspense>
+      <Loading>
         <DaySuggestions
           dayLabel={day.label}
           centroid={dayCentroid(
@@ -1094,7 +1168,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               });
           }}
         />
-      </Suspense>
+      </Loading>
       <Show
         when={addFor() === day.dayId}
         fallback={
@@ -1108,7 +1182,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           </button>
         }
       >
-        <Suspense>
+        <Loading>
           <AddPlacePanel
             dayLabel={day.label}
             cityName={day.cityName || cityData()?.city || cityName() || undefined}
@@ -1121,7 +1195,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             }}
             onClose={() => setAddFor(undefined)}
           />
-        </Suspense>
+        </Loading>
       </Show>
     </Show>
   );
@@ -1390,9 +1464,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
           <Show when={!isAuthenticated() && !isMulti() && streamPhase() === "done"}>
             <p class="mt-4 text-sm text-muted-foreground">
-              <A href="/auth/signin" class="font-medium text-primary hover:underline">
+              <a href="/auth/signin" class="font-medium text-primary hover:underline">
                 Sign in
-              </A>{" "}
+              </a>{" "}
               to add, move or remove stops.
             </p>
           </Show>
@@ -1454,7 +1528,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       </Show>
       <Show when={linkAsked() && tripView.trip()}>
         {(trip) => (
-          <Suspense>
+          <Loading>
             <TripSharePanel
               open={linkOpen()}
               onOpenChange={setLinkOpen}
@@ -1465,12 +1539,16 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               // panel refreshes, so its new level is written onto it.
               onChanged={(now) => tripView.adopt({ ...trip(), ...now })}
             />
-          </Suspense>
+          </Loading>
         )}
       </Show>
       <FloatingChat
         getStreamingData={() => store.data}
-        setStreamingData={(fn) => setStore("data", fn)}
+        setStreamingData={(next) =>
+          setStore((d) => {
+            assignMerged(d, "data", typeof next === "function" ? next(d.data) : next);
+          })
+        }
         initialSessionId={searchParams.sessionId as string | undefined}
         trip={chatTrip()}
         onTripChanged={(trip, kind) => {

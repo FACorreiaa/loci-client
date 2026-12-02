@@ -1,6 +1,5 @@
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Sparkles, History } from "lucide-solid";
+import { Sparkles, History } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Skeleton } from "~/ui/skeleton";
 import type { ActivityDayGroup } from "~/lib/recents/day-buckets";
@@ -66,7 +65,11 @@ export default function ActivityFeed(props: ActivityFeedProps) {
 
           <Show when={props.hasMore}>
             <div class="mt-8 flex justify-center">
-              <Button variant="outline" onClick={props.onLoadMore} disabled={props.isLoadingMore}>
+              <Button
+                variant="outline"
+                onClick={() => props.onLoadMore()}
+                disabled={props.isLoadingMore}
+              >
                 {props.isLoadingMore ? "Loading…" : "Load more"}
               </Button>
             </div>
@@ -82,7 +85,7 @@ function FeedError(props: { onRetry: () => void }) {
     <div class="py-12 text-center">
       <h3 class="mb-2 text-lg font-semibold text-foreground">Could not load your activity</h3>
       <p class="mb-4 text-muted-foreground">The history is still there. This is on our side.</p>
-      <Button onClick={props.onRetry}>Try again</Button>
+      <Button onClick={() => props.onRetry()}>Try again</Button>
     </div>
   );
 }
@@ -100,13 +103,13 @@ function FeedEmpty(props: { isFiltered: boolean }) {
           : "Everything you ask, save or favourite shows up here."}
       </p>
       <Show when={!props.isFiltered}>
-        <A
+        <a
           href="/discover"
           class="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2 text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <Sparkles class="h-4 w-4" />
           Start exploring
-        </A>
+        </a>
       </Show>
     </div>
   );

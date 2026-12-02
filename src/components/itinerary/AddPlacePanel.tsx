@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import { Link2, MapPin, Search, X } from "lucide-solid";
+import { Link2, MapPin, Search, X } from "~/ui/icons";
 import PlacePicker from "@/components/trip/PlacePicker";
 import { importPlacesFromLink } from "@/lib/api/link-import";
 import { importErrorMessage, type ImportedPlaceView } from "@/lib/import/link-import";
@@ -78,7 +78,7 @@ export default function AddPlacePanel(props: AddPlacePanelProps) {
           <button
             type="button"
             role="tab"
-            aria-selected={tab() === "search"}
+            aria-selected={tab() === "search" ? "true" : "false"}
             class={tabClass(tab() === "search")}
             onClick={() => setTab("search")}
           >
@@ -88,7 +88,7 @@ export default function AddPlacePanel(props: AddPlacePanelProps) {
           <button
             type="button"
             role="tab"
-            aria-selected={tab() === "link"}
+            aria-selected={tab() === "link" ? "true" : "false"}
             class={tabClass(tab() === "link")}
             onClick={() => setTab("link")}
           >

@@ -1,5 +1,5 @@
-import { type JSX } from "solid-js";
 import { useInView } from "~/lib/hooks/useInView";
+import type { JSX } from "@solidjs/web";
 
 /**
  * RouteStop is one node on the page's route spine: a marker on the rail plus
@@ -11,7 +11,7 @@ export default function RouteStop(props: { id?: string; children: JSX.Element; c
   return (
     <section id={props.id} class={`route-stop relative ${props.class ?? ""}`}>
       <span class="route-stop-mark" aria-hidden="true" />
-      <div ref={ref} class="reveal" classList={{ "is-in": inView() }}>
+      <div ref={ref} class={["reveal", { "is-in": inView() }]}>
         {props.children}
       </div>
     </section>

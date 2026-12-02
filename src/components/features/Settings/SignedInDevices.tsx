@@ -1,5 +1,5 @@
-import { createSignal, For, Show } from "solid-js";
-import { Laptop, LogOut } from "lucide-solid";
+import { createSignal, For, Show, onFlush } from "solid-js";
+import { Laptop, LogOut } from "~/ui/icons";
 import {
   useSessions,
   useRevokeSession,
@@ -33,7 +33,7 @@ export default function SignedInDevices(props: {
 
   const endSession = async (session: DeviceSession) => {
     try {
-      const result = await revokeSession.mutateAsync(session.id);
+      const result = await revokeSession.mutate(session.id);
       props.onNotification(result.message || "Signed out of that device.", "success");
     } catch (err) {
       props.onNotification(
@@ -44,9 +44,11 @@ export default function SignedInDevices(props: {
   };
 
   const endOthers = async () => {
-    setConfirmingAll(false);
+    // onFlush: close the prompt now. The mutation below is an action, and a
+    // plain write in the same frame would be held until it settles.
+    onFlush(() => setConfirmingAll(false));
     try {
-      const result = await revokeOthers.mutateAsync();
+      const result = await revokeOthers.mutate();
       props.onNotification(result.message || "Signed out of your other devices.", "success");
     } catch (err) {
       props.onNotification(

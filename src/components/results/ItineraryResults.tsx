@@ -10,7 +10,7 @@ import {
   ChevronUp,
   Share2,
   Sparkles,
-} from "lucide-solid";
+} from "~/ui/icons";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { CategoryIcon } from "~/components/shared/CategoryIcon";
 import WhyThisStop from "~/components/poi/WhyThisStop";

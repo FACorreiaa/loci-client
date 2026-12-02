@@ -2,8 +2,8 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { SeparatorRootProps } from "@kobalte/core/separator";
 import { Separator as SeparatorPrimitive } from "@kobalte/core/separator";
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 type separatorProps<T extends ValidComponent = "hr"> = SeparatorRootProps<T> & {
   class?: string;
@@ -12,7 +12,8 @@ type separatorProps<T extends ValidComponent = "hr"> = SeparatorRootProps<T> & {
 export const Separator = <T extends ValidComponent = "hr">(
   props: PolymorphicProps<T, separatorProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as separatorProps, ["class"]);
+  const p = props as separatorProps;
+  const rest = omit(p, "class");
 
   return (
     <SeparatorPrimitive
@@ -20,7 +21,7 @@ export const Separator = <T extends ValidComponent = "hr">(
         "shrink-0 bg-border",
         "data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full",
         "data-[orientation=vertical]:h-full data-[orientation=vertical]:w-px",
-        local.class,
+        p.class,
       )}
       {...rest}
     />

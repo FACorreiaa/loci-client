@@ -9,6 +9,7 @@ import { transport } from "../connect-transport";
 import { getAuthToken, authAPI } from "../api";
 import type { RecentInteractionsResponse, CityInteractions } from "./types";
 import { useAppQuery } from "./authed-query";
+import { read, type MaybeAccessor } from "./shared";
 import { stripPromptWrapper } from "./prompt-wrapper";
 import { useAuthGate } from "../auth/useAuthGate";
 import type { ActivityEntry, ActivityKind } from "../recents/types";
@@ -156,17 +157,20 @@ export const useRecentInteractions = (limit: number = 10) => {
 };
 
 // Hook for city details (uses same RPC but filters)
-export const useCityDetails = (cityName: string) => {
-  return useAppQuery(() => ({
-    queryKey: ["recents", "city", cityName],
-    queryFn: async (): Promise<CityInteractions | null> => {
-      const response = await fetchRecentInteractions(50);
-      const city = response.cities.find((c) => c.city_name === cityName);
-      return city || null;
-    },
-    enabled: !!cityName,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  }));
+export const useCityDetails = (name: MaybeAccessor<string>) => {
+  return useAppQuery(() => {
+    const cityName = read(name);
+    return {
+      queryKey: ["recents", "city", cityName],
+      queryFn: async (): Promise<CityInteractions | null> => {
+        const response = await fetchRecentInteractions(50);
+        const city = response.cities.find((c) => c.city_name === cityName);
+        return city || null;
+      },
+      enabled: !!cityName,
+      staleTime: 5 * 60 * 1000, // 5 minutes
+    };
+  });
 };
 
 // ---------------------------------------------------------------------------

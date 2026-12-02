@@ -1,17 +1,27 @@
 // @vitest-environment happy-dom
 
-import { createRoot, createSignal } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { useTypedText } from "./useTypedText";
 
-// Effects flush when the root's synchronous body ends, so the hook is set up
-// inside createRoot and driven from outside it.
+// The hook is set up inside createRoot and driven from outside it: a write
+// in the root's own body is a write in an owned scope. Writes are staged, so
+// each one is flushed before the text is read back.
 const mount = (live: boolean, opts?: { charsPerTick?: number; tickMs?: number }) =>
   createRoot((dispose) => {
     const [src, setSrc] = createSignal<string | undefined>(undefined);
     const typed = useTypedText(src, () => live, opts);
-    return { typed, setSrc, dispose };
+    const set = (value: string) => {
+      setSrc(value);
+      flush();
+    };
+    return { typed, setSrc: set, advance, dispose };
   });
+
+const advance = (ms: number) => {
+  vi.advanceTimersByTime(ms);
+  flush();
+};
 
 describe("useTypedText", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -28,13 +38,13 @@ describe("useTypedText", () => {
     const h = mount(true, { charsPerTick: 4, tickMs: 10 });
     h.setSrc("abcdefghij");
     expect(h.typed()).toBe("");
-    vi.advanceTimersByTime(10);
+    h.advance(10);
     expect(h.typed()).toBe("abcd");
-    vi.advanceTimersByTime(10);
+    h.advance(10);
     expect(h.typed()).toBe("abcdefgh");
-    vi.advanceTimersByTime(10);
+    h.advance(10);
     expect(h.typed()).toBe("abcdefghij");
-    vi.advanceTimersByTime(50);
+    h.advance(50);
     expect(h.typed()).toBe("abcdefghij");
     h.dispose();
   });
@@ -42,12 +52,12 @@ describe("useTypedText", () => {
   it("continues from the shared prefix when the same text is re-sent", () => {
     const h = mount(true, { charsPerTick: 2, tickMs: 10 });
     h.setSrc("hello world");
-    vi.advanceTimersByTime(30);
+    h.advance(30);
     expect(h.typed()).toBe("hello ");
-    // Same value: Solid's `on` skips an equal signal, so nothing restarts.
+    // Same value: an equal write does not re-run the effect, so nothing restarts.
     h.setSrc("hello world");
     expect(h.typed()).toBe("hello ");
-    vi.advanceTimersByTime(30);
+    h.advance(30);
     expect(h.typed()).toBe("hello world");
     h.dispose();
   });

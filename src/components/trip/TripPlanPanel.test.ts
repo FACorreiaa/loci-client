@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { TripDraftSchema, TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
@@ -75,7 +78,9 @@ const type = (host: HTMLElement, id: string, value: string) => {
   const el = byId(host, id) as unknown as HTMLInputElement;
   el.value = value;
   el.dispatchEvent(new Event("input", { bubbles: true }));
+  settle();
   el.dispatchEvent(new Event("change", { bubbles: true }));
+  settle();
 };
 
 describe("TripPlanPanel", () => {
@@ -86,6 +91,7 @@ describe("TripPlanPanel", () => {
     type(host, "plan-start", "2026-11-12");
     type(host, "plan-end", "2026-11-15");
     byId(host, "plan-save-dates").click();
+    settle();
     await flush();
     expect(api.setDates).toHaveBeenCalledWith("t1", "2026-11-12", "2026-11-15", 3n);
     expect(onUpdated.mock.calls[0][0].startDate).toBe("2026-11-12");
@@ -102,6 +108,7 @@ describe("TripPlanPanel", () => {
     type(host, "plan-start", "2026-11-12");
     type(host, "plan-end", "2026-11-15");
     byId(host, "plan-save-dates").click();
+    settle();
     await flush();
     expect(onConflict).toHaveBeenCalled();
     expect(host.querySelector('[role="alert"]')).toBeNull();
@@ -113,12 +120,15 @@ describe("TripPlanPanel", () => {
     const stars = byId(host, "plan-stars-Lisbon") as unknown as HTMLSelectElement;
     stars.value = "4";
     stars.dispatchEvent(new Event("change", { bubbles: true }));
+    settle();
     byId(host, "plan-find-Lisbon").click();
+    settle();
     await flush();
     expect(api.hotelsNear).toHaveBeenCalledWith(38.72, -9.14);
     const picks = host.querySelectorAll('[data-testid="plan-hotel"]');
     expect(picks).toHaveLength(1);
     (picks[0] as HTMLElement).click();
+    settle();
     await flush();
     expect(api.setStay).toHaveBeenCalledWith(
       "t1",
@@ -151,9 +161,11 @@ describe("TripPlanPanel", () => {
     type(host, "plan-to", "Lisbon");
     type(host, "plan-depart", "2026-11-12");
     byId(host, "plan-links").click();
+    settle();
     await flush();
     expect(host.querySelector('a[href="https://g.example"]')).not.toBeNull();
     byId(host, "plan-save-flight").click();
+    settle();
     await flush();
     expect(api.addFlight).toHaveBeenCalledWith(
       "t1",
@@ -175,7 +187,9 @@ describe("TripPlanPanel hotel search feedback", () => {
     const stars = byId(host, "plan-stars-Lisbon") as unknown as HTMLSelectElement;
     stars.value = "3";
     stars.dispatchEvent(new Event("change", { bubbles: true }));
+    settle();
     byId(host, "plan-find-Lisbon").click();
+    settle();
     await flush();
     expect(host.querySelectorAll('[data-testid="plan-hotel"]')).toHaveLength(0);
     expect(byId(host, "plan-no-hotels-Lisbon")?.textContent).toContain("No 3★ hotels");
@@ -186,6 +200,7 @@ describe("TripPlanPanel hotel search feedback", () => {
     const api = fakeApi({ hotelsNear: vi.fn(() => new Promise((r) => (release = r))) as any });
     const host = mount({ trip: trip(), onUpdated: vi.fn(), onConflict: vi.fn(), api });
     byId(host, "plan-find-Lisbon").click();
+    settle();
     await flush();
     expect((byId(host, "plan-find-Lisbon") as HTMLButtonElement).disabled).toBe(true);
     release([]);

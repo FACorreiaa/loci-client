@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, onFlush, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 import {
   Dialog,
@@ -31,8 +31,12 @@ export default function RevealDialog(props: { list?: AchievementList }) {
       .slice(0, 6),
   );
   const close = (go: boolean) => {
-    setClosed(true);
-    markSeen.mutate([]);
+    // On its own flush, so the dialog closes now instead of waiting on the
+    // mutation and the navigation started in this same frame.
+    onFlush(() => {
+      setClosed(true);
+    });
+    void markSeen.mutate([]).catch(() => {});
     capture("achievements_revealed", { count: count(), opened: go });
     if (go) navigate("/achievements");
   };

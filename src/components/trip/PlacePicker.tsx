@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { MapPin, Search } from "lucide-solid";
+import { MapPin, Search } from "~/ui/icons";
 import { searchPOIs } from "~/lib/api/pois";
 import type { POI } from "~/lib/api/types";
 

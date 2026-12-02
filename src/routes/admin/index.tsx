@@ -9,7 +9,7 @@ import {
   AlertTriangle,
   Download,
   RefreshCw,
-} from "lucide-solid";
+} from "~/ui/icons";
 import { Button } from "~/ui/button";
 
 const getActivityIcon = (type: any) => {

@@ -11,7 +11,7 @@
 // reload through its resume envelope, and reconnects after a dropped
 // connection (reconnect.ts). This hook only mirrors that run into the store
 // the page renders.
-import { createStore } from "solid-js/store";
+import { createStore, onFlush } from "solid-js";
 import { createStreamingSession, streamingService } from "@/lib/streaming-service";
 import { upsertRun } from "@/lib/streaming/live-stream-store";
 import { responseHasContent } from "@/lib/streaming/response-content";
@@ -74,11 +74,13 @@ export function useStreamedRpc(
     }
     if (current) streamingService.stop(current);
 
-    setStore("isLoading", true);
-    setStore("error", null);
-    setStore("tripId", null);
-    setStore("route", null);
-    setStore("stops", []);
+    setStore((d) => {
+      d.isLoading = true;
+      d.error = null;
+      d.tripId = null;
+      d.route = null;
+      d.stops = [];
+    });
 
     const requestId = `itinerary-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     current = requestId;
@@ -90,13 +92,27 @@ export function useStreamedRpc(
 
     const mirrorRoute = (s: { route?: RouteInfo; stops?: StopState[] }) => {
       if (!mine() || !s.route) return;
-      setStore("route", s.route);
-      setStore("stops", s.stops ?? []);
+      const route = s.route;
+      const cities = s.stops ?? [];
+      setStore((d) => {
+        d.route = route;
+        d.stops = cities;
+      });
     };
 
     const mirror = (data: unknown) => {
       if (!mine() || !responseHasContent(data as AiCityResponse)) return;
-      setStore("data", data as AiCityResponse);
+      // Merge into the current object, as Solid 1's setStore("data", obj) did
+      // and as the itinerary page's own writer does: a frame that omits a
+      // section must not drop it.
+      setStore((d) => {
+        const next = data as AiCityResponse;
+        if (d.data && typeof d.data === "object" && next && typeof next === "object") {
+          Object.assign(d.data, next);
+        } else {
+          d.data = next;
+        }
+      });
       opts.onData?.(data as AiCityResponse);
     };
 
@@ -113,8 +129,15 @@ export function useStreamedRpc(
         session,
         onStart: (s) => {
           if (!mine() || !s.sessionId) return;
-          upsertRun(s.sessionId, { hostPath: itineraryHostPath(s.sessionId) });
-          opts.onStart?.(s.sessionId);
+          const id = s.sessionId;
+          upsertRun(id, { hostPath: itineraryHostPath(id) });
+          // The page answers by writing the id into its URL. A navigation
+          // holds every write made in the same frame until it settles, and
+          // this frame carries the run's first store writes; the page is told
+          // once those have landed, so they are not held with it.
+          onFlush(() => {
+            opts.onStart?.(id);
+          });
         },
         onProgress: (s) => {
           mirrorRoute(s);
@@ -125,16 +148,21 @@ export function useStreamedRpc(
           current = null;
           mirrorRoute(s);
           mirror(s.data);
-          if (s.tripId) setStore("tripId", s.tripId);
-          setStore("isLoading", false);
+          const tripId = s.tripId;
+          setStore((d) => {
+            if (tripId) d.tripId = tripId;
+            d.isLoading = false;
+          });
           opts.onComplete?.(s.tripId ? { tripId: s.tripId } : undefined);
         },
         onError: (errorMessage) => {
           if (!mine()) return;
           current = null;
           const err = new Error(errorMessage);
-          setStore("error", err);
-          setStore("isLoading", false);
+          setStore((d) => {
+            d.error = err;
+            d.isLoading = false;
+          });
           opts.onError?.(err);
           opts.onComplete?.(undefined);
         },

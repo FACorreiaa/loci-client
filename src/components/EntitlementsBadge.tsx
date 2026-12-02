@@ -1,5 +1,4 @@
 import { Show, createMemo } from "solid-js";
-import { A } from "@solidjs/router";
 import { useEntitlements } from "~/lib/api/entitlements";
 import { isProPlan } from "~/lib/subscription";
 
@@ -29,7 +28,7 @@ export default function EntitlementsBadge() {
 
   return (
     <Show when={data() && !isPro() && (listCount() > 0 || placeCount() > 0)}>
-      <A
+      <a
         href="/pricing"
         class={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors hover:border-primary/40 ${
           nearListLimit() || nearPlaceLimit()
@@ -45,7 +44,7 @@ export default function EntitlementsBadge() {
         <span>
           Saves {placeCount()}/{placeLimit()}
         </span>
-      </A>
+      </a>
     </Show>
   );
 }

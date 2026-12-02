@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Sparkles, Info } from "lucide-solid";
+import { Sparkles, Info } from "~/ui/icons";
 
 export interface WhyThisStopProps {
   /** Short rationale text. Hidden when empty. */

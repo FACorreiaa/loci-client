@@ -6,7 +6,8 @@ import type {
 } from "@kobalte/core/navigation-menu";
 import { NavigationMenu as NavigationMenuPrimitive } from "@kobalte/core/navigation-menu";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
-import { type ParentProps, Show, type ValidComponent, mergeProps, splitProps } from "solid-js";
+import { type ParentProps, Show, merge, omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const NavigationMenuItem = NavigationMenuPrimitive.Menu;
 export const NavigationMenuLink = NavigationMenuPrimitive.Item;
@@ -33,7 +34,7 @@ type navigationMenuProps<T extends ValidComponent = "ul"> = ParentProps<
 export const NavigationMenu = <T extends ValidComponent = "ul">(
   props: PolymorphicProps<T, navigationMenuProps<T>>,
 ) => {
-  const merge = mergeProps<navigationMenuProps<T>[]>(
+  const merged = merge<navigationMenuProps<T>[]>(
     {
       get gutter() {
         return props.withArrow ? props.gutter : 6;
@@ -43,18 +44,15 @@ export const NavigationMenu = <T extends ValidComponent = "ul">(
     },
     props,
   );
-  const [local, rest] = splitProps(merge as navigationMenuProps, [
-    "class",
-    "children",
-    "withArrow",
-  ]);
+  const p = merged as navigationMenuProps;
+  const rest = omit(p, "class", "children", "withArrow");
 
   return (
     <NavigationMenuPrimitive
-      class={cn("flex w-max items-center justify-center gap-x-1", local.class)}
+      class={cn("flex w-max items-center justify-center gap-x-1", p.class)}
       {...rest}
     >
-      {local.children}
+      {p.children}
       <NavigationMenuPrimitive.Viewport
         class={cn(
           "pointer-events-none z-50 overflow-x-clip overflow-y-visible rounded-md",
@@ -67,7 +65,7 @@ export const NavigationMenu = <T extends ValidComponent = "ul">(
           "data-[closed]:duration-300 data-[closed]:animate-out data-[closed]:fade-out data-[closed]:zoom-out-95",
         )}
       >
-        <Show when={local.withArrow}>
+        <Show when={p.withArrow}>
           <NavigationMenuPrimitive.Arrow class="transition-transform duration-300" />
         </Show>
       </NavigationMenuPrimitive.Viewport>
@@ -85,7 +83,7 @@ type navigationMenuTriggerProps<T extends ValidComponent = "button"> = ParentPro
 export const NavigationMenuTrigger = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, navigationMenuTriggerProps<T>>,
 ) => {
-  const merge = mergeProps<navigationMenuTriggerProps<T>[]>(
+  const merged = merge<navigationMenuTriggerProps<T>[]>(
     {
       get withArrow() {
         return props.as === undefined ? true : props.withArrow;
@@ -93,11 +91,8 @@ export const NavigationMenuTrigger = <T extends ValidComponent = "button">(
     },
     props,
   );
-  const [local, rest] = splitProps(merge as navigationMenuTriggerProps, [
-    "class",
-    "children",
-    "withArrow",
-  ]);
+  const p = merged as navigationMenuTriggerProps;
+  const rest = omit(p, "class", "children", "withArrow");
 
   return (
     <NavigationMenuPrimitive.Trigger
@@ -109,12 +104,12 @@ export const NavigationMenuTrigger = <T extends ValidComponent = "button">(
         "hover:bg-accent hover:text-accent-foreground",
         "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         "disabled:pointer-events-none disabled:opacity-50",
-        local.class,
+        p.class,
       )}
       {...rest}
     >
-      {local.children}
-      <Show when={local.withArrow}>
+      {p.children}
+      <Show when={p.withArrow}>
         <NavigationMenuPrimitive.Icon
           class="ml-1 size-3 transition-transform duration-300 data-[expanded]:rotate-180"
           as="svg"
@@ -144,7 +139,8 @@ type navigationMenuContentProps<T extends ValidComponent = "ul"> = ParentProps<
 export const NavigationMenuContent = <T extends ValidComponent = "ul">(
   props: PolymorphicProps<T, navigationMenuContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as navigationMenuContentProps, ["class", "children"]);
+  const p = props as navigationMenuContentProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <NavigationMenuPrimitive.Portal>
@@ -153,11 +149,11 @@ export const NavigationMenuContent = <T extends ValidComponent = "ul">(
           "absolute left-0 top-0 p-4 outline-none",
           "data-[motion^=from-]:duration-300 data-[motion^=from-]:animate-in data-[motion^=from-]:fade-in data-[motion=from-end]:slide-in-from-right-52 data-[motion=from-start]:slide-in-from-left-52",
           "data-[motion^=to-]:duration-300 data-[motion^=to-]:animate-out data-[motion^=to-]:fade-out data-[motion=to-end]:slide-out-to-right-52 data-[motion=to-start]:slide-out-to-left-52",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
-        {local.children}
+        {p.children}
       </NavigationMenuPrimitive.Content>
     </NavigationMenuPrimitive.Portal>
   );

@@ -2,8 +2,9 @@ import { cn } from "~/lib/utils";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { PopoverContentProps, PopoverRootProps } from "@kobalte/core/popover";
 import { Popover as PopoverPrimitive } from "@kobalte/core/popover";
-import type { ParentProps, ValidComponent } from "solid-js";
-import { mergeProps, splitProps } from "solid-js";
+import type { ParentProps } from "solid-js";
+import { merge, omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const PopoverTrigger = PopoverPrimitive.Trigger;
 export const PopoverTitle = PopoverPrimitive.Title;
@@ -11,8 +12,8 @@ export const PopoverDescription = PopoverPrimitive.Description;
 export const PopoverAnchor = PopoverPrimitive.Anchor;
 
 export const Popover = (props: PopoverRootProps) => {
-  const merge = mergeProps<PopoverRootProps[]>({ gutter: 4, flip: false }, props);
-  return <PopoverPrimitive {...merge} />;
+  const merged = merge<PopoverRootProps[]>({ gutter: 4, flip: false }, props);
+  return <PopoverPrimitive {...merged} />;
 };
 
 type popoverContentProps<T extends ValidComponent = "div"> = ParentProps<
@@ -24,7 +25,8 @@ type popoverContentProps<T extends ValidComponent = "div"> = ParentProps<
 export const PopoverContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, popoverContentProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as popoverContentProps, ["class", "children"]);
+  const p = props as popoverContentProps;
+  const rest = omit(p, "class", "children");
 
   return (
     <PopoverPrimitive.Portal>
@@ -38,11 +40,11 @@ export const PopoverContent = <T extends ValidComponent = "div">(
           // Animations
           "data-[expanded]:animate-in data-[expanded]:fade-in-0 data-[expanded]:zoom-in-95",
           "data-[closed]:animate-out data-[closed]:fade-out-0 data-[closed]:zoom-out-95",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
-        {local.children}
+        {p.children}
         <PopoverPrimitive.CloseButton
           class={cn(
             "absolute right-3 top-3 rounded-sm p-1",

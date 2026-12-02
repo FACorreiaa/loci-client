@@ -1,6 +1,7 @@
-import { Navigate } from "@solidjs/router";
+import { useRedirect } from "~/lib/router/redirect";
 
 /** Saved itineraries were folded into /saved. See favorites/index.tsx. */
 export default function BookmarksRedirect() {
-  return <Navigate href="/saved?view=itineraries" />;
+  useRedirect("/saved?view=itineraries");
+  return null;
 }

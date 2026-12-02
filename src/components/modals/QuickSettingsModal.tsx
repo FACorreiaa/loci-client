@@ -1,6 +1,6 @@
-import { createSignal, Show, For, createEffect } from "solid-js";
-import { A, useNavigate } from "@solidjs/router";
-import { X, User, MapPin, Bell, Settings, Loader2 } from "lucide-solid";
+import { createSignal, Show, For, createEffect, onFlush } from "solid-js";
+import { useNavigate } from "@solidjs/router";
+import { X, User, MapPin, Bell, Settings, Loader2 } from "~/ui/icons";
 import AppearanceSettings from "~/components/AppearanceSettings";
 import { useUserLocation } from "~/contexts/LocationContext";
 import {
@@ -45,7 +45,6 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   const [locationStatus, setLocationStatus] = createSignal<
     "idle" | "requesting" | "success" | "error"
   >("idle");
-  const [selectedProfile, setSelectedProfile] = createSignal<string>("");
   // The switches are the account's, not this browser's. They used to be read
   // from and written to localStorage keyed by user id, so they did not follow
   // anyone to another device and nothing server-side could see them.
@@ -73,16 +72,18 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   const profiles = () => profilesQuery.data ?? [];
   const profilesLoading = () => profilesQuery.isFetching && profilesQuery.data === undefined;
 
-  createEffect(() => {
-    if (defaultProfileQuery.data?.id) {
-      setSelectedProfile(defaultProfileQuery.data.id);
-    }
-  });
+  // Writable derived state: the account's default profile whenever it is
+  // known or changes, and the select's own choice while a save is in flight.
+  const [selectedProfile, setSelectedProfile] = createSignal<string>(
+    (prev) => defaultProfileQuery.data?.id || prev || "",
+  );
 
-  createEffect(() => {
-    if (!props.isOpen) return;
-    pushDevice.refreshPermission();
-  });
+  createEffect(
+    () => props.isOpen,
+    (open) => {
+      if (open) pushDevice.refreshPermission();
+    },
+  );
 
   const handleLocationUpdate = async () => {
     setLocationStatus("requesting");
@@ -98,9 +99,13 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   };
 
   const handleProfileChange = async (profileId: string) => {
-    setSelectedProfile(profileId);
+    // On its own flush, so the select shows the choice while the save is in
+    // flight; in the mutation's frame it would be held until that settles.
+    onFlush(() => {
+      setSelectedProfile(profileId);
+    });
     try {
-      await setDefaultProfileMutation.mutateAsync(profileId);
+      await setDefaultProfileMutation.mutate(profileId);
     } catch (err) {
       console.error("Failed to update default profile:", err);
       setSelectedProfile(defaultProfileQuery.data?.id || "");
@@ -110,7 +115,7 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   // Send only the switch that moved; omitting the other means "leave it as it
   // is", which the server treats differently from turning it off.
   const persistNotifPref = (key: keyof NotificationSettings, value: boolean) => {
-    void updateNotificationSettings.mutateAsync({ [key]: value }).catch((err: unknown) => {
+    void updateNotificationSettings.mutate({ [key]: value }).catch((err: unknown) => {
       console.error("Failed to save notification preference:", err);
     });
   };
@@ -122,7 +127,10 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
     }
 
     const permission = await ensureNotificationPermission();
-    pushDevice.refreshPermission();
+    // On its own flush: in the mutation's frame it would be held until that settles.
+    onFlush(() => {
+      pushDevice.refreshPermission();
+    });
     if (permission !== "granted") {
       persistNotifPref(key, false);
       return;
@@ -136,12 +144,28 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
   // server-side. The account preference still saves either way; pushDevice
   // renders the right line (or the "turn it on" action) from state.
   const handleSearchFinishedToggle = (value: boolean) => {
-    pushDevice.onToggle(value);
+    // On its own flush: writes made in the same frame as a mutation are
+    // otherwise held until it settles.
+    onFlush(() => {
+      pushDevice.onToggle(value);
+    });
     persistNotifPref("searchFinished", value);
   };
 
+  // Runs from a link's click, in the same frame as the navigation it starts.
+  // On its own flush the write lands at once; made directly, it would be held
+  // until the new page has loaded.
+  const handleOpenLink = () => {
+    onFlush(() => {
+      props.onClose();
+    });
+  };
+
   const handleOpenFullSettings = () => {
-    props.onClose();
+    // On its own flush, so the modal closes now and not with the navigation.
+    onFlush(() => {
+      props.onClose();
+    });
     navigate("/settings");
   };
 
@@ -172,7 +196,7 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
               </div>
               <h2 class="text-lg font-semibold text-foreground">Quick Settings</h2>
             </div>
-            <Button variant="ghost" size="icon" onClick={props.onClose}>
+            <Button variant="ghost" size="icon" onClick={() => props.onClose()}>
               <X class="w-5 h-5" />
             </Button>
           </div>
@@ -214,13 +238,13 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
                     fallback={
                       <div class="space-y-2">
                         <p class="text-sm text-muted-foreground">No travel profiles yet.</p>
-                        <A
+                        <a
                           href="/profiles"
                           class="text-sm text-primary underline-offset-4 hover:underline"
-                          onClick={props.onClose}
+                          onClick={handleOpenLink}
                         >
                           Create a profile
-                        </A>
+                        </a>
                       </div>
                     }
                   >
@@ -355,7 +379,11 @@ export default function QuickSettingsModal(props: QuickSettingsModalProps) {
               Open Full Settings
             </Button>
             <div class="text-center">
-              <Button variant="ghost" onClick={props.onClose} class="text-sm text-muted-foreground">
+              <Button
+                variant="ghost"
+                onClick={() => props.onClose()}
+                class="text-sm text-muted-foreground"
+              >
                 Close
               </Button>
             </div>

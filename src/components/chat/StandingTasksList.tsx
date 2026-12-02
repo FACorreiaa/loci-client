@@ -1,5 +1,5 @@
-import { Component, For, Show, createSignal } from "solid-js";
-import { X } from "lucide-solid";
+import { Component, For, Show, createSignal, onFlush } from "solid-js";
+import { X } from "~/ui/icons";
 import { useDeleteWatch, useWatches, watchErrorMessage, type Watch } from "~/lib/api/watches";
 
 export interface StandingTasksViewProps {
@@ -60,19 +60,26 @@ const StandingTasksList: Component = () => {
   const [deletingId, setDeletingId] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
 
-  const onDelete = (id: string) => {
-    setDeletingId(id);
-    setError(null);
-    del.mutate(id, {
-      onError: (err) => setError(watchErrorMessage(err, "delete")),
-      onSettled: () => setDeletingId(null),
+  const onDelete = async (id: string) => {
+    // On its own flush, so the row shows as deleting while the request is in
+    // flight: a write in the mutation's frame is held until it settles.
+    onFlush(() => {
+      setDeletingId(id);
+      setError(null);
     });
+    try {
+      await del.mutate(id);
+    } catch (err) {
+      setError(watchErrorMessage(err, "delete"));
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
     <StandingTasksView
       watches={watches.data ?? []}
-      onDelete={onDelete}
+      onDelete={(id) => void onDelete(id)}
       deletingId={deletingId()}
       error={error()}
     />

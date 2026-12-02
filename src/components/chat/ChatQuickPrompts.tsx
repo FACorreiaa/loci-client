@@ -1,5 +1,5 @@
 import { For, Component, type Component as SolidComponent } from "solid-js";
-import { Bed, Compass, Map, Sparkles, Utensils } from "lucide-solid";
+import { Bed, Compass, Map, Sparkles, Utensils } from "~/ui/icons";
 
 export interface QuickPrompt {
   id: string;

@@ -3,7 +3,7 @@
 // A card from the planner on a trip nobody else is on: no votes to cast, and
 // the owner turns it down, they do not "take it back".
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import TripProposals from "./TripProposals";

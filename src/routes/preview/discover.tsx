@@ -1,6 +1,6 @@
 import { createSignal, For } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { Search, MapPin, Star, Sparkles } from "lucide-solid";
+import { Search, MapPin, Star, Sparkles } from "~/ui/icons";
 import { TOKYO_HOTELS, TOKYO_RESTAURANTS, TOKYO_ACTIVITIES } from "~/data/preview-data";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { Button } from "~/ui/button";
@@ -63,7 +63,7 @@ export default function PreviewDiscoverPage() {
                       <input
                         type="text"
                         value="Tokyo, Japan"
-                        readOnly
+                        readonly
                         class="px-4 py-3 rounded-xl border-2 border-border bg-card/95 text-foreground w-40 md:w-48 backdrop-blur"
                       />
                       <Button type="submit" class="gap-2">

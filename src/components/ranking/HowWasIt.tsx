@@ -1,5 +1,5 @@
-import { For, Match, Show, Switch, createSignal } from "solid-js";
-import { X } from "lucide-solid";
+import { For, Match, Show, Switch, createSignal, onFlush } from "solid-js";
+import { X } from "~/ui/icons";
 import { useComparePlaces, useRatePlace } from "~/lib/api/ranking";
 import {
   VERDICTS,
@@ -31,11 +31,17 @@ export default function HowWasIt(props: HowWasItProps) {
   const [state, setState] = createSignal<HowWasItState>({ step: "verdict" });
   const [error, setError] = createSignal<string>();
   const busy = () => rate.isPending || compare.isPending;
+  // On its own flush: a write made in the same frame as mutate() is held until
+  // the mutation settles, and the old error should go as the retry starts.
+  const clearError = () =>
+    onFlush(() => {
+      setError(undefined);
+    });
 
   const chooseVerdict = async (verdict: VerdictName) => {
-    setError(undefined);
+    clearError();
     try {
-      const step = await rate.mutateAsync({
+      const step = await rate.mutate({
         poiId: props.poiId,
         name: props.name,
         cityName: props.cityName,
@@ -51,9 +57,9 @@ export default function HowWasIt(props: HowWasItProps) {
   const answer = async (better: boolean) => {
     const s = state();
     if (s.step !== "compare") return;
-    setError(undefined);
+    clearError();
     try {
-      const step = await compare.mutateAsync({
+      const step = await compare.mutate({
         poiId: props.poiId,
         otherPoiId: s.other.poiId,
         better,

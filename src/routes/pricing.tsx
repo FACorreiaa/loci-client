@@ -1,7 +1,7 @@
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
-import { Check, Clock, Star, Zap, Crown, Heart, Plug } from "lucide-solid";
-import { createSignal, Show, For } from "solid-js";
+import { Check, Clock, Star, Zap, Crown, Heart, Plug } from "~/ui/icons";
+import { createSignal, Show, For, flush } from "solid-js";
 import { useAuth } from "~/contexts/AuthContext";
 import { useCreateCheckoutSession, useUserSubscription } from "~/lib/api/billing";
 import { hasCheckoutConfigured, isProPlan, stripePriceIds } from "~/lib/subscription";
@@ -137,9 +137,12 @@ export default function Pricing() {
     }
 
     setLoading(true);
+    // Land this before the mutation starts: a mutation holds the writes made
+    // in its own frame until it settles.
+    flush();
     try {
       const origin = window.location.origin;
-      const result = await checkout.mutateAsync({
+      const result = await checkout.mutate({
         priceId,
         successUrl: `${origin}/billing?success=true`,
         cancelUrl: `${origin}/pricing?canceled=true`,
@@ -274,12 +277,12 @@ export default function Pricing() {
               <p class="text-muted-foreground mb-6">
                 For casual explorers trying AI trip planning.
               </p>
-              <A
+              <a
                 href={isAuthenticated() ? "/chat" : "/auth/signup"}
                 class="block w-full text-center py-3 px-6 rounded-lg font-semibold border border-border hover:bg-muted transition mb-6"
               >
                 Get started free
-              </A>
+              </a>
               <ul class="space-y-2 mb-4">
                 <For each={freeFeatures}>
                   {(f) => (
@@ -347,12 +350,12 @@ export default function Pricing() {
               </button>
 
               <Show when={alreadyPro()}>
-                <A
+                <a
                   href="/billing"
                   class="block text-center text-sm text-primary hover:underline mb-4"
                 >
                   Manage billing
-                </A>
+                </a>
               </Show>
 
               <Show when={checkoutError()}>
@@ -416,12 +419,12 @@ export default function Pricing() {
                   </p>
                 </div>
               </div>
-              <A
+              <a
                 href="/mcp"
                 class="inline-flex items-center justify-center rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-muted transition shrink-0"
               >
                 MCP setup guide
-              </A>
+              </a>
             </div>
           </section>
 
@@ -516,12 +519,12 @@ export default function Pricing() {
               Generate a plan free. Upgrade when you need every day on Maps and calendar.
             </p>
             <div class="flex flex-wrap justify-center gap-3">
-              <A
+              <a
                 href={isAuthenticated() ? "/chat" : "/auth/signup"}
                 class="inline-flex rounded-lg border border-border px-6 py-3 font-semibold hover:bg-muted transition"
               >
                 Start free
-              </A>
+              </a>
               <button
                 type="button"
                 class="inline-flex rounded-lg bg-primary text-primary-foreground px-6 py-3 font-semibold hover:opacity-90 transition disabled:opacity-60"

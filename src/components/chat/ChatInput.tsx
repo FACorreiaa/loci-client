@@ -1,5 +1,5 @@
-import { Component, Show, createEffect, on } from "solid-js";
-import { Loader2, Mic, Send, Square } from "lucide-solid";
+import { Component, Show, createEffect, createMemo, untrack } from "solid-js";
+import { Loader2, Mic, Send, Square } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextArea } from "~/ui/textarea";
 import { TextFieldRoot } from "~/ui/textfield";
@@ -32,7 +32,7 @@ const autoGrow = (el: HTMLTextAreaElement) => {
 
 const ChatInput: Component<ChatInputProps> = (props) => {
   // The transcript lands in the box rather than being sent. Speech recognition
-  // mangles place names, and a wrong city produces a confident itinerary for
+  // mangles place names, and a wrong city yields a confident itinerary for
   // somewhere nobody asked about — so it is put where it can be corrected
   // first. Appended, because dictation is often a second thought added to
   // something already half-typed.
@@ -43,12 +43,16 @@ const ChatInput: Component<ChatInputProps> = (props) => {
 
   const dictating = () => dictation.state() !== "idle";
 
+  // A memo, so the parent hears about the flips and not every state change.
+  const recording = createMemo(() => dictation.state() === "recording");
   createEffect(
-    on(
-      () => dictation.state() === "recording",
-      (recording) => props.onListeningChange?.(recording),
-      { defer: true },
-    ),
+    // The handler is read untracked on purpose: it is called with the new
+    // state, and a parent swapping it must not count as a state change.
+    () => [recording(), untrack(() => props.onListeningChange)] as const,
+    ([isRecording, notify]) => {
+      notify?.(isRecording);
+    },
+    { defer: true },
   );
 
   const micLabel = () => {
@@ -80,10 +84,12 @@ const ChatInput: Component<ChatInputProps> = (props) => {
                 when={dictation.state() === "transcribing"}
                 fallback={
                   <Mic
-                    class="w-4 h-4"
-                    classList={{
-                      "animate-pulse": dictation.state() === "recording",
-                    }}
+                    class={[
+                      "w-4 h-4",
+                      {
+                        "animate-pulse": dictation.state() === "recording",
+                      },
+                    ]}
                   />
                 }
               >
@@ -99,7 +105,7 @@ const ChatInput: Component<ChatInputProps> = (props) => {
                 props.onInput(e.currentTarget.value);
                 autoGrow(e.currentTarget);
               }}
-              onKeyPress={props.onKeyPress}
+              onKeyPress={(e) => props.onKeyPress(e)}
               onFocus={() => props.onListeningChange?.(true)}
               onBlur={() => props.onListeningChange?.(false)}
               placeholder={
@@ -114,7 +120,7 @@ const ChatInput: Component<ChatInputProps> = (props) => {
             when={props.isLoading && props.onStop}
             fallback={
               <Button
-                onClick={props.onSend}
+                onClick={() => props.onSend()}
                 disabled={!props.value.trim() || props.isLoading || dictating()}
                 class="gap-1 sm:gap-2"
               >
@@ -123,18 +129,20 @@ const ChatInput: Component<ChatInputProps> = (props) => {
               </Button>
             }
           >
-            <Button onClick={props.onStop} variant="destructive" class="gap-1 sm:gap-2">
+            <Button onClick={() => props.onStop?.()} variant="destructive" class="gap-1 sm:gap-2">
               <Square class="w-4 h-4 fill-current" />
               <span class="hidden sm:inline">Stop</span>
             </Button>
           </Show>
         </div>
         <p
-          class="text-xs mt-2 text-center"
-          classList={{
-            "text-destructive": !!dictation.error(),
-            "text-[var(--muse-text-secondary)]": !dictation.error(),
-          }}
+          class={[
+            "text-xs mt-2 text-center",
+            {
+              "text-destructive": !!dictation.error(),
+              "text-[var(--muse-text-secondary)]": !dictation.error(),
+            },
+          ]}
           aria-live="polite"
         >
           {dictation.error() ??

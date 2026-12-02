@@ -23,6 +23,20 @@ export function createDiaryDrafts() {
       const draft = drafts()[dayId];
       if (draft !== undefined && draft.trim() === server.trim()) drop(dayId);
     },
+    /**
+     * The days whose draft already matches the server's text — a pure,
+     * tracked read for an effect's compute, so typing back to the saved words
+     * drops the draft too (not only a refetch). Pair with `drop`.
+     */
+    settled: (days: readonly (readonly [dayId: string, server: string])[]) => {
+      const all = drafts();
+      return days
+        .filter(([id, server]) => all[id] !== undefined && all[id].trim() === server.trim())
+        .map(([id]) => id);
+    },
+    drop: (dayIds: readonly string[]) => {
+      for (const id of dayIds) drop(id);
+    },
   };
 }
 

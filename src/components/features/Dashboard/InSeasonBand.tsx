@@ -3,7 +3,7 @@
 // hero box above; nothing is generated until the person presses Discover.
 // Under reduced motion, or with too few items to fill a row, it is a plain
 // scrollable row instead of a marquee.
-import { For, Show, createMemo, onMount, createSignal } from "solid-js";
+import { For, Show, createMemo, onSettled, createSignal } from "solid-js";
 import { useTrendingDiscoveries } from "~/lib/api/discover";
 import {
   buildInSeasonItems,
@@ -47,7 +47,9 @@ export default function InSeasonBand() {
   // False during SSR, so the first paint carries the marquee markup and the
   // CSS media query in motion-tokens.css is what holds it still.
   const [reduced, setReduced] = createSignal(false);
-  onMount(() => setReduced(prefersReducedMotion()));
+  onSettled(() => {
+    setReduced(prefersReducedMotion());
+  });
   const moving = () => !reduced() && needsMarquee(items().length);
 
   return (

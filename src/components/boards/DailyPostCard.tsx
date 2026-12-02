@@ -1,5 +1,4 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
 import { DAILY_BOARD_SLUG, useDailyPost } from "~/lib/api/boards";
 import AiBadge from "./AiBadge";
 import AttachmentCard from "./AttachmentCard";
@@ -26,9 +25,9 @@ export default function DailyPostCard() {
               </Show>
             </p>
             <h2 class="text-xl leading-tight">
-              <A href={href()} class="hover:underline">
+              <a href={href()} class="hover:underline">
                 {p().title}
-              </A>
+              </a>
             </h2>
             <Show when={p().body}>
               <p class="line-clamp-3 text-sm text-muted-foreground">{p().body}</p>

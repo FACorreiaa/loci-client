@@ -1,6 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import { useBoardsSession } from "~/components/boards/session";
@@ -32,9 +31,9 @@ export default function BoardsAdminPage() {
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Title>Moderation · Boards · Loci</Title>
       <Meta name="robots" content="noindex" />
-      <A href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
         ← Boards
-      </A>
+      </a>
       <h1 class="mt-2 text-3xl">Moderation</h1>
 
       <Show
@@ -44,12 +43,12 @@ export default function BoardsAdminPage() {
         <p class="mt-1 text-muted-foreground">
           Mute or ban someone from the ⋯ menu on any post or comment.
         </p>
-        <A
+        <a
           href="/admin/reports"
           class="mt-2 inline-block text-sm underline-offset-2 hover:underline"
         >
           Reported trip comments and reviews →
-        </A>
+        </a>
         <label class="mt-4 flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -74,12 +73,12 @@ export default function BoardsAdminPage() {
                   <Show when={s.user}>{(u) => <UserAvatar user={u()} size="sm" />}</Show>
                   <div class="min-w-0 flex-1">
                     <p class="text-sm">
-                      <A
+                      <a
                         href={(s.user && profilePath(s.user)) ?? "#"}
                         class="font-medium hover:underline"
                       >
                         {s.user?.displayName || s.user?.id}
-                      </A>{" "}
+                      </a>{" "}
                       <span
                         class={cn(
                           "rounded-full px-2 py-0.5 text-xs",
@@ -104,12 +103,11 @@ export default function BoardsAdminPage() {
                       variant="outline"
                       size="sm"
                       disabled={lift.isPending}
-                      onClick={() =>
-                        lift.mutate(s.id, {
-                          onError: (err) =>
-                            showToast({ id: "boards-lift", title: boardsErrorMessage(err) }),
-                        })
-                      }
+                      onClick={() => {
+                        lift.mutate(s.id).catch((err) => {
+                          showToast({ id: "boards-lift", title: boardsErrorMessage(err) });
+                        });
+                      }}
                     >
                       Lift
                     </Button>

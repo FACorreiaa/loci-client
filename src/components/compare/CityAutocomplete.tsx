@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Loader2, MapPin } from "lucide-solid";
+import { Loader2, MapPin } from "~/ui/icons";
 import { MIN_CITY_QUERY_LENGTH, useCitySearch, type City } from "~/lib/api/cities";
 import { shouldCommitTyped } from "~/lib/compare-input";
 
@@ -32,9 +32,9 @@ interface CityAutocompleteProps {
 }
 
 export function CityAutocomplete(props: CityAutocompleteProps) {
-  // Seeded once: after that the field holds what the user types.
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [query, setQuery] = createSignal(props.value?.name ?? "");
+  // Starts from the chosen city and then holds what the user types; a new
+  // choice from outside replaces the text.
+  const [query, setQuery] = createSignal(() => props.value?.name ?? "");
   const [open, setOpen] = createSignal(false);
   const [active, setActive] = createSignal(0);
 
@@ -45,7 +45,7 @@ export function CityAutocomplete(props: CityAutocompleteProps) {
   );
 
   // Guarded read. `.data` on a solid-query result suspends while the query is
-  // pending, and the nearest <Suspense> is the one around the whole router
+  // pending, and the nearest `Loading` boundary is the one around the whole router
   // outlet, so an unguarded read here replaced the entire page with the loading
   // screen on the very first search. (See TravelProfiles for the same guard.)
   const results = createMemo<City[]>(() => {
@@ -121,7 +121,7 @@ export function CityAutocomplete(props: CityAutocompleteProps) {
           <input
             class="flex-1 bg-transparent outline-none disabled:opacity-50"
             role="combobox"
-            aria-expanded={showList()}
+            aria-expanded={showList() ? "true" : "false"}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={
@@ -165,9 +165,11 @@ export function CityAutocomplete(props: CityAutocompleteProps) {
               <li
                 id={`${listId}-${i()}`}
                 role="option"
-                aria-selected={i() === active()}
-                class="cursor-pointer px-3 py-2 text-sm hover:bg-muted"
-                classList={{ "bg-muted": i() === active() }}
+                aria-selected={i() === active() ? "true" : "false"}
+                class={[
+                  "cursor-pointer px-3 py-2 text-sm hover:bg-muted",
+                  { "bg-muted": i() === active() },
+                ]}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(city)}
               >

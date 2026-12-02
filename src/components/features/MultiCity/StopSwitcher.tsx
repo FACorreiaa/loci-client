@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { AlertTriangle } from "lucide-solid";
+import { AlertTriangle } from "~/ui/icons";
 import type { StopState } from "~/lib/streaming/multi-city";
 import { stopChipLabel } from "./multi-city-view";
 
@@ -23,7 +23,7 @@ export function StopSwitcher(props: {
         <button
           type="button"
           class={chip(props.active === "all")}
-          aria-pressed={props.active === "all"}
+          aria-pressed={props.active === "all" ? "true" : "false"}
           onClick={() => props.onSelect("all")}
         >
           All days
@@ -40,7 +40,7 @@ export function StopSwitcher(props: {
             <button
               type="button"
               class={chip(props.active === s.index)}
-              aria-pressed={props.active === s.index}
+              aria-pressed={props.active === s.index ? "true" : "false"}
               onClick={() => props.onSelect(s.index)}
             >
               {stopChipLabel(s)}

@@ -1,7 +1,7 @@
 import { createMemo, For, Match, Switch } from "solid-js";
 import { Meta, Title } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
-import { UtensilsCrossed } from "lucide-solid";
+import { UtensilsCrossed } from "~/ui/icons";
 import GastronomySection from "~/components/gastronomy/GastronomySection";
 import { CityAutocomplete } from "~/components/compare/CityAutocomplete";
 import { ErrorView } from "~/components/ErrorView";

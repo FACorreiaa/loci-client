@@ -1,5 +1,5 @@
 import { Component, Show, createMemo } from "solid-js";
-import { Heart, Share2, ChevronDown, ChevronUp } from "lucide-solid";
+import { Heart, Share2, ChevronDown, ChevronUp } from "~/ui/icons";
 import { formatMessageContent } from "./format-message-content";
 import ResultsList from "~/components/results/ResultsList";
 import GastronomySection from "~/components/gastronomy/GastronomySection";

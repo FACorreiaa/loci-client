@@ -1,5 +1,5 @@
 import { For, Show, createMemo } from "solid-js";
-import { Crown, Lock } from "lucide-solid";
+import { Crown, Lock } from "~/ui/icons";
 import { showUpgradePrompt } from "~/lib/upgrade-prompt";
 
 export type AdvancedFilterId =
@@ -82,17 +82,17 @@ export default function AdvancedFiltersBar(props: AdvancedFiltersBarProps) {
       <div class="flex flex-wrap gap-2">
         <For each={ADVANCED_FILTERS}>
           {(f) => {
-            const on = () => activeSet().has(f.id);
+            const isOn = () => activeSet().has(f.id);
             return (
               <button
                 type="button"
                 class={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition-colors ${
-                  on()
+                  isOn()
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-foreground hover:border-primary/40"
                 }`}
                 onClick={() => toggle(f)}
-                aria-pressed={on()}
+                aria-pressed={isOn() ? "true" : "false"}
               >
                 <Show when={!filterAvailable(f, props.isPro)}>
                   <Lock class="h-3 w-3" aria-hidden="true" />

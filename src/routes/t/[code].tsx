@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { CopyPlus, Loader2 } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { CopyPlus, Loader2 } from "~/ui/icons";
 import SharedTripView from "~/components/social/SharedTripView";
 import { Button } from "~/ui/button";
 import { useAuth } from "~/contexts/AuthContext";
@@ -38,7 +38,14 @@ export default function SharedTripPage() {
       navigate(`/auth/signin?returnTo=${encodeURIComponent(sharedTripPath(params.code))}`);
       return;
     }
-    copy.mutate({ shareCode: params.code }, { onSuccess: (id) => navigate(`/trips/${id}`) });
+    copy
+      .mutate({ shareCode: params.code })
+      .then((id) => {
+        navigate(`/trips/${id}`);
+      })
+      .catch(() => {
+        /* shown through copy.isError */
+      });
   };
 
   return (
@@ -67,7 +74,7 @@ export default function SharedTripPage() {
           <p class="mt-2 text-muted-foreground">
             The link may have been turned off, or the trip made private.
           </p>
-          <Button as={A} href="/" class="mt-6">
+          <Button as="a" href="/" class="mt-6">
             Plan your own trip
           </Button>
         </section>

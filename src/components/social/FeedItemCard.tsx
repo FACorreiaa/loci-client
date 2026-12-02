@@ -1,6 +1,5 @@
 import { For, Match, Show, Switch } from "solid-js";
-import { A } from "@solidjs/router";
-import { PartyPopper } from "lucide-solid";
+import { PartyPopper } from "~/ui/icons";
 import UserAvatar from "./UserAvatar";
 import { friendTripPath } from "./FriendTripCard";
 import Medallion from "~/components/achievements/Medallion";
@@ -36,16 +35,18 @@ function CheerButton(props: { item: FeedItem }) {
   return (
     <button
       type="button"
-      class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors"
-      classList={{
-        "border-primary bg-primary/10 text-primary": on(),
-        "border-border text-muted-foreground hover:text-foreground": !on(),
-      }}
-      aria-pressed={on()}
+      class={[
+        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors",
+        {
+          "border-primary bg-primary/10 text-primary": on(),
+          "border-border text-muted-foreground hover:text-foreground": !on(),
+        },
+      ]}
+      aria-pressed={on() ? "true" : "false"}
       aria-label={on() ? "Take back your cheer" : "Cheer"}
       onClick={() => {
         const next = !on();
-        cheer.mutate({ item: props.item, on: next });
+        void cheer.mutate({ item: props.item, on: next }).catch(() => {});
         if (next) capture("cheer", { kind: props.item.detail.kind });
       }}
     >
@@ -81,9 +82,9 @@ export default function FeedItemCard(props: { item: FeedItem }) {
         <p class="text-sm">
           <Show when={href()} fallback={<span class="font-medium">{actor().displayName}</span>}>
             {(h) => (
-              <A href={h()} class="font-medium hover:underline">
+              <a href={h()} class="font-medium hover:underline">
                 {actor().displayName}
-              </A>
+              </a>
             )}
           </Show>{" "}
           <Switch>
@@ -109,9 +110,9 @@ export default function FeedItemCard(props: { item: FeedItem }) {
               {(t) => (
                 <>
                   {t().finished ? "finished a trip:" : "shared a trip:"}{" "}
-                  <A href={friendTripPath(t().tripId)} class="font-medium hover:underline">
+                  <a href={friendTripPath(t().tripId)} class="font-medium hover:underline">
                     {t().title || t().cityName || "Untitled trip"}
-                  </A>
+                  </a>
                 </>
               )}
             </Match>

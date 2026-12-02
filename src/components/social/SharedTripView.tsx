@@ -1,6 +1,5 @@
-import { For, Show, type JSX } from "solid-js";
-import { A } from "@solidjs/router";
-import { CalendarDays, MapPin } from "lucide-solid";
+import { For, Show } from "solid-js";
+import { CalendarDays, MapPin } from "~/ui/icons";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
 import UserAvatar from "~/components/social/UserAvatar";
 import { CheckSourceNote, CheckStamp, DayVerdictLine } from "~/components/itinerary/LazyCheck";
@@ -10,6 +9,7 @@ import type { Trip } from "~/lib/api/trips";
 import { formatDuration, formatTripDates, minutesToHHMM, summariseDay } from "~/lib/trip-format";
 import { colorForMapDay } from "~/lib/theme-colors";
 import { visibilityLabel } from "~/lib/social/visibility";
+import type { JSX } from "@solidjs/web";
 
 /**
  * Someone else's trip, read-only: who made it, the route on the globe, and
@@ -59,13 +59,13 @@ export default function SharedTripView(props: { trip: Trip; actions?: JSX.Elemen
               }
             >
               {(href) => (
-                <A href={href()} class="inline-flex items-center gap-2 text-sm hover:underline">
+                <a href={href()} class="inline-flex items-center gap-2 text-sm hover:underline">
                   <UserAvatar user={o()} size="sm" />
                   <span>
                     <span class="font-medium">{o().displayName}</span>
                     <span class="text-muted-foreground"> @{o().username}</span>
                   </span>
-                </A>
+                </a>
               )}
             </Show>
           )}

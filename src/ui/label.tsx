@@ -1,13 +1,13 @@
 import { cn } from "~/lib/utils";
-import type { ComponentProps } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ComponentProps } from "@solidjs/web";
 
 type LabelProps = ComponentProps<"label"> & {
   class?: string;
 };
 
 export const Label = (props: LabelProps) => {
-  const [local, rest] = splitProps(props, ["class"]);
+  const rest = omit(props, "class");
 
   return (
     <label
@@ -15,7 +15,7 @@ export const Label = (props: LabelProps) => {
         "text-sm font-medium leading-none",
         "text-foreground",
         "peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
-        local.class,
+        props.class,
       )}
       {...rest}
     />

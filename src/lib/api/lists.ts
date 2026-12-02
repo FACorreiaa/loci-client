@@ -23,6 +23,7 @@ import {
   type RecommendationTrace,
 } from "./recommendations";
 import { useAppQuery } from "./authed-query";
+import { optimisticUpdate } from "./optimistic";
 import { capture } from "../analytics";
 
 const listClient = createClient(ListService, transport);
@@ -161,27 +162,20 @@ export const useUpdateListMutation = () => {
 
 export const useDeleteListMutation = () => {
   const queryClient = useQueryClient();
+  const optimistic = optimisticUpdate<string, Array<{ id: string }>>(
+    queryClient,
+    () => ["lists"],
+    (lists = [], listId) => lists.filter((list) => list.id !== listId),
+  );
 
   return useMutation(() => ({
     mutationFn: async (listId: string) => {
       await listClient.deleteList(create(DeleteListRequestSchema, { listId }));
     },
-    onMutate: async (listId: string) => {
-      await queryClient.cancelQueries({ queryKey: ["lists"] });
-      const previousLists = queryClient.getQueryData(["lists"]);
-
-      queryClient.setQueryData(["lists"], (old: any[] = []) =>
-        old.filter((list) => list.id !== listId),
-      );
-
-      return { previousLists };
-    },
-    onError: (_err: unknown, _listId: string, context: any) => {
-      if (context?.previousLists) {
-        queryClient.setQueryData(["lists"], context.previousLists);
-      }
-    },
+    onMutate: optimistic.apply,
+    onError: (_err: unknown, listId: string) => optimistic.rollback(listId),
     onSettled: (_: unknown, __: unknown, listId: string) => {
+      optimistic.release(listId);
       queryClient.removeQueries({ queryKey: ["list", listId] });
       void queryClient.invalidateQueries({ queryKey: ["lists"] });
     },
@@ -250,6 +244,14 @@ export interface RemoveListItemInput {
 
 export const useRemoveFromListMutation = () => {
   const queryClient = useQueryClient();
+  const optimistic = optimisticUpdate<RemoveListItemInput, ListDetail | null>(
+    queryClient,
+    ({ listId }) => ["list", listId],
+    (previous, { itemId }) =>
+      previous
+        ? { ...previous, items: previous.items.filter((i) => i.itemId !== itemId) }
+        : undefined,
+  );
 
   return useMutation(() => ({
     mutationFn: async ({ listId, itemId, contentType }: RemoveListItemInput) => {
@@ -261,25 +263,11 @@ export const useRemoveFromListMutation = () => {
         }),
       );
     },
-    onMutate: async ({ listId, itemId }: RemoveListItemInput) => {
-      await queryClient.cancelQueries({ queryKey: ["list", listId] });
-      const previous = queryClient.getQueryData<ListDetail | null>(["list", listId]);
-      if (previous) {
-        queryClient.setQueryData<ListDetail>(["list", listId], {
-          ...previous,
-          items: previous.items.filter((i) => i.itemId !== itemId),
-        });
-      }
-      return { previous };
-    },
-    onError: (
-      _err: unknown,
-      { listId }: RemoveListItemInput,
-      ctx: { previous?: ListDetail | null } | undefined,
-    ) => {
-      if (ctx?.previous) queryClient.setQueryData(["list", listId], ctx.previous);
-    },
-    onSettled: (_: unknown, __: unknown, { listId }: RemoveListItemInput) => {
+    onMutate: optimistic.apply,
+    onError: (_err: unknown, input: RemoveListItemInput) => optimistic.rollback(input),
+    onSettled: (_: unknown, __: unknown, input: RemoveListItemInput) => {
+      optimistic.release(input);
+      const { listId } = input;
       void queryClient.invalidateQueries({ queryKey: ["list", listId] });
       void queryClient.invalidateQueries({ queryKey: ["lists"] });
     },

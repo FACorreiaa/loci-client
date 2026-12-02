@@ -1,5 +1,5 @@
-import { createSignal, createEffect, onCleanup, Show, on } from "solid-js";
-import { ImageOff } from "lucide-solid";
+import { createSignal, createEffect, Show } from "solid-js";
+import { ImageOff } from "~/ui/icons";
 import { cn } from "@/cn";
 
 /**
@@ -32,61 +32,81 @@ const hueFromSeed = (seed = "") => {
 };
 
 export default function ProgressiveImage(props: ProgressiveImageProps) {
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [inView, setInView] = createSignal(Boolean(props.eager));
+  // In view from the start when eager; otherwise once the frame nears the viewport.
+  const [seen, setSeen] = createSignal(false);
+  const inView = () => Boolean(props.eager) || seen();
   const [status, setStatus] = createSignal<"idle" | "loading" | "loaded" | "error">("idle");
   const [resolvedSrc, setResolvedSrc] = createSignal<string>();
   let frame: HTMLDivElement | undefined;
+  // The src whose load last succeeded, while no later load has started or
+  // failed: `resolvedSrc() === src && status() === "loaded"`, kept as a plain
+  // variable because the effect callback below must not read signals.
+  let settledSrc: string | undefined;
 
-  // Lazy gate.
-  createEffect(() => {
-    if (props.eager || inView() || !frame) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setInView(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setInView(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: "300px" },
-    );
-    io.observe(frame);
-    onCleanup(() => io.disconnect());
-  });
+  // Lazy gate. Set up in the callback, which runs once the frame is in the DOM.
+  createEffect(
+    () => inView(),
+    (visible) => {
+      if (visible || !frame) return undefined;
+      if (typeof IntersectionObserver === "undefined") {
+        setSeen(true);
+        return undefined;
+      }
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            setSeen(true);
+            io.disconnect();
+          }
+        },
+        { rootMargin: "300px" },
+      );
+      io.observe(frame);
+      return () => {
+        io.disconnect();
+      };
+    },
+  );
 
   // Preload + decode whenever a src is available and we're in view.
   createEffect(
-    on([() => props.src, inView], ([src, visible]) => {
+    () => [props.src, inView()] as const,
+    ([src, visible]) => {
       if (!src || !visible) return;
-      if (resolvedSrc() === src && status() === "loaded") return;
+      if (settledSrc === src) return;
+      settledSrc = undefined;
       setStatus("loading");
       const img = new Image();
       img.decoding = "async";
       img.src = src;
       const finish = (ok: boolean) => {
         if (ok) {
+          settledSrc = src;
           setResolvedSrc(src);
           setStatus("loaded");
         } else {
+          settledSrc = undefined;
           setStatus("error");
         }
       };
       img
         .decode?.()
-        .then(() => finish(true))
+        .then(() => {
+          finish(true);
+        })
         .catch(() => {
           // decode() can reject on some hosts even when usable — fall back to events
           // A fresh Image with one handler per event, so handler properties.
           // oxlint-disable-next-line unicorn/prefer-add-event-listener
-          img.onload = () => finish(true);
+          img.onload = () => {
+            finish(true);
+          };
           // oxlint-disable-next-line unicorn/prefer-add-event-listener
-          img.onerror = () => finish(false);
+          img.onerror = () => {
+            finish(false);
+          };
         });
-    }),
+    },
   );
 
   return (
@@ -113,7 +133,7 @@ export default function ProgressiveImage(props: ProgressiveImageProps) {
           alt={props.alt}
           loading="lazy"
           decoding="async"
-          data-loaded={status() === "loaded"}
+          data-loaded={status() === "loaded" ? "true" : "false"}
         />
       </Show>
     </div>

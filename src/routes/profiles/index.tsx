@@ -15,8 +15,8 @@ import {
   Leaf,
   Users,
   Scale,
-} from "lucide-solid";
-import { Dynamic } from "solid-js/web";
+} from "~/ui/icons";
+import { Dynamic } from "@solidjs/web";
 import { Button } from "~/ui/button";
 import {
   useSearchProfiles,
@@ -213,52 +213,57 @@ function ProfilesPageContent() {
   ];
 
   const createProfile = () => {
-    createMut.mutate(formToApi(profileForm()), {
-      onSuccess: () => {
+    createMut
+      .mutate(formToApi(profileForm()))
+      .then(() => {
         setShowCreateModal(false);
         resetForm();
-      },
-    });
+      })
+      .catch(() => {
+        /* shown through createMut.isError */
+      });
   };
 
   const updateProfile = () => {
     const current = selectedProfile();
     if (!current) return;
-    updateMut.mutate(
-      { profileId: current.id, data: formToApi(profileForm()) },
-      {
-        onSuccess: () => {
-          setShowEditModal(false);
-          resetForm();
-        },
-      },
-    );
+    updateMut
+      .mutate({ profileId: current.id, data: formToApi(profileForm()) })
+      .then(() => {
+        setShowEditModal(false);
+        resetForm();
+      })
+      .catch(() => {
+        /* shown through updateMut.isError */
+      });
   };
 
   const deleteProfile = (profileId: string) => {
     if (confirm("Are you sure you want to delete this profile?")) {
-      deleteMut.mutate(profileId);
+      deleteMut.mutate(profileId).catch(() => {});
     }
   };
 
   const duplicateProfile = (profile: Profile) => {
-    createMut.mutate(
-      formToApi({
-        name: `${profile.name} (Copy)`,
-        description: profile.description,
-        interests: profile.interests.map((i) => i.id),
-        tags: profile.tags.map((t) => t.id),
-        budget: profile.budget,
-        travelStyle: profile.travelStyle,
-        accessibility: profile.accessibility,
-        isDefault: false,
-        isPublic: profile.isPublic,
-      }),
-    );
+    createMut
+      .mutate(
+        formToApi({
+          name: `${profile.name} (Copy)`,
+          description: profile.description,
+          interests: profile.interests.map((i) => i.id),
+          tags: profile.tags.map((t) => t.id),
+          budget: profile.budget,
+          travelStyle: profile.travelStyle,
+          accessibility: profile.accessibility,
+          isDefault: false,
+          isPublic: profile.isPublic,
+        }),
+      )
+      .catch(() => {});
   };
 
   const setAsDefault = (profileId: string) => {
-    setDefaultMut.mutate(profileId);
+    setDefaultMut.mutate(profileId).catch(() => {});
   };
 
   const resetForm = () => {

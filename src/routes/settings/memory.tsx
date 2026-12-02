@@ -1,7 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
-import { Brain, ChevronLeft, ChevronDown, Trash2, Download, Info } from "lucide-solid";
+import { Brain, ChevronLeft, ChevronDown, Trash2, Download, Info } from "~/ui/icons";
 import {
   useMemory,
   useForgetTrait,
@@ -15,7 +14,7 @@ import { ProtectedRoute } from "~/contexts/AuthContext";
 /**
  * "What Loci remembers about you."
  *
- * Every belief is shown with the actions that produced it, and each can be
+ * Every belief is shown with the actions that led to it, and each can be
  * removed on its own. Deleting evidence rebuilds the rest of the profile from
  * what survives, so removing one thing never leaves the others asserting
  * something the record no longer supports.
@@ -55,13 +54,13 @@ function MemorySettingsContent() {
       />
 
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
-        <A
+        <a
           href="/settings"
           class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
         >
           <ChevronLeft class="w-4 h-4" />
           Settings
-        </A>
+        </a>
 
         <header class="mb-8">
           <div class="flex items-center gap-3 mb-2">
@@ -125,10 +124,10 @@ function MemorySettingsContent() {
                         onCancelForget={() => setConfirming(null)}
                         // eslint-disable-next-line solid/reactivity -- an event callback prop: it runs on the event, not as a tracked scope
                         onForget={async () => {
-                          await forgetTrait.mutateAsync(trait.key);
+                          await forgetTrait.mutate(trait.key);
                           setConfirming(null);
                         }}
-                        onForgetEvidence={(feedbackId) => forgetEvidence.mutateAsync(feedbackId)}
+                        onForgetEvidence={(feedbackId) => forgetEvidence.mutate(feedbackId)}
                       />
                     )}
                   </For>
@@ -210,7 +209,7 @@ function TraitRow(props: {
           type="button"
           onClick={() => props.onToggle()}
           class="flex-1 flex items-center gap-3 text-left min-w-0"
-          aria-expanded={props.expanded}
+          aria-expanded={props.expanded ? "true" : "false"}
         >
           <ChevronDown
             class={`w-4 h-4 shrink-0 text-muted-foreground transition-transform ${

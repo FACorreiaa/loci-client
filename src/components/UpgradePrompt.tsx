@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Crown, X } from "lucide-solid";
+import { Crown, X } from "~/ui/icons";
 import {
   dismissUpgradePrompt,
   upgradePromptKind,
@@ -66,13 +65,13 @@ export default function UpgradePrompt() {
             <p class="mb-5 text-sm leading-relaxed text-muted-foreground">{bodyText()}</p>
             <div class="flex flex-wrap gap-2">
               <Show when={kind() !== "fair_use"}>
-                <A
+                <a
                   href="/pricing"
                   class="inline-flex flex-1 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
                   onClick={() => dismissUpgradePrompt()}
                 >
                   View Pro plans
-                </A>
+                </a>
               </Show>
               <button
                 type="button"

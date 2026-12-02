@@ -1,4 +1,4 @@
-import { lazy, onCleanup, onMount, Show, Suspense, type Component } from "solid-js";
+import { lazy, onSettled, Show, Loading, type Component, onFlush } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { useAuth } from "~/contexts/AuthContext";
 import { useUserLocation } from "~/contexts/LocationContext";
@@ -27,15 +27,17 @@ export const AssistantMount: Component = () => {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("keydown", onKeyDown);
-    onCleanup(() => document.removeEventListener("keydown", onKeyDown));
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
   });
 
   return (
     <Show when={auth.isAuthenticated() && assistantOpenedBy()}>
       {(openedBy) => (
-        <Suspense>
+        <Loading>
           <AssistantOverlay
             openedBy={openedBy()}
             path={() => location.pathname}
@@ -43,11 +45,15 @@ export const AssistantMount: Component = () => {
             onClose={closeAssistant}
             onHandoff={(query, city) => {
               sendToPlanner(query, city);
-              closeAssistant();
+              // On its own flush, so the overlay closes now and not when the
+              // navigation below has settled.
+              onFlush(() => {
+                closeAssistant();
+              });
               navigate("/chat");
             }}
           />
-        </Suspense>
+        </Loading>
       )}
     </Show>
   );

@@ -1,4 +1,5 @@
-import { createUniqueId, type JSX } from "solid-js";
+import { createUniqueId } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 /**
  * The Loci mark and logo as inline SVG.

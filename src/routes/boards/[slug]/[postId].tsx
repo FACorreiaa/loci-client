@@ -1,7 +1,7 @@
 import { createMemo, createSignal, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { ExternalLink } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { ExternalLink } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import Markdown from "~/components/ui/Markdown";
 import UserAvatar from "~/components/social/UserAvatar";
@@ -32,15 +32,15 @@ export default function PostPage() {
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Title>{`${data()?.post?.title ?? "Post"} · Boards · Loci`}</Title>
-      <A href={boardHref()} class="text-sm text-muted-foreground hover:text-foreground">
+      <a href={boardHref()} class="text-sm text-muted-foreground hover:text-foreground">
         ← {data()?.post?.board.name || params.slug}
-      </A>
+      </a>
 
       <Show when={postQuery.isError}>
         <section class="loci-card mx-auto mt-6 max-w-lg p-8 text-center">
           <h1 class="text-2xl">This post isn't here</h1>
           <p class="mt-2 text-muted-foreground">It may have been deleted.</p>
-          <Button as={A} href={boardHref()} class="mt-6">
+          <Button as="a" href={boardHref()} class="mt-6">
             Back to the board
           </Button>
         </section>
@@ -66,13 +66,16 @@ export default function PostPage() {
                       canDelete={mine() || session.isAdmin()}
                       canModerate={session.isAdmin() && !mine() && !!p().author}
                       onDelete={() =>
-                        confirmDelete("post", () =>
-                          del.mutate(p().id, {
-                            onSuccess: () => navigate(boardHref()),
-                            onError: (err) =>
-                              showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-                          }),
-                        )
+                        confirmDelete("post", () => {
+                          del
+                            .mutate(p().id)
+                            .then(() => {
+                              navigate(boardHref());
+                            })
+                            .catch((err) => {
+                              showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+                            });
+                        })
                       }
                       onSanction={(kind) => p().author && setTarget({ user: p().author!, kind })}
                     />
@@ -80,16 +83,16 @@ export default function PostPage() {
                   <p class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                     <Show when={p().author}>
                       {(a) => (
-                        <A
+                        <a
                           href={profilePath(a()) ?? "#"}
                           class="inline-flex items-center gap-1 hover:text-foreground"
                         >
                           <UserAvatar user={a()} size="sm" class="h-5 w-5 text-[9px]" />
                           {a().displayName}
-                        </A>
+                        </a>
                       )}
                     </Show>
-                    <time dateTime={p().createdAt}>{timeAgo(p().createdAt, new Date())}</time>
+                    <time datetime={p().createdAt}>{timeAgo(p().createdAt, new Date())}</time>
                   </p>
                   <Show when={p().url}>
                     <a

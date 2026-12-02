@@ -1,7 +1,6 @@
 import { Show } from "solid-js";
-import { Dynamic } from "solid-js/web";
-import { A } from "@solidjs/router";
-import { Building2, MapPin, Route } from "lucide-solid";
+import { Dynamic } from "@solidjs/web";
+import { Building2, MapPin, Route } from "~/ui/icons";
 import { attachmentHref, type Attachment } from "~/lib/api/boards";
 import { cn } from "~/lib/utils";
 
@@ -53,9 +52,9 @@ export default function AttachmentCard(props: { attachment: Attachment; class?: 
   return (
     <Show when={href()} fallback={<div class={cls()}>{body()}</div>}>
       {(h) => (
-        <A href={h()} class={cn(cls(), "loci-card-interactive")}>
+        <a href={h()} class={cn(cls(), "loci-card-interactive")}>
           {body()}
-        </A>
+        </a>
       )}
     </Show>
   );

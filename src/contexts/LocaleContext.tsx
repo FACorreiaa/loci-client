@@ -1,4 +1,4 @@
-import { createContext, createMemo, useContext, type JSX } from "solid-js";
+import { createContext, createMemo, useContext } from "solid-js";
 import { useUserProfileQuery } from "~/lib/api/user";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -9,6 +9,7 @@ import {
   guessTimezone,
   type Units,
 } from "~/lib/locale";
+import type { JSX } from "@solidjs/web";
 
 /**
  * One answer to "what does this user see".
@@ -61,7 +62,7 @@ export const LocaleProvider = (props: { children: JSX.Element }) => {
   const currency = createMemo(() => stored()?.currency || DEFAULT_CURRENCY);
 
   return (
-    <LocaleContext.Provider
+    <LocaleContext
       value={{
         timezone,
         timezoneIsGuess,
@@ -74,6 +75,6 @@ export const LocaleProvider = (props: { children: JSX.Element }) => {
       }}
     >
       {props.children}
-    </LocaleContext.Provider>
+    </LocaleContext>
   );
 };

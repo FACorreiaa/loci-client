@@ -1,5 +1,5 @@
-import { createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
-import { Star, Trash2, X } from "lucide-solid";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
+import { Star, Trash2, X } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { TextArea } from "~/ui/textarea";
@@ -43,11 +43,18 @@ export interface ReviewFormProps {
  * the second. Post stays disabled until the form is valid.
  */
 export default function ReviewForm(props: ReviewFormProps) {
-  const [rating, setRating] = createSignal(props.initial?.rating ?? 0);
+  // Each field is seeded from `initial` and then edited locally. The seed goes
+  // through a memo so the field only resets when the seed's value changes: a
+  // parent re-creating an equal `initial` object must not wipe what was typed.
+  const initialRating = createMemo(() => props.initial?.rating ?? 0);
+  const initialTitle = createMemo(() => props.initial?.title ?? "");
+  const initialContent = createMemo(() => props.initial?.content ?? "");
+  const initialVisitDate = createMemo(() => props.initial?.visitDate ?? "");
+  const [rating, setRating] = createSignal(() => initialRating());
   const [hoverRating, setHoverRating] = createSignal(0);
-  const [title, setTitle] = createSignal(props.initial?.title ?? "");
-  const [content, setContent] = createSignal(props.initial?.content ?? "");
-  const [visitDate, setVisitDate] = createSignal(props.initial?.visitDate ?? "");
+  const [title, setTitle] = createSignal(() => initialTitle());
+  const [content, setContent] = createSignal(() => initialContent());
+  const [visitDate, setVisitDate] = createSignal(() => initialVisitDate());
   const [touched, setTouched] = createSignal(false);
 
   const issues = createMemo(() =>
@@ -62,9 +69,11 @@ export default function ReviewForm(props: ReviewFormProps) {
     if (e.key === "Escape" && !props.isSubmitting) props.onCancel();
   };
 
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("keydown", onKey);
-    onCleanup(() => document.removeEventListener("keydown", onKey));
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
   });
 
   const submit = (e: Event) => {
@@ -122,7 +131,7 @@ export default function ReviewForm(props: ReviewFormProps) {
             size="icon"
             type="button"
             aria-label="Close"
-            onClick={props.onCancel}
+            onClick={() => props.onCancel()}
           >
             <X class="h-5 w-5" />
           </Button>
@@ -146,9 +155,13 @@ export default function ReviewForm(props: ReviewFormProps) {
             <TextField
               type="text"
               value={title()}
-              onInput={(e) => setTitle(e.currentTarget.value.slice(0, TITLE_MAX))}
+              onInput={(e) => {
+                const next = e.currentTarget.value.slice(0, TITLE_MAX);
+                e.currentTarget.value = next;
+                setTitle(next);
+              }}
               placeholder="Summarise your experience"
-              maxLength={TITLE_MAX}
+              maxlength={TITLE_MAX}
             />
             <p class="mt-1 text-xs text-muted-foreground">
               {title().length}/{TITLE_MAX}
@@ -159,11 +172,15 @@ export default function ReviewForm(props: ReviewFormProps) {
             <Label class="mb-2 block">Your review *</Label>
             <TextArea
               value={content()}
-              onInput={(e) => setContent(e.currentTarget.value.slice(0, CONTENT_MAX))}
+              onInput={(e) => {
+                const next = e.currentTarget.value.slice(0, CONTENT_MAX);
+                e.currentTarget.value = next;
+                setContent(next);
+              }}
               onBlur={() => setTouched(true)}
               placeholder="What was it like, what would you tell a friend?"
               class="min-h-[120px]"
-              maxLength={CONTENT_MAX}
+              maxlength={CONTENT_MAX}
             />
             <p class="mt-1 text-xs text-muted-foreground">
               {content().trim().length}/{CONTENT_MAX}
@@ -213,7 +230,7 @@ export default function ReviewForm(props: ReviewFormProps) {
               <Button
                 variant="secondary"
                 type="button"
-                onClick={props.onCancel}
+                onClick={() => props.onCancel()}
                 disabled={props.isSubmitting}
               >
                 Cancel

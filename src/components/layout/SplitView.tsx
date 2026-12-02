@@ -1,5 +1,6 @@
-import { createSignal, JSX, Show } from "solid-js";
-import { Map, List, Sidebar, Maximize2, Minimize2 } from "lucide-solid";
+import { createSignal, Show } from "solid-js";
+import { Map, List, Sidebar, Maximize2, Minimize2 } from "~/ui/icons";
+import type { JSX } from "@solidjs/web";
 
 interface SplitViewProps {
   listContent: JSX.Element;
@@ -45,7 +46,9 @@ function resolveInitialMode(requested: SplitViewProps["initialMode"]): "split" |
 }
 
 export default function SplitView(props: SplitViewProps) {
-  const [mode, setMode] = createSignal<"split" | "list" | "map">(
+  // Derived from the prop and writable on top: the toggle overrides it, and a
+  // caller that asks for a different mode later gets it.
+  const [mode, setMode] = createSignal<"split" | "list" | "map">(() =>
     resolveInitialMode(props.initialMode),
   );
   const hero = () => props.mobile === "hero";
@@ -184,7 +187,7 @@ export default function SplitView(props: SplitViewProps) {
               type="button"
               class="island-panel absolute bottom-3 right-3 z-20 flex min-h-[40px] items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-foreground md:hidden"
               onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded()}
+              aria-expanded={expanded() ? "true" : "false"}
             >
               <Show when={expanded()} fallback={<Maximize2 class="h-3.5 w-3.5" />}>
                 <Minimize2 class="h-3.5 w-3.5" />

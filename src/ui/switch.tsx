@@ -1,10 +1,11 @@
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { SwitchControlProps, SwitchRootProps, SwitchThumbProps } from "@kobalte/core/switch";
-import type { ValidComponent, VoidProps } from "solid-js";
+import type { VoidProps } from "solid-js";
 
 import { Switch as SwitchPrimitive } from "@kobalte/core/switch";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
 import { cn } from "~/lib/utils";
+import type { ValidComponent } from "@solidjs/web";
 
 type switchControlProps<T extends ValidComponent = "input"> = VoidProps<
   SwitchControlProps<T> & {
@@ -15,7 +16,8 @@ type switchControlProps<T extends ValidComponent = "input"> = VoidProps<
 export const SwitchControl = <T extends ValidComponent = "input">(
   props: PolymorphicProps<T, switchControlProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as switchControlProps, ["class"]);
+  const p = props as switchControlProps;
+  const rest = omit(p, "class");
 
   return (
     <>
@@ -32,7 +34,7 @@ export const SwitchControl = <T extends ValidComponent = "input">(
           "border-input bg-input",
           // Checked state - theme aware
           "data-[checked]:bg-primary data-[checked]:border-primary",
-          local.class,
+          p.class,
         )}
         {...rest}
       >
@@ -61,14 +63,15 @@ type switchProps<T extends ValidComponent = "div"> = SwitchRootProps<T> & {
 export const Switch = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, switchProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as switchProps, ["class", "label"]);
+  const p = props as switchProps;
+  const rest = omit(p, "class", "label");
 
   return (
-    <SwitchPrimitive class={cn("items-center", local.class)} {...rest}>
+    <SwitchPrimitive class={cn("items-center", p.class)} {...rest}>
       <SwitchControl />
-      {local.label && (
+      {p.label && (
         <SwitchPrimitive.Label class="ml-2 text-sm font-medium leading-none text-foreground data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70">
-          {local.label}
+          {p.label}
         </SwitchPrimitive.Label>
       )}
     </SwitchPrimitive>
@@ -85,13 +88,14 @@ type switchThumbProps<T extends ValidComponent = "div"> = VoidProps<
 export const SwitchThumb = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, switchThumbProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as switchThumbProps, ["class"]);
+  const p = props as switchThumbProps;
+  const rest = omit(p, "class");
   return (
     <SwitchPrimitive.Thumb
       class={cn(
         "pointer-events-none block size-4 rounded-full bg-background shadow-sm ring-0 transition-transform duration-200 ease-out",
         "translate-x-0 data-[checked]:translate-x-4",
-        local.class,
+        p.class,
       )}
       {...rest}
     />

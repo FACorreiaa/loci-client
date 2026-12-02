@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { HelpCircle } from "lucide-solid";
+import { HelpCircle } from "~/ui/icons";
 import { type PendingPlace, useConfirmPlace } from "~/lib/api/place-intelligence";
 import { Button } from "~/ui/button";
 
@@ -23,7 +23,7 @@ export function PendingPlaceCard(props: {
 
   const onConfirm = () =>
     confirm
-      .mutateAsync(props.place.submissionId)
+      .mutate(props.place.submissionId)
       // eslint-disable-next-line solid/reactivity -- runs when the promise settles and reads the current value then
       .then((result) => props.onConfirmed({ promoted: result.promoted }))
       .catch(() => undefined);

@@ -1,5 +1,4 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 import {
   Brain,
@@ -14,7 +13,7 @@ import {
   Users,
   Search,
   Database,
-} from "lucide-solid";
+} from "~/ui/icons";
 
 export default function Features() {
   const features = [
@@ -458,22 +457,22 @@ export default function Features() {
               unlimited access.
             </p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center">
-              <A href="/auth/signup" class="inline-block">
+              <a href="/auth/signup" class="inline-block">
                 <button
                   class="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-8 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 transition-colors"
                   aria-label="Sign up for free to start using Loci features"
                 >
                   Get Started Free
                 </button>
-              </A>
-              <A href="/pricing" class="inline-block">
+              </a>
+              <a href="/pricing" class="inline-block">
                 <button
                   class="border border-border text-foreground hover:bg-muted focus:bg-muted font-semibold px-8 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 transition-colors"
                   aria-label="View pricing plans for Loci"
                 >
                   View Pricing
                 </button>
-              </A>
+              </a>
             </div>
           </section>
         </div>

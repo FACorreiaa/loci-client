@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Brain, Database, Eye, RotateCcw, ShieldCheck } from "lucide-solid";
+import { Brain, Database, Eye, RotateCcw, ShieldCheck } from "~/ui/icons";
 import {
   usePersonalizationSettings,
   useResetTasteProfile,
@@ -17,12 +17,16 @@ export default function TasteAndPrivacy() {
   const save = (key: "personalizationEnabled" | "contributeAggregate", value: boolean) => {
     const current = settings.data;
     if (!current) return;
-    update.mutate({
-      personalizationEnabled:
-        key === "personalizationEnabled" ? value : current.personalizationEnabled,
-      contributeAggregate: key === "contributeAggregate" ? value : current.contributeAggregate,
-      disclosureSeen: true,
-    });
+    // `mutate` rejects on failure now; a failed save leaves the stored settings
+    // as they were, which is what the switches are drawn from.
+    update
+      .mutate({
+        personalizationEnabled:
+          key === "personalizationEnabled" ? value : current.personalizationEnabled,
+        contributeAggregate: key === "contributeAggregate" ? value : current.contributeAggregate,
+        disclosureSeen: true,
+      })
+      .catch(() => {});
   };
 
   return (
@@ -105,8 +109,9 @@ export default function TasteAndPrivacy() {
             class="gap-2 text-destructive"
             disabled={reset.isPending}
             onClick={() => {
-              if (window.confirm("Delete your learned taste and recommendation history?"))
-                reset.mutate();
+              if (window.confirm("Delete your learned taste and recommendation history?")) {
+                reset.mutate().catch(() => {});
+              }
             }}
           >
             <RotateCcw class="h-4 w-4" />

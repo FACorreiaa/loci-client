@@ -3,7 +3,7 @@
 // The link button is where a plan is made open to others. It is offered only
 // where the page can act on it, and it says which state the plan is in.
 
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { ActionToolbar } from "./ActionToolbar";
 

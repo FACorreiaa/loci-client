@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 const calls = vi.hoisted(() => ({
@@ -9,9 +12,9 @@ const calls = vi.hoisted(() => ({
 }));
 const mutation = (log: unknown[]) => ({
   isPending: false,
-  mutate: (vars: unknown, opts?: { onSuccess?: () => void }) => {
+  // The v6 shape: no call-site callbacks, a promise that resolves on success.
+  mutate: async (vars: unknown) => {
     log.push(vars);
-    opts?.onSuccess?.();
   },
 });
 vi.mock("@tanstack/solid-query", () => ({
@@ -31,7 +34,7 @@ vi.mock("~/lib/api/trip-comments", () => ({
 }));
 
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import TripComments from "./TripComments";
 import type { TripComment } from "~/lib/api/trip-comments";
 
@@ -103,31 +106,42 @@ describe("TripComments", () => {
     const host = mount();
     const theirs = host.querySelectorAll('[data-testid="trip-comment"]')[0];
     buttons(theirs, "Report")[0].click();
+    settle();
     buttons(theirs, "Spam")[0].click();
+    settle();
     expect(calls.report).toEqual([{ tripId: "t1", commentId: "c1", reason: "spam" }]);
 
     buttons(theirs, "Cancel")[0]?.click();
+    settle();
     buttons(theirs, "Block")[0].click();
+    settle();
     expect(calls.block).toEqual([]);
     buttons(theirs, "Block")[0].click();
+    settle();
     expect(calls.block).toEqual(["u2"]);
   });
 
-  it("posts about a stop and clears the composer", () => {
+  it("posts about a stop and clears the composer", async () => {
     const host = mount();
     const about = host.querySelector(
       '[data-testid="trip-comment-about"]',
     ) as unknown as HTMLSelectElement;
     about.value = "s1";
     about.dispatchEvent(new Event("change", { bubbles: true }));
+    settle();
     const body = host.querySelector(
       '[data-testid="trip-comment-body"]',
     ) as unknown as HTMLTextAreaElement;
     body.value = "  Book ahead  ";
     body.dispatchEvent(new Event("input", { bubbles: true }));
+    settle();
     (host.querySelector("form") as HTMLFormElement).dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
+    // The composer clears once the mutation's promise has resolved.
+    await Promise.resolve();
+    await Promise.resolve();
+    settle();
     expect(calls.add).toEqual([{ tripId: "t1", body: "Book ahead", stopId: "s1" }]);
     expect(body.value).toBe("");
   });
@@ -137,6 +151,7 @@ describe("TripComments", () => {
     const host = mount({ hasMore: true, onLoadOlder: () => asked++ });
     expect(host.querySelector("h2")?.textContent).toContain("2+");
     buttons(host, "Load older comments")[0].click();
+    settle();
     expect(asked).toBe(1);
 
     dispose?.();

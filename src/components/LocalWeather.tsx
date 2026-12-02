@@ -9,7 +9,7 @@ import {
   CloudFog,
   Snowflake,
   Thermometer,
-} from "lucide-solid";
+} from "~/ui/icons";
 import type { Component } from "solid-js";
 import { useLocalContext } from "~/lib/api/localContext";
 import { colorForSeverity } from "~/lib/theme-colors";

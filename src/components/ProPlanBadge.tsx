@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Crown } from "lucide-solid";
+import { Crown } from "~/ui/icons";
 import { useEntitlements } from "~/lib/api/entitlements";
 import { isProPlan, planDisplayName } from "~/lib/subscription";
 

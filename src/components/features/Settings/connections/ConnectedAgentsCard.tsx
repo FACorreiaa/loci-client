@@ -1,5 +1,5 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
-import { Trash2 } from "lucide-solid";
+import { createSignal, For, onCleanup, Show, onFlush } from "solid-js";
+import { Trash2 } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import {
   Dialog,
@@ -51,10 +51,14 @@ export function ConnectedAgentsCard(props: ConnectedAgentsCardProps) {
   const keys = () => (keysQuery.isSuccess ? keysQuery.data : []).filter((k) => !k.revokedAt);
 
   const handleRevoke = async (key: ApiKeyView) => {
-    setConfirm(null);
-    setRevokingId(key.id);
+    // onFlush: close the prompt and mark the row now. The mutation below is an
+    // action, and plain writes in the same frame would be held until it settles.
+    onFlush(() => {
+      setConfirm(null);
+      setRevokingId(key.id);
+    });
     try {
-      await revoke.mutateAsync(key.id);
+      await revoke.mutate(key.id);
       props.onNotification(`“${key.name}” revoked.`, "success");
     } catch (err) {
       props.onNotification(
@@ -110,20 +114,24 @@ export function ConnectedAgentsCard(props: ConnectedAgentsCardProps) {
                           <span>Created {formatDate(key.createdAt)}</span>
                         </div>
                         <div
-                          class="mt-1 flex items-center gap-1.5 text-xs"
-                          classList={{
-                            "text-foreground": state() === "connected",
-                            "text-muted-foreground": state() !== "connected",
-                          }}
+                          class={[
+                            "mt-1 flex items-center gap-1.5 text-xs",
+                            {
+                              "text-foreground": state() === "connected",
+                              "text-muted-foreground": state() !== "connected",
+                            },
+                          ]}
                         >
                           <span
                             aria-hidden="true"
-                            class="inline-block h-1.5 w-1.5 rounded-full"
-                            classList={{
-                              "bg-accent": state() === "connected",
-                              "bg-accent/60 animate-pulse": state() === "waiting",
-                              "bg-border": state() === "not_used",
-                            }}
+                            class={[
+                              "inline-block h-1.5 w-1.5 rounded-full",
+                              {
+                                "bg-accent": state() === "connected",
+                                "bg-accent/60 animate-pulse": state() === "waiting",
+                                "bg-border": state() === "not_used",
+                              },
+                            ]}
                           />
                           {status(key)}
                         </div>

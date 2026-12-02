@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, onFlush } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
@@ -53,20 +53,24 @@ export default function TripComments(props: TripCommentsProps) {
   const stopName = (id?: string) => (id ? props.stops.find((s) => s.id === id)?.name : undefined);
   const text = () => body().trim();
 
-  const post = (e: Event) => {
+  const post = async (e: Event) => {
     e.preventDefault();
     if (!text() || add.isPending) return;
-    setError(null);
-    add.mutate(
-      { tripId: props.tripId, body: text(), stopId: stopName(about()) ? about() : undefined },
-      {
-        onSuccess: () => {
-          setBody("");
-          setAbout(undefined);
-        },
-        onError: (err) => setError(commentErrorMessage(err)),
-      },
-    );
+    // On its own flush: in the mutation's frame it would be held until that settles.
+    onFlush(() => {
+      setError(null);
+    });
+    try {
+      await add.mutate({
+        tripId: props.tripId,
+        body: text(),
+        stopId: stopName(about()) ? about() : undefined,
+      });
+      setBody("");
+      setAbout(undefined);
+    } catch (err) {
+      setError(commentErrorMessage(err));
+    }
   };
 
   return (
@@ -113,7 +117,7 @@ export default function TripComments(props: TripCommentsProps) {
         </ul>
       </Show>
 
-      <form onSubmit={post} class="space-y-2" data-testid="trip-comment-form">
+      <form onSubmit={(e) => void post(e)} class="space-y-2" data-testid="trip-comment-form">
         <Show when={props.stops.length > 0}>
           <label class="flex items-center gap-2 text-xs text-muted-foreground">
             About
@@ -133,7 +137,7 @@ export default function TripComments(props: TripCommentsProps) {
           placeholder={
             stopName(about()) ? `Something about ${stopName(about())}…` : "Write a comment…"
           }
-          maxLength={MAX_COMMENT_LENGTH}
+          maxlength={MAX_COMMENT_LENGTH}
           value={body()}
           onInput={(e) => setBody(e.currentTarget.value)}
           aria-label="Comment"
@@ -165,23 +169,26 @@ function CommentRow(props: { tripId: string; comment: TripComment; stopName?: st
   const name = () => c().author?.displayName || c().author?.username || "Someone";
   const busy = () => del.isPending || report.isPending || block.isPending;
 
-  const doDelete = () =>
-    del.mutate(
-      { tripId: props.tripId, commentId: c().id },
-      { onError: (err) => setError(commentErrorMessage(err)) },
-    );
-  const doReport = (reason: CommentReportReason) =>
-    report.mutate(
-      { tripId: props.tripId, commentId: c().id, reason },
-      { onError: (err) => setError(commentErrorMessage(err)) },
-    );
+  const showError = (err: unknown) => {
+    setError(commentErrorMessage(err));
+  };
+  const doDelete = () => {
+    del.mutate({ tripId: props.tripId, commentId: c().id }).catch(showError);
+  };
+  const doReport = (reason: CommentReportReason) => {
+    report.mutate({ tripId: props.tripId, commentId: c().id, reason }).catch(showError);
+  };
   const doBlock = () => {
     const id = c().author?.id;
     if (!id) return;
-    block.mutate(id, {
-      onSuccess: () => void qc.invalidateQueries({ queryKey: commentKeys.forTrip(props.tripId) }),
-      onError: () => setError(`Couldn't block ${name()}. Try again.`),
-    });
+    block.mutate(id).then(
+      () => {
+        void qc.invalidateQueries({ queryKey: commentKeys.forTrip(props.tripId) });
+      },
+      () => {
+        setError(`Couldn't block ${name()}. Try again.`);
+      },
+    );
   };
 
   const linkClass =

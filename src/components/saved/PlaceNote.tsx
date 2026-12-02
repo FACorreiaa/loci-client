@@ -21,22 +21,26 @@ export default function PlaceNote(props: { place: SavedPlace }) {
     setEditing(true);
   };
 
-  const save = () =>
-    update.mutate(
-      { itemId: props.place.itemId, contentType: props.place.contentType, notes: draft().trim() },
-      {
-        onSuccess: (res) => {
-          setEditing(false);
-          setResult(
-            res.points > 0
-              ? `Noted · +${res.points} field score`
-              : res.counts || draft().trim().length < MIN
-                ? ""
-                : "Saved. It reads like the place's description, so it does not count.",
-          );
-        },
-      },
-    );
+  const save = async () => {
+    const notes = draft().trim();
+    try {
+      const res = await update.mutate({
+        itemId: props.place.itemId,
+        contentType: props.place.contentType,
+        notes,
+      });
+      setEditing(false);
+      setResult(
+        res.points > 0
+          ? `Noted · +${res.points} field score`
+          : res.counts || notes.length < MIN
+            ? ""
+            : "Saved. It reads like the place's description, so it does not count.",
+      );
+    } catch {
+      // update.isError shows the line under the box.
+    }
+  };
 
   return (
     <div class="mt-1.5">
@@ -63,7 +67,7 @@ export default function PlaceNote(props: { place: SavedPlace }) {
         <textarea
           class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           rows={3}
-          maxLength={2000}
+          maxlength={2000}
           value={draft()}
           aria-label={`Your note on ${props.place.title}`}
           placeholder="What you'd tell a friend: when to go, what to order, what to skip."
@@ -74,7 +78,7 @@ export default function PlaceNote(props: { place: SavedPlace }) {
             type="button"
             class="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
             disabled={update.isPending}
-            onClick={save}
+            onClick={() => void save()}
           >
             Save note
           </button>

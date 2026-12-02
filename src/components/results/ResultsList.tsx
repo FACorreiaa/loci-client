@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal } from "solid-js";
-import { Star, X } from "lucide-solid";
+import { Star, X } from "~/ui/icons";
 import StopCard from "~/components/itinerary/StopCard";
 import MatchChip from "~/components/taste/MatchChip";
 import { showOnCard } from "~/lib/taste/match";
@@ -156,12 +156,14 @@ export default function ResultsList(props: ResultsListProps) {
 
 const Chip = (p: { children: any; tone?: "accent" | "destructive" | "muted" }) => (
   <span
-    class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
-    classList={{
-      "border-accent/30 bg-accent/10 text-accent": p.tone === "accent",
-      "border-destructive/30 bg-destructive/10 text-destructive": p.tone === "destructive",
-      "border-border bg-muted/40 text-muted-foreground": !p.tone || p.tone === "muted",
-    }}
+    class={[
+      "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+      {
+        "border-accent/30 bg-accent/10 text-accent": p.tone === "accent",
+        "border-destructive/30 bg-destructive/10 text-destructive": p.tone === "destructive",
+        "border-border bg-muted/40 text-muted-foreground": !p.tone || p.tone === "muted",
+      },
+    ]}
   >
     {p.children}
   </span>

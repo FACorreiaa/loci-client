@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { Plus } from "lucide-solid";
+import { Plus } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Checkbox, CheckboxControl } from "~/ui/checkbox";
 import { Skeleton } from "~/ui/skeleton";
@@ -59,7 +59,7 @@ export function AgentPanel(props: AgentPanelProps) {
       return;
     }
     try {
-      await props.create.mutateAsync({ name: trimmed, scopes: scopes(), clientKind: props.kind });
+      await props.create.mutate({ name: trimmed, scopes: scopes(), clientKind: props.kind });
       setName("");
       setScopes(["read"]);
     } catch (err) {
@@ -121,7 +121,7 @@ export function AgentPanel(props: AgentPanelProps) {
       <form onSubmit={handleCreate} class="space-y-5 border-t border-border pt-5">
         <TextFieldRoot value={name()} onChange={setName}>
           <TextFieldLabel>Name this connection</TextFieldLabel>
-          <TextField placeholder="Laptop" maxLength={100} autocomplete="off" />
+          <TextField placeholder="Laptop" maxlength={100} autocomplete="off" />
           <TextFieldDescription>
             Name it after the machine it will live on, so you know which one to revoke later.
           </TextFieldDescription>

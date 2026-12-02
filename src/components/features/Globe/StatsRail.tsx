@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { TrendingDown, TrendingUp } from "lucide-solid";
+import { TrendingDown, TrendingUp } from "~/ui/icons";
 import type { TravelSummary } from "~/lib/api/travel-history";
 import { summaryTrends } from "~/lib/api/travel-trends";
 

@@ -1,6 +1,5 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
-import { ArrowRight } from "lucide-solid";
+import { ArrowRight } from "~/ui/icons";
 import RouteStop from "./RouteStop";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 
@@ -47,13 +46,13 @@ export default function AgentSection() {
             <span class="font-coord text-foreground">plan_itinerary</span>. Free tools on every
             plan; itinerary generation on Pro.
           </p>
-          <A
+          <a
             href="/mcp"
             class="mt-4 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2.5 font-medium transition hover:bg-muted/50"
           >
             Read the connection guide
             <ArrowRight class="h-4 w-4" />
-          </A>
+          </a>
         </div>
       </div>
     </RouteStop>

@@ -14,7 +14,7 @@
 
 import type { RouteInfo } from "./chatStream";
 import type { StopState } from "./multi-city";
-import { createStore, produce } from "solid-js/store";
+import { createStore } from "solid-js";
 import type { DomainType, UnifiedChatResponse } from "../api/types";
 import { responseHasContent } from "./response-content";
 
@@ -84,31 +84,45 @@ const [liveRuns, setLiveRuns] = createStore<Record<string, LiveStream>>({});
 
 export { liveRuns };
 
+/**
+ * A patch, or a function of the run as it stands that returns one. Writes are
+ * staged until the next flush, so `liveRuns[id]` read right after a write is
+ * still the old entry: a patch that depends on the current value (a counter)
+ * must be the function form, which runs inside the write and sees every write
+ * before it.
+ */
+export type RunPatch = Partial<LiveStream> | ((current: LiveStream) => Partial<LiveStream>);
+
 /** Create or patch one run. No-op during SSR: there is no client stream. */
-export function upsertRun(sessionId: string, patch: Partial<LiveStream>): void {
+export function upsertRun(sessionId: string, patch: RunPatch): void {
   if (isServer || !sessionId) return;
-  setLiveRuns(
-    produce((runs) => {
-      runs[sessionId] = Object.assign(runs[sessionId] ?? blank(sessionId), patch);
-      if (!isFinished(runs[sessionId])) return;
-      // Finished runs stay listed for the tab's life otherwise, and nothing
-      // reads an old one: keep the newest few.
-      const finished = Object.values(runs)
-        .filter(isFinished)
-        .sort((a, b) => b.startedAt - a.startedAt);
-      for (const old of finished.slice(MAX_FINISHED_RUNS)) delete runs[old.sessionId];
-    }),
-  );
+  setLiveRuns((runs) => {
+    const run = runs[sessionId] ?? blank(sessionId);
+    runs[sessionId] = Object.assign(run, typeof patch === "function" ? patch(run) : patch);
+    if (!isFinished(runs[sessionId])) return;
+    // Finished runs stay listed for the tab's life otherwise, and nothing
+    // reads an old one: keep the newest few.
+    const finished = Object.values(runs)
+      .filter(isFinished)
+      .sort((a, b) => b.startedAt - a.startedAt);
+    for (const old of finished.slice(MAX_FINISHED_RUNS)) delete runs[old.sessionId];
+  });
 }
 
 export function removeRun(sessionId: string): void {
   if (isServer) return;
-  setLiveRuns(produce((runs) => void delete runs[sessionId]));
+  setLiveRuns((runs) => {
+    delete runs[sessionId];
+  });
 }
 
 /**
  * Whether a page landing with `sessionId` should bind to the store: the run
  * is still streaming, or it finished here with something to show.
+ *
+ * Reads the store as last flushed. A run listed earlier in the same
+ * synchronous frame is not visible here yet; code that must not start a run
+ * twice asks the service (streamingService.isRunning), not this.
  *
  * A finished entry with no data (a run settled after a reload, or one a push
  * relayed) is not a result. Binding to it rendered a blank page; the page

@@ -4,8 +4,8 @@ import { Button as ButtonPrimitive } from "@kobalte/core/button";
 import type { PolymorphicProps } from "@kobalte/core/polymorphic";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const buttonVariants = cva(
   "inline-flex items-center justify-center rounded-lg text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
@@ -44,16 +44,17 @@ type buttonProps<T extends ValidComponent = "button"> = ButtonRootProps<T> &
 export const Button = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, buttonProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as buttonProps, ["class", "variant", "size"]);
+  const p = props as buttonProps;
+  const rest = omit(p, "class", "variant", "size");
 
   return (
     <ButtonPrimitive
       class={cn(
         buttonVariants({
-          size: local.size,
-          variant: local.variant,
+          size: p.size,
+          variant: p.variant,
         }),
-        local.class,
+        p.class,
       )}
       {...rest}
     />

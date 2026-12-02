@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show, flush } from "solid-js";
 import { Meta, Title } from "@solidjs/meta";
-import { A, useSearchParams } from "@solidjs/router";
-import { Users } from "lucide-solid";
+import { useSearchParams } from "@solidjs/router";
+import { Users } from "~/ui/icons";
 import {
   type PendingPlace,
   type VerificationTask,
@@ -88,6 +88,9 @@ export default function ContributePage() {
 
   const selectTask = (task: VerificationTask) => {
     setSelected(task);
+    // Land the selection now: a page change below is a navigation, and a
+    // navigation holds the writes made in its own frame until it settles.
+    flush();
     const index = allTasks().findIndex((item) => item.poiId === task.poiId);
     if (index >= 0) {
       const page = pageOf(index);
@@ -262,12 +265,12 @@ export default function ContributePage() {
                   We ask about places you have been looking at. Search for a place you know, or
                   explore a city and check back.
                 </p>
-                <A
+                <a
                   href="/discover"
                   class="mt-4 inline-block text-sm font-semibold text-accent underline-offset-4 hover:underline"
                 >
                   Discover places
-                </A>
+                </a>
               </div>
             </Show>
 

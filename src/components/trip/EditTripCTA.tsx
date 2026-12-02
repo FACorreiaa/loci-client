@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { MapPinned, Pencil } from "lucide-solid";
+import { MapPinned, Pencil } from "~/ui/icons";
 
 export interface EditTripCTAProps {
   tripId: string | null | undefined;
@@ -24,13 +23,13 @@ export default function EditTripCTA(props: EditTripCTAProps) {
               </p>
             </div>
           </div>
-          <A
+          <a
             href={`/trips/${id()}`}
             class="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
             <Pencil class="h-4 w-4" />
             Edit trip
-          </A>
+          </a>
         </div>
       )}
     </Show>

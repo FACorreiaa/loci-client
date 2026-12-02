@@ -1,4 +1,4 @@
-import { createSignal, createMemo, onCleanup, onMount } from "solid-js";
+import { createSignal, createMemo, onCleanup, onSettled } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { detectDomain, useGetChatSessionsQuery } from "~/lib/api/llm";
 import { stripPromptWrapper } from "~/lib/api/prompt-wrapper";
@@ -138,10 +138,15 @@ export function useChat(
   // the settle timer that ends a celebration or a snag lives here.
   const [muse, setMuse] = createSignal<MuseState>(initialMuseState);
   let museTimer: ReturnType<typeof setTimeout> | undefined;
+  // The state as last dispatched. The signal's write is staged, and a stream
+  // event and the run's completion are dispatched in the same frame, so the
+  // reducer steps from this rather than from a `muse()` that has not caught up.
+  let museNow: MuseState = initialMuseState;
   const dispatchMuse = (input: MuseInput) => {
-    const prev = muse();
+    const prev = museNow;
     const next = nextMuseState(prev, input);
     if (next === prev) return;
+    museNow = next;
     setMuse(next);
     if (next.phase === prev.phase) return;
     clearTimeout(museTimer);
@@ -151,8 +156,12 @@ export function useChat(
   onCleanup(() => clearTimeout(museTimer));
 
   const { userLocation } = useUserLocation() as any;
-  const userLatitude = userLocation()?.latitude || 38.7223;
-  const userLongitude = userLocation()?.longitude || -9.1393;
+  // Read when a message is sent, not once as the hook is set up: a location
+  // that arrives after the page opened is then the one the search uses.
+  const requestLocation = () => ({
+    userLat: userLocation()?.latitude || 38.7223,
+    userLon: userLocation()?.longitude || -9.1393,
+  });
 
   const defaultProfileQuery = useDefaultSearchProfile();
   const searchProfilesQuery = useSearchProfiles();
@@ -201,14 +210,17 @@ export function useChat(
 
   // Clear only the *streaming* keys on mount — never the session list (wiping
   // localChatSessions here made recent conversations vanish on every load).
-  onMount(() => {
-    if (!opts.embedded) {
-      sessionStorage.removeItem("currentStreamingSession");
-      sessionStorage.removeItem("completedStreamingSession");
-    }
-    setSessionId(null);
-    setStreamingSession(null);
-    setMessages(opts.embedded ? [] : [welcomeMessage(activeProfileName())]);
+  if (!opts.embedded) {
+    sessionStorage.removeItem("currentStreamingSession");
+    sessionStorage.removeItem("completedStreamingSession");
+  }
+  // The welcome line, once the page has settled. Only into an empty thread:
+  // a question handed over as the page opens may already have been sent by
+  // then, and its messages must not be replaced.
+  onSettled(() => {
+    if (opts.embedded) return;
+    const welcome = welcomeMessage(activeProfileName());
+    setMessages((prev) => (prev.length ? prev : [welcome]));
   });
 
   const appendMessage = (msg: ChatMessage) => setMessages((prev) => [...prev, msg]);
@@ -226,10 +238,14 @@ export function useChat(
   const onStreamEvent = (event: LociStreamEvent) => {
     dispatchMuse(event);
     if (event.kind !== "action_proposal" && event.kind !== "hotel_comparison") return;
-    const next = foldHotelEvent(messages(), event);
-    if (event.kind === "hotel_comparison") reportedThisTurn = true;
-    else if (!isFoldedProposal(next, event.proposal.id)) proposedThisTurn++;
-    if (next !== messages()) setMessages(next);
+    // Folded inside the update, so it works on the thread with every earlier
+    // write of this frame applied, not on a `messages()` that lags them.
+    setMessages((prev) => {
+      const next = foldHotelEvent(prev, event);
+      if (event.kind === "hotel_comparison") reportedThisTurn = true;
+      else if (!isFoldedProposal(next, event.proposal.id)) proposedThisTurn++;
+      return next;
+    });
   };
 
   /** One of a report's hotels is now a trip's stay: the card's buttons are done. */
@@ -402,7 +418,7 @@ export function useChat(
         message: messageContent,
         requestId: activeRequestId,
         profileId: profile,
-        userLocation: { userLat: userLatitude, userLon: userLongitude },
+        userLocation: requestLocation(),
         tripId: opts.tripId?.(),
         rendersHotelComparison: true,
       },
@@ -460,7 +476,7 @@ export function useChat(
         profileId: profile,
         sessionId: existingSessionId,
         cityName: currentCity,
-        userLocation: { userLat: userLatitude, userLon: userLongitude },
+        userLocation: requestLocation(),
         tripId: opts.tripId?.(),
         rendersHotelComparison: true,
       },
@@ -702,7 +718,7 @@ export function useChat(
     const city = message.streamingData?.general_city_data;
     if (!city?.city) return;
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         session_id: sessionId() || message.streamingData?.session_id,
         primary_city_name: city.city,
         title: `${city.city} Itinerary`,

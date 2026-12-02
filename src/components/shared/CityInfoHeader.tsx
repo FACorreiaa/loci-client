@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { MapPin, ArrowRight } from "lucide-solid";
+import { MapPin, ArrowRight } from "~/ui/icons";
 
 interface CityInfoHeaderProps {
   city?: string;

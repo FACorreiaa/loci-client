@@ -1,6 +1,5 @@
-import { createEffect, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A } from "@solidjs/router";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Button } from "~/ui/button";
 import { useBoardsSession } from "~/components/boards/session";
@@ -14,6 +13,7 @@ import { useReportedReviews, useResolveReviewReport } from "~/lib/api/reviews";
 import { reviewErrorMessage } from "~/lib/reviews/wire";
 import { showToast } from "~/lib/toast-store";
 import { cn } from "~/lib/utils";
+import type { JSX } from "@solidjs/web";
 
 type Tab = "comments" | "reviews";
 
@@ -70,9 +70,9 @@ export default function AdminReportsPage() {
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <Title>Reports · Admin · Loci</Title>
       <Meta name="robots" content="noindex" />
-      <A href="/boards/admin" class="text-sm text-muted-foreground hover:text-foreground">
+      <a href="/boards/admin" class="text-sm text-muted-foreground hover:text-foreground">
         ← Moderation
-      </A>
+      </a>
       <h1 class="mt-2 text-3xl">Reports</h1>
 
       <Show
@@ -86,7 +86,7 @@ export default function AdminReportsPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={tab() === "comments"}
+            aria-selected={tab() === "comments" ? "true" : "false"}
             class={tabClass("comments")}
             onClick={() => setTab("comments")}
           >
@@ -95,7 +95,7 @@ export default function AdminReportsPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={tab() === "reviews"}
+            aria-selected={tab() === "reviews" ? "true" : "false"}
             class={tabClass("reviews")}
             onClick={() => setTab("reviews")}
           >
@@ -139,11 +139,12 @@ function CommentReports() {
         : [],
     );
   // Resolving the last row on a later page leaves it empty: step back.
-  createEffect(() => {
-    if (query.isSuccess && page() > 1 && (data()?.comments.length ?? 0) === 0) {
-      setPage(page() - 1);
-    }
-  });
+  createEffect(
+    () => query.isSuccess && page() > 1 && (data()?.comments.length ?? 0) === 0,
+    (emptyLaterPage) => {
+      if (emptyLaterPage) setPage((p) => Math.max(1, p - 1));
+    },
+  );
 
   return (
     <ReportList
@@ -156,12 +157,9 @@ function CommentReports() {
       onPage={setPage}
       pending={resolve.isPending}
       onResolve={(id, action) =>
-        resolve.mutate(
-          { commentId: id, action },
-          {
-            onError: (err) => showToast({ id: "admin-resolve", title: commentResolveError(err) }),
-          },
-        )
+        void resolve.mutate({ commentId: id, action }).catch((err) => {
+          showToast({ id: "admin-resolve", title: commentResolveError(err) });
+        })
       }
     />
   );
@@ -192,11 +190,12 @@ function ReviewReports() {
           ]
         : [],
     );
-  createEffect(() => {
-    if (query.isSuccess && page() > 1 && (data()?.reviews.length ?? 0) === 0) {
-      setPage(page() - 1);
-    }
-  });
+  createEffect(
+    () => query.isSuccess && page() > 1 && (data()?.reviews.length ?? 0) === 0,
+    (emptyLaterPage) => {
+      if (emptyLaterPage) setPage((p) => Math.max(1, p - 1));
+    },
+  );
 
   return (
     <ReportList
@@ -210,16 +209,12 @@ function ReviewReports() {
       onPage={setPage}
       pending={resolve.isPending}
       onResolve={(id, action) =>
-        resolve.mutate(
-          { reviewId: id, action },
-          {
-            onError: (err) =>
-              showToast({
-                id: "admin-resolve",
-                title: reviewErrorMessage(err, "Couldn't resolve that report."),
-              }),
-          },
-        )
+        void resolve.mutate({ reviewId: id, action }).catch((err) => {
+          showToast({
+            id: "admin-resolve",
+            title: reviewErrorMessage(err, "Couldn't resolve that report."),
+          });
+        })
       }
     />
   );

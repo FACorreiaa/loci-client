@@ -1,5 +1,4 @@
-import type { JSX } from "solid-js";
-import { ErrorBoundary, Suspense } from "solid-js";
+import { Errored, Loading } from "solid-js";
 import { Button } from "~/ui/button";
 import { useCreateApiKey } from "~/lib/api/api-keys";
 import { CardSkeleton } from "./CardSkeleton";
@@ -9,6 +8,7 @@ import { IssuedKeyCard } from "./IssuedKeyCard";
 import { ModelProviderCard } from "./ModelProviderCard";
 import OutboundConnections from "./OutboundConnections";
 import { TelegramCard } from "./TelegramCard";
+import type { JSX } from "@solidjs/web";
 
 export type Notify = (message: string, type: "success" | "error") => void;
 
@@ -19,20 +19,20 @@ interface ConnectionsPageProps {
 /**
  * A card that cannot take the page down with it.
  *
- * Every card reads its own RPC. The ErrorBoundary keeps a thrown one inside
- * the card, and the Suspense keeps a pending one from reaching the route-level
+ * Every card reads its own RPC. The error boundary keeps a thrown one inside
+ * the card, and the Loading keeps a pending one from reaching the route-level
  * boundary in app.tsx — which is the one that used to swap the whole settings
  * page for a spinner when a single query rekeyed.
  */
 function Island(props: { children: JSX.Element }) {
   return (
-    <ErrorBoundary
-      fallback={(err: unknown, reset) => (
+    <Errored
+      fallback={(err, reset) => (
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4">
           <p class="text-sm text-destructive">
             Couldn't load this section.{" "}
             <span class="text-destructive/80">
-              {err instanceof Error ? err.message : String(err)}
+              {err() instanceof Error ? (err() as Error).message : String(err())}
             </span>
           </p>
           <Button variant="outline" size="sm" onClick={reset}>
@@ -41,8 +41,8 @@ function Island(props: { children: JSX.Element }) {
         </div>
       )}
     >
-      <Suspense fallback={<CardSkeleton />}>{props.children}</Suspense>
-    </ErrorBoundary>
+      <Loading fallback={<CardSkeleton />}>{props.children}</Loading>
+    </Errored>
   );
 }
 

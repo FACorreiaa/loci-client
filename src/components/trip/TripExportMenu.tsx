@@ -1,6 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { CalendarPlus, Crown, Download, FileText, Lock } from "lucide-solid";
+import { CalendarPlus, Crown, Download, FileText, Lock } from "~/ui/icons";
 import { exportTripICS, exportTripPDF, exportTripMarkdown, type Trip } from "~/lib/api/trips";
 import { downloadTripMarkdown } from "~/lib/trip-markdown";
 import { showUpgradePrompt } from "~/lib/upgrade-prompt";
@@ -133,9 +132,9 @@ export default function TripExportMenu(props: TripExportMenuProps) {
         </Show>
       </button>
       <Show when={!props.isPro}>
-        <A href="/pricing" class="text-xs text-muted-foreground underline-offset-2 hover:underline">
+        <a href="/pricing" class="text-xs text-muted-foreground underline-offset-2 hover:underline">
           Pro unlocks full export
-        </A>
+        </a>
       </Show>
       <Show when={toast()}>
         <p class="basis-full text-xs text-muted-foreground">{toast()}</p>

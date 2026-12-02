@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount, type Component } from "solid-js";
+import { For, Show, createSignal, onSettled, type Component, untrack, onFlush } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { ActionProposal } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type {
@@ -98,8 +98,9 @@ const TripPicker: Component<{
   onPlanTrip?: () => void;
   onCancel: () => void;
 }> = (props) => {
-  // eslint-disable-next-line solid/reactivity -- the source is chosen once, when the picker opens
-  const query = (props.tripsSource ?? defaultTripsSource)();
+  // Read once on purpose (hence `untrack`): this picks the hook that builds
+  // the query, which happens at setup and cannot be swapped afterwards.
+  const query = untrack(() => props.tripsSource ?? defaultTripsSource)();
   // Guarded: reading `.data` of a pending query suspends the route.
   const trips = () => (query.isPending ? [] : (query.data ?? []));
   const rows = () =>
@@ -199,7 +200,18 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
   };
   const sources = () => props.report.sources.filter((s) => https(s.url));
 
-  onMount(() => trackHotelReportShown(props.source, props.report, Boolean(props.proposal)));
+  onSettled(() => {
+    trackHotelReportShown(props.source, props.report, Boolean(props.proposal));
+  });
+
+  // Runs from a link's click, in the same frame as the navigation it starts.
+  // On its own flush the write lands at once; made directly, it would be held
+  // until the new page has loaded.
+  const leaveForTrip = () => {
+    onFlush(() => {
+      props.onNavigate?.();
+    });
+  };
 
   const done = (i: number, tripId: string, trip: Trip | undefined) => {
     const result: StayAdded = { tripId, tripTitle: trip?.title || undefined, hotelName: name(i) };
@@ -276,11 +288,13 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
     <div class="flex justify-start" data-testid="hotel-report">
       <section
         aria-label="Hotel comparison"
-        class="w-full min-w-0 rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]"
-        classList={{
-          "max-w-[94%] sm:max-w-[440px]": !!props.compact,
-          "sm:max-w-[640px]": !props.compact,
-        }}
+        class={[
+          "w-full min-w-0 rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]",
+          {
+            "max-w-[94%] sm:max-w-[440px]": !!props.compact,
+            "sm:max-w-[640px]": !props.compact,
+          },
+        ]}
       >
         <h3 class="text-[15px] font-semibold leading-snug" data-testid="hotel-report-title">
           {title()}
@@ -351,7 +365,7 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
           </div>
         </Show>
 
-        <div class="mt-3 grid gap-3" classList={{ "sm:grid-cols-2": !props.compact }}>
+        <div class={["mt-3 grid gap-3", { "sm:grid-cols-2": !props.compact }]}>
           <For each={hotels()}>
             {(hotel, i) => {
               const partner = () => https(hotel.livePrice?.bookingUrl);
@@ -508,7 +522,7 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
               <a
                 class={linkClass}
                 href={`/trips/${encodeURIComponent(a().tripId)}`}
-                onClick={() => props.onNavigate?.()}
+                onClick={leaveForTrip}
               >
                 View trip
               </a>

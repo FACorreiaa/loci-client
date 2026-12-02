@@ -1,6 +1,5 @@
 import { For } from "solid-js";
-import { A } from "@solidjs/router";
-import { Compass } from "lucide-solid";
+import { Compass } from "~/ui/icons";
 import { LociLogo } from "~/components/brand/Logo";
 import { capture } from "~/lib/analytics";
 import { DISCORD_URL } from "~/lib/links";
@@ -49,12 +48,12 @@ export default function Footer() {
           <div class="grid grid-cols-2 gap-x-8 gap-y-1 text-sm sm:gap-y-3">
             <For each={links}>
               {(link) => (
-                <A
+                <a
                   href={link.href}
                   class="flex min-h-11 items-center text-hero-foreground transition-colors hover:underline hover:underline-offset-4 sm:min-h-0"
                 >
                   {link.label}
-                </A>
+                </a>
               )}
             </For>
             <a

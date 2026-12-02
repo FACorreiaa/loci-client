@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { CloudSun, Car, MapPin } from "lucide-solid";
+import { CloudSun, Car, MapPin } from "~/ui/icons";
 import { COMPARE_PRESETS, type ComparePreset } from "~/lib/compare-presets";
 
 export type { ComparePreset };

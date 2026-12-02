@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { SlidersHorizontal } from "lucide-solid";
+import { SlidersHorizontal } from "~/ui/icons";
 import { TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "~/ui/accordion";
 import { Badge } from "~/ui/badge";

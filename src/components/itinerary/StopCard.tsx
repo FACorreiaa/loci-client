@@ -1,11 +1,12 @@
-import { Show, createSignal, createEffect, on, type JSX } from "solid-js";
-import { Star, MapPin, Clock, ChevronRight, Copyright } from "lucide-solid";
+import { Show, createSignal, createEffect } from "solid-js";
+import { Star, MapPin, Clock, ChevronRight, Copyright } from "~/ui/icons";
 import ProgressiveImage from "./ProgressiveImage";
 import type { ItineraryStop } from "@/lib/itinerary/createItineraryStream";
 import { cn } from "@/cn";
 import { CategoryIcon } from "~/components/shared/CategoryIcon";
 import { AccessibilityNotesList } from "~/components/poi/AccessibilityNotes";
 import { CheckStamp } from "./LazyCheck";
+import type { JSX } from "@solidjs/web";
 
 export interface StopCardProps {
   stop: ItineraryStop;
@@ -34,31 +35,28 @@ export default function StopCard(props: StopCardProps) {
 
   // Scroll into view when this card becomes the selected one (map -> list sync).
   createEffect(
-    on(
-      () => props.selected,
-      (selected, prev) => {
-        if (selected && !prev) {
-          cardRef?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        }
-      },
-      { defer: true },
-    ),
+    () => props.selected,
+    (selected, prev) => {
+      if (selected && !prev) {
+        cardRef?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    },
+    { defer: true },
   );
 
-  // Fire the bloom exactly once, on the false → true enrichment edge.
+  // Fire the bloom exactly once, on the false → true enrichment edge. Not
+  // deferred: a deferred effect has no previous value on its first run, which
+  // is that edge. The first run here has none either, and so does nothing.
   createEffect(
-    on(
-      () => props.stop.enriched,
-      (enriched, prev) => {
-        if (enriched && prev === false) {
-          setBloom(true);
-          // No cleanup: Solid ignores a function returned from an effect, and
-          // clearing on a re-run would leave the bloom on for good.
-          setTimeout(() => setBloom(false), 900);
-        }
-      },
-      { defer: true },
-    ),
+    () => props.stop.enriched,
+    (enriched, prev) => {
+      if (enriched && prev === false) {
+        setBloom(true);
+        // Deliberately no returned cleanup: it would run on the effect's next
+        // re-run and cancel the timer, leaving the bloom on for good.
+        setTimeout(() => setBloom(false), 900);
+      }
+    },
   );
 
   const interactive = () => Boolean(props.onClick);
@@ -92,7 +90,7 @@ export default function StopCard(props: StopCardProps) {
       }}
       role={interactive() ? "button" : undefined}
       tabindex={interactive() ? 0 : undefined}
-      aria-pressed={interactive() ? props.selected : undefined}
+      aria-pressed={interactive() ? (props.selected ? "true" : "false") : undefined}
     >
       {/* Image / placeholder */}
       <div class="relative shrink-0">

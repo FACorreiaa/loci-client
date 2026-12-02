@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { compareCities } from "~/lib/recents/city-sort";
-import { A, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
 import {
   Search,
   MapPin,
@@ -19,8 +19,8 @@ import {
   Square,
   Flame,
   Building2,
-} from "lucide-solid";
-import { Dynamic } from "solid-js/web";
+} from "~/ui/icons";
+import { Dynamic } from "@solidjs/web";
 import { useRecentInteractions } from "~/lib/api/recents";
 import type { CityInteractions } from "~/lib/api/types";
 import { Button } from "~/ui/button";
@@ -483,13 +483,13 @@ export default function CitiesView() {
                     : "Start exploring cities to see your activity here!"}
                 </p>
                 <Show when={!searchQuery() && selectedTimeframe() === "all"}>
-                  <A
+                  <a
                     href="/discover"
                     class="inline-flex items-center gap-2 px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                   >
                     <Sparkles class="w-4 h-4" />
                     Start Exploring
-                  </A>
+                  </a>
                 </Show>
               </div>
             }
@@ -508,7 +508,13 @@ export default function CitiesView() {
               }
             >
               <For each={filteredCities()}>
-                {(city) => (viewMode() === "grid" ? renderGridCard(city) : renderListItem(city))}
+                {(city) => (
+                  // Show, not a ternary in the callback body: that body is not a
+                  // tracking scope, so the choice would freeze at first render.
+                  <Show when={viewMode() === "grid"} fallback={renderListItem(city)}>
+                    {renderGridCard(city)}
+                  </Show>
+                )}
               </For>
             </div>
           </Show>

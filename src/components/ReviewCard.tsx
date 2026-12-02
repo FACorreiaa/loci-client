@@ -1,6 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { Calendar, Flag, Pencil, Star, ThumbsUp, Trash2 } from "lucide-solid";
+import { Calendar, Flag, Pencil, Star, ThumbsUp, Trash2 } from "~/ui/icons";
 import type { ReviewItem } from "~/lib/api/reviews";
 import {
   REPORT_REASONS,
@@ -74,12 +73,12 @@ export default function ReviewCard(props: ReviewCardProps) {
                 </p>
               }
             >
-              <A
-                href={props.placeHref!}
+              <a
+                href={props.placeHref}
                 class="block truncate text-sm font-medium text-foreground hover:text-primary hover:underline"
               >
                 {r().poiName || "Open the place"}
-              </A>
+              </a>
             </Show>
           </Show>
           <div class="mt-1 flex items-center gap-2">
@@ -143,8 +142,8 @@ export default function ReviewCard(props: ReviewCardProps) {
                   onClick={() => {
                     if (!props.votePending) props.onHelpful?.(r());
                   }}
-                  aria-pressed={props.voted ?? false}
-                  aria-busy={props.votePending ?? false}
+                  aria-pressed={props.voted ? "true" : "false"}
+                  aria-busy={props.votePending ? "true" : "false"}
                   class={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-sm transition-colors ${
                     props.voted
                       ? "bg-primary/10 text-primary"
@@ -171,8 +170,8 @@ export default function ReviewCard(props: ReviewCardProps) {
                   >
                     <button
                       type="button"
-                      onClick={() => setReporting(!reporting())}
-                      aria-expanded={reporting()}
+                      onClick={() => setReporting((open) => !open)}
+                      aria-expanded={reporting() ? "true" : "false"}
                       class="ml-auto inline-flex items-center gap-1 rounded-lg px-3 py-1 text-sm text-muted-foreground hover:bg-accent"
                     >
                       <Flag class="h-4 w-4" aria-hidden="true" />

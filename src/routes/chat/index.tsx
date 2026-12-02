@@ -1,7 +1,7 @@
-import { For, Show, createSignal, createEffect, on, untrack } from "solid-js";
+import { For, Show, createSignal, createEffect, createMemo, onFlush } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { lazyChunk } from "~/lib/lazyChunk";
-import { Loader2, MapPin } from "lucide-solid";
+import { Loader2, MapPin } from "~/ui/icons";
 import {
   ChatHeader,
   ChatInput,
@@ -18,7 +18,7 @@ import { useChat } from "~/lib/hooks/useChat";
 import { getChatSessionSummary } from "~/lib/api/llm";
 import { clearHandoff, pendingHandoff } from "~/lib/assistant/open-state";
 import { tripKeys, useTrip } from "~/lib/api/trips";
-import { A, useSearchParams } from "@solidjs/router";
+import { useSearchParams } from "@solidjs/router";
 const DetailedItemModal = lazyChunk(() => import("~/components/DetailedItemModal"));
 
 const QUICK_PROMPTS: QuickPrompt[] = [
@@ -69,13 +69,22 @@ const QUICK_PROMPTS: QuickPrompt[] = [
 export default function ChatPage() {
   // /chat?trip=<id> is a chat about that trip: its turns propose changes to it.
   const [search] = useSearchParams();
-  const tripId = () => (typeof search.trip === "string" && search.trip ? search.trip : undefined);
+  // A memo, so the effect below only runs when the trip itself changes.
+  const tripId = createMemo(() =>
+    typeof search.trip === "string" && search.trip ? search.trip : undefined,
+  );
   const tripQuery = useTrip(tripId);
   const chat = useChat({ tripId });
   const queryClient = useQueryClient();
   // Another trip (or none) is another conversation: its cards would apply to
   // the wrong trip's version.
-  createEffect(on(tripId, () => chat.newChat(), { defer: true }));
+  createEffect(
+    () => tripId(),
+    () => {
+      chat.newChat();
+    },
+    { defer: true },
+  );
   // /chat?sessionId=<id> opens that conversation. A hotel comparison has no
   // results page of its own, so when it finishes while nobody is watching,
   // its notification and toast link here. Opened once per id, so picking
@@ -88,40 +97,47 @@ export default function ChatPage() {
     typeof search.sessionId === "string" && search.sessionId ? search.sessionId : undefined;
   let openedLinked: string | undefined;
   createEffect(
-    on(
-      [linkedSessionId, () => chat.sessions(), () => chat.chatSessionsQuery.isFetching],
-      ([id, list, fetching]) => {
-        if (!id || id === openedLinked) return;
-        const found = list.find((s: { id?: string }) => s.id === id);
-        if (found) {
-          openedLinked = id;
-          untrack(() => chat.loadSession(found));
-          return;
-        }
-        if (fetching) return;
+    () =>
+      [linkedSessionId(), chat.sessions(), chat.chatSessionsQuery.isFetching] as [
+        string | undefined,
+        ReturnType<typeof chat.sessions>,
+        boolean,
+      ],
+    ([id, list, fetching]) => {
+      if (!id || id === openedLinked) return;
+      const found = list.find((s: { id?: string }) => s.id === id);
+      if (found) {
         openedLinked = id;
-        getChatSessionSummary(id)
-          .then((session) => {
-            if (session && linkedSessionId() === id) chat.loadSession(session);
-          })
-          .catch(() => {
-            /* not theirs, gone, or offline: stay on a fresh chat */
-          });
-      },
-    ),
+        chat.loadSession(found);
+        return;
+      }
+      if (fetching) return;
+      openedLinked = id;
+      getChatSessionSummary(id)
+        .then((session) => {
+          if (session && linkedSessionId() === id) chat.loadSession(session);
+        })
+        .catch(() => {
+          /* not theirs, gone, or offline: stay on a fresh chat */
+        });
+    },
   );
   // Ask Loci sent something to plan. If a search is still running here it waits
   // for that one, as sendMessage would otherwise drop it without a word.
-  createEffect(() => {
-    const query = pendingHandoff();
-    if (!query || chat.isLoading()) return;
-    untrack(() => {
+  createEffect(
+    () => (chat.isLoading() ? undefined : pendingHandoff()),
+    (query) => {
+      if (!query) return;
       clearHandoff();
       chat.newChat();
       chat.setCurrentMessage(query);
-      void chat.sendMessage();
-    });
-  });
+      // sendMessage reads the composer and the session id back from signals,
+      // and those writes are only visible once this flush has landed.
+      onFlush(() => {
+        void chat.sendMessage();
+      });
+    },
+  );
   const [selectedItem, setSelectedItem] = createSignal<any>(null);
   const [showDetailModal, setShowDetailModal] = createSignal(false);
   const [sidebarOpen, setSidebarOpen] = createSignal(false);
@@ -136,15 +152,20 @@ export default function ChatPage() {
   };
 
   // Auto-scroll to the newest content while streaming, unless the user scrolled up.
-  createEffect(() => {
-    chat.messages();
-    chat.streamingSession();
-    chat.streamProgress();
-    if (atBottom() && scrollRef) {
-      const el = scrollRef;
-      queueMicrotask(() => el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }));
-    }
-  });
+  createEffect(
+    () => {
+      chat.messages();
+      chat.streamingSession();
+      chat.streamProgress();
+      return atBottom();
+    },
+    (pinned) => {
+      if (pinned && scrollRef) {
+        const el = scrollRef;
+        queueMicrotask(() => el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }));
+      }
+    },
+  );
 
   const handleItemClick = (item: any, type: string) => {
     setSelectedItem({ ...item, type });
@@ -160,7 +181,11 @@ export default function ChatPage() {
 
   const useQuickPrompt = (prompt: QuickPrompt) => {
     chat.setCurrentMessage(prompt.text);
-    void chat.sendMessage();
+    // sendMessage reads the composer back from its signal, which only shows
+    // this write once the flush has landed.
+    onFlush(() => {
+      void chat.sendMessage();
+    });
   };
 
   return (
@@ -217,12 +242,12 @@ export default function ChatPage() {
                   data-testid="chat-trip-banner"
                 >
                   Planning{" "}
-                  <A
+                  <a
                     href={`/trips/${t().id}`}
                     class="font-medium underline-offset-2 hover:underline"
                   >
                     {t().title}
-                  </A>
+                  </a>
                   <Show
                     when={t().owner}
                     fallback={<>. Ask for dates, hotels, places to add or swap, or flights.</>}

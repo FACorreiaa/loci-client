@@ -1,7 +1,6 @@
 // The app's one toast stack — currently only fed by RunWatcher, for a search
 // that finished (or failed) while you were on another page.
-import { For } from "solid-js";
-import { A } from "@solidjs/router";
+import { For, onFlush } from "solid-js";
 import { dismissToast, toasts } from "~/lib/toast-store";
 
 export default function Toaster() {
@@ -25,13 +24,19 @@ export default function Toaster() {
               </button>
             )}
             {t.action?.href ? (
-              <A
+              <a
                 href={t.action.href}
                 class="text-sm font-semibold text-primary"
-                onClick={() => dismissToast(t.id)}
+                onClick={() => {
+                  // On its own flush: the link navigates in this same frame,
+                  // and the toast would otherwise stay until the page loaded.
+                  onFlush(() => {
+                    dismissToast(t.id);
+                  });
+                }}
               >
                 {t.action.label}
-              </A>
+              </a>
             ) : t.action ? (
               <button
                 type="button"

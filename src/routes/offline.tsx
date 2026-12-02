@@ -1,8 +1,7 @@
-import { Component, For, Show, createSignal, onMount } from "solid-js";
-import { A } from "@solidjs/router";
+import { Component, For, Show, createSignal, onSettled } from "solid-js";
 import { Button } from "@/ui/button";
 import { Mascot } from "~/components/brand/Mascot";
-import { RefreshCw, Map, Trash2, Bookmark } from "lucide-solid";
+import { RefreshCw, Map, Trash2, Bookmark } from "~/ui/icons";
 import {
   clearOfflineTripCache,
   currentOfflineUserId,
@@ -28,7 +27,9 @@ const OfflinePage: Component = () => {
       .catch(() => setItineraries([]));
   };
 
-  onMount(refresh);
+  onSettled(() => {
+    refresh();
+  });
 
   const handleClear = () => {
     clearOfflineTripCache(currentOfflineUserId());
@@ -68,7 +69,7 @@ const OfflinePage: Component = () => {
               <For each={itineraries()}>
                 {(it) => (
                   <li>
-                    <A
+                    <a
                       href={savedItineraryHref(it.id, it.cityName)}
                       class="block rounded-lg border border-border px-3 py-2.5 text-left transition hover:bg-muted/50"
                     >
@@ -76,7 +77,7 @@ const OfflinePage: Component = () => {
                       <p class="text-xs text-muted-foreground">
                         {it.cityName} · {it.stopCount} stop{it.stopCount === 1 ? "" : "s"}
                       </p>
-                    </A>
+                    </a>
                   </li>
                 )}
               </For>
@@ -114,7 +115,7 @@ const OfflinePage: Component = () => {
               <For each={cached()}>
                 {(t) => (
                   <li>
-                    <A
+                    <a
                       href={`/trips/${t.id}`}
                       class="block rounded-lg border border-border px-3 py-2.5 text-left transition hover:bg-muted/50"
                     >
@@ -123,7 +124,7 @@ const OfflinePage: Component = () => {
                         {t.cityName || "Trip"} · {t.dayCount} day
                         {t.dayCount === 1 ? "" : "s"}
                       </p>
-                    </A>
+                    </a>
                   </li>
                 )}
               </For>

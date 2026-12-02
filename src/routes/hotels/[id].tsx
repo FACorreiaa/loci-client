@@ -1,10 +1,10 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Star, Wifi, Car, Coffee, Utensils, Check } from "lucide-solid";
+import { Star, Wifi, Car, Coffee, Utensils, Check } from "~/ui/icons";
 import { useHotelDetails } from "~/lib/api/hotels";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import PlaceDetail, { type PlaceTab } from "~/components/results/PlaceDetail";
-import { backFromSaved, decodeParam } from "~/lib/saved/collect";
+import { backFromSaved } from "~/lib/saved/collect";
 
 const amenityIcon = (amenity: string) => {
   const a = amenity.toLowerCase();
@@ -23,7 +23,9 @@ const amenityIcon = (amenity: string) => {
 export default function HotelDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
-  const hotelQuery = useHotelDetails(decodeParam(params.id));
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const hotelQuery = useHotelDetails(() => params.id ?? "");
   const hotel = () => hotelQuery.data;
 
   const stars = () => {

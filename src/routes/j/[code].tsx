@@ -1,7 +1,7 @@
-import { For, Match, onMount, Show, Switch } from "solid-js";
+import { For, Match, onSettled, Show, Switch } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { A, useNavigate, useParams } from "@solidjs/router";
-import { CalendarDays, Loader2, MapPin } from "lucide-solid";
+import { useNavigate, useParams } from "@solidjs/router";
+import { CalendarDays, Loader2, MapPin } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import UserAvatar from "~/components/social/UserAvatar";
 import { useAuth } from "~/contexts/AuthContext";
@@ -32,7 +32,9 @@ export default function TripInvitePage() {
     return i ? formatDateRange([i.startDate, i.endDate]) : undefined;
   };
 
-  onMount(() => capture("trip_invite_opened", { signed_in: isAuthenticated() }));
+  onSettled(() => {
+    capture("trip_invite_opened", { signed_in: isAuthenticated() });
+  });
 
   const signIn = (to: "signup" | "signin") => {
     try {
@@ -45,10 +47,14 @@ export default function TripInvitePage() {
     );
   };
 
-  const join = () =>
-    accept.mutate(params.code, {
-      onSuccess: (res) => navigate(`/trips/${encodeURIComponent(res.tripId)}`),
-    });
+  const join = async () => {
+    try {
+      const res = await accept.mutate(params.code);
+      navigate(`/trips/${encodeURIComponent(res.tripId)}`);
+    } catch {
+      /* shown through accept.isError */
+    }
+  };
 
   return (
     <main class="mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-12">
@@ -64,7 +70,7 @@ export default function TripInvitePage() {
           </Match>
           <Match when={inviteQuery.isError || !invite()}>
             <p class="text-muted-foreground">This invite link doesn't open a trip.</p>
-            <Button as={A} href="/" class="mt-6">
+            <Button as="a" href="/" class="mt-6">
               Go home
             </Button>
           </Match>
@@ -107,7 +113,7 @@ export default function TripInvitePage() {
                   <Switch>
                     <Match when={i().alreadyMember}>
                       <p class="text-sm">You're on this trip.</p>
-                      <Button as={A} href={`/trips/${encodeURIComponent(i().tripId)}`}>
+                      <Button as="a" href={`/trips/${encodeURIComponent(i().tripId)}`}>
                         Open the trip
                       </Button>
                     </Match>

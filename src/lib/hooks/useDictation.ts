@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onCleanup, onSettled } from "solid-js";
 import { canRecord, RecorderError, startRecording, type Recorder } from "~/lib/audio/recorder";
 import { transcribe, TranscribeError } from "~/lib/api/speech";
 
@@ -47,7 +47,7 @@ export interface Dictation {
  *
  * The transcript is handed back rather than sent. Speech recognition mangles
  * place names — "Cais do Sodré" comes back as "Case 2 Soda" without help — and
- * a wrong place produces a confident itinerary for somewhere that does not
+ * a wrong place yields a confident itinerary for somewhere that does not
  * exist. The server sends the account's own place names as a hint, which fixes
  * most of it; putting the words in the box fixes the rest, in the second it
  * takes. That is the part a chat platform cannot offer.
@@ -65,7 +65,9 @@ export function useDictation(
   const setError = (value: unknown) => setProblem(value === null ? null : failureFor(value));
   const [supported, setSupported] = createSignal(false);
 
-  onMount(() => setSupported(canRecord()));
+  onSettled(() => {
+    setSupported(canRecord());
+  });
 
   let recorder: Recorder | null = null;
 

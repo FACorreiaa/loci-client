@@ -1,6 +1,5 @@
 import { Show } from "solid-js";
-import { AlertCircle, RefreshCw, Sparkles } from "lucide-solid";
-import { A } from "@solidjs/router";
+import { AlertCircle, RefreshCw, Sparkles } from "~/ui/icons";
 import { parseStreamError } from "~/lib/errors";
 import { readsAsProse } from "~/lib/stream-error-prose";
 
@@ -34,11 +33,13 @@ export function StreamErrorCard(props: StreamErrorCardProps) {
   return (
     <div
       role="alert"
-      class="mb-6 p-4 rounded-xl border flex items-start gap-3"
-      classList={{
-        "bg-accent/10 border-accent/20 text-accent": isQuota(),
-        "bg-destructive/10 border-destructive/20 text-destructive": !isQuota(),
-      }}
+      class={[
+        "mb-6 p-4 rounded-xl border flex items-start gap-3",
+        {
+          "bg-accent/10 border-accent/20 text-accent": isQuota(),
+          "bg-destructive/10 border-destructive/20 text-destructive": !isQuota(),
+        },
+      ]}
     >
       <Show when={isQuota()} fallback={<AlertCircle class="w-5 h-5 flex-shrink-0 mt-0.5" />}>
         <Sparkles class="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -52,12 +53,12 @@ export function StreamErrorCard(props: StreamErrorCardProps) {
 
         <div class="mt-3 flex flex-wrap items-center gap-3">
           <Show when={isQuota()}>
-            <A
+            <a
               href="/pricing"
               class="text-sm font-medium underline underline-offset-2 hover:no-underline"
             >
               See Pro plans
-            </A>
+            </a>
           </Show>
 
           <Show when={props.onRetry && parsed().canRetry}>

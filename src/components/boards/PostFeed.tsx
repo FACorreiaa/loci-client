@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { Button } from "~/ui/button";
 import {
@@ -46,17 +46,23 @@ export default function PostFeed(props: {
     params.t === "day" || params.t === "all" ? params.t : "week";
 
   const query = usePosts(() => props.slug, sort, topWindow);
-  const first = () => (query.isSuccess ? query.data : undefined);
+  // A memo, so the reset below runs when the page itself changes and not on
+  // every status flip around it.
+  const first = createMemo(() => (query.isSuccess ? query.data : undefined));
 
   // Further pages are appended locally; a new first page resets them.
   const [more, setMore] = createSignal<Post[]>([]);
   const [cursor, setCursor] = createSignal("");
   const [loadingMore, setLoadingMore] = createSignal(false);
   createEffect(
-    on(first, (page) => {
+    () => {
+      const page = first();
+      return page ? page.nextCursor : "";
+    },
+    (nextCursor) => {
       setMore([]);
-      setCursor(page?.nextCursor ?? "");
-    }),
+      setCursor(nextCursor);
+    },
   );
   const posts = () => withoutPost([...(first()?.posts ?? []), ...more()], props.hideId);
 
@@ -65,7 +71,7 @@ export default function PostFeed(props: {
     try {
       const page = await fetchPosts(props.slug, sort(), topWindow(), cursor());
       const seen = new Set(posts().map((p) => p.id));
-      setMore([...more(), ...page.posts.filter((p) => !seen.has(p.id))]);
+      setMore((prev) => [...prev, ...page.posts.filter((p) => !seen.has(p.id))]);
       setCursor(page.nextCursor);
     } catch (err) {
       showToast({ id: "boards-feed", title: boardsErrorMessage(err) });
@@ -76,11 +82,11 @@ export default function PostFeed(props: {
 
   const del = useDeletePost();
   const onDelete = (post: Post) =>
-    confirmDelete("post", () =>
-      del.mutate(post.id, {
-        onError: (err) => showToast({ id: "boards-delete", title: boardsErrorMessage(err) }),
-      }),
-    );
+    confirmDelete("post", () => {
+      void del.mutate(post.id).catch((err: unknown) => {
+        showToast({ id: "boards-delete", title: boardsErrorMessage(err) });
+      });
+    });
   const [target, setTarget] = createSignal<SanctionTarget>();
 
   return (
@@ -90,7 +96,7 @@ export default function PostFeed(props: {
           <button
             type="button"
             role="tab"
-            aria-selected={sort() === "new"}
+            aria-selected={sort() === "new" ? "true" : "false"}
             class={pill(sort() === "new")}
             onClick={() => setParams({ sort: undefined, t: undefined })}
           >
@@ -99,7 +105,7 @@ export default function PostFeed(props: {
           <button
             type="button"
             role="tab"
-            aria-selected={sort() === "top"}
+            aria-selected={sort() === "top" ? "true" : "false"}
             class={pill(sort() === "top")}
             onClick={() => setParams({ sort: "top" })}
           >

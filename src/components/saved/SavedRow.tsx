@@ -1,10 +1,10 @@
-import { Show, type JSX } from "solid-js";
-import { A } from "@solidjs/router";
-import { Cloud, Smartphone, Trash2 } from "lucide-solid";
+import { Show } from "solid-js";
+import { Cloud, Smartphone, Trash2 } from "~/ui/icons";
 import { ShareMenu } from "~/components/ShareMenu";
 import { SHARE_HOME_URL } from "~/lib/share";
 import type { SavedItem, SavedItineraryItem, SavedPlace } from "~/lib/saved/types";
 import PlaceNote from "./PlaceNote";
+import type { JSX } from "@solidjs/web";
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -69,12 +69,12 @@ export default function SavedRow(props: Props) {
           fallback={<div class="flex min-w-0 flex-1 items-start gap-4 opacity-80">{body()}</div>}
         >
           {(href) => (
-            <A
+            <a
               href={href()}
               class="flex min-w-0 flex-1 items-start gap-4 transition-opacity hover:opacity-70"
             >
               {body()}
-            </A>
+            </a>
           )}
         </Show>
         {/* A note is the traveller's, so it sits outside the link. */}

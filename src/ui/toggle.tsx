@@ -4,8 +4,8 @@ import type { ToggleButtonRootProps } from "@kobalte/core/toggle-button";
 import { ToggleButton as ToggleButtonPrimitive } from "@kobalte/core/toggle-button";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import type { ValidComponent } from "solid-js";
-import { splitProps } from "solid-js";
+import { omit } from "solid-js";
+import type { ValidComponent } from "@solidjs/web";
 
 export const toggleVariants = cva(
   [
@@ -43,11 +43,12 @@ type toggleButtonProps<T extends ValidComponent = "button"> = ToggleButtonRootPr
 export const Toggle = <T extends ValidComponent = "button">(
   props: PolymorphicProps<T, toggleButtonProps<T>>,
 ) => {
-  const [local, rest] = splitProps(props as toggleButtonProps, ["class", "variant", "size"]);
+  const p = props as toggleButtonProps;
+  const rest = omit(p, "class", "variant", "size");
 
   return (
     <ToggleButtonPrimitive
-      class={cn(toggleVariants({ variant: local.variant, size: local.size }), local.class)}
+      class={cn(toggleVariants({ variant: p.variant, size: p.size }), p.class)}
       {...rest}
     />
   );

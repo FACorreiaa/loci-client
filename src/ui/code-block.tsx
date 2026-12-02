@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, Show } from "solid-js";
-import { Check, Copy } from "lucide-solid";
+import { Check, Copy } from "~/ui/icons";
 import { cn } from "~/lib/utils";
 import { copyText } from "~/lib/clipboard";
 

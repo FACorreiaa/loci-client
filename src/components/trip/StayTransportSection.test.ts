@@ -4,7 +4,7 @@ vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 const capture = vi.fn();
 vi.mock("~/lib/analytics", () => ({ capture: (...a: unknown[]) => capture(...a) }));
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { create } from "@bufbuild/protobuf";
 import {
   DayStartSchema,

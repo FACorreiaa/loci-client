@@ -1,11 +1,11 @@
 import { For, Show, createMemo } from "solid-js";
 import { useParams, useSearchParams } from "@solidjs/router";
-import { Clock, Tag, Wallet } from "lucide-solid";
+import { Clock, Tag, Wallet } from "~/ui/icons";
 import type { FavoriteItem as ProtoFavorite } from "@buf/loci_loci-proto.bufbuild_es/loci/favorites/v1/favorites_pb.js";
 import { useAuth } from "~/contexts/AuthContext";
 import { usePOIDetails } from "~/lib/api/pois";
 import { useFavoritesList, type FavoriteItem } from "~/lib/api/favorites";
-import { backFromSaved, decodeParam, isOpenableId } from "~/lib/saved/collect";
+import { backFromSaved, isOpenableId } from "~/lib/saved/collect";
 import PlaceDetail, { type PlaceSummary, type PlaceTab } from "~/components/results/PlaceDetail";
 
 /** Stored opening hours arrive as a JSON object of day → hours, or not at all. */
@@ -32,14 +32,17 @@ export default function PlaceDetailPage() {
   const params = useParams();
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
-  const id = () => decodeParam(params.id);
+  // Router 2 decodes params; decoding again would mangle a literal "%".
+  const id = () => params.id ?? "";
 
   // An id that is not a UUID names no stored place; asking would only fail.
-  const poiQuery = usePOIDetails(isOpenableId(id()) ? id() : "");
+  // The id is passed as an accessor, so a new route id refetches instead of
+  // leaving the first one on screen.
+  const poiQuery = usePOIDetails(() => (isOpenableId(id()) ? id() : ""));
   const favoritesQuery = useFavoritesList({ enabled: () => isAuthenticated() });
 
   // Guarded reads: touching `.data` while pending suspends to the app-wide
-  // <Suspense> and flashes the whole route.
+  // Loading boundary and flashes the whole route.
   const poi = () => (poiQuery.isSuccess ? (poiQuery.data ?? undefined) : undefined);
   const saved = createMemo<ProtoFavorite | undefined>(() => {
     if (!favoritesQuery.isSuccess) return undefined;

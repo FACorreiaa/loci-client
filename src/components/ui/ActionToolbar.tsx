@@ -1,5 +1,5 @@
 import { Component, Show } from "solid-js";
-import { Download, Share2, Bookmark, WifiOff, Loader2, Link2 } from "lucide-solid";
+import { Download, Share2, Bookmark, WifiOff, Loader2, Link2 } from "~/ui/icons";
 import { ShareMenu } from "~/components/ShareMenu";
 import type { SharePayload } from "~/lib/share";
 
@@ -62,7 +62,7 @@ export const ActionToolbar: Component<ActionToolbarProps> = (props) => {
           class={props.isSaved ? activeButton : idleButton}
           title={props.isSaved ? "Saved on this device" : "Save"}
           aria-label={props.isSaved ? "Saved on this device" : "Save"}
-          aria-pressed={props.isSaved}
+          aria-pressed={props.isSaved ? "true" : "false"}
         >
           <Show
             when={!props.saving}
@@ -80,7 +80,7 @@ export const ActionToolbar: Component<ActionToolbarProps> = (props) => {
           class={props.isSavedOffline ? activeButton : idleButton}
           title={props.isSavedOffline ? "Saved offline" : "Save for offline"}
           aria-label={props.isSavedOffline ? "Saved offline" : "Save for offline"}
-          aria-pressed={props.isSavedOffline}
+          aria-pressed={props.isSavedOffline ? "true" : "false"}
         >
           <WifiOff
             class={`h-4 w-4 ${props.isSavedOffline ? "fill-current" : ""}`}
@@ -96,7 +96,7 @@ export const ActionToolbar: Component<ActionToolbarProps> = (props) => {
           class={props.isBookmarked ? activeButton : idleButton}
           title={props.isBookmarked ? "Saved to lists" : "Save to lists"}
           aria-label={props.isBookmarked ? "Saved to lists" : "Save to lists"}
-          aria-pressed={props.isBookmarked}
+          aria-pressed={props.isBookmarked ? "true" : "false"}
         >
           <Bookmark
             class={`h-4 w-4 ${props.isBookmarked ? "fill-current" : ""}`}
@@ -112,7 +112,7 @@ export const ActionToolbar: Component<ActionToolbarProps> = (props) => {
           <Show when={props.onShare}>
             <button
               type="button"
-              onClick={props.onShare}
+              onClick={() => props.onShare?.()}
               class={idleButton}
               title="Share"
               aria-label="Share"

@@ -1,8 +1,7 @@
 // On a trip day the desk leads with the day itself: which day, the next stop,
 // and the way back into the plan. The prompt box moves below it.
 import { For, Show } from "solid-js";
-import { A } from "@solidjs/router";
-import { ArrowRight, MapPin } from "lucide-solid";
+import { ArrowRight, MapPin } from "~/ui/icons";
 import type { TripToday } from "~/lib/dashboard/today";
 import { plural } from "~/lib/dashboard/format";
 import { minutesToHHMM } from "~/lib/trip-format";
@@ -49,20 +48,18 @@ export default function TodayBand(props: Props) {
       <Show when={stops().length > 1}>
         <ol class="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-coord text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
           <For each={stops()}>
-            {(s) => (
-              <li classList={{ "text-foreground": s.id === props.today.next?.id }}>{s.name}</li>
-            )}
+            {(s) => <li class={{ "text-foreground": s.id === props.today.next?.id }}>{s.name}</li>}
           </For>
         </ol>
       </Show>
 
-      <A
+      <a
         href={`/trips/${props.today.trip.id}`}
         class="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline active:scale-[0.98]"
       >
         Open today's plan · {plural(stops().length, "stop")}
         <ArrowRight class="h-4 w-4" aria-hidden="true" />
-      </A>
+      </a>
     </section>
   );
 }

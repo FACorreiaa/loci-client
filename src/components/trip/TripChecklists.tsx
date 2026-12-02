@@ -1,5 +1,5 @@
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { Check, Plus, Printer, Trash2, Wallet, Luggage, Sparkles, Info, X } from "lucide-solid";
+import { createEffect, createSignal, For, Show, snapshot, onFlush } from "solid-js";
+import { Check, Plus, Printer, Trash2, Wallet, Luggage, Sparkles, Info, X } from "~/ui/icons";
 import { useSuggestPacking, type PackingSuggestion } from "~/lib/api/packing";
 import {
   importLegacyChecklist,
@@ -71,24 +71,35 @@ export default function TripChecklists(props: { tripId: string }) {
   // One-time import of the localStorage lists an older build kept for this
   // trip. Waits for the server copy so it can skip what is already there.
   let importedFor: string | undefined;
-  createEffect(() => {
-    const data = checklist.data;
-    const id = props.tripId;
-    if (!data || importedFor === id) return;
-    importedFor = id;
-    importLegacyChecklist(id, data, locale.currency())
-      .then((uploaded) => {
-        if (uploaded) void checklist.refetch();
-      })
-      .catch((err) => {
-        // Keys stay in localStorage; the next visit tries again.
-        console.warn("checklist import failed", err);
-      });
-  });
+  createEffect(
+    () => {
+      const data = checklist.data;
+      // A plain copy: the import walks the lists, and it runs in the callback.
+      return [data ? snapshot(data) : undefined, props.tripId, locale.currency()] as const;
+    },
+    ([data, id, currency]) => {
+      if (!data || importedFor === id) return;
+      importedFor = id;
+      importLegacyChecklist(id, data, currency)
+        .then((uploaded) => {
+          if (uploaded) void checklist.refetch();
+        })
+        .catch((err) => {
+          // Keys stay in localStorage; the next visit tries again.
+          console.warn("checklist import failed", err);
+        });
+    },
+  );
 
   const onWriteError = () =>
     setWriteError("That change didn't save. Check your connection and try again.");
-  const write = { onError: onWriteError, onSuccess: () => setWriteError(null) };
+  // Every write reports the same way: the error line appears on a failure
+  // and clears on the next write that lands.
+  const write = (pending: Promise<unknown>) => {
+    void pending.then(() => {
+      setWriteError(null);
+    }, onWriteError);
+  };
 
   // Hide anything the user has already added or waved away, so the panel empties
   // out as they work through it rather than nagging.
@@ -101,32 +112,36 @@ export default function TripChecklists(props: { tripId: string }) {
   };
 
   const acceptSuggestion = (s: PackingSuggestion) =>
-    upsertItem.mutate(packingEntry(s.text, nextPosition(items(), "packing")), write);
+    write(upsertItem.mutate(packingEntry(s.text, nextPosition(items(), "packing"))));
   const dismissSuggestion = (s: PackingSuggestion) =>
-    dismissSuggestionRpc.mutate(clipText(s.text), write);
+    write(dismissSuggestionRpc.mutate(clipText(s.text)));
   const acceptAll = () => {
     const start = nextPosition(items(), "packing");
     const batch = openSuggestions().map((s, i) => packingEntry(s.text, start + i));
-    if (batch.length > 0) upsertItems.mutate(batch, write);
+    if (batch.length > 0) write(upsertItems.mutate(batch));
   };
 
   const addPack = () => {
     const t = clipText(packInput());
     if (!t) return;
-    upsertItem.mutate(packingEntry(t, nextPosition(items(), "packing")), write);
-    setPackInput("");
+    write(upsertItem.mutate(packingEntry(t, nextPosition(items(), "packing"))));
+    // On its own flush, so the field clears now: a write in the mutation's
+    // frame is held until the mutation settles.
+    onFlush(() => {
+      setPackInput("");
+    });
   };
   const togglePack = (item: ChecklistEntry) =>
-    upsertItem.mutate({ ...item, done: !item.done }, write);
-  const removeItem = (id: string) => deleteItem.mutate(id, write);
+    write(upsertItem.mutate({ ...item, done: !item.done }));
+  const removeItem = (id: string) => write(deleteItem.mutate(id));
 
   const addExpense = () => {
     const label = clipText(expLabel());
     const currency = locale.currency();
     const minor = toMinor(parseFloat(expAmount()), currency);
     if (!label || minor === null) return;
-    upsertItem.mutate(
-      {
+    write(
+      upsertItem.mutate({
         id: newChecklistId(),
         kind: "expense",
         text: label,
@@ -134,11 +149,12 @@ export default function TripChecklists(props: { tripId: string }) {
         amountMinor: minor,
         currency,
         position: nextPosition(items(), "expense"),
-      },
-      write,
+      }),
     );
-    setExpLabel("");
-    setExpAmount("");
+    onFlush(() => {
+      setExpLabel("");
+      setExpAmount("");
+    });
   };
 
   const totals = () => [...totalsByCurrency(expenses())];

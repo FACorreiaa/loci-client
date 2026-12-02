@@ -1,6 +1,6 @@
 // The app's one global toast list. Built for finished background searches;
 // keep it that small — this is not a general notification center.
-import { createStore, produce } from "solid-js/store";
+import { createStore } from "solid-js";
 
 export interface Toast {
   id: string;
@@ -15,14 +15,12 @@ export { toasts };
 
 /** Show a toast. The same id replaces its previous toast; oldest is dropped past MAX. */
 export function showToast(t: Toast): void {
-  setToasts(
-    produce((list) => {
-      const i = list.findIndex((x) => x.id === t.id);
-      if (i >= 0) list.splice(i, 1);
-      list.push(t);
-      while (list.length > MAX) list.shift();
-    }),
-  );
+  setToasts((list) => {
+    const i = list.findIndex((x) => x.id === t.id);
+    if (i >= 0) list.splice(i, 1);
+    list.push(t);
+    while (list.length > MAX) list.shift();
+  });
 }
 
 export function dismissToast(id: string): void {

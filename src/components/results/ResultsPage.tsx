@@ -2,15 +2,17 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  on,
   onCleanup,
-  onMount,
+  onSettled,
+  snapshot,
+  untrack,
   For,
   Show,
+  onFlush,
 } from "solid-js";
 import { resultKey, visibleResults } from "~/lib/results/outcome";
 import { useSearchParams } from "@solidjs/router";
-import { Check, Sparkles } from "lucide-solid";
+import { Check, Sparkles } from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useChatRPC } from "~/lib/hooks/useChatRPC";
 import { readCompletedSession } from "~/lib/streaming/restore-session";
@@ -105,14 +107,26 @@ export default function ResultsPage(props: ResultsPageProps) {
   const meta = () => DOMAINS[props.domain];
   const [searchParams, setSearchParams] = useSearchParams();
   let mounted = true;
-  onCleanup(() => (mounted = false));
+  onCleanup(() => {
+    mounted = false;
+  });
 
   // No defaults. These used to fall back to a generic query and "London", so
   // a lost session id silently streamed London to somebody who had asked
   // about somewhere else. An absent query is an error, not a different city.
-  const [message] = createSignal((searchParams.message as string | undefined) || "");
-  const [cityName, setCityName] = createSignal((searchParams.cityName as string | undefined) || "");
-  const [profileId] = createSignal((searchParams.profileId as string | undefined) || "");
+  //
+  // Read once on purpose (hence `untrack`): this is the search the page was
+  // opened with. The page rewrites its own URL once the run starts, and each
+  // route remounts it when the session changes, so the query must not follow
+  // the URL from here on.
+  const opened = untrack(() => ({
+    message: (searchParams.message as string | undefined) || "",
+    cityName: (searchParams.cityName as string | undefined) || "",
+    profileId: (searchParams.profileId as string | undefined) || "",
+  }));
+  const message = () => opened.message;
+  const [cityName, setCityName] = createSignal(opened.cityName);
+  const profileId = () => opened.profileId;
   const { isAuthenticated } = useAuth();
 
   const { state, startStream, setError } = useChatRPC({
@@ -126,7 +140,13 @@ export default function ResultsPage(props: ResultsPageProps) {
     onStart: (sessionId, city) => {
       if (!mounted) return;
       const resolvedCity = cityName() || city || "";
-      if (resolvedCity && !cityName()) setCityName(resolvedCity);
+      // On its own flush: setSearchParams below navigates, and a write made in
+      // the same frame would be held until that navigation settles.
+      if (resolvedCity && !cityName()) {
+        onFlush(() => {
+          setCityName(resolvedCity);
+        });
+      }
       props.adopt(sessionId);
       setSearchParams({ sessionId, cityName: resolvedCity || undefined }, { replace: true });
       rememberResultsSession(props.domain, { sessionId, cityName: resolvedCity });
@@ -230,7 +250,7 @@ export default function ResultsPage(props: ResultsPageProps) {
     if (!state.isConnected) startOrExplain();
   };
 
-  onMount(() => {
+  onSettled(() => {
     const sessionIdFromUrl = searchParams.sessionId as string;
 
     if (sessionIdFromUrl) {
@@ -286,28 +306,30 @@ export default function ResultsPage(props: ResultsPageProps) {
   // `list`, so the cards, the pins and the count agree.
   const locale = useLocale();
   const isHotels = () => props.domain === "hotels";
-  const [stay, setStay] = createSignal<Stay>(defaultStay(locale.currency()));
+  // Writable derived state: the default stay to begin with, then whatever
+  // StayControl wrote, re-priced in the account currency when that arrives
+  // after the page mounts.
+  const [stay, setStay] = createSignal<Stay>((prev) => {
+    const currency = locale.currency();
+    if (!prev) return defaultStay(currency);
+    return prev.currency === currency ? prev : { ...prev, currency };
+  });
   const [prices, setPrices] = createSignal<ReadonlyMap<string, HotelPrice>>();
   const [pricesLoading, setPricesLoading] = createSignal(false);
   const [pricesUnavailable, setPricesUnavailable] = createSignal(false);
-  const [priceRange, setPriceRange] = createSignal<PriceRange | null>(null);
   const [includeUnpriced, setIncludeUnpriced] = createSignal(false);
   const [priceSort, setPriceSort] = createSignal<PriceSort>("relevance");
   const [tiers, setTiers] = createSignal<ReadonlySet<number>>(new Set());
 
-  // The account currency can arrive after the page mounts.
-  createEffect(
-    on(locale.currency, (currency) =>
-      setStay((s) => (s.currency === currency ? s : { ...s, currency })),
-    ),
-  );
-
-  const hotelsToPrice = createMemo(() => (isHotels() && !isStreaming() ? visible().list : []), [], {
+  const hotelsToPrice = createMemo(() => (isHotels() && !isStreaming() ? visible().list : []), {
     equals: (a, b) => a.length === b.length && a.every((p, i) => resultKey(p) === resultKey(b[i])),
   });
   let priceRequest = 0;
   createEffect(
-    on([hotelsToPrice, stay], ([hotels, s]) => {
+    // Plain copies: the request is built from these in the callback, which
+    // must not read the store the list lives in.
+    () => [hotelsToPrice().map((hotel) => snapshot(hotel)), stay()] as const,
+    ([hotels, s]) => {
       if (hotels.length === 0) return;
       const id = ++priceRequest;
       setPricesLoading(true);
@@ -327,7 +349,7 @@ export default function ResultsPage(props: ResultsPageProps) {
         .finally(() => {
           if (id === priceRequest && mounted) setPricesLoading(false);
         });
-    }),
+    },
   );
 
   const nightlyOf = (poi: POIDetailedInfo) => {
@@ -340,13 +362,14 @@ export default function ResultsPage(props: ResultsPageProps) {
       .filter((n): n is number => n !== undefined),
   );
   const unpricedCount = createMemo(() => visible().list.length - nightlyPrices().length);
-  // New prices, new bounds: start again from the full range.
-  createEffect(
-    on(
-      () => priceBounds(nightlyPrices())?.join("-"),
-      () => setPriceRange(null),
-    ),
-  );
+  // New prices, new bounds: start again from the full range. Writable derived
+  // state, so the reset lands in the same pass as the bounds that caused it;
+  // the memo keeps it to changes of the bounds themselves.
+  const boundsKey = createMemo(() => priceBounds(nightlyPrices())?.join("-"));
+  const [priceRange, setPriceRange] = createSignal<PriceRange | null>(() => {
+    boundsKey();
+    return null;
+  });
   const priceCurrency = () => {
     for (const p of prices()?.values() ?? []) if (p.status === "priced") return p.currency;
     return stay().currency;
@@ -384,12 +407,11 @@ export default function ResultsPage(props: ResultsPageProps) {
   // The city the server resolved, once it is known: the URL, the share
   // text and the offline copy all read it from here.
   createEffect(
-    on(
-      () => cityData()?.city,
-      (city) => {
-        if (city && !cityName()) setCityName(city);
-      },
-    ),
+    () => cityData()?.city,
+    (city) => {
+      // Only fills an empty name; the updater form reads the current one.
+      if (city) setCityName((current) => current || city);
+    },
   );
 
   const enrichedCount = createMemo(
@@ -562,7 +584,11 @@ export default function ResultsPage(props: ResultsPageProps) {
         savedAt: new Date().toISOString(),
         sourceUrl: typeof window !== "undefined" ? window.location.href : "",
       });
-      setSavedOffline(true);
+      // On its own flush: the account save below is a mutation, and a write
+      // made in its frame would be held until that request settles.
+      onFlush(() => {
+        setSavedOffline(true);
+      });
     } catch (error) {
       console.error("Failed to save on this device:", error);
       showStatus("Could not save on this device");
@@ -576,7 +602,7 @@ export default function ResultsPage(props: ResultsPageProps) {
       return;
     }
     try {
-      await saveItineraryMutation.mutateAsync({
+      await saveItineraryMutation.mutate({
         primary_city_name: resolvedCity(),
         title: title(),
         description: city?.description || `${title()}, saved from Loci`,
@@ -719,8 +745,7 @@ export default function ResultsPage(props: ResultsPageProps) {
         <Show when={phase() === "skeleton" || phase() === "enriching"}>
           <div class="mb-4 flex items-center gap-3">
             <div
-              class="flex-1 stream-rail"
-              classList={{ "stream-rail-indeterminate": enrichedCount() === 0 }}
+              class={["flex-1 stream-rail", { "stream-rail-indeterminate": enrichedCount() === 0 }]}
             >
               <div class="stream-rail-fill" style={{ width: `${progress()}%` }} />
             </div>
@@ -865,9 +890,12 @@ export default function ResultsPage(props: ResultsPageProps) {
       <FloatingChat
         getStreamingData={() => effectiveData()}
         setStreamingData={(fn) => {
-          const currentData = effectiveData();
-          const newData = typeof fn === "function" ? fn(currentData) : fn;
-          setRestoredData(newData);
+          // The updater form: two updates in one frame each build on the one
+          // before, where reading `effectiveData()` would hand both the same
+          // committed value and drop the first.
+          setRestoredData((restored: any) =>
+            typeof fn === "function" ? fn(restored || liveData() || state.streamedData) : fn,
+          );
         }}
         initialSessionId={searchParams.sessionId as string | undefined}
       />

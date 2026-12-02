@@ -1,6 +1,6 @@
-import { createSignal, onCleanup, onMount, For, Show } from "solid-js";
+import { createSignal, onSettled, For, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { ArrowRight, Loader2 } from "lucide-solid";
+import { ArrowRight, Loader2 } from "~/ui/icons";
 import { useUserLocation } from "~/contexts/LocationContext";
 import { prefersReducedMotion } from "~/lib/hooks/useInView";
 import { detectDomain } from "~/lib/api/llm";
@@ -32,7 +32,7 @@ export default function PublicLandingPage() {
   let railRef: HTMLDivElement | undefined;
   let fillRef: HTMLDivElement | undefined;
 
-  onMount(() => {
+  onSettled(() => {
     const reduce = prefersReducedMotion();
     const marks = Array.from(document.querySelectorAll<HTMLElement>(".route-stop-mark"));
 
@@ -59,14 +59,16 @@ export default function PublicLandingPage() {
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-    });
+    };
   });
 
-  const runSearch = async () => {
-    const query = message().trim();
+  // `override` is the text a chip just wrote: the signal write is still staged
+  // when the search starts, so reading `message()` there would see the old box.
+  const runSearch = async (override?: string) => {
+    const query = (override ?? message()).trim();
     if (!query) {
       setSearchError("Tell Loci where you're headed first.");
       return;
@@ -135,7 +137,7 @@ export default function PublicLandingPage() {
 
   const prefill = (prompt: string) => {
     setMessage(prompt);
-    void runSearch();
+    void runSearch(prompt);
   };
 
   return (
@@ -168,8 +170,10 @@ export default function PublicLandingPage() {
 
             <div class="mt-8 w-full max-w-xl">
               <div
-                class="flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pl-4 text-left shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30"
-                classList={{ "opacity-70": isLoading() }}
+                class={[
+                  "flex items-center gap-3 rounded-2xl border border-border bg-card p-2.5 pl-4 text-left shadow-sm transition-shadow focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30",
+                  { "opacity-70": isLoading() },
+                ]}
               >
                 <input
                   type="text"
@@ -179,13 +183,13 @@ export default function PublicLandingPage() {
                   disabled={isLoading()}
                   placeholder="Where to? Try 'three chill days in Lisbon for food and views'"
                   aria-label="Describe your trip"
-                  aria-invalid={searchError() ? true : undefined}
+                  aria-invalid={searchError() ? "true" : undefined}
                   aria-describedby={searchError() ? "landing-search-error" : undefined}
                   class="min-w-0 flex-1 bg-transparent text-[0.98rem] outline-none placeholder:text-muted-foreground"
                 />
                 <button
                   type="button"
-                  onClick={runSearch}
+                  onClick={() => void runSearch()}
                   disabled={isLoading()}
                   aria-label="Plot this trip"
                   class="grid h-10 w-10 flex-none place-items-center rounded-xl bg-primary text-primary-foreground transition hover:bg-primary/90 active:scale-[0.98] disabled:opacity-60"
@@ -213,8 +217,10 @@ export default function PublicLandingPage() {
                       disabled={isLoading()}
                       // Two fit on one phone row and beside the scene on a
                       // desktop; a third would wrap onto a row of its own.
-                      class="font-coord rounded-full border border-border bg-background/70 px-2.5 py-1.5 text-[0.7rem] text-muted-foreground sm:px-3 sm:text-xs transition hover:border-primary hover:text-foreground"
-                      classList={{ "hidden sm:inline-block lg:hidden": i() >= 2 }}
+                      class={[
+                        "font-coord rounded-full border border-border bg-background/70 px-2.5 py-1.5 text-[0.7rem] text-muted-foreground sm:px-3 sm:text-xs transition hover:border-primary hover:text-foreground",
+                        { "hidden sm:inline-block lg:hidden": i() >= 2 },
+                      ]}
                     >
                       {p}
                     </button>

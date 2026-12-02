@@ -3,9 +3,10 @@ import { Button } from "~/ui/button";
 import { TextField, TextFieldRoot } from "~/ui/textfield";
 import { Label } from "~/ui/label";
 import { Checkbox, CheckboxControl, CheckboxLabel } from "~/ui/checkbox";
-import { A, useNavigate, useSearchParams } from "@solidjs/router";
-import { Component, createSignal, Show } from "solid-js";
-import { VsEye, VsEyeClosed } from "solid-icons/vs";
+import { useNavigate, useSearchParams } from "@solidjs/router";
+import { Component, createSignal, Show, onFlush } from "solid-js";
+import { Eye } from "~/ui/icons";
+import { EyeClosed } from "~/ui/icons";
 import AuthLayout from "~/components/layout/Auth";
 import { useAuth } from "~/contexts/AuthContext";
 import { useGoogleLoginMutation, useAppleLoginMutation } from "~/lib/api/custom-auth";
@@ -107,10 +108,14 @@ const SignIn: Component = () => {
   };
 
   const handleGoogleLogin = async () => {
-    setSocialLoading("google");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("google");
+      clearErrors();
+    });
     try {
-      afterAuthNavigate(await googleLoginMutation.mutateAsync());
+      afterAuthNavigate(await googleLoginMutation.mutate());
     } catch (err: unknown) {
       showAuthError(err, "google");
     } finally {
@@ -119,10 +124,14 @@ const SignIn: Component = () => {
   };
 
   const handleAppleLogin = async () => {
-    setSocialLoading("apple");
-    clearErrors();
+    // onFlush: a mutation is an action, and a plain write made in the same
+    // frame would be held until it settles.
+    onFlush(() => {
+      setSocialLoading("apple");
+      clearErrors();
+    });
     try {
-      afterAuthNavigate(await appleLoginMutation.mutateAsync());
+      afterAuthNavigate(await appleLoginMutation.mutate());
     } catch (err: unknown) {
       showAuthError(err, "apple");
     } finally {
@@ -332,13 +341,13 @@ const SignIn: Component = () => {
                 type="button"
                 onClick={() => setShowPassword(!showPassword())}
                 aria-label={showPassword() ? "Hide password" : "Show password"}
-                aria-pressed={showPassword()}
+                aria-pressed={showPassword() ? "true" : "false"}
                 class="absolute right-1 top-1/2 -translate-y-1/2 h-10 w-10 text-muted-foreground hover:text-primary"
               >
                 {showPassword() ? (
-                  <VsEyeClosed class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <EyeClosed class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 ) : (
-                  <VsEye class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+                  <Eye class="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 )}
               </Button>
             </div>
@@ -353,12 +362,12 @@ const SignIn: Component = () => {
               <CheckboxControl aria-label="Remember me" />
               <CheckboxLabel class="text-muted-foreground">Remember me</CheckboxLabel>
             </Checkbox>
-            <A
+            <a
               href="/auth/forgot-password"
               class="inline-flex min-h-11 items-center text-primary hover:text-primary/80 underline-offset-4 sm:min-h-0"
             >
               Forgot password?
-            </A>
+            </a>
           </div>
 
           <Button
@@ -425,12 +434,12 @@ const SignIn: Component = () => {
 
         <div class="text-center mt-4 sm:mt-6">
           <span class="text-muted-foreground text-sm sm:text-base">Don't have an account? </span>
-          <A
+          <a
             href="/auth/signup"
             class="inline-flex min-h-11 items-center text-primary hover:text-primary/80 underline-offset-4 font-semibold text-sm sm:min-h-0 sm:text-base"
           >
             Sign up
-          </A>
+          </a>
         </div>
       </AuthLayout>
     </Show>

@@ -1,6 +1,6 @@
-import { createSignal, For, Show, createEffect, createMemo, onCleanup, onMount } from "solid-js";
-import { A, useParams, useSearchParams } from "@solidjs/router";
-import { AlertTriangle, Sparkles } from "lucide-solid";
+import { createSignal, For, Show, createEffect, createMemo, flush, onCleanup } from "solid-js";
+import { useParams, useSearchParams } from "@solidjs/router";
+import { AlertTriangle, Sparkles } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
 import {
   useTrip,
@@ -99,21 +99,24 @@ export default function TripEditor() {
    * edited, and the controls were drowning the itinerary. The choice is
    * remembered per trip so a reload mid-edit does not undo it.
    */
-  const [editing, setEditing] = createSignal(false);
-  onMount(() => {
+  const [editing, setEditing] = createSignal(() => {
     try {
-      if (localStorage.getItem(editingKey(params.id!)) === "1") setEditing(true);
+      return localStorage.getItem(editingKey(params.id!)) === "1";
     } catch {
       /* private mode / storage disabled — read mode is a fine default */
+      return false;
     }
   });
-  createEffect(() => {
-    try {
-      localStorage.setItem(editingKey(params.id!), editing() ? "1" : "0");
-    } catch {
-      /* nothing to do; the toggle still works for this session */
-    }
-  });
+  createEffect(
+    () => [params.id!, editing()] as const,
+    ([tripId, isEditing]) => {
+      try {
+        localStorage.setItem(editingKey(tripId), isEditing ? "1" : "0");
+      } catch {
+        /* nothing to do; the toggle still works for this session */
+      }
+    },
+  );
 
   const trip = () => tripQuery.data;
   /**
@@ -166,17 +169,23 @@ export default function TripEditor() {
   // cleared by the first of those and never set again.
   let lookedAgainFor: string | undefined;
   let lookAgain: ReturnType<typeof setTimeout> | undefined;
-  createEffect(() => {
-    const id = trip()?.id;
-    if (!id || lookedAgainFor === id || !mayHaveFix()) return;
-    if (!proposalsQuery.isSuccess || proposals().length > 0) return;
-    lookedAgainFor = id;
-    clearTimeout(lookAgain);
-    lookAgain = setTimeout(() => {
-      // Still on that trip: the route is reused from one trip to the next.
-      if (trip()?.id === id) void proposalsQuery.refetch();
-    }, FIX_RECHECK_MS);
-  });
+  createEffect(
+    () => {
+      const id = trip()?.id;
+      if (!id || !mayHaveFix()) return undefined;
+      if (!proposalsQuery.isSuccess || proposals().length > 0) return undefined;
+      return id;
+    },
+    (id) => {
+      if (!id || lookedAgainFor === id) return;
+      lookedAgainFor = id;
+      clearTimeout(lookAgain);
+      lookAgain = setTimeout(() => {
+        // Still on that trip: the route is reused from one trip to the next.
+        if (trip()?.id === id) void proposalsQuery.refetch();
+      }, FIX_RECHECK_MS);
+    },
+  );
   onCleanup(() => clearTimeout(lookAgain));
   const commentsQuery = useTripComments(() => params.id, shared);
   // Guarded read: touching .data while pending suspends the whole route. Not
@@ -194,28 +203,35 @@ export default function TripEditor() {
    * co-planner. A viewer just sees the trip. Once per visit.
    */
   const [searchParams, setSearchParams] = useSearchParams();
-  createEffect(() => {
-    const swap = typeof searchParams.swap === "string" ? searchParams.swap : undefined;
-    const t = trip();
-    if (!swap || !t) return;
-    setSearchParams({ swap: undefined }, { replace: true });
-    if (changes() === "none" || !t.days.some((d) => d.stops.some((s) => s.id === swap))) return;
-    if (isOwner()) setEditing(true);
-    else setSuggesting(true);
-    setReplacingStopID(swap);
-  });
-  const suggest = (change: SuggestedChange, onDone?: () => void) =>
-    propose.mutate(
-      { tripId: params.id!, baseVersion: version(), change },
-      {
-        onSuccess: (p) => {
-          onDone?.();
-          showToast({ id: `suggested-${p.id}`, title: "Suggestion sent to the planner" });
-        },
-        onError: () =>
-          showToast({ id: `suggest-failed-${params.id}`, title: "Couldn't send that suggestion" }),
-      },
-    );
+  createEffect(
+    () => {
+      const swap = typeof searchParams.swap === "string" ? searchParams.swap : undefined;
+      const t = trip();
+      if (!swap || !t) return undefined;
+      return {
+        swap,
+        mode: changes(),
+        found: t.days.some((d) => d.stops.some((s) => s.id === swap)),
+      };
+    },
+    (hit) => {
+      if (!hit) return;
+      setSearchParams({ swap: undefined }, { replace: true });
+      if (hit.mode === "none" || !hit.found) return;
+      if (hit.mode === "direct") setEditing(true);
+      else setSuggesting(true);
+      setReplacingStopID(hit.swap);
+    },
+  );
+  const suggest = async (change: SuggestedChange, onDone?: () => void) => {
+    try {
+      const p = await propose.mutate({ tripId: params.id!, baseVersion: version(), change });
+      onDone?.();
+      showToast({ id: `suggested-${p.id}`, title: "Suggestion sent to the planner" });
+    } catch {
+      showToast({ id: `suggest-failed-${params.id}`, title: "Couldn't send that suggestion" });
+    }
+  };
 
   /**
    * The trip's primary city, for weather and currency.
@@ -232,10 +248,12 @@ export default function TripEditor() {
   /** Total driving distance across the trip's legs. Zero hides the fuel line. */
   const totalDriveKm = () => (trip()?.legs ?? []).reduce((sum, l) => sum + (l.distanceKm ?? 0), 0);
 
-  createEffect(() => {
-    const t = trip();
-    if (t?.id) cacheTripOffline(t);
-  });
+  createEffect(
+    () => trip(),
+    (t) => {
+      if (t?.id) cacheTripOffline(t);
+    },
+  );
 
   const onMutationError = (err: unknown) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -250,7 +268,7 @@ export default function TripEditor() {
    * from the server if the call fails. A finished day or trip is the one
    * moment worth a toast.
    */
-  const setStopMark = (day: TripDay, stop: TripStop, mark: StopMark) => {
+  const setStopMark = async (day: TripDay, stop: TripStop, mark: StopMark) => {
     const t = trip();
     if (!t) return;
     const key = ["trips", "detail", t.id];
@@ -267,28 +285,29 @@ export default function TripEditor() {
         : old,
     );
     setMarkingStopID(stop.id);
-    markStop.mutate(
-      { tripId: t.id, dayId: day.id, stopId: stop.id, mark },
-      {
-        onSuccess: (res) => {
-          if (res.tripFinished) {
-            showToast({
-              id: `field-trip-${t.id}`,
-              title: `Trip finished · +${res.points} field score`,
-              action: { label: "Field", href: "/field" },
-            });
-          } else if (res.dayFinished) {
-            showToast({
-              id: `field-day-${day.id}`,
-              title: `Day ${day.dayNumber} finished · +${res.points} field score`,
-              action: { label: "Field", href: "/field" },
-            });
-          }
-        },
-        onError: () => void queryClient.invalidateQueries({ queryKey: key }),
-        onSettled: () => setMarkingStopID(null),
-      },
-    );
+    // A mutation holds the writes made in the same frame until it settles;
+    // land the busy mark first so it shows while the call is in flight.
+    flush();
+    try {
+      const res = await markStop.mutate({ tripId: t.id, dayId: day.id, stopId: stop.id, mark });
+      if (res.tripFinished) {
+        showToast({
+          id: `field-trip-${t.id}`,
+          title: `Trip finished · +${res.points} field score`,
+          action: { label: "Field", href: "/field" },
+        });
+      } else if (res.dayFinished) {
+        showToast({
+          id: `field-day-${day.id}`,
+          title: `Day ${day.dayNumber} finished · +${res.points} field score`,
+          action: { label: "Field", href: "/field" },
+        });
+      }
+    } catch {
+      void queryClient.invalidateQueries({ queryKey: key });
+    } finally {
+      setMarkingStopID(null);
+    }
   };
 
   const moveStop = (day: TripDay, index: number, dir: -1 | 1) => {
@@ -296,44 +315,44 @@ export default function TripEditor() {
     const j = index + dir;
     if (j < 0 || j >= ids.length) return;
     if (!isOwner()) {
-      suggest({ kind: "moveStop", stopId: ids[index], toDayId: day.id, toIndex: j });
+      void suggest({ kind: "moveStop", stopId: ids[index], toDayId: day.id, toIndex: j });
       return;
     }
     [ids[index], ids[j]] = [ids[j], ids[index]];
-    reorder.mutate(
-      { tripId: params.id!, dayId: day.id, orderedStopIds: ids, baseVersion: version() },
-      { onError: onMutationError },
-    );
+    reorder
+      .mutate({ tripId: params.id!, dayId: day.id, orderedStopIds: ids, baseVersion: version() })
+      .catch(onMutationError);
   };
 
   const renameStop = (stop: TripStop, name: string) => {
     if (name === stop.name || !name.trim()) return;
-    rename.mutate(
-      { tripId: params.id!, stopId: stop.id, name, baseVersion: version() },
-      { onError: onMutationError },
-    );
+    rename
+      .mutate({ tripId: params.id!, stopId: stop.id, name, baseVersion: version() })
+      .catch(onMutationError);
   };
 
   const retimeStop = (stop: TripStop, startMinute?: number, durationMinutes?: number) => {
-    editDur.mutate(
-      {
+    editDur
+      .mutate({
         tripId: params.id!,
         stopId: stop.id,
         startMinute,
         durationMinutes: durationMinutes ?? stop.durationMinutes ?? 0,
         baseVersion: version(),
-      },
-      { onError: onMutationError },
-    );
+      })
+      .catch(onMutationError);
   };
 
   const updateConstraints = (patch: Partial<TripConstraint>) => {
     const t = trip();
     if (!t) return;
-    setConstraint.mutate(
-      { tripId: params.id!, constraints: { ...t.constraints, ...patch }, baseVersion: version() },
-      { onError: onMutationError },
-    );
+    setConstraint
+      .mutate({
+        tripId: params.id!,
+        constraints: { ...t.constraints, ...patch },
+        baseVersion: version(),
+      })
+      .catch(onMutationError);
   };
 
   const addStop = (day: TripDay, poi: POI) => {
@@ -345,13 +364,12 @@ export default function TripEditor() {
       notes: poi.description_poi || poi.description || "Added from place search",
     };
     if (!isOwner()) {
-      suggest({ kind: "addStop", dayId: day.id, stop });
+      void suggest({ kind: "addStop", dayId: day.id, stop });
       return;
     }
-    add.mutate(
-      { tripId: params.id!, dayId: day.id, baseVersion: version(), stop },
-      { onError: onMutationError },
-    );
+    add
+      .mutate({ tripId: params.id!, dayId: day.id, baseVersion: version(), stop })
+      .catch(onMutationError);
   };
 
   const removeStop = (stop: TripStop) => {
@@ -360,16 +378,15 @@ export default function TripEditor() {
       return;
     }
     if (!isOwner()) {
-      suggest({ kind: "removeStop", stopId: stop.id }, () => setRemoveConfirmID(null));
+      void suggest({ kind: "removeStop", stopId: stop.id }, () => setRemoveConfirmID(null));
       return;
     }
-    remove.mutate(
-      { tripId: params.id!, stop, baseVersion: version() },
-      {
-        onSuccess: () => setRemoveConfirmID(null),
-        onError: onMutationError,
-      },
-    );
+    remove
+      .mutate({ tripId: params.id!, stop, baseVersion: version() })
+      .then(() => {
+        setRemoveConfirmID(null);
+      })
+      .catch(onMutationError);
   };
 
   const replaceStop = (stop: TripStop, poi: POI) => {
@@ -382,18 +399,17 @@ export default function TripEditor() {
       recommendationTrace: undefined,
     };
     if (!isOwner()) {
-      suggest({ kind: "replaceStop", stopId: stop.id, replacement }, () =>
+      void suggest({ kind: "replaceStop", stopId: stop.id, replacement }, () =>
         setReplacingStopID(null),
       );
       return;
     }
-    replace.mutate(
-      { tripId: params.id!, currentStop: stop, baseVersion: version(), replacement },
-      {
-        onSuccess: () => setReplacingStopID(null),
-        onError: onMutationError,
-      },
-    );
+    replace
+      .mutate({ tripId: params.id!, currentStop: stop, baseVersion: version(), replacement })
+      .then(() => {
+        setReplacingStopID(null);
+      })
+      .catch(onMutationError);
   };
 
   // The stop the traveller just marked visited, asked "How was it?" in place.
@@ -449,7 +465,7 @@ export default function TripEditor() {
             />
 
             <Show when={tripHasEnded(t)}>
-              <A
+              <a
                 href={`/recap/trip/${params.id}`}
                 class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
               >
@@ -461,7 +477,7 @@ export default function TripEditor() {
                   </span>
                 </span>
                 <span class="text-sm font-medium text-primary">See it</span>
-              </A>
+              </a>
             </Show>
 
             <TripMembersBar

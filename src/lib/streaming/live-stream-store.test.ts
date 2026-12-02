@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { flush } from "solid-js";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   clearActiveSession,
@@ -26,16 +27,46 @@ const env = (id: string) => ({
 describe("run registry", () => {
   beforeEach(() => {
     for (const id of Object.keys(liveRuns)) removeRun(id);
+    flush();
     clearActiveSession();
   });
 
   it("tracks several runs at once", () => {
     upsertRun("a", { phase: "streaming", domain: "itinerary", city: "Crete" });
     upsertRun("b", { phase: "streaming", domain: "dining", city: "Porto" });
+    flush();
     expect(isLiveSession("a")).toBe(true);
     expect(isLiveSession("b")).toBe(true);
     upsertRun("a", { phase: "complete" });
+    flush();
     expect(liveRuns.b.phase).toBe("streaming");
+  });
+
+  it("counts every write of one frame when the patch is a function of the run", () => {
+    upsertRun("a", { phase: "streaming" });
+    // Three tokens before anything flushes. A patch built from a read of
+    // `liveRuns.a` would see no entry each time and write 1 three times.
+    upsertRun("a", (run) => ({ tokenCount: run.tokenCount + 1 }));
+    upsertRun("a", (run) => ({ tokenCount: run.tokenCount + 1 }));
+    upsertRun("a", (run) => ({ tokenCount: run.tokenCount + 1 }));
+    expect(liveRuns.a).toBeUndefined();
+    flush();
+    expect(liveRuns.a.tokenCount).toBe(3);
+    expect(liveRuns.a.phase).toBe("streaming");
+  });
+
+  it("keeps every field of patches written in one frame", () => {
+    upsertRun("a", { phase: "streaming", city: "Crete" });
+    upsertRun("a", { lastEventId: "e1" });
+    upsertRun("a", { hostPath: "/chat" });
+    removeRun("gone");
+    flush();
+    expect(liveRuns.a).toMatchObject({
+      phase: "streaming",
+      city: "Crete",
+      lastEventId: "e1",
+      hostPath: "/chat",
+    });
   });
 
   it("persists one envelope per run and survives a reload", () => {
@@ -65,6 +96,7 @@ describe("run registry", () => {
       phase: "complete",
       data: { general_city_data: { city: "Crete" } } as any,
     });
+    flush();
     expect(isLiveSession("streaming")).toBe(true);
     expect(isLiveSession("connecting")).toBe(true);
     expect(isLiveSession("empty")).toBe(false);
@@ -75,11 +107,14 @@ describe("run registry", () => {
 
   it("keeps showing a bound page how its run ended, even an empty finish", () => {
     upsertRun("a", { phase: "streaming" });
+    flush();
     const live = useLiveSession(() => "a");
     expect(live.isLive()).toBe(true);
     upsertRun("a", { phase: "complete", data: null });
+    flush();
     expect(live.phase()).toBe("complete");
     upsertRun("a", { phase: "error", error: "Nope." });
+    flush();
     expect(live.error()).toBe("Nope.");
   });
 
@@ -88,6 +123,7 @@ describe("run registry", () => {
     for (let i = 1; i <= MAX_FINISHED_RUNS + 2; i++) {
       upsertRun(`done-${i}`, { phase: "complete", startedAt: i });
     }
+    flush();
     const finished = Object.values(liveRuns).filter((r) => r.phase === "complete");
     expect(finished).toHaveLength(MAX_FINISHED_RUNS);
     expect(liveRuns["done-1"]).toBeUndefined();

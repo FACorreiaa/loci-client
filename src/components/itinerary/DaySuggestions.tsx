@@ -1,5 +1,5 @@
-import { For, Show, createMemo, createSignal, onMount } from "solid-js";
-import { Plus } from "lucide-solid";
+import { For, Show, createMemo, createSignal, onSettled } from "solid-js";
+import { Plus } from "~/ui/icons";
 import { fetchNearbyPlaces } from "@/lib/api/pois";
 import {
   DAY_SUGGESTIONS,
@@ -44,25 +44,30 @@ export default function DaySuggestions(props: DaySuggestionsProps) {
     }),
   );
 
-  onMount(async () => {
-    const at = props.centroid;
-    if (!at || picks().length >= DAY_SUGGESTIONS) return;
-    try {
-      const found = await fetchNearbyPlaces({ ...at, radiusKm: NEARBY_RADIUS_KM });
-      setNearby(
-        found.map((p) => ({
-          id: p.id || undefined,
-          name: p.name,
-          category: p.category,
-          rating: p.rating && p.rating > 0 ? p.rating : undefined,
-          latitude: p.latitude || undefined,
-          longitude: p.longitude || undefined,
-          address: p.address || undefined,
-        })),
-      );
-    } catch {
-      // The row is a nicety: with no nearby listing it shows the extras, or nothing.
-    }
+  onSettled(() => {
+    void (async () => {
+      const at = props.centroid;
+      if (!at || picks().length >= DAY_SUGGESTIONS) return;
+      try {
+        const found = await fetchNearbyPlaces({
+          ...at,
+          radiusKm: NEARBY_RADIUS_KM,
+        });
+        setNearby(
+          found.map((p) => ({
+            id: p.id || undefined,
+            name: p.name,
+            category: p.category,
+            rating: p.rating && p.rating > 0 ? p.rating : undefined,
+            latitude: p.latitude || undefined,
+            longitude: p.longitude || undefined,
+            address: p.address || undefined,
+          })),
+        );
+      } catch {
+        // The row is a nicety: with no nearby listing it shows the extras, or nothing.
+      }
+    })();
   });
 
   return (
