@@ -70,7 +70,10 @@ export interface TripStop {
   name: string;
   startMinute?: number;
   durationMinutes?: number;
+  /** The AI's "why this stop" text. The traveller's own words are `userNote`. */
   notes: string;
+  /** The traveller's own note on the stop (up to 2000 characters). */
+  userNote?: string;
   bookingUrl?: string;
   recommendationTrace?: RecommendationTrace;
   /** Read side only: how the traveller marked it (GamificationService.MarkStop). */
@@ -225,6 +228,8 @@ export interface Trip {
   sourceSessionId?: string;
   createdAt: string;
   updatedAt: string;
+  /** When the trip was kept. The server owns it; undefined means a draft. */
+  savedAt?: string;
   /** Who besides the owner may open it. Absent on trips built locally (private). */
   visibility?: TripVisibility;
   /** Owner reads only, once shared by link. */
@@ -381,6 +386,7 @@ export const mapTrip = (p: ProtoTripDraft): Trip => ({
   sourceSessionId: p.sourceSessionId,
   createdAt: p.createdAt ? timestampDate(p.createdAt).toISOString() : new Date().toISOString(),
   updatedAt: p.updatedAt ? timestampDate(p.updatedAt).toISOString() : new Date().toISOString(),
+  savedAt: p.savedAt ? timestampDate(p.savedAt).toISOString() : undefined,
   legs: (p.legs ?? []).map((l) => ({
     id: l.id,
     fromName: l.fromName,
@@ -420,6 +426,7 @@ export const mapTrip = (p: ProtoTripDraft): Trip => ({
       startMinute: s.startMinute,
       durationMinutes: s.durationMinutes,
       notes: s.notes,
+      userNote: s.userNote || undefined,
       bookingUrl: s.bookingUrl,
       recommendationTrace: fromProtoRecommendationTrace(s.recommendationTrace),
       mark: stopMarkOf(s.status),
@@ -478,6 +485,7 @@ export const toProtoStop = (s: TripStop) =>
     startMinute: s.startMinute,
     durationMinutes: s.durationMinutes,
     notes: s.notes,
+    userNote: s.userNote,
     bookingUrl: s.bookingUrl,
     recommendationTrace: toProtoRecommendationTrace(s.recommendationTrace),
     // A pin is a pair; the server drops half of one.
