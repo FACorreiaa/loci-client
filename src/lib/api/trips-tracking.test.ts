@@ -54,6 +54,7 @@ import {
 } from "./trips";
 import { tripCapabilityKey } from "./trip-capability";
 import { cacheTripOffline, getCachedTrip } from "../trip-offline-cache";
+import { clearAuthToken, setAuthToken } from "../auth/tokens";
 import {
   getOfflineItinerary,
   saveItineraryOffline,
@@ -258,7 +259,7 @@ describe("evictTrip", () => {
     cacheTripOffline(b, USER);
     await saveItineraryOffline(record("s1", "a"));
 
-    await evictTrip(qc, "a", USER);
+    await evictTrip(qc, { ...a, userId: USER });
 
     expect(qc.getQueryData(tripKeys.detail("a"))).toBeUndefined();
     expect(qc.getQueryData(tripKeys.versions("a"))).toBeUndefined();
@@ -272,5 +273,44 @@ describe("evictTrip", () => {
     expect(getCachedTrip("a", USER)).toBeUndefined();
     expect(getCachedTrip("b", USER)).toBeDefined();
     expect((await getOfflineItinerary("s1"))?.tripId).toBeUndefined();
+  });
+
+  it("an empty userId still removes the signed-in account's offline copy", async () => {
+    // A JWT whose payload names USER: the offline cache's own default account.
+    const payload = btoa(JSON.stringify({ user_id: USER }));
+    setAuthToken(`h.${payload}.s`);
+    try {
+      const qc = newClient();
+      const a = trip("a");
+      cacheTripOffline(a, USER);
+      await evictTrip(qc, { ...a, userId: "" });
+      expect(getCachedTrip("a", USER)).toBeUndefined();
+    } finally {
+      clearAuthToken();
+    }
+  });
+
+  it("lists the trip under Recently deleted before the refetch lands", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+    });
+    const a = { ...trip("a", "2026-12-01T10:00:00Z"), title: "Lisbon weekend" };
+    const x = trip("x");
+    qc.setQueryData(tripKeys.detail("a"), a);
+    qc.setQueryData(tripKeys.listFiltered("kept", false), [a]);
+    qc.setQueryData(tripKeys.listFiltered("deleted", false), [x]);
+
+    const done = evictTrip(qc, { ...a, userId: USER });
+    // Synchronously, before any await: no window where the trip is in no list.
+    expect(
+      (qc.getQueryData(tripKeys.listFiltered("kept", false)) as Trip[]).map((t) => t.id),
+    ).toEqual([]);
+    expect(
+      (qc.getQueryData(tripKeys.listFiltered("deleted", false)) as Trip[]).map((t) => t.id),
+    ).toEqual(["a", "x"]);
+    await done;
+    expect(
+      (qc.getQueryData(tripKeys.listFiltered("deleted", false)) as Trip[]).map((t) => t.id),
+    ).toEqual(["a", "x"]);
   });
 });

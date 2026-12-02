@@ -35,7 +35,7 @@ export async function deleteTripWithUndo(
   }
   // `useDeleteTrip` leaves the cached trip alone so an open editor does not
   // refetch a deleted trip; this is where it goes.
-  await evictTrip(qc, trip.id, trip.userId);
+  await evictTrip(qc, trip);
   showToast({
     id: `trip-deleted-${trip.id}`,
     title: "Trip deleted",

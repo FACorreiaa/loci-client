@@ -1202,18 +1202,30 @@ export const useTripVersions = (id: () => string, enabled: () => boolean) =>
     queryFn: () => tripTracking.listVersions(id()),
   }));
 
+/** A cached Recently deleted list: `listFiltered("deleted", …)`. */
+const isDeletedList = (key: readonly unknown[]) => key[2] === "filter" && key[3] === "deleted";
+
 /**
- * Forget a trip everywhere this browser holds it: its detail and history
- * queries, its row in every cached list, its offline copy, and the link from
- * any device copy. Then mark the lists stale.
+ * A trip was deleted: forget it everywhere this browser holds it (its detail
+ * and history queries, its row in every cached list, its offline copy, and
+ * the link from any device copy), list it under every cached Recently deleted
+ * list, then mark the lists stale. The move between lists happens at once, so
+ * until the refetch lands no page sees the trip in no list at all (Saved would
+ * show its twin and device copy under Older saves).
  */
-export async function evictTrip(qc: QueryClient, tripId: string, userId?: string): Promise<void> {
+export async function evictTrip(qc: QueryClient, trip: Trip): Promise<void> {
+  const tripId = trip.id;
+  // The freshest copy, read before the detail goes.
+  const deleted = qc.getQueryData<Trip>(tripKeys.detail(tripId)) ?? trip;
   qc.removeQueries({ queryKey: tripKeys.detail(tripId) });
   qc.removeQueries({ queryKey: tripKeys.versions(tripId) });
-  qc.setQueriesData<Trip[]>({ queryKey: tripKeys.list() }, (old) =>
-    Array.isArray(old) ? old.filter((t) => t.id !== tripId) : old,
-  );
-  removeCachedTrip(tripId, userId);
+  for (const [key, old] of qc.getQueriesData<Trip[]>({ queryKey: tripKeys.list() })) {
+    if (!Array.isArray(old)) continue;
+    const without = old.filter((t) => t.id !== tripId);
+    qc.setQueryData<Trip[]>(key, isDeletedList(key) ? [deleted, ...without] : without);
+  }
+  // "" is no account, not an account: let the offline cache use the signed-in one.
+  removeCachedTrip(tripId, trip.userId || undefined);
   try {
     await detachTripFromDeviceCopies(tripId);
   } finally {
