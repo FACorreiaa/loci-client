@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { Button } from "@/ui/button";
 import { Download, X } from "~/ui/icons";
 
@@ -44,25 +44,23 @@ export default function PWAInstall() {
     console.log("Loci PWA was installed");
   };
 
-  onMount(() => {
+  onSettled(() => {
     // Check if app is already installed
     if (
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as any).standalone
     ) {
       setIsInstalled(true);
-      return;
+      return undefined;
     }
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    // onCleanup, not a returned function: Solid's onMount ignores its return
-    // value, so the listeners used to outlive the component.
-    onCleanup(() => {
+    return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
-    });
+    };
   });
 
   const handleInstallClick = async () => {

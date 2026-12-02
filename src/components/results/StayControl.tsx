@@ -26,19 +26,23 @@ export default function StayControl(props: {
   const today = () => props.today ?? new Date().toISOString().slice(0, 10);
   const nights = () => nightsBetween(props.stay);
 
-  const setCheckin = (checkin: string) => {
-    if (!checkin) return;
+  // Both return whether the value was taken, so the field can put the stay's
+  // own date back when it was not: an unchanged prop does not rewrite the DOM.
+  const setCheckin = (checkin: string): boolean => {
+    if (!checkin) return false;
     let checkout = props.stay.checkout;
     const n = nightsBetween({ checkin, checkout });
     if (n < 1 || n > MAX_NIGHTS)
       checkout = addDays(checkin, Math.max(1, Math.min(nights(), MAX_NIGHTS)));
     props.onChange({ ...props.stay, checkin, checkout });
+    return true;
   };
-  const setCheckout = (checkout: string) => {
-    if (!checkout) return;
+  const setCheckout = (checkout: string): boolean => {
+    if (!checkout) return false;
     const n = nightsBetween({ checkin: props.stay.checkin, checkout });
-    if (n < 1 || n > MAX_NIGHTS) return;
+    if (n < 1 || n > MAX_NIGHTS) return false;
     props.onChange({ ...props.stay, checkout });
+    return true;
   };
 
   return (
@@ -51,7 +55,9 @@ export default function StayControl(props: {
           class={control}
           min={today()}
           value={props.stay.checkin}
-          onChange={(e) => setCheckin(e.currentTarget.value)}
+          onChange={(e) => {
+            if (!setCheckin(e.currentTarget.value)) e.currentTarget.value = props.stay.checkin;
+          }}
         />
       </label>
       <label class="flex flex-col gap-1">
@@ -62,7 +68,9 @@ export default function StayControl(props: {
           min={addDays(props.stay.checkin, 1)}
           max={addDays(props.stay.checkin, MAX_NIGHTS)}
           value={props.stay.checkout}
-          onChange={(e) => setCheckout(e.currentTarget.value)}
+          onChange={(e) => {
+            if (!setCheckout(e.currentTarget.value)) e.currentTarget.value = props.stay.checkout;
+          }}
         />
       </label>
       <label class="flex flex-col gap-1">

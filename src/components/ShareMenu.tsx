@@ -58,7 +58,7 @@ export const ShareMenu: Component<ShareMenuProps> = (props) => {
         class="rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
         title="Share"
         aria-haspopup="menu"
-        aria-expanded={open()}
+        aria-expanded={open() ? "true" : "false"}
       >
         <Share2 class="h-4 w-4" />
       </button>

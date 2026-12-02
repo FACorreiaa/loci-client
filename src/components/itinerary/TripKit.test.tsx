@@ -3,6 +3,9 @@
 // The range as a person uses it: the real component, the real inputs, and the
 // .ics that comes out of Add to calendar.
 
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import TripKit from "./TripKit";
@@ -42,6 +45,7 @@ const pick = (id: string, value: string, event = "change") => {
   const el = input(id)!;
   el.value = value;
   el.dispatchEvent(new Event(event, { bubbles: true }));
+  settle();
 };
 const routeDays = () =>
   [...host.querySelectorAll("ul li")].map((li) => li.querySelector("span")!.textContent);
@@ -95,6 +99,7 @@ describe("TripKit date range", () => {
     pick("trip-range-from", "2026-11-13");
     pick("trip-range-to", "2026-11-14");
     addToCalendar().click();
+    settle();
     const ics = await captured!.text();
     expect(ics).toContain("SUMMARY:D2a");
     expect(ics).toContain("SUMMARY:D3b");

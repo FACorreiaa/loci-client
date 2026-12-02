@@ -50,17 +50,18 @@ export default function TripMembersBar(props: {
     shareText: `Plan ${props.trip.title} with me on Loci`,
   });
 
-  const planTogether = () =>
-    createInvite.mutate(
-      { tripId: props.trip.id },
-      {
-        onSuccess: async (inv) => {
-          setInvite(inv);
-          const result = await shareInvite(shareable(inv));
-          if (result === "shared") capture("invite_shared", { via: "sheet", kind: "trip" });
-        },
-      },
-    );
+  const planTogether = async () => {
+    let inv: TripInvite;
+    try {
+      inv = await createInvite.mutate({ tripId: props.trip.id });
+    } catch {
+      // Shown through `createInvite.isError` below.
+      return;
+    }
+    setInvite(inv);
+    const result = await shareInvite(shareable(inv));
+    if (result === "shared") capture("invite_shared", { via: "sheet", kind: "trip" });
+  };
 
   const copy = async (inv: TripInvite) => {
     if (await copyInviteLink(shareable(inv))) {
@@ -72,9 +73,13 @@ export default function TripMembersBar(props: {
 
   const leave = () => {
     if (!props.currentUserId) return;
-    remove.mutate(
-      { tripId: props.trip.id, userId: props.currentUserId },
-      { onSuccess: () => navigate("/trips") },
+    remove.mutate({ tripId: props.trip.id, userId: props.currentUserId }).then(
+      () => {
+        navigate("/trips");
+      },
+      () => {
+        // Nothing to add: the button re-enables and they can try again.
+      },
     );
   };
 
@@ -111,7 +116,7 @@ export default function TripMembersBar(props: {
               size="sm"
               class="gap-1.5"
               disabled={createInvite.isPending}
-              onClick={planTogether}
+              onClick={() => void planTogether()}
             >
               <Users class="h-3.5 w-3.5" aria-hidden="true" />
               {createInvite.isPending ? "Making link…" : "Plan together"}
@@ -122,7 +127,7 @@ export default function TripMembersBar(props: {
               size="sm"
               variant={props.suggesting ? "default" : "outline"}
               class="gap-1.5"
-              aria-pressed={props.suggesting}
+              aria-pressed={props.suggesting ? "true" : "false"}
               onClick={() => props.onToggleSuggest?.()}
             >
               <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
@@ -171,7 +176,7 @@ export default function TripMembersBar(props: {
               suggest changes. It works for 14 days.
             </p>
             <input
-              readOnly
+              readonly
               value={inv().url}
               aria-label="Trip invite link"
               class="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"
@@ -217,9 +222,12 @@ export default function TripMembersBar(props: {
             class="mt-0.5"
             checked={!!props.trip.coPlannersMayApply}
             disabled={setMayApply.isPending}
-            onChange={(e) =>
-              setMayApply.mutate({ tripId: props.trip.id, may: e.currentTarget.checked })
-            }
+            onChange={(e) => {
+              // A failure shows through `setMayApply.isError` below.
+              setMayApply
+                .mutate({ tripId: props.trip.id, may: e.currentTarget.checked })
+                .catch(() => {});
+            }}
           />
           <span>
             Co-planners can apply suggestions

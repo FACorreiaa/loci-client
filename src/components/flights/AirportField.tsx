@@ -98,7 +98,7 @@ export default function AirportField(props: AirportFieldProps) {
         class={props.class}
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded={options().length > 0}
+        aria-expanded={options().length > 0 ? "true" : "false"}
         aria-controls={listId}
         aria-activedescendant={active() >= 0 ? `${listId}-${active()}` : undefined}
         placeholder={props.placeholder}
@@ -111,7 +111,9 @@ export default function AirportField(props: AirportFieldProps) {
           lookup(text);
         }}
         onKeyDown={onKeyDown}
-        onBlur={() => setTimeout(() => setOptions([]), 150)}
+        onBlur={() => {
+          setTimeout(() => setOptions([]), 150);
+        }}
       />
       <Show when={options().length > 0}>
         <ul
@@ -124,7 +126,7 @@ export default function AirportField(props: AirportFieldProps) {
               <li
                 id={`${listId}-${i()}`}
                 role="option"
-                aria-selected={active() === i()}
+                aria-selected={active() === i() ? "true" : "false"}
                 class={[
                   "flex min-h-11 cursor-pointer flex-col justify-center rounded-md px-2.5 py-1.5 sm:min-h-0",
                   { "bg-foreground/10": active() === i() },

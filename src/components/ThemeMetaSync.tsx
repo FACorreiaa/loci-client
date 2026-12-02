@@ -16,18 +16,18 @@ const setMetaContent = (name: string, content: string) => {
 export default function ThemeMetaSync() {
   const theme = useTheme();
 
-  createEffect(() => {
+  createEffect(
     // Re-run when design or resolved darkness changes.
-    theme.designTheme();
-    theme.isDark();
-
-    const color = readThemeColorFromDocument();
-    setMetaContent("theme-color", color);
-    setMetaContent(
-      "apple-mobile-web-app-status-bar-style",
-      theme.isDark() ? "black-translucent" : "default",
-    );
-  });
+    () => [theme.designTheme(), theme.isDark()] as const,
+    ([, isDark]) => {
+      const color = readThemeColorFromDocument();
+      setMetaContent("theme-color", color);
+      setMetaContent(
+        "apple-mobile-web-app-status-bar-style",
+        isDark ? "black-translucent" : "default",
+      );
+    },
+  );
 
   return null;
 }

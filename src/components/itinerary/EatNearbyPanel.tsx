@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createSignal, onSettled } from "solid-js";
 import { ExternalLink, Plus, Star, Utensils, X } from "~/ui/icons";
 import { fetchNearbyPlaces } from "@/lib/api/pois";
 import { capture } from "@/lib/analytics";
@@ -43,47 +43,52 @@ export default function EatNearbyPanel(props: EatNearbyPanelProps) {
   const [options, setOptions] = createSignal<EatOption[]>([]);
   const [state, setState] = createSignal<"loading" | "ready" | "failed">("loading");
 
-  onMount(async () => {
-    if (!hasCoords()) {
-      // No position to search around: the Google link below is all there is.
-      setState("ready");
-      capture("eat_nearby_opened", { result_count: 0, has_coords: false });
-      return;
-    }
-    try {
-      const found = await fetchNearbyPlaces({
-        latitude: props.latitude,
-        longitude: props.longitude,
-        radiusKm: EAT_RADIUS_KM,
-        categories: EAT_CATEGORIES,
-      });
-      const filtered = filterEatNearby(
-        found.map((p) => ({
-          id: p.id ?? "",
-          name: p.name,
-          category: p.category,
-          address: p.address || undefined,
-          rating: p.rating && p.rating > 0 ? p.rating : undefined,
-          latitude: p.latitude || undefined,
-          longitude: p.longitude || undefined,
-          distanceKm: placeDistanceKm(
-            typeof p.distance === "number" ? p.distance : undefined,
-            { latitude: props.latitude, longitude: props.longitude },
-            {
-              latitude: p.latitude || undefined,
-              longitude: p.longitude || undefined,
-            },
-          ),
-          description: p.description_poi || p.description || undefined,
-        })),
-        props.onTrip,
-      );
-      setOptions(filtered);
-      setState("ready");
-      capture("eat_nearby_opened", { result_count: filtered.length, has_coords: true });
-    } catch {
-      setState("failed");
-    }
+  onSettled(() => {
+    void (async () => {
+      if (!hasCoords()) {
+        // No position to search around: the Google link below is all there is.
+        setState("ready");
+        capture("eat_nearby_opened", { result_count: 0, has_coords: false });
+        return;
+      }
+      try {
+        const found = await fetchNearbyPlaces({
+          latitude: props.latitude,
+          longitude: props.longitude,
+          radiusKm: EAT_RADIUS_KM,
+          categories: EAT_CATEGORIES,
+        });
+        const filtered = filterEatNearby(
+          found.map((p) => ({
+            id: p.id ?? "",
+            name: p.name,
+            category: p.category,
+            address: p.address || undefined,
+            rating: p.rating && p.rating > 0 ? p.rating : undefined,
+            latitude: p.latitude || undefined,
+            longitude: p.longitude || undefined,
+            distanceKm: placeDistanceKm(
+              typeof p.distance === "number" ? p.distance : undefined,
+              { latitude: props.latitude, longitude: props.longitude },
+              {
+                latitude: p.latitude || undefined,
+                longitude: p.longitude || undefined,
+              },
+            ),
+            description: p.description_poi || p.description || undefined,
+          })),
+          props.onTrip,
+        );
+        setOptions(filtered);
+        setState("ready");
+        capture("eat_nearby_opened", {
+          result_count: filtered.length,
+          has_coords: true,
+        });
+      } catch {
+        setState("failed");
+      }
+    })();
   });
 
   const googleHref = () => eatNearbyGoogleUrl(props.stopName, props.cityName);

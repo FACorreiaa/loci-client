@@ -5,10 +5,12 @@ import {
   For,
   Match,
   onCleanup,
-  onMount,
+  onSettled,
   Show,
   Switch,
   type Component,
+  untrack,
+  onFlush,
 } from "solid-js";
 import { ArrowUp, Loader2, Mic, Square, Volume2, VolumeX, X } from "~/ui/icons";
 import { assistantApi, type AssistantApi } from "~/lib/api/assistant";
@@ -59,11 +61,10 @@ async function micAlreadyAllowed(): Promise<boolean> {
  * planner carries on underneath it. Closing it stops the answer and the voice.
  */
 const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
-  // Injected once, for tests: neither is swapped while the overlay is open.
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const api = props.api ?? assistantApi;
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const speech = props.speech ?? useSpeech();
+  // Injected once, for tests: neither is swapped while the overlay is open, so
+  // both are read once on purpose (hence `untrack`).
+  const api = untrack(() => props.api) ?? assistantApi;
+  const speech = untrack(() => props.speech) ?? useSpeech();
   const session = createAssistantSession(api, speech);
   const [draft, setDraft] = createSignal("");
 
@@ -125,13 +126,15 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
   // A hold ends with the finger lifting, which is the gesture speech needs.
   const unlock = () => speech.unlock();
 
-  onMount(() => {
+  onSettled(() => {
     document.addEventListener("pointerup", unlock, { once: true, capture: true });
-    onCleanup(() => document.removeEventListener("pointerup", unlock, { capture: true }));
+    const removeUnlock = () => {
+      document.removeEventListener("pointerup", unlock, { capture: true });
+    };
 
     if (props.openedBy === "keyboard") {
       input?.focus();
-      return;
+      return removeUnlock;
     }
     // No keyboard jumping up over the answer for someone who came here to talk.
     dialog?.focus();
@@ -139,6 +142,7 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
     void micAlreadyAllowed().then((allowed) => {
       if (allowed && canTalk() && dictation.state() === "idle") dictation.toggle();
     });
+    return removeUnlock;
   });
 
   onCleanup(() => {
@@ -146,10 +150,21 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
     (openedFrom as HTMLElement | null)?.focus?.();
   });
 
-  createEffect(() => {
-    session.turns();
-    if (log) log.scrollTop = log.scrollHeight;
-  });
+  createEffect(
+    () => session.turns(),
+    () => {
+      if (log) log.scrollTop = log.scrollHeight;
+    },
+  );
+
+  // Runs from a link's click, in the same frame as the navigation it starts.
+  // On its own flush the write lands at once; made directly, it would be held
+  // until the new page has loaded.
+  const closeForLink = () => {
+    onFlush(() => {
+      props.onClose();
+    });
+  };
 
   const micHint = () => {
     if (dictation.error()) return dictation.error();
@@ -185,7 +200,7 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
             <button
               type="button"
               class={iconButton}
-              aria-pressed={session.speakTyped()}
+              aria-pressed={session.speakTyped() ? "true" : "false"}
               aria-label="Read typed answers aloud"
               onClick={() => {
                 speech.unlock();
@@ -298,7 +313,7 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
                   <p class="text-[13px] text-[var(--muse-text-secondary)]">
                     {closingNote(turn)}{" "}
                     <Show when={turn.offerChat}>
-                      <a href="/chat" class="underline underline-offset-2" onClick={props.onClose}>
+                      <a href="/chat" class="underline underline-offset-2" onClick={closeForLink}>
                         Open the chat
                       </a>
                     </Show>

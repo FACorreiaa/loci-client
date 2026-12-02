@@ -75,7 +75,7 @@ export default function WaitlistModal(props: WaitlistModalProps) {
             <Button
               variant="ghost"
               size="icon"
-              onClick={props.onClose}
+              onClick={() => props.onClose()}
               class="absolute right-4 top-4"
               aria-label="Close modal"
             >

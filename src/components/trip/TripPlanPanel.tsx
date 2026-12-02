@@ -1,4 +1,4 @@
-import { For, Show, createSignal, type Component } from "solid-js";
+import { For, Show, createSignal, untrack, type Component } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { TripDraft as ProtoTripDraft } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { Button } from "~/ui/button";
@@ -60,10 +60,10 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
   };
 
   // Dates
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [start, setStart] = createSignal(props.trip.startDate ?? "");
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [end, setEnd] = createSignal(props.trip.endDate ?? "");
+  // Seed values, read once on purpose (hence `untrack`): what is being typed
+  // must not be replaced when the trip is saved or refetched underneath it.
+  const [start, setStart] = createSignal(untrack(() => props.trip.startDate ?? ""));
+  const [end, setEnd] = createSignal(untrack(() => props.trip.endDate ?? ""));
   const datesReady = () => start() !== "" && end() !== "" && end() >= start();
   const saveDates = () =>
     // eslint-disable-next-line solid/reactivity -- a callback invoked later: it reads the current value when it runs
@@ -82,16 +82,16 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
     const at = cityCoords(props.trip, city);
     if (!at || searching()[city]) return;
     setError(null);
-    setSearching({ ...searching(), [city]: true });
+    setSearching((s) => ({ ...s, [city]: true }));
     const want = stars()[city] ?? 0;
     try {
       const hotels = await api().hotelsNear(at.lat, at.lon);
-      setFound({ ...found(), [city]: hotelsWithStars(hotels, want).slice(0, 5) });
-      setSearchedStars({ ...searchedStars(), [city]: want });
+      setFound((f) => ({ ...f, [city]: hotelsWithStars(hotels, want).slice(0, 5) }));
+      setSearchedStars((s) => ({ ...s, [city]: want }));
     } catch {
       setError(`Couldn't look up hotels in ${city} right now.`);
     } finally {
-      setSearching({ ...searching(), [city]: false });
+      setSearching((s) => ({ ...s, [city]: false }));
     }
   };
   const noHotelsText = (city: string) => {
@@ -115,7 +115,7 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
         props.trip.version,
       ),
     );
-    if (ok) setFound({ ...found(), [city]: [] });
+    if (ok) setFound((f) => ({ ...f, [city]: [] }));
   };
 
   // Flights: the shared search form; saving remounts it empty.
@@ -214,7 +214,7 @@ const TripPlanPanel: Component<TripPlanPanelProps> = (props) => {
                     class={field}
                     data-testid={`plan-stars-${city}`}
                     onChange={(e) =>
-                      setStars({ ...stars(), [city]: Number(e.currentTarget.value) })
+                      setStars((s) => ({ ...s, [city]: Number(e.currentTarget.value) }))
                     }
                   >
                     <option value="0">Any stars</option>

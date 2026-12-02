@@ -23,7 +23,7 @@ import {
   UtensilsCrossed,
   X,
 } from "~/ui/icons";
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, onFlush } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { useAuth } from "~/contexts/AuthContext";
 import ThemeSelector from "~/components/ThemeSelector";
@@ -83,7 +83,7 @@ function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
   return (
     <a
       href="/mcp"
-      onClick={props.onClick}
+      onClick={() => props.onClick?.()}
       onMouseEnter={() => handleLinkPreload("/mcp")}
       class={`flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-accent hover:bg-accent/20 ${props.class ?? ""}`}
     >
@@ -101,6 +101,20 @@ export default function Nav() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const [accountOpen, setAccountOpen] = createSignal(false);
+
+  // Both run from a link's click, in the same frame as the navigation it
+  // starts. On their own flush the menu closes at once; written directly, the
+  // close would be held until the new page has loaded.
+  const closeAccount = () => {
+    onFlush(() => {
+      setAccountOpen(false);
+    });
+  };
+  const closeMobile = () => {
+    onFlush(() => {
+      setMobileOpen(false);
+    });
+  };
 
   const initials = () =>
     (user()?.display_name || user()?.username || user()?.email || "Traveler")
@@ -181,9 +195,9 @@ export default function Nav() {
                 <div class="relative">
                   <button
                     type="button"
-                    onClick={() => setAccountOpen(!accountOpen())}
+                    onClick={() => setAccountOpen((open) => !open)}
                     class="flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1.5 text-sm font-semibold hover:border-accent"
-                    aria-expanded={accountOpen()}
+                    aria-expanded={accountOpen() ? "true" : "false"}
                   >
                     <span class="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs text-secondary-foreground">
                       {initials()}
@@ -202,7 +216,7 @@ export default function Nav() {
                         {(item) => (
                           <a
                             href={item.href}
-                            onClick={() => setAccountOpen(false)}
+                            onClick={closeAccount}
                             class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
                           >
                             <Dynamic component={item.icon} class="h-4 w-4" />
@@ -234,7 +248,7 @@ export default function Nav() {
           <button
             type="button"
             class="grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen())}
+            onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen() ? "Close navigation" : "Open navigation"}
           >
             {mobileOpen() ? <X class="h-5 w-5" /> : <Menu class="h-5 w-5" />}
@@ -250,7 +264,7 @@ export default function Nav() {
                   return (
                     <a
                       href={item.href}
-                      onClick={() => setMobileOpen(false)}
+                      onClick={closeMobile}
                       class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-foreground hover:bg-secondary"
                     >
                       <Show when={Icon}>
@@ -264,14 +278,11 @@ export default function Nav() {
                   );
                 }}
               </For>
-              <ConnectAgentCta
-                onClick={() => setMobileOpen(false)}
-                class="mt-1 justify-center px-3 py-3"
-              />
+              <ConnectAgentCta onClick={closeMobile} class="mt-1 justify-center px-3 py-3" />
               <div class="mt-3 flex items-center justify-between border-t border-border pt-3">
                 <ThemeSelector />
                 <Show when={!isAuthenticated()}>
-                  <a href="/auth/signup" onClick={() => setMobileOpen(false)}>
+                  <a href="/auth/signup" onClick={closeMobile}>
                     <Button>Start exploring</Button>
                   </a>
                 </Show>

@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
 import { Sparkles, Check, AlertTriangle } from "~/ui/icons";
 import StopCard from "./StopCard";
 import StopCardSkeleton from "./StopCardSkeleton";
@@ -146,14 +146,14 @@ export default function ItineraryStreamView(props: ItineraryStreamViewProps) {
   // A view of a trip is exempt: there the count changes because the traveller
   // added or removed a stop, and folding the trip back up under them, away
   // from the day they were editing, would be the opposite of what they asked.
+  // A memo, so the effect runs when the count changes and not on every patch.
+  const searchStopCount = createMemo(() => (props.days?.length ? -1 : props.stops.length));
   createEffect(
-    on(
-      () => (props.days?.length ? -1 : props.stops.length),
-      (count) => {
-        if (count >= 0) setVisibleDays(INITIAL_DAYS);
-      },
-      { defer: true },
-    ),
+    () => searchStopCount(),
+    (count) => {
+      if (count >= 0) setVisibleDays(INITIAL_DAYS);
+    },
+    { defer: true },
   );
 
   const dayWindow = createMemo(() => windowDays(dayGroups(), visibleDays()));

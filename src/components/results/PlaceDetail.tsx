@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, untrack } from "solid-js";
 import {
   ArrowLeft,
   Star,
@@ -90,8 +90,9 @@ const isNotFound = (err: unknown): boolean =>
  */
 export default function PlaceDetail(props: PlaceDetailProps) {
   const meta = () => DOMAINS[props.domain];
-  // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-  const [tab, setTab] = createSignal(props.tabs[0]?.id ?? "overview");
+  // A seed value, read once on purpose (hence `untrack`): the open tab is the
+  // reader's from then on.
+  const [tab, setTab] = createSignal(untrack(() => props.tabs[0]?.id ?? "overview"));
   // "I've been here" asks how it was, right where the traveller said it.
   const [asking, setAsking] = createSignal(false);
   // Every stored place gets a Reviews tab here rather than in each route: the
@@ -398,7 +399,7 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={tab() === t.id}
+                      aria-selected={tab() === t.id ? "true" : "false"}
                       onClick={() => setTab(t.id)}
                       class={[
                         "px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
@@ -416,7 +417,7 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={tab() === "location"}
+                  aria-selected={tab() === "location" ? "true" : "false"}
                   onClick={() => setTab("location")}
                   class={[
                     "px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",

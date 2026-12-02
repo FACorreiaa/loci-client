@@ -8,7 +8,7 @@ import { GroundedBadge } from "./ui/GroundedBadge";
 import { PlaceFacts } from "./poi/PlaceFacts";
 import { useGetPlaceFacts } from "~/lib/api/place-intelligence";
 import { useAuth } from "~/contexts/AuthContext";
-import { Show, createSignal, createEffect, For } from "solid-js";
+import { Show, createSignal, For } from "solid-js";
 import { lazyChunk } from "~/lib/lazyChunk";
 import {
   X,
@@ -123,13 +123,12 @@ export default function DetailedItemModal(props: DetailedItemModalProps) {
   // GetPlaceFacts is authenticated, and a stop only has an id once enrichment
   // has patched it in, so this stays idle until both are true.
   const facts = useGetPlaceFacts(() => props.item?.id, { enabled: () => isAuthenticated() });
-  const [activeTab, setActiveTab] = createSignal<"details" | "map">("details");
-
-  // Reset to details tab when modal opens
-  createEffect(() => {
-    if (props.isOpen && props.item) {
-      setActiveTab("details");
-    }
+  // Writable derived state: back to the details tab whenever the modal opens
+  // or shows a different item, and the tab buttons write over it in between.
+  const [activeTab, setActiveTab] = createSignal<"details" | "map">((): "details" | "map" => {
+    void props.isOpen;
+    void props.item;
+    return "details";
   });
 
   const handleShare = () => {

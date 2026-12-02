@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("@/lib/api", () => ({ chatService: {} }));
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
@@ -95,7 +98,9 @@ function typeAndSend(question: string) {
   const input = byTest<HTMLTextAreaElement>("assistant-input")!;
   input.value = question;
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  settle();
   byTest("assistant-send")!.click();
+  settle();
 }
 
 describe("AssistantOverlay", () => {
@@ -139,6 +144,7 @@ describe("AssistantOverlay", () => {
     expect(api.confirm).not.toHaveBeenCalled();
 
     byTest("assistant-place-confirm")!.click();
+    settle();
     await flush();
     expect(api.confirm).toHaveBeenCalledWith("card-1");
     expect(byTest("assistant-place")).toBeNull();
@@ -152,6 +158,7 @@ describe("AssistantOverlay", () => {
     await flush();
 
     byTest("assistant-place-confirm")!.click();
+    settle();
     await flush();
     expect(byTest("assistant-place")?.querySelector('[role="alert"]')).not.toBeNull();
     expect(byTest<HTMLButtonElement>("assistant-place-confirm")!.disabled).toBe(false);
@@ -163,6 +170,7 @@ describe("AssistantOverlay", () => {
     await flush();
 
     byTest("assistant-place-dismiss")!.click();
+    settle();
     await flush();
     expect(api.dismiss).toHaveBeenCalledWith("card-1");
     expect(byTest("assistant-place")).toBeNull();
@@ -175,6 +183,7 @@ describe("AssistantOverlay", () => {
     expect(onHandoff).not.toHaveBeenCalled();
 
     byTest("assistant-handoff-start")!.click();
+    settle();
     expect(onHandoff).toHaveBeenCalledWith("3 days in Porto", "Porto");
   });
 
@@ -195,6 +204,7 @@ describe("AssistantOverlay", () => {
     document
       .querySelector('[role="dialog"]')!
       .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    settle();
     expect(onClose).toHaveBeenCalled();
 
     dispose?.();

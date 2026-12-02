@@ -1,7 +1,7 @@
 // Watches every run in the registry. When one ends while you are on some
 // other page, it says so, with a way back. It also settles runs a reload
 // interrupted, by resuming them or asking the server how they ended.
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { createEffect, onSettled, untrack } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import {
   clearActiveSession,
@@ -37,7 +37,7 @@ interface LociPushPayload {
 // that is still running — the point at which "ping me when it's ready"
 // is most obviously useful. Compares the route just left, not the one just
 // entered, so this fires on the transition out of a run's own page.
-const offerPush = async (run: LiveStream) => {
+const offerPush = async (run: Pick<LiveStream, "city">) => {
   if (pushOffered) return;
   // Reserved synchronously, before the await below: two navigations racing
   // through this same tick must not both pass the check above and both go
@@ -78,6 +78,22 @@ const offerPush = async (run: LiveStream) => {
 
 const finishedHere = (id: string) => readCompletedSession(id) !== null;
 
+/** A run that has ended, as plain values: what the toast needs to say so. */
+interface EndedRun {
+  sessionId: string;
+  phase: "complete" | "error";
+  city: string;
+  url: string;
+  query?: string;
+  hostPath?: string;
+}
+
+/** The page somebody is on, as the router reports it. */
+interface Here {
+  pathname: string;
+  search: string;
+}
+
 export default function RunWatcher() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -91,19 +107,12 @@ export default function RunWatcher() {
    * no data there is what result pages bind to, and Open then showed a blank
    * page. Left out, the page falls through to its stored copy or the server.
    */
-  const toast = (run: {
-    sessionId: string;
-    phase: "complete" | "error";
-    city: string;
-    url: string;
-    query?: string;
-    hostPath?: string;
-  }) => {
+  const toast = (run: EndedRun, here: Here) => {
     const { sessionId } = run;
     if (announced.has(sessionId)) return;
     announced.add(sessionId);
     clearActiveSession(sessionId);
-    if (isOnRunPage(location.pathname, location.search, run.url, sessionId, run.hostPath)) return;
+    if (isOnRunPage(here.pathname, here.search, run.url, sessionId, run.hostPath)) return;
     showToast(
       runToast(run, (href) => {
         // A retry is a new run; the failed one has nothing left to show.
@@ -113,44 +122,80 @@ export default function RunWatcher() {
     );
   };
 
-  const announce = (sessionId: string) => {
-    const run = liveRuns[sessionId];
-    if (!run) return;
-    if (run.phase !== "complete" && run.phase !== "error") return;
-    toast({
-      sessionId,
-      phase: run.phase,
-      city: run.city,
-      url: run.url,
-      query: run.query,
-      hostPath: run.hostPath,
-    });
-  };
+  /** Where you are now. Read when called, so only from outside an effect callback. */
+  const here = (): Here => ({ pathname: location.pathname, search: location.search });
+
+  // Effect callbacks must not read the store or the router, so each compute
+  // below hands its callback plain copies of what it needs.
+  createEffect(
+    () => {
+      const ended: EndedRun[] = [];
+      for (const run of Object.values(liveRuns)) {
+        if (run.phase !== "complete" && run.phase !== "error") continue;
+        ended.push({
+          sessionId: run.sessionId,
+          phase: run.phase,
+          city: run.city,
+          url: run.url,
+          query: run.query,
+          hostPath: run.hostPath,
+        });
+      }
+      // Untracked on purpose: a run is announced against the page you are on
+      // when it ends. Navigating later must not run this again.
+      return { ended, at: untrack(here) };
+    },
+    ({ ended, at }) => {
+      for (const run of ended) toast(run, at);
+    },
+  );
 
   createEffect(
-    on(
-      () =>
+    () => ({
+      pathname: location.pathname,
+      search: location.search,
+      // Untracked on purpose: this runs on navigation, and only needs the
+      // searches that were still going at that moment.
+      running: untrack(() =>
         Object.values(liveRuns)
-          .map((r) => `${r.sessionId}:${r.phase}`)
-          .join(","),
-      () => Object.keys(liveRuns).forEach(announce),
-    ),
+          .filter((run) => run.phase === "connecting" || run.phase === "streaming")
+          .map((run) => ({
+            sessionId: run.sessionId,
+            city: run.city,
+            url: run.url,
+            hostPath: run.hostPath,
+          })),
+      ),
+    }),
+    (current, previous) => {
+      if (!previous || pushOffered) return;
+      const leavingRun = current.running.find((run) =>
+        isOnRunPage(previous.pathname, previous.search, run.url, run.sessionId, run.hostPath),
+      );
+      if (leavingRun) void offerPush(leavingRun);
+    },
   );
 
-  createEffect(
-    on(
-      () => ({ pathname: location.pathname, search: location.search }),
-      (_current, previous) => {
-        if (!previous || pushOffered) return;
-        const leavingRun = Object.values(liveRuns).find(
-          (run) =>
-            (run.phase === "connecting" || run.phase === "streaming") &&
-            isOnRunPage(previous.pathname, previous.search, run.url, run.sessionId, run.hostPath),
-        );
-        if (leavingRun) void offerPush(leavingRun);
+  // The service worker (Task 16) posts one of these when a push arrives
+  // while this tab is open. It is toasted directly, deduped by `announced`
+  // against this tab's own completion of the same run. A push carries no
+  // query, so Retry only knows one if this tab is running that search.
+  const handlePushMessage = (e: MessageEvent) => {
+    const payload = (e.data as { lociPush?: LociPushPayload } | undefined)?.lociPush;
+    if (!payload?.sessionId) return;
+    const known = liveRuns[payload.sessionId];
+    toast(
+      {
+        sessionId: payload.sessionId,
+        phase: payload.status === "done" ? "complete" : "error",
+        url: payload.url,
+        city: payload.cityName,
+        query: known?.query,
+        hostPath: known?.hostPath,
       },
-    ),
-  );
+      here(),
+    );
+  };
 
   // Re-subscribe + re-register this device whenever the session goes from
   // signed-out to signed-in: on sign-in, and also on first load when the
@@ -158,22 +203,17 @@ export default function RunWatcher() {
   // every render. A device that already granted permission should keep
   // receiving pushes without being asked again.
   createEffect(
-    on(isAuthenticated, (signedIn, wasSignedIn) => {
+    () => isAuthenticated(),
+    (signedIn, wasSignedIn) => {
       if (signedIn && !wasSignedIn) void refreshPushRegistration();
-    }),
+    },
   );
 
-  // onMount only fires after the component is actually mounted in the DOM,
-  // which happens client-side only — SolidStart's SSR render never calls it,
-  // so this is safe even though readActiveSessions/getRunStatuses touch
-  // sessionStorage and the network.
-  //
-  // Kept synchronous (the resume-orphans work below is a fire-and-forget
-  // async task, not an awaited body) so the onCleanup() call further down
-  // still runs inside onMount's own synchronous tick. onCleanup needs Solid's
-  // current reactive owner, which is only available synchronously; calling it
-  // after an `await` would either throw or silently attach to nothing.
-  onMount(() => {
+  // Runs once, after the first render has settled. The callback itself stays
+  // synchronous (the resume-orphans work below is a fire-and-forget async
+  // task, not an awaited body), because what it returns has to be the
+  // cleanup function and not a promise.
+  onSettled(() => {
     void (async () => {
       // Read before anything settles: the envelope is the only place a
       // reloaded run's original query survives, and Retry needs it.
@@ -186,40 +226,27 @@ export default function RunWatcher() {
       try {
         for (const info of await getRunStatuses(orphaned)) {
           if (info.status === "running") continue;
-          toast({
-            sessionId: info.sessionId,
-            phase: info.status === "done" ? "complete" : "error",
-            url: info.url,
-            city: info.cityName,
-            query: envelopes.get(info.sessionId)?.query,
-          });
+          toast(
+            {
+              sessionId: info.sessionId,
+              phase: info.status === "done" ? "complete" : "error",
+              url: info.url,
+              city: info.cityName,
+              query: envelopes.get(info.sessionId)?.query,
+            },
+            here(),
+          );
         }
       } catch {
         /* signed out or offline: the pages still restore on their own */
       }
     })();
 
-    // The service worker (Task 16) posts one of these when a push arrives
-    // while this tab is open. It is toasted directly, deduped by `announced`
-    // against this tab's own completion of the same run. A push carries no
-    // query, so Retry only knows one if this tab is running that search.
-    if ("serviceWorker" in navigator) {
-      const handlePushMessage = (e: MessageEvent) => {
-        const payload = (e.data as { lociPush?: LociPushPayload } | undefined)?.lociPush;
-        if (!payload?.sessionId) return;
-        const known = liveRuns[payload.sessionId];
-        toast({
-          sessionId: payload.sessionId,
-          phase: payload.status === "done" ? "complete" : "error",
-          url: payload.url,
-          city: payload.cityName,
-          query: known?.query,
-          hostPath: known?.hostPath,
-        });
-      };
-      navigator.serviceWorker.addEventListener("message", handlePushMessage);
-      onCleanup(() => navigator.serviceWorker.removeEventListener("message", handlePushMessage));
-    }
+    if (!("serviceWorker" in navigator)) return undefined;
+    navigator.serviceWorker.addEventListener("message", handlePushMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener("message", handlePushMessage);
+    };
   });
 
   return null;

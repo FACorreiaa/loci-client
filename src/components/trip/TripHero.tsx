@@ -95,7 +95,7 @@ export default function TripHero(props: TripHeroProps) {
               size="sm"
               class="h-9 gap-1.5"
               disabled={props.sharing}
-              onClick={props.onShare}
+              onClick={() => props.onShare()}
             >
               <Share2 class="h-4 w-4" aria-hidden="true" />
               Share

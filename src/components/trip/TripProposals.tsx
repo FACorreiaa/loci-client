@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, onFlush } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ThumbsDown, ThumbsUp } from "~/ui/icons";
 import { Button } from "~/ui/button";
@@ -71,39 +71,43 @@ function ProposalRow(props: TripProposalsProps & { proposal: TripProposal }) {
       : `${p().proposer?.displayName ?? "Someone"} suggests`;
   const busy = () => react.isPending || apply.isPending || dismiss.isPending;
 
-  const setReaction = (value: ProposalReaction) =>
-    react.mutate({
-      tripId: props.tripId,
-      proposalId: p().id,
-      value: p().myReaction === value ? 0 : value,
-    });
+  const setReaction = (value: ProposalReaction) => {
+    // A failed vote leaves the counts as they were; nothing else to show.
+    react
+      .mutate({
+        tripId: props.tripId,
+        proposalId: p().id,
+        value: p().myReaction === value ? 0 : value,
+      })
+      .catch(() => {});
+  };
 
   const doApply = () => {
     const baseVersion = props.baseVersion;
     if (baseVersion === undefined) return;
-    setError(null);
-    apply.mutate(
-      { tripId: props.tripId, proposalId: p().id, baseVersion },
-      {
-        onError: (err) => {
-          setError(applyErrorMessage(err));
-          if (
-            err instanceof ConnectError &&
-            err.code === Code.FailedPrecondition &&
-            err.rawMessage.includes("version")
-          ) {
-            props.onConflict();
-          }
-        },
-      },
-    );
+    // On its own flush: in the mutation's frame it would be held until that settles.
+    onFlush(() => {
+      setError(null);
+    });
+    apply
+      .mutate({ tripId: props.tripId, proposalId: p().id, baseVersion })
+      .catch((err: unknown) => {
+        setError(applyErrorMessage(err));
+        if (
+          err instanceof ConnectError &&
+          err.code === Code.FailedPrecondition &&
+          err.rawMessage.includes("version")
+        ) {
+          props.onConflict();
+        }
+      });
   };
 
-  const doDismiss = () =>
-    dismiss.mutate(
-      { tripId: props.tripId, proposalId: p().id },
-      { onError: () => setError("Couldn't turn this down. Try again.") },
-    );
+  const doDismiss = () => {
+    dismiss.mutate({ tripId: props.tripId, proposalId: p().id }).catch(() => {
+      setError("Couldn't turn this down. Try again.");
+    });
+  };
 
   return (
     <li class="rounded-xl border border-border p-3" data-testid="trip-proposal">
@@ -128,7 +132,7 @@ function ProposalRow(props: TripProposalsProps & { proposal: TripProposal }) {
           <button
             type="button"
             class={reactionClass(p().myReaction === 1)}
-            aria-pressed={p().myReaction === 1}
+            aria-pressed={p().myReaction === 1 ? "true" : "false"}
             aria-label={`Thumbs up, ${p().upVotes}`}
             disabled={busy()}
             onClick={() => setReaction(1)}
@@ -139,7 +143,7 @@ function ProposalRow(props: TripProposalsProps & { proposal: TripProposal }) {
           <button
             type="button"
             class={reactionClass(p().myReaction === -1)}
-            aria-pressed={p().myReaction === -1}
+            aria-pressed={p().myReaction === -1 ? "true" : "false"}
             aria-label={`Thumbs down, ${p().downVotes}`}
             disabled={busy()}
             onClick={() => setReaction(-1)}

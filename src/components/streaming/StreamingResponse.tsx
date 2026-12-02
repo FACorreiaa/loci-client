@@ -1,4 +1,4 @@
-import { onMount, onCleanup } from "solid-js";
+import { onSettled, onCleanup } from "solid-js";
 import { getAuthToken } from "~/lib/api";
 import { createItineraryStream } from "@/lib/itinerary/createItineraryStream";
 import ItineraryStreamView from "@/components/itinerary/ItineraryStreamView";
@@ -58,8 +58,12 @@ export function StreamingResponse(props: StreamingResponseProps) {
     }
   };
 
-  onMount(run);
-  onCleanup(() => abort?.abort());
+  onSettled(() => {
+    void run();
+  });
+  onCleanup(() => {
+    abort?.abort();
+  });
 
   return (
     <div class={props.className}>

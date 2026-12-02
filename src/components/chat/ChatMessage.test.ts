@@ -59,7 +59,7 @@ describe("formatMessageContent", () => {
     const orderA = `[city_data]\n${CITY}\n\n[general_pois]\n${POIS}\n\n[itinerary]\n${ITINERARY}`;
     const orderB = `[itinerary]\n${ITINERARY}\n\n[city_data]\n${CITY}\n\n[general_pois]\n${POIS}`;
 
-    it("produces the same sentence regardless of section order", () => {
+    it("gives the same sentence regardless of section order", () => {
       expect(formatMessageContent(orderA)).toBe(formatMessageContent(orderB));
     });
 

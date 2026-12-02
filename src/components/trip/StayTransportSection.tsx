@@ -1,4 +1,4 @@
-import { For, Show, createEffect, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, onCleanup, onSettled } from "solid-js";
 import {
   StayTransportStatus,
   TransitMode,
@@ -55,7 +55,9 @@ export default function StayTransportSection(props: StayTransportSectionProps) {
   const unavailable = () => t().status === StayTransportStatus.UNAVAILABLE;
   const airportUrl = () => httpsUrl(t().airport?.googleDirectionsUrl);
 
-  onMount(() => trackStayTransportViewed(props.source, t(), props.viewKey));
+  onSettled(() => {
+    trackStayTransportViewed(props.source, t(), props.viewKey);
+  });
 
   return (
     <section
@@ -164,7 +166,18 @@ export function TripStayTransport(props: {
   };
 
   createEffect(
-    on(transport, (t) => props.onDayStarts?.(props.cityName, t ? [...t.dayStarts] : undefined)),
+    // Everything the callback needs is read here, as plain values.
+    () => {
+      const t = transport();
+      return {
+        notify: props.onDayStarts,
+        cityName: props.cityName,
+        starts: t ? [...t.dayStarts] : undefined,
+      };
+    },
+    ({ notify, cityName, starts }) => {
+      notify?.(cityName, starts);
+    },
   );
   onCleanup(() => props.onDayStarts?.(props.cityName, undefined));
 

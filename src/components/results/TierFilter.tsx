@@ -32,7 +32,7 @@ export default function TierFilter(props: {
           return (
             <button
               type="button"
-              aria-pressed={props.selected.has(tier)}
+              aria-pressed={props.selected.has(tier) ? "true" : "false"}
               aria-label={`${NAMES[tier]} (${tierLabel(tier, props.currency)})`}
               disabled={empty() && !props.selected.has(tier)}
               class={[

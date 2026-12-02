@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createSignal, untrack } from "solid-js";
 import { ConnectError } from "@connectrpc/connect";
 import { ExternalLink, Loader2 } from "~/ui/icons";
 import { Button, buttonVariants } from "~/ui/button";
@@ -46,7 +46,10 @@ export interface FlightSearchFormProps {
  */
 export default function FlightSearchForm(props: FlightSearchFormProps) {
   const id = (s: string) => `${props.testIdPrefix ?? "flight"}-${s}`;
-  const init = props.initial ?? {};
+  // Seeds for the fields, read once on purpose (hence `untrack`): callers
+  // remount the form to start it from different values, and a change to
+  // `initial` underneath must not replace what somebody has typed.
+  const init = untrack(() => props.initial) ?? {};
   const [fromText, setFromText] = createSignal(init.fromText ?? init.from?.name ?? "");
   const [from, setFrom] = createSignal<FlightPlace>(init.from ?? { name: init.fromText ?? "" });
   const [toText, setToText] = createSignal(init.toText ?? init.to?.name ?? "");
@@ -142,7 +145,7 @@ export default function FlightSearchForm(props: FlightSearchFormProps) {
             data-testid={id("return")}
             value={ret()}
             min={depart()}
-            aria-invalid={returnBeforeDeparture() ? true : undefined}
+            aria-invalid={returnBeforeDeparture() ? "true" : undefined}
             onInput={(e) => setRet(e.currentTarget.value)}
           />
         </label>
@@ -181,7 +184,7 @@ export default function FlightSearchForm(props: FlightSearchFormProps) {
         <Button
           data-testid={props.testIdPrefix === "plan" ? "plan-links" : id("search")}
           disabled={!ready() || pending()}
-          aria-busy={pending()}
+          aria-busy={pending() ? "true" : "false"}
           onClick={buildLinks}
         >
           <Show when={pending()} fallback="Search flights">

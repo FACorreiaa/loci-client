@@ -1,4 +1,4 @@
-import { createMemo, createSignal, createEffect, Show, For } from "solid-js";
+import { createMemo, createSignal, Show, For } from "solid-js";
 import { CalendarPlus, Crown, Download, MapPinned, Lock, Sparkles, CheckCircle2 } from "~/ui/icons";
 import {
   FREE_STOPS_PER_DAY,
@@ -79,16 +79,12 @@ export default function TripKit(props: TripKitProps) {
   const [busy, setBusy] = createSignal<"cal" | "pdf" | null>(null);
   const [toast, setToast] = createSignal<string | null>(null);
   const [notesOpen, setNotesOpen] = createSignal(false);
-  // Local notes state — starts from props and updates live.
+  // Local notes state — starts from props and updates live. Writable derived
+  // state: it follows the prop when the parent changes it (e.g. after an async
+  // offline restore) and keeps what was typed in between.
   const [localNotes, setLocalNotes] = createSignal<Record<string, string>>(
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    props.stopNotes ?? {},
+    (prev) => props.stopNotes ?? prev ?? {},
   );
-
-  // Sync from parent when the prop changes (e.g. after async offline restore).
-  createEffect(() => {
-    if (props.stopNotes) setLocalNotes(props.stopNotes);
-  });
 
   const planState = () => props.planState ?? "known";
   // Exporting while the plan is still being fetched is what silently truncated
@@ -106,13 +102,11 @@ export default function TripKit(props: TripKitProps) {
   // when the trip actually was. Defaulting to tomorrow keeps that behaviour for
   // anybody who ignores the field.
   const DAY_START_HOUR = 9;
-  const [startValue, setStartValue] = createSignal(
-    // eslint-disable-next-line solid/reactivity -- a seed value, read once on purpose
-    props.startDate ?? tomorrowValue(),
-  );
-  // Sync when the parent restores a persisted date asynchronously.
-  createEffect(() => {
-    if (props.startDate) setStartValue(props.startDate);
+  // Writable derived state: it takes the parent's date whenever there is one
+  // (it can be restored asynchronously), and otherwise keeps what was typed.
+  const [startValue, setStartValue] = createSignal<string>((prev) => {
+    if (props.startDate) return props.startDate;
+    return prev === undefined ? (props.startDate ?? tomorrowValue()) : prev;
   });
   const startDate = createMemo(() => parseLocalDate(startValue(), DAY_START_HOUR));
   // Free plans export day 1 only, so the range is cut from what will actually
@@ -143,12 +137,16 @@ export default function TripKit(props: TripKitProps) {
   const lastDayValue = () => dayValue(Math.max(unlockedDays().length - 1, 0));
   // Typing can get past min and max, and clearing a field gives "": a date
   // that isn't real leaves the range as it was.
-  const pickDay = (value: string, move: typeof moveRangeFrom) => {
+  // Returns the range as it will be: the write is not readable until the next
+  // flush, and the caller puts the result straight back into the field.
+  const pickDay = (value: string, move: typeof moveRangeFrom): TripDayRange => {
     const start = startDate();
     const picked = parseLocalDate(value, DAY_START_HOUR);
-    if (!start || !picked) return;
+    if (!start || !picked) return range();
     const count = unlockedDays().length;
-    setPickedRange(move(range(), dayIndexOf(picked, start, count), count));
+    const next = move(range(), dayIndexOf(picked, start, count), count);
+    setPickedRange(next);
+    return fitDayRange(next, count);
   };
   const dayRoutes = createMemo(() =>
     selectedDays().map((day, position) => {
@@ -383,8 +381,8 @@ export default function TripKit(props: TripKitProps) {
                 max={lastDayValue()}
                 value={dayValue(range().from)}
                 onChange={(e) => {
-                  pickDay(e.currentTarget.value, moveRangeFrom);
-                  e.currentTarget.value = dayValue(range().from);
+                  const next = pickDay(e.currentTarget.value, moveRangeFrom);
+                  e.currentTarget.value = dayValue(next.from);
                 }}
               />
               <label for="trip-range-to" class="font-semibold text-foreground text-sm">
@@ -398,8 +396,8 @@ export default function TripKit(props: TripKitProps) {
                 max={lastDayValue()}
                 value={dayValue(range().to)}
                 onChange={(e) => {
-                  pickDay(e.currentTarget.value, moveRangeTo);
-                  e.currentTarget.value = dayValue(range().to);
+                  const next = pickDay(e.currentTarget.value, moveRangeTo);
+                  e.currentTarget.value = dayValue(next.to);
                 }}
               />
             </div>
@@ -483,7 +481,7 @@ export default function TripKit(props: TripKitProps) {
               type="button"
               class="w-full flex items-center justify-between px-5 py-3 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted/30 transition focus:outline-none focus:ring-2 focus:ring-ring focus:ring-inset"
               onClick={() => setNotesOpen((o) => !o)}
-              aria-expanded={notesOpen()}
+              aria-expanded={notesOpen() ? "true" : "false"}
               aria-controls="trip-kit-notes"
             >
               <span>Add notes to stops</span>

@@ -2,6 +2,9 @@
 //
 // The Find flights sheet as a traveller uses it: destination resolved and
 // shown, origin picked from autocomplete, links built, clicks counted.
+// `settle` applies queued reactive writes: each simulated event below is its
+// own turn for a real user, so its writes must land before the next one fires.
+import { flush as settle } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 const capture = vi.fn();
@@ -69,6 +72,7 @@ const q = <T extends Element = HTMLElement>(sel: string) => document.body.queryS
 const type = (el: HTMLInputElement, value: string) => {
   el.value = value;
   el.dispatchEvent(new Event("input", { bubbles: true }));
+  settle();
 };
 
 describe("FindFlightsDialog", () => {
@@ -104,11 +108,13 @@ describe("FindFlightsDialog", () => {
     const option = q('[role="option"]')!;
     expect(option.textContent).toContain("Lisbon (LIS)");
     option.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    settle();
     await flush();
     expect(from.value).toBe("Lisbon (LIS)");
 
     type(q<HTMLInputElement>('[data-testid="flight-depart"]')!, "2026-12-04");
     q<HTMLButtonElement>('[data-testid="flight-search"]')!.click();
+    settle();
     await flush();
 
     expect(api.buildLinks).toHaveBeenCalledWith(
@@ -134,6 +140,7 @@ describe("FindFlightsDialog", () => {
       expect(a.rel).not.toContain("sponsored");
     }
     links[1].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    settle();
     expect(capture).toHaveBeenLastCalledWith(
       "flight_link_clicked",
       expect.objectContaining({ source: "hotels", provider: "skyscanner", origin_iata: "LIS" }),
@@ -157,6 +164,7 @@ describe("FindFlightsDialog", () => {
     type(q<HTMLInputElement>('[data-testid="flight-from"]')!, "Lisbon");
     type(q<HTMLInputElement>('[data-testid="flight-depart"]')!, "2026-12-04");
     q<HTMLButtonElement>('[data-testid="flight-search"]')!.click();
+    settle();
     await flush();
     expect(q<HTMLAnchorElement>('a[data-testid="flight-link"]')!.rel).toContain("sponsored");
   });
@@ -182,8 +190,10 @@ describe("FindFlightsDialog", () => {
     type(q<HTMLInputElement>('[data-testid="flight-from"]')!, "Lisbon");
     type(q<HTMLInputElement>('[data-testid="flight-depart"]')!, "2026-12-04");
     q<HTMLButtonElement>('[data-testid="flight-search"]')!.click();
+    settle();
     await flush();
     q<HTMLButtonElement>('[data-testid="flight-save"]')!.click();
+    settle();
     await flush();
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -199,6 +209,7 @@ describe("FindFlightsDialog", () => {
     type(q<HTMLInputElement>('[data-testid="flight-from"]')!, "Lisbon");
     type(q<HTMLInputElement>('[data-testid="flight-depart"]')!, "2026-12-04");
     q<HTMLButtonElement>('[data-testid="flight-search"]')!.click();
+    settle();
     await flush();
     expect(q('[data-testid="flight-save"]')).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal, on } from "solid-js";
+import { For, Show, createEffect, createSignal, untrack } from "solid-js";
 import { Plane } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Skeleton } from "~/ui/skeleton";
@@ -57,21 +57,39 @@ export default function FindFlightsDialog(
   };
 
   createEffect(
-    on(
-      () => [props.open, props.city] as const,
-      async ([open, city]) => {
-        if (!open || !city) return;
-        setDest(undefined);
+    () => {
+      const open = props.open;
+      const city = props.city;
+      // The rest is read untracked on purpose: the lookup runs again when the
+      // dialog opens or the city changes, not when a detail of the same city
+      // arrives, which would blank a form somebody is already filling in.
+      const lookup = untrack(() => ({
+        api: api(),
+        countryCode: props.countryCode,
+        lat: props.lat,
+        lon: props.lon,
+      }));
+      return { open, city, lookup };
+    },
+    ({ open, city, lookup }) => {
+      if (!open || !city) return;
+      setDest(undefined);
+      void (async () => {
         let found: FlightPlaceOption | undefined;
         try {
-          found = await api().resolveDestination(city, props.countryCode, props.lat, props.lon);
+          found = await lookup.api.resolveDestination(
+            city,
+            lookup.countryCode,
+            lookup.lat,
+            lookup.lon,
+          );
         } catch {
           found = undefined;
         }
         setDest(found ?? null);
         trackFlightOpened(props.source, found?.iata);
-      },
-    ),
+      })();
+    },
   );
 
   return (
