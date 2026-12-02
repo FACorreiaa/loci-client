@@ -82,21 +82,23 @@ export default {
         const indexRes = await env.ASSETS.fetch(new Request(new URL("/index.html", url.origin)));
         const metaHtml = buildMetaHtml(og);
         const title = shareTitle(og);
-        return new HTMLRewriter()
-          // index.html ships a <title> (the client's head registry needs one
-          // there), so rewrite it rather than append a second: a crawler that
-          // sees two takes the first, which would be the generic "Loci".
-          .on("head > title", {
-            element(el) {
-              el.setInnerContent(title);
-            },
-          })
-          .on("head", {
-            element(head) {
-              head.append(metaHtml, { html: true });
-            },
-          })
-          .transform(indexRes);
+        return (
+          new HTMLRewriter()
+            // index.html ships a <title> (the client's head registry needs one
+            // there), so rewrite it rather than append a second: a crawler that
+            // sees two takes the first, which would be the generic "Loci".
+            .on("head > title", {
+              element(el) {
+                el.setInnerContent(title);
+              },
+            })
+            .on("head", {
+              element(head) {
+                head.append(metaHtml, { html: true });
+              },
+            })
+            .transform(indexRes)
+        );
       }
     }
 
