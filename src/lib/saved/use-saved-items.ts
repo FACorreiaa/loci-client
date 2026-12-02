@@ -4,8 +4,11 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import { useAuth } from "~/contexts/AuthContext";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useAllUserItineraries } from "~/lib/api/itineraries";
+import { useTripTracking } from "~/lib/api/trip-capability";
+import { useTrips, type Trip } from "~/lib/api/trips";
 import { listOfflineItineraries, type OfflineItinerary } from "~/lib/itinerary-offline-store";
 import { mergeSavedItineraries } from "~/lib/saved-itineraries";
+import { composeTripRows } from "./older-saves";
 import { countSaved, itinerariesToSaved, placesToSaved, sortSaved } from "./collect";
 import type { SavedErrors, SavedItem, SavedStatus } from "./types";
 
@@ -16,6 +19,14 @@ export function useSavedItems() {
   // not only if auth happened to be known when the page mounted.
   const favoritesQuery = useFavoritesList({ enabled: () => isAuthenticated() });
   const itinerariesQuery = useAllUserItineraries({ enabled: () => isAuthenticated() });
+
+  // Kept trips and deleted ones (whose twin bookmarks stay hidden) are asked
+  // for only on a server that tracks trips, and only the caller's own: every
+  // row action is owner-only.
+  const tracking = useTripTracking();
+  const wantTrips = () => isAuthenticated() && tracking() === "new";
+  const keptQuery = useTrips({ filter: "kept", includeMember: false, enabled: wantTrips });
+  const deletedQuery = useTrips({ filter: "deleted", includeMember: false, enabled: wantTrips });
 
   // Device copies do not need an account, and must still list when signed out.
   // Loaded into plain signals rather than read as an async value: a pending
@@ -43,12 +54,26 @@ export function useSavedItems() {
   const cloud = () =>
     itinerariesQuery.isSuccess ? (itinerariesQuery.data?.itineraries ?? []) : [];
 
-  const items = createMemo<SavedItem[]>(() =>
-    sortSaved([
-      ...placesToSaved(favorites()),
-      ...itinerariesToSaved(mergeSavedItineraries(offline(), cloud())),
-    ]),
-  );
+  // The trip-aware list needs the kept trips. Until they are in, or if they
+  // cannot be read, the list is today's: bookmarks must never vanish because a
+  // newer call is slow or failing, or because the server just lost the feature.
+  const keptTrips = (): Trip[] => (keptQuery.isSuccess ? (keptQuery.data ?? []) : []);
+  const tripAware = () => tracking() === "new" && keptQuery.isSuccess;
+
+  const items = createMemo<SavedItem[]>(() => {
+    const places = placesToSaved(favorites());
+    if (!tripAware()) {
+      const today = itinerariesToSaved(mergeSavedItineraries(offline(), cloud()));
+      return sortSaved([...places, ...today]);
+    }
+    const deleted = deletedQuery.isSuccess ? (deletedQuery.data ?? []) : [];
+    const { trips, older } = composeTripRows(keptTrips(), deleted, offline(), cloud());
+    // Older saves trail every kept row, whatever their dates.
+    return [
+      ...sortSaved([...places, ...trips]),
+      ...sortSaved(itinerariesToSaved(older, { legacy: true })),
+    ];
+  });
 
   const counts = createMemo(() => countSaved(items()));
 
@@ -66,10 +91,11 @@ export function useSavedItems() {
     if (offlineLoading()) return "loading";
     if (!isAuthenticated()) return offline().length > 0 ? "ready" : "signed-out";
     if (favoritesQuery.isLoading || itinerariesQuery.isLoading) return "loading";
+    if (tracking() === "new" && (keptQuery.isLoading || deletedQuery.isLoading)) return "loading";
     const failed = favoritesQuery.isError && itinerariesQuery.isError;
     if (failed && items().length === 0) return "error";
     return "ready";
   });
 
-  return { items, counts, status, errors };
+  return { items, counts, status, errors, keptTrips, tripAware };
 }

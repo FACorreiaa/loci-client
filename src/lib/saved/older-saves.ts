@@ -1,0 +1,109 @@
+// Bookmarks that predate trip tracking, or that were written by a build that
+// does not know about it. A kept trip is the thing to show; its twin bookmark
+// (the same itinerary, saved the old way) must not appear beside it.
+import type { OfflineItinerary } from "~/lib/itinerary-offline-store";
+import {
+  mergeSavedItineraries,
+  type CloudBookmark,
+  type SavedItinerary,
+} from "~/lib/saved-itineraries";
+import type { Trip } from "~/lib/api/trips";
+import type { SavedItineraryItem } from "./types";
+
+const normTitle = (s: string | undefined): string =>
+  (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Kept trips → rows. Each opens the trip, and the trip's own date is the row's. */
+export function tripsToSaved(trips: Trip[]): SavedItineraryItem[] {
+  return trips.map((t) => ({
+    kind: "itinerary" as const,
+    key: `trip:${t.id}`,
+    title: t.title || "Untitled",
+    cityName: t.cityName,
+    savedAt: t.savedAt ?? "",
+    typeLabel: "route",
+    stopCount: t.days.reduce((n, d) => n + d.stops.length, 0) || undefined,
+    tripId: t.id,
+    href: `/trips/${t.id}`,
+  }));
+}
+
+/**
+ * The bookmarks to list as Older saves: those that match no kept or deleted
+ * trip. A deleted trip's twin stays hidden while the trip can still be
+ * restored.
+ *
+ * A bookmark is a twin when any of these holds:
+ *  1. its id is a trip id;
+ *  2. its session is the trip's source session or one of its cities' sessions;
+ *  3. it folds into a device copy (by the rule `mergeSavedItineraries` uses:
+ *     session, then title) whose `tripId` is one of those trips;
+ *  4. it has no session and its title equals a trip's title, ignoring case
+ *     and runs of whitespace.
+ */
+export function splitOlderSaves(
+  bookmarks: CloudBookmark[],
+  kept: Trip[],
+  deleted: Trip[],
+  offline: OfflineItinerary[],
+): CloudBookmark[] {
+  const trips = [...kept, ...deleted];
+  const tripIds = new Set(trips.map((t) => t.id));
+  const sessions = new Set<string>();
+  const titles = new Set<string>();
+  for (const t of trips) {
+    if (t.sourceSessionId) sessions.add(t.sourceSessionId);
+    for (const c of t.cities ?? []) if (c.sessionId) sessions.add(c.sessionId);
+    const title = normTitle(t.title);
+    if (title) titles.add(title);
+  }
+
+  // Rule 3 runs the real merge once over all bookmarks, so two bookmarks
+  // cannot both fold into one device copy, exactly as on the list itself.
+  const folded = new Set<string>();
+  for (const m of mergeSavedItineraries(offline, bookmarks)) {
+    if (!m.cloudId || !m.offlineId) continue;
+    const copy = offline.find((o) => o.id === m.offlineId);
+    if (copy?.tripId && tripIds.has(copy.tripId)) folded.add(m.cloudId);
+  }
+
+  return bookmarks.filter((b) => {
+    if (tripIds.has(b.id)) return false;
+    if (b.session_id && sessions.has(b.session_id)) return false;
+    if (folded.has(b.id)) return false;
+    if (!b.session_id && titles.has(normTitle(b.title))) return false;
+    return true;
+  });
+}
+
+export interface ItineraryRows {
+  /** Kept trips, then the older saves, as the hub lists them. */
+  trips: SavedItineraryItem[];
+  older: SavedItinerary[];
+}
+
+/**
+ * Splits device copies and bookmarks around the kept trips: a device copy of a
+ * kept trip folds into that trip's row (keeping its offline badge), and the
+ * rest merge with the surviving bookmarks into the older saves.
+ */
+export function composeTripRows(
+  kept: Trip[],
+  deleted: Trip[],
+  offline: OfflineItinerary[],
+  bookmarks: CloudBookmark[],
+): ItineraryRows {
+  const keptIds = new Set(kept.map((t) => t.id));
+  const copyOf = new Map<string, OfflineItinerary>();
+  for (const o of offline) {
+    if (o.tripId && keptIds.has(o.tripId) && !copyOf.has(o.tripId)) copyOf.set(o.tripId, o);
+  }
+  const trips = tripsToSaved(kept).map((row) => {
+    const copy = row.tripId ? copyOf.get(row.tripId) : undefined;
+    return copy ? { ...row, offlineId: copy.id } : row;
+  });
+  const folded = new Set([...copyOf.values()].map((o) => o.id));
+  const rest = offline.filter((o) => !folded.has(o.id));
+  const older = mergeSavedItineraries(rest, splitOlderSaves(bookmarks, kept, deleted, offline));
+  return { trips, older };
+}

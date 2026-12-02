@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vite-plus/test";
+import type { OfflineItinerary } from "~/lib/itinerary-offline-store";
+import type { Trip } from "~/lib/api/trips";
+import { composeTripRows, splitOlderSaves, tripsToSaved } from "./older-saves";
+
+const trip = (over: Partial<Trip> = {}): Trip =>
+  ({
+    id: "t1",
+    userId: "u1",
+    cityName: "Lisbon",
+    title: "Lisbon weekend",
+    days: [{ id: "d1", dayNumber: 1, stops: [{}, {}] }],
+    savedAt: "2026-11-01T10:00:00Z",
+    ...over,
+  }) as unknown as Trip;
+
+const bm = (id: string, title: string, session_id?: string) => ({
+  id,
+  title,
+  session_id,
+  created_at: "2026-10-01T00:00:00Z",
+});
+
+const copy = (id: string, title: string, tripId?: string): OfflineItinerary => ({
+  id,
+  title,
+  cityName: "Lisbon",
+  payload: {},
+  stopCount: 2,
+  savedAt: "2026-10-02T00:00:00Z",
+  sourceUrl: "",
+  tripId,
+});
+
+const ids = (l: { id: string }[]) => l.map((b) => b.id);
+
+describe("splitOlderSaves", () => {
+  it("rule 1 drops a bookmark whose id is a trip id", () => {
+    expect(ids(splitOlderSaves([bm("t1", "x")], [trip()], [], []))).toEqual([]);
+  });
+
+  it("rule 2 drops a bookmark by source session", () => {
+    const t = trip({ sourceSessionId: "s1" });
+    expect(ids(splitOlderSaves([bm("b1", "other", "s1")], [t], [], []))).toEqual([]);
+  });
+
+  it("rule 2 drops a bookmark by a multi-city session", () => {
+    const t = trip({
+      cities: [
+        { cityName: "A", sessionId: "sa", nights: 1, orderIndex: 0 },
+        { cityName: "B", sessionId: "sb", nights: 1, orderIndex: 1 },
+      ],
+    });
+    expect(ids(splitOlderSaves([bm("b1", "other", "sb")], [t], [], []))).toEqual([]);
+  });
+
+  it("rule 3 drops a bookmark folded into a device copy of a kept trip", () => {
+    // No shared session and a different title from the trip: only the device
+    // copy (same title as the bookmark) links them.
+    const out = splitOlderSaves(
+      [bm("b1", "Old name", "sX")],
+      [trip()],
+      [],
+      [copy("sY", "Old name", "t1")],
+    );
+    expect(ids(out)).toEqual([]);
+  });
+
+  it("rule 3 keeps a bookmark whose device copy belongs to no trip", () => {
+    const out = splitOlderSaves([bm("b1", "Old name")], [trip()], [], [copy("sY", "Old name")]);
+    expect(ids(out)).toEqual(["b1"]);
+  });
+
+  it("rule 4 drops a sessionless bookmark by normalised title", () => {
+    const out = splitOlderSaves([bm("b1", "  LISBON   weekend ")], [trip()], [], []);
+    expect(ids(out)).toEqual([]);
+  });
+
+  it("rule 4 does not apply to a bookmark that has a session", () => {
+    const out = splitOlderSaves([bm("b1", "Lisbon weekend", "other")], [trip()], [], []);
+    expect(ids(out)).toEqual(["b1"]);
+  });
+
+  it("a deleted trip's bookmark stays hidden", () => {
+    const gone = trip({ id: "t2", sourceSessionId: "s2", savedAt: undefined });
+    expect(ids(splitOlderSaves([bm("b1", "z", "s2")], [], [gone], []))).toEqual([]);
+  });
+
+  it("an unmatched bookmark lands in older saves", () => {
+    expect(ids(splitOlderSaves([bm("b1", "Rome")], [trip()], [], []))).toEqual(["b1"]);
+  });
+});
+
+describe("tripsToSaved", () => {
+  it("links to the trip and takes savedAt from it", () => {
+    const [row] = tripsToSaved([trip()]);
+    expect(row).toMatchObject({
+      key: "trip:t1",
+      href: "/trips/t1",
+      tripId: "t1",
+      savedAt: "2026-11-01T10:00:00Z",
+      stopCount: 2,
+    });
+  });
+});
+
+describe("composeTripRows", () => {
+  it("folds a kept trip's device copy into its row and keeps the badge", () => {
+    const { trips, older } = composeTripRows(
+      [trip()],
+      [],
+      [copy("sY", "Lisbon weekend", "t1"), copy("sZ", "Rome")],
+      [],
+    );
+    expect(trips[0].offlineId).toBe("sY");
+    expect(older.map((o) => o.offlineId)).toEqual(["sZ"]);
+  });
+});
