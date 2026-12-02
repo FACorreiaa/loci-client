@@ -53,17 +53,21 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
   }
   const steps = planSave({ ...input, trip });
   let kept = false;
+  // Whether this server is known to track trips. An Unimplemented keep proves
+  // it does not, whatever the cached capability said.
+  let tracks = input.tracking === "new";
   if (steps.includes("keep")) {
     try {
       kept = (await input.keep()) != null;
     } catch (err) {
       if (!(err instanceof ConnectError && err.code === Code.Unimplemented)) throw err;
       input.onUnimplemented(err);
+      tracks = false;
     }
   }
   if (steps.includes("bookmark")) {
     try {
-      await bookmarkWithFallback(input.bookmark);
+      await bookmarkWithFallback(input.bookmark, !kept && !tracks);
     } catch (err) {
       // A kept trip is saved; only the older-app twin is missing.
       if (!kept) throw err;
@@ -75,13 +79,20 @@ export async function saveToAccount(input: SaveToAccountInput): Promise<{ kept: 
 
 /**
  * The bookmark's session id points at a chat session the server may have
- * deleted, which fails the insert. Any failure but Unimplemented is retried
- * once without it; the server dedupes that twin by title.
+ * deleted, which fails the insert. On an old or unknown server any failure but
+ * Unimplemented is retried once without it; the server dedupes that twin by
+ * title. A tracking server is never sent the sessionless retry: without a
+ * session it keeps the user's newest same-city draft from the last day, which
+ * may be a different trip.
  */
-async function bookmarkWithFallback(bookmark: (withSession: boolean) => Promise<unknown>) {
+async function bookmarkWithFallback(
+  bookmark: (withSession: boolean) => Promise<unknown>,
+  retryWithoutSession: boolean,
+) {
   try {
     await bookmark(true);
   } catch (err) {
+    if (!retryWithoutSession) throw err;
     if (err instanceof ConnectError && err.code === Code.Unimplemented) throw err;
     await bookmark(false);
   }

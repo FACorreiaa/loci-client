@@ -163,6 +163,55 @@ describe("saveToAccount", () => {
     expect(d.bookmark.mock.calls).toEqual([[true], [false]]);
   });
 
+  it("a tracking server's bookmark is never retried without its session", async () => {
+    // Sessionless, a tracking server keeps the newest same-city draft instead.
+    const kept = deps();
+    kept.bookmark.mockRejectedValue(new ConnectError("fk", Code.Internal));
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "new",
+      trip: trip(),
+      sessionId: "s",
+      ...kept,
+    });
+    expect(out).toEqual({ kept: true });
+    expect(kept.bookmark.mock.calls).toEqual([[true]]);
+
+    // Nothing to keep (no trip found) on a tracking server: still no retry.
+    const none = deps();
+    none.bookmark.mockRejectedValue(new ConnectError("fk", Code.Internal));
+    await expect(
+      saveToAccount({ signedIn: true, tracking: "new", sessionId: "s", ...none }),
+    ).rejects.toThrow("fk");
+    expect(none.bookmark.mock.calls).toEqual([[true]]);
+  });
+
+  it("the sessionless retry still runs on an unknown server, and once keep proves it old", async () => {
+    const unknown = deps();
+    unknown.bookmark.mockRejectedValueOnce(new ConnectError("fk", Code.Internal));
+    await saveToAccount({
+      signedIn: true,
+      tracking: "unknown",
+      trip: trip(),
+      sessionId: "s",
+      ...unknown,
+    });
+    expect(unknown.bookmark.mock.calls).toEqual([[true], [false]]);
+
+    const rolledBack = deps();
+    rolledBack.keep.mockRejectedValue(new ConnectError("nope", Code.Unimplemented));
+    rolledBack.bookmark.mockRejectedValueOnce(new ConnectError("fk", Code.Internal));
+    const out = await saveToAccount({
+      signedIn: true,
+      tracking: "new",
+      trip: trip(),
+      sessionId: "s",
+      ...rolledBack,
+    });
+    expect(out).toEqual({ kept: false });
+    expect(rolledBack.bookmark.mock.calls).toEqual([[true], [false]]);
+  });
+
   it("an Unimplemented bookmark is not retried", async () => {
     const d = deps();
     d.bookmark.mockRejectedValue(new ConnectError("x", Code.Unimplemented));
