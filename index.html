@@ -4,6 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
+    <!-- Keep this, and keep it in <head>. Each route sets its own with <Title>,
+         and @solidjs/web's head registry finds the element to write with
+         document.querySelector("title"). Without one here that matches the
+         first SVG <title> in the page body (icons carry them), the page title
+         goes into the icon and the tab stays untitled. It is also what a route
+         with no <Title> shows. -->
+    <title>Loci</title>
+
     <!-- Google Fonts - Preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />

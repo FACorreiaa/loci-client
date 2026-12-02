@@ -51,9 +51,17 @@ export const AccordionTrigger = <T extends ValidComponent = "button">(
         {...rest}
       >
         {p.children}
+        {/* Decorative, and deliberately without a <title> child. `useHead` in
+            @solidjs/web 2.0.4 picks the element to write the page title into
+            with `document.querySelector("title")`, which matches an SVG <title>
+            too: on a page with no <title> in <head> yet, the route's <Title>
+            was written into this chevron and the tab stayed untitled (/globe).
+            index.html now ships a <title> so the head one always wins; this
+            keeps the wrapper safe on a document that has none. */}
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
+          aria-hidden="true"
           class="h-4 w-4 text-muted-foreground transition-transform duration-200"
         >
           <path
@@ -64,7 +72,6 @@ export const AccordionTrigger = <T extends ValidComponent = "button">(
             stroke-width="2"
             d="m6 9l6 6l6-6"
           />
-          <title>Arrow</title>
         </svg>
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
