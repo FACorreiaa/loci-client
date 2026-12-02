@@ -67,8 +67,10 @@ export default function StopNote(props: StopNoteProps) {
   createEffect(
     () => props.editable,
     (editable) => {
-      // Wait for the opening menu to finish closing: it hands focus around as it
-      // goes, and a blur then would read as the user leaving an untouched field.
+      // Opened from a menu item: Kobalte closes the menu on select in a
+      // setTimeout(…, 1), and until it has closed its focus trap holds
+      // focus inside the menu. The 100ms must outlast both, or the field
+      // never keeps the focus it was given.
       const t = editable ? setTimeout(() => field?.focus(), 100) : undefined;
       return () => clearTimeout(t);
     },
