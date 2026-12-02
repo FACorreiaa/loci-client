@@ -78,6 +78,8 @@ export function estimateLeg(
 /** One request on its way, and how many callers still want it. */
 interface Flight {
   controller: AbortController;
+  /** The legs it will answer for. */
+  keys: string[];
   waiters: number;
   settled: boolean;
   /** Never rejects: the failure, or nothing when the legs are in the cache. */
@@ -105,6 +107,8 @@ export interface LegCache {
 export function createLegCache(fetchLegs: FetchLegs): LegCache {
   const kept = new Map<string, DirectionsLeg>();
   const flying = new Map<string, Flight>();
+  /** Legs Mapbox has no route for. They are drawn as estimates and not asked for again. */
+  const noRoute = new Set<string>();
 
   const keep = (key: string, leg: DirectionsLeg) => {
     kept.delete(key);
@@ -113,6 +117,38 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
       const oldest = kept.keys().next();
       if (!oldest.done) kept.delete(oldest.value);
     }
+  };
+
+  /** Stops a request nobody wants, and lets go of its legs at once so the next caller asks afresh. */
+  const cancel = (flight: Flight) => {
+    for (const key of flight.keys) if (flying.get(key) === flight) flying.delete(key);
+    flight.controller.abort();
+  };
+
+  /**
+   * Asks for each leg on its own, after Mapbox found no route for them
+   * together: one leg with no way through must not cost the others their
+   * street routes. The one that has none is remembered, so it is not asked for
+   * on every look.
+   */
+  const oneByOne = async (
+    legs: readonly (readonly [Coord, Coord])[],
+    mode: TravelMode,
+    signal: AbortSignal,
+  ): Promise<DirectionsFailure | undefined> => {
+    for (const [from, to] of legs) {
+      const key = legKey(from, to, mode);
+      try {
+        const [leg] = await fetchLegs([from, to], mode, signal);
+        keep(key, leg);
+      } catch (err) {
+        const why = failureOf(err);
+        if (why !== "no_route") return why;
+        if (noRoute.size >= MAX_KEPT) noRoute.clear();
+        noRoute.add(key);
+      }
+    }
+    return undefined;
   };
 
   /**
@@ -129,25 +165,40 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
       lastIndex = i + 1;
     }
     const keys = asked.slice(1).map((to, i) => legKey(asked[i], to, mode));
-
     const controller = new AbortController();
+
+    const work = async (): Promise<DirectionsFailure | undefined> => {
+      try {
+        const legs = await fetchLegs(asked, mode, controller.signal);
+        if (legs.length !== keys.length) return "bad_response";
+        legs.forEach((leg, i) => keep(keys[i], leg));
+        return undefined;
+      } catch (err) {
+        const why = failureOf(err);
+        if (why !== "no_route") return why;
+        if (keys.length === 1) {
+          noRoute.add(keys[0]);
+          return undefined;
+        }
+        return oneByOne(
+          missing.map((i) => [points[i], points[i + 1]] as const),
+          mode,
+          controller.signal,
+        );
+      }
+    };
+
     const flight: Flight = {
       controller,
+      keys,
       waiters: 0,
       settled: false,
-      // Inside a promise so a fetcher that throws at once fails like any other.
-      done: Promise.resolve()
-        .then(() => fetchLegs(asked, mode, controller.signal))
-        .then((legs): DirectionsFailure | undefined => {
-          if (legs.length !== keys.length) return "bad_response";
-          legs.forEach((leg, i) => keep(keys[i], leg));
-          return undefined;
-        }, failureOf)
-        .finally(() => {
-          flight.settled = true;
-          for (const key of keys) if (flying.get(key) === flight) flying.delete(key);
-        }),
+      done: Promise.resolve(undefined),
     };
+    flight.done = work().finally(() => {
+      flight.settled = true;
+      for (const key of keys) if (flying.get(key) === flight) flying.delete(key);
+    });
     // A leg already on its way under another request stays with that one.
     for (const key of keys) if (!flying.has(key)) flying.set(key, flight);
     return flight;
@@ -166,7 +217,7 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
     const missing: number[] = [];
     const seen = new Set<string>();
     keys.forEach((key, i) => {
-      if (kept.has(key) || seen.has(key)) return;
+      if (kept.has(key) || noRoute.has(key) || seen.has(key)) return;
       seen.add(key);
       const flight = flying.get(key);
       if (flight) joined.set(key, flight);
@@ -187,7 +238,7 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
         // The request goes on for as long as someone else still wants it.
         for (const f of flights) {
           f.waiters--;
-          if (f.waiters === 0 && !f.settled) f.controller.abort();
+          if (f.waiters === 0 && !f.settled) cancel(f);
         }
         reject(aborted());
       };
@@ -209,6 +260,7 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
             const to = points[i + 1];
             const real = kept.get(key);
             if (real) return { ...real, from, to, mode, estimate: false };
+            if (noRoute.has(key)) return estimateLeg(from, to, mode, "no_route");
             const flight = joined.get(key);
             return estimateLeg(from, to, mode, (flight && whyNot.get(flight)) ?? "bad_response");
           }),
@@ -222,8 +274,8 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
     peek: (from, to, mode) => kept.get(legKey(from, to, mode)),
     clear: () => {
       kept.clear();
-      for (const flight of new Set(flying.values())) flight.controller.abort();
-      flying.clear();
+      noRoute.clear();
+      for (const flight of new Set(flying.values())) cancel(flight);
     },
   };
 }

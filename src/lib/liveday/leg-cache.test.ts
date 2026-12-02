@@ -161,14 +161,26 @@ describe("createLegCache", () => {
   });
 
   it("falls back to estimates when the request fails, and asks again next time", async () => {
-    const fetchLegs = vi.fn(refuse("no_route"));
+    const fetchLegs = vi.fn(refuse("rate_limited"));
     const cache = createLegCache(fetchLegs);
     const legs = await cache.route([S, A, B], "walk");
     expect(legs.map((l) => l.estimate)).toEqual([true, true]);
-    expect(legs[0].failure).toBe("no_route");
+    expect(legs[0].failure).toBe("rate_limited");
     expect(cache.peek(S, A, "walk")).toBeUndefined();
     await cache.route([S, A, B], "walk");
     expect(fetchLegs).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks once for a single leg that has no route", async () => {
+    const fetchLegs = vi.fn(refuse("no_route"));
+    const cache = createLegCache(fetchLegs);
+    expect((await cache.route([S, A], "car"))[0]).toMatchObject({
+      estimate: true,
+      failure: "no_route",
+    });
+    await cache.route([S, A], "car");
+    expect(fetchLegs).toHaveBeenCalledTimes(1);
+    expect(cache.peek(S, A, "car")).toBeUndefined();
   });
 
   it("keeps the legs it knows when only the new ones fail", async () => {
@@ -202,6 +214,43 @@ describe("createLegCache", () => {
       isAborted(await cache.route([S, A], "walk", already.signal).catch((e: unknown) => e)),
     ).toBe(true);
     expect(calls).toHaveLength(1);
+  });
+
+  it("gives a caller who asks right after an abort a fetch of their own", async () => {
+    const { calls, fetchLegs } = held();
+    const cache = createLegCache(fetchLegs);
+    const old = new AbortController();
+    const dropped = cache.route([S, A, B], "walk", old.signal).catch((e: unknown) => e);
+    await tick();
+    // What a screen does after a drop: cancel the old route, ask for the new, in one go.
+    old.abort();
+    const wanted = cache.route([S, A, B], "walk");
+    await tick();
+    expect(isAborted(await dropped)).toBe(true);
+    expect(calls).toHaveLength(2);
+    calls[1].release();
+    expect((await wanted).map((l) => l.estimate)).toEqual([false, false]);
+  });
+
+  it("isolates the one leg Mapbox has no route for, and does not ask for it again", async () => {
+    const asked: Coord[][] = [];
+    const cache = createLegCache(async (points, mode, signal) => {
+      asked.push(points);
+      // No way between B and C, whatever else is in the request.
+      if (points.some((p, i) => p === B && points[i + 1] === C)) {
+        throw new DirectionsError("no_route", "NoRoute");
+      }
+      return answerAll(points, mode, signal);
+    });
+    const legs = await cache.route([S, A, B, C, D, E], "walk");
+    expect(legs.map((l) => l.estimate)).toEqual([false, false, true, false, false]);
+    expect(legs[2].failure).toBe("no_route");
+    // The day at once, then each of its five legs alone.
+    expect(asked).toHaveLength(6);
+
+    const again = await cache.route([S, A, B, C, D, E], "walk");
+    expect(again.map((l) => l.estimate)).toEqual([false, false, true, false, false]);
+    expect(asked).toHaveLength(6);
   });
 
   it("does not let one caller's abort kill a fetch another shares", async () => {
