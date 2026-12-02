@@ -4,6 +4,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useTrips } from "~/lib/api/trips";
+import { useTripTracking } from "~/lib/api/trip-capability";
 import { pickNextTrip } from "~/lib/dashboard/next-trip";
 import { pickToday } from "~/lib/dashboard/today";
 import DeskHero from "./DeskHero";
@@ -27,7 +28,8 @@ export default function LoggedInDashboard() {
   const tripsQuery = useTrips();
   const favoritesQuery = useFavoritesList();
 
-  const next = createMemo(() => pickNextTrip(tripsQuery.data ?? [], new Date()));
+  const tracking = useTripTracking();
+  const next = createMemo(() => pickNextTrip(tripsQuery.data ?? [], new Date(), tracking()));
   // On a trip day, today leads and the prompt box follows.
   const today = createMemo(() => pickToday(tripsQuery.data ?? [], new Date()));
   const settled = () => !tripsQuery.isLoading && !favoritesQuery.isLoading;

@@ -20,7 +20,8 @@ export default function NextTripBand(props: Props) {
   const trip = () => props.next.trip;
 
   const kicker = () => {
-    if (!props.next.upcoming) return "latest route";
+    if (props.next.kind === "latest-kept") return "continue your latest trip";
+    if (props.next.kind === "latest-updated") return "latest route";
     const label = untilLabel(daysUntil(trip(), new Date()));
     return label ? `next trip · ${label}` : "next trip";
   };

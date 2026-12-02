@@ -1,13 +1,17 @@
 // Which trip the dashboard puts first, and the words around it.
 import type { Trip } from "~/lib/api/trips";
+import type { TripTracking } from "~/lib/api/trip-capability";
 import { formatTripDates, parseTripDate } from "~/lib/trip-format";
 
 type Dated = Pick<Trip, "days">;
 
 export interface NextTrip {
   trip: Trip;
-  /** True when the trip is ahead or underway; false when it is the latest past route. */
-  upcoming: boolean;
+  /**
+   * `upcoming`: ahead or underway. `latest-kept`: the newest kept trip, on a server that
+   * tracks keeping. `latest-updated`: the most recently touched trip, on one that does not.
+   */
+  kind: "upcoming" | "latest-kept" | "latest-updated";
 }
 
 export const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -44,6 +48,11 @@ export const untilLabel = (days: number | undefined): string | undefined => {
   return `in ${days} days`;
 };
 
+const savedAtMs = (trip: Trip): number => {
+  const t = trip.savedAt ? new Date(trip.savedAt).getTime() : Number.NaN;
+  return Number.isNaN(t) ? 0 : t;
+};
+
 const updatedAtMs = (trip: Trip): number => {
   const t = new Date(trip.updatedAt || trip.createdAt).getTime();
   return Number.isNaN(t) ? 0 : t;
@@ -51,9 +60,14 @@ const updatedAtMs = (trip: Trip): number => {
 
 /**
  * The trip that belongs at the top: the soonest one that has not ended yet,
- * else the most recently touched. Undated trips only win when nothing is dated.
+ * else the newest kept trip on a server that tracks keeping (none when everything is a
+ * draft), else the most recently touched. Undated trips only win when nothing is dated.
  */
-export const pickNextTrip = (trips: Trip[], now: Date): NextTrip | undefined => {
+export const pickNextTrip = (
+  trips: Trip[],
+  now: Date,
+  tracking: TripTracking,
+): NextTrip | undefined => {
   if (trips.length === 0) return undefined;
   const today = startOfDay(now).getTime();
 
@@ -62,10 +76,18 @@ export const pickNextTrip = (trips: Trip[], now: Date): NextTrip | undefined => 
     .filter((t): t is { trip: Trip; start: Date; end: Date } => !!t.start && !!t.end)
     .filter((t) => startOfDay(t.end).getTime() >= today)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
-  if (ahead.length > 0) return { trip: ahead[0].trip, upcoming: true };
+  if (ahead.length > 0) return { trip: ahead[0].trip, kind: "upcoming" };
+
+  if (tracking === "new") {
+    // Own trips only: a shared trip carries its owner.
+    const kept = trips
+      .filter((t) => t.savedAt && !t.owner && savedAtMs(t) > 0)
+      .sort((a, b) => savedAtMs(b) - savedAtMs(a))[0];
+    return kept ? { trip: kept, kind: "latest-kept" } : undefined;
+  }
 
   const latest = [...trips].sort((a, b) => updatedAtMs(b) - updatedAtMs(a))[0];
-  return { trip: latest, upcoming: false };
+  return { trip: latest, kind: "latest-updated" };
 };
 
 export const tripDateRange = (trip: Dated): string | undefined => formatTripDates(trip.days);
