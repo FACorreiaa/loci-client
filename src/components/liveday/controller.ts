@@ -451,7 +451,7 @@ export function createLiveDay(p: LiveDayInput) {
 
   // ---- what the traveller can do ----
 
-  /** True for a stop the server has not answered for yet: it cannot be ticked or removed. */
+  /** True for a stop the server has not answered for yet: it cannot be ticked, moved to another day or removed. */
   const isAdding = (stopId: string) =>
     untrack(queue)
       .pending()
@@ -485,7 +485,7 @@ export function createLiveDay(p: LiveDayInput) {
 
   /** To the end of another day. Answers whether it was taken. */
   const moveToDay = (stopId: string, toDayId: string, method: "drag" | "keyboard"): boolean => {
-    if (!untrack(canReorder) || toDayId === untrack(p.dayId)) return false;
+    if (!untrack(canReorder) || toDayId === untrack(p.dayId) || isAdding(stopId)) return false;
     const q = untrack(queue);
     q.moveToDay(stopId, toDayId, q.order(toDayId).length);
     p.track("itinerary_stop_edited", { action: "move_day", surface: "live_day", method });

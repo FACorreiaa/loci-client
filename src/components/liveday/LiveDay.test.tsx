@@ -314,6 +314,20 @@ describe("LiveDay", () => {
     expect(row("a").querySelector('[data-act="to-day"], [data-act="other-day"]')).toBeNull();
   });
 
+  it("leaves a stop the server has not added yet where it is", async () => {
+    api.addStop.mockReturnValue(new Promise(() => {}) as never);
+    mount();
+    await openPicker();
+    click(button("Choose"));
+    const added = names().find((id) => !["a", "b", "c"].includes(id!))!;
+    expect(added).toBeTruthy();
+    click(row(added).querySelector(".ld-name"));
+    click(row(added).querySelector('[data-act="to-day"]'));
+    // The server does not know its id yet: nothing it could be asked to move.
+    expect(names()).toContain(added);
+    expect(api.moveStop).not.toHaveBeenCalled();
+  });
+
   it("holds a stop in its day while offline", () => {
     mount({ online: false });
     click(row("a").querySelector(".ld-name"));
