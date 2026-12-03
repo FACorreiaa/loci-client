@@ -111,10 +111,12 @@ import TripViewSwitch from "@/components/trip/TripViewSwitch";
 import type { LiveDayApi } from "@/components/liveday/types";
 import {
   dayAccessOf,
+  holdsSession,
   itineraryScreen,
   openingDayId,
   withStopMark,
 } from "@/lib/trips/live-day-host";
+import { getAuthToken } from "@/lib/auth/tokens";
 import { toastForMark } from "@/lib/trips/mark-toast";
 import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
 import { useQueryClient } from "@tanstack/solid-query";
@@ -1748,7 +1750,11 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             trip={trip()}
             dayId={liveDayId()!}
             onDayChange={setPickedDayId}
-            access={tripView.canEdit() ? "owner" : dayAccessOf(trip(), isAuthenticated())}
+            access={
+              tripView.canEdit()
+                ? "owner"
+                : dayAccessOf(trip(), holdsSession(isAuthenticated(), getAuthToken()))
+            }
             api={dayApi}
             // The trip view has already taken the saved trip (see `send`).
             onTrip={() => {}}

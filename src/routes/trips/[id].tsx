@@ -88,11 +88,13 @@ import {
   chooseView,
   dayAccessOf,
   dayIdFromParam,
+  holdsSession,
   openingDayId,
   viewFromParam,
   withStopMark,
 } from "~/lib/trips/live-day-host";
 import { toastForMark } from "~/lib/trips/mark-toast";
+import { getAuthToken } from "~/lib/auth/tokens";
 
 // Opened on demand from the More menu, so their code loads only when asked for.
 const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
@@ -1013,7 +1015,7 @@ export default function TripEditor() {
           trip={t()}
           dayId={dayId()!}
           onDayChange={showDay}
-          access={dayAccessOf(t(), !!user())}
+          access={dayAccessOf(t(), holdsSession(!!user(), getAuthToken()))}
           api={dayApi}
           onTrip={() => {}}
           onMarkSaved={markSaved}

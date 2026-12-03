@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   /** A method whose answer never comes, to look at the page mid-request. */
   hang: undefined as undefined | string,
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
+  /** Product events, as recorded. */
+  events: [] as { event: string; properties?: Record<string, unknown> }[],
 }));
 
 vi.mock("~/lib/connect-transport", () => ({
@@ -92,6 +94,12 @@ vi.mock("~/lib/api/trips", async (orig) => {
       })),
   };
 });
+vi.mock("~/lib/analytics", async (orig) => ({
+  ...(await orig<typeof import("~/lib/analytics")>()),
+  capture: (event: string, properties?: Record<string, unknown>) => {
+    h.events.push({ event, properties });
+  },
+}));
 vi.mock("~/contexts/AuthContext", () => ({
   useAuth: () => ({ user: () => (h.signedIn ? { id: "u1" } : undefined) }),
 }));
@@ -245,7 +253,9 @@ beforeEach(() => {
   h.searchWrites = [];
   h.answers = {};
   h.signedIn = true;
+  h.events = [];
   localStorage.clear();
+  sessionStorage.clear();
   history.replaceState(null, "", "/trips/t1");
 });
 afterEach(() => {
@@ -409,6 +419,19 @@ describe("trip page: Day and Overview", () => {
     h.trip = makeTrip();
     await mountDay();
     expect(host.querySelectorAll(".ld-tick").length).toBe(3);
+  });
+
+  it("keeps the owner an owner while the profile has not loaded, or never does", async () => {
+    // Offline, the API down, or just slow: there is a session but no profile.
+    h.signedIn = false;
+    localStorage.setItem("access_token", "a.b.c");
+    await mountDay();
+    expect(host.querySelectorAll(".ld-tick").length).toBe(3);
+    expect(host.querySelector('a[href="/auth/signin"]')).toBeNull();
+    expect(text()).not.toContain("Sign in");
+    const opened = h.events.filter((e) => e.event === "live_day_opened");
+    expect(opened).toHaveLength(1);
+    expect(opened[0].properties).toMatchObject({ access: "owner" });
   });
 
   it("is read only, with a way to sign in, for someone signed out", async () => {

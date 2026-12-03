@@ -5,6 +5,7 @@ import {
   dayAccessOf,
   dayIdFromParam,
   dayOpens,
+  holdsSession,
   itineraryScreen,
   openingDayId,
   viewFromParam,
@@ -108,6 +109,15 @@ describe("the small ones", () => {
       "read_only",
     );
     expect(dayAccessOf({}, false)).toBe("signed_out");
+  });
+
+  it("counts a session whose profile has not loaded as signed in", () => {
+    // Offline, the API down, or still loading: the token is what there is.
+    expect(holdsSession(false, "a.b.c")).toBe(true);
+    expect(holdsSession(true, null)).toBe(true);
+    expect(holdsSession(false, null)).toBe(false);
+    expect(holdsSession(false, "")).toBe(false);
+    expect(dayAccessOf({}, holdsSession(false, "a.b.c"))).toBe("owner");
   });
 
   it("writes a tick into the trip without touching the other days", () => {

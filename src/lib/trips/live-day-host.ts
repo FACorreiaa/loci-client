@@ -63,6 +63,15 @@ export function chooseView(input: ViewChoiceInput): TripViewName {
   return input.openingDayId ? "day" : "overview";
 }
 
+/**
+ * Signed in, for deciding what a visitor may do with a trip. The session
+ * token counts by itself: an owner who is offline, or whose profile call
+ * failed or has not answered yet, is still the owner, and whether the trip is
+ * theirs is in the trip (the cached copy included), not in the profile.
+ */
+export const holdsSession = (profileLoaded: boolean, token: string | null | undefined): boolean =>
+  profileLoaded || !!token;
+
 /** Only the owner ticks and reorders: the server refuses everyone else. */
 export function dayAccessOf(
   trip: Pick<Trip, "owner" | "viewerRole">,
