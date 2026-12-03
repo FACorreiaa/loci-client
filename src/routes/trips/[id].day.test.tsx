@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   /** A method whose answer never comes, to look at the page mid-request. */
   hang: undefined as undefined | string,
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
+  /** The router's #fragment, which is not always the window's. */
+  hash: "",
   /** The trip's open suggestions; undefined while the server has not said. */
   proposals: [] as { id: string; status: string }[] | undefined,
   paused: false,
@@ -81,6 +83,12 @@ vi.mock("@solidjs/router", () => ({
     },
   ],
   useNavigate: () => h.navigate,
+  useLocation: () => ({
+    get hash() {
+      h.read();
+      return h.hash;
+    },
+  }),
 }));
 vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
 vi.mock("~/lib/api/trips", async (orig) => {
@@ -331,6 +339,7 @@ beforeEach(() => {
   h.searchWrites = [];
   h.answers = {};
   h.signedIn = true;
+  h.hash = "";
   h.proposals = [];
   h.paused = false;
   h.comments = [];
@@ -394,10 +403,18 @@ describe("trip page: Day and Overview", () => {
     expect(dayScreen()).toBeNull();
   });
 
-  it("opens a #fragment link on Overview", async () => {
-    history.replaceState(null, "", "/trips/t1#comments");
+  it("opens a #fragment link on Overview, though the address bar is not there yet", async () => {
+    // Followed inside the app: the router has moved on, the window has not.
+    history.replaceState(null, "", "/trips");
+    h.hash = "#comments";
     await mountOverview();
     expect(dayScreen()).toBeNull();
+  });
+
+  it("does not take the fragment of the page that was left for its own", async () => {
+    history.replaceState(null, "", "/settings#news");
+    await mountDay();
+    expect(dayScreen()).not.toBeNull();
   });
 
   it("switches to Overview and back, writing the view into the address", async () => {

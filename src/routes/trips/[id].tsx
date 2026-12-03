@@ -8,7 +8,7 @@ import {
   onCleanup,
   Loading,
 } from "solid-js";
-import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { AlertTriangle, Plus, Sparkles } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
 import {
@@ -293,9 +293,11 @@ export default function TripEditor() {
     if (was?.id === t.id) return was;
     return { id: t.id, dayId: openingDayId(t, new Date()) };
   });
-  // A #fragment can only mean something in Overview. Read once: the router
-  // does not rebuild this page for a hash.
-  const hadHash = typeof window !== "undefined" && window.location.hash.length > 1;
+  // A #fragment can only mean something in Overview. Read from the router:
+  // on a link followed inside the app, `window.location` is still the page
+  // that was left when this one decides.
+  const location = useLocation();
+  const hasFragment = () => location.hash.length > 1;
   const askedDayId = () => {
     const t = trip();
     return t ? dayIdFromParam(t, searchParams.day) : undefined;
@@ -308,7 +310,7 @@ export default function TripEditor() {
   const linkSays = () =>
     viewFromParam(searchParams.view) !== undefined ||
     typeof searchParams.swap === "string" ||
-    hadHash ||
+    hasFragment() ||
     askedDayId() !== undefined;
   const [waitedFor, setWaitedFor] = createSignal<string | undefined>();
   /** The trip whose suggestions are being asked for, while that can still change the answer. */
@@ -346,7 +348,7 @@ export default function TripEditor() {
       id: t.id,
       view: chooseView({
         suggestionsWaiting: suggestionsWaiting() > 0,
-        pointsIntoOverview: typeof searchParams.swap === "string" || hadHash,
+        pointsIntoOverview: typeof searchParams.swap === "string" || hasFragment(),
         askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
         openingDayId: opening()?.dayId,
       }),
