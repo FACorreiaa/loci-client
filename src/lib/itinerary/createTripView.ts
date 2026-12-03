@@ -19,6 +19,7 @@ import {
   fetchTrip,
   fetchTripForSession,
   isTripConflict,
+  newerTrip,
   tripEdits,
   tripKeys,
   tripTracking,
@@ -66,24 +67,24 @@ export function createTripView(opts: TripViewOptions) {
   let loadSeq = 0;
 
   const adopt = (next: Trip): Trip => {
-    const prev = trip();
+    const held = trip();
+    const prev = held?.id === next.id ? held : undefined;
     // A trip's version only goes up: a lower one is an answer overtaken on
-    // its way here (a slow read landing after a save), and is not shown.
-    if (prev && prev.id === next.id && next.version < prev.version) return prev;
+    // its way here (a slow read landing after a save), and is not shown. The
+    // save may have been made on /trips/:id, so its copy counts as well.
+    const newest = newerTrip(qc.getQueryData<Trip>(tripKeys.detail(next.id)), next);
+    if (prev && newest.version < prev.version) return prev;
     // Edit responses carry the trip but not who is looking at it; that does
     // not change with an edit, so it is kept from the trip as it was read.
-    const merged: Trip =
-      prev && prev.id === next.id
-        ? {
-            ...next,
-            viewerRole: next.viewerRole ?? prev.viewerRole,
-            owner: next.owner ?? prev.owner,
-            members: next.members ?? prev.members,
-          }
-        : next;
+    const merged: Trip = {
+      ...newest,
+      viewerRole: newest.viewerRole ?? next.viewerRole ?? prev?.viewerRole,
+      owner: newest.owner ?? next.owner ?? prev?.owner,
+      members: newest.members ?? next.members ?? prev?.members,
+    };
     // The server keeps a draft on any edit: a changed savedAt means the lists
     // behind /trips and Saved are out of date.
-    if (prev && prev.id === merged.id && prev.savedAt !== merged.savedAt) {
+    if (prev && prev.savedAt !== merged.savedAt) {
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
     }
     setTrip(merged);

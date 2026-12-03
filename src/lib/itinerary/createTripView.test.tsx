@@ -54,12 +54,12 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function mountView(trip: Trip): Promise<TripViewHandle> {
+async function mountView(trip: Trip, qc = new QueryClient()): Promise<TripViewHandle> {
   fetchTrip.mockResolvedValue(trip);
   let view!: TripViewHandle;
   dispose = render(
     () => (
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={qc}>
         {(() => {
           view = createTripView({
             tripId: () => "t1",
@@ -162,6 +162,22 @@ describe("trip view keep, notes and dates", () => {
     fetchTrip.mockResolvedValue(base({ version: 9n }));
     expect((await view.fresh()).version).toBe(9n);
     expect(view.trip()?.version).toBe(9n);
+  });
+
+  it("takes the newer trip /trips/:id left in the cache, and does not overwrite it", async () => {
+    const qc = new QueryClient();
+    // Saved there a moment ago; an edit's answer does not say who is looking.
+    const saved = base({ version: 7n, title: "Saved on the trip page" });
+    qc.setQueryData(["trips", "detail", "t1"], saved);
+    const view = await mountView(base({ viewerRole: "owner" }), qc);
+    expect(view.trip()).toMatchObject({ ...saved, viewerRole: "owner" });
+    expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])).toMatchObject(saved);
+
+    // An equal version is taken: a tick does not move it.
+    fetchTrip.mockResolvedValue(base({ version: 7n, title: "Read again" }));
+    await view.fresh();
+    expect(view.trip()?.title).toBe("Read again");
+    expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.title).toBe("Read again");
   });
 
   it("never goes back to a lower version: a slow read cannot undo a newer save", async () => {
