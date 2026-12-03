@@ -56,10 +56,14 @@ export interface TripKitProps {
    * any subsequent change also writes back via onStartDateChange.
    */
   startDate?: string;
-  /** Called whenever the user changes the trip start date. */
+  /** Called on every input, a cleared field included: keeps the device copy. */
   onStartDateChange?: (date: string) => void;
-  /** When true, shows a "Saved on this device" indicator in the header. */
+  /** A finished, plausible date was picked (on change, not per keystroke): what to send to a server. */
+  onStartDateCommit?: (date: string) => void;
+  /** When true, shows a saved indicator in the header. */
   isSaved?: boolean;
+  /** The indicator's wording. Defaults to "Saved on this device". */
+  savedLabel?: string;
   /**
    * Per-stop notes keyed by stop name. Populated by the parent when an
    * offline record is restored; written back via onStopNotesChange.
@@ -67,7 +71,16 @@ export interface TripKitProps {
   stopNotes?: Record<string, string>;
   /** Called whenever a stop note changes. */
   onStopNotesChange?: (notes: Record<string, string>) => void;
+  /**
+   * A note was finished: the field lost focus and its text differs from what
+   * was last committed. Unlike `onStopNotesChange` (every keystroke), this is
+   * what to send to a server.
+   */
+  onStopNoteCommit?: (stopName: string, note: string) => void | boolean | Promise<boolean | void>;
 }
+
+/** What the server accepts for one stop note. */
+const MAX_NOTE_LENGTH = 2000;
 
 const tomorrowValue = () => {
   const d = new Date();
@@ -85,6 +98,27 @@ export default function TripKit(props: TripKitProps) {
   const [localNotes, setLocalNotes] = createSignal<Record<string, string>>(
     (prev) => props.stopNotes ?? prev ?? {},
   );
+
+  // The last text each note was committed with; a blur with the same text
+  // commits nothing.
+  // The baseline is what the field held when it was first focused (or what
+  // was last committed successfully), never the live prop: a parent that
+  // mirrors every keystroke would make the baseline equal the typed text.
+  const committedNotes = new Map<string, string>();
+  const focusedWith = new Map<string, string>();
+  const sending = new Map<string, string>();
+  const commitNote = (name: string, text: string) => {
+    const before = committedNotes.get(name) ?? focusedWith.get(name) ?? "";
+    if (text === before || sending.get(name) === text) return;
+    sending.set(name, text);
+    // A send that fails stays uncommitted, so blurring again retries it.
+    void Promise.resolve(props.onStopNoteCommit?.(name, text))
+      .then((ok) => {
+        if (ok !== false) committedNotes.set(name, text);
+      })
+      .catch(() => {})
+      .finally(() => sending.delete(name));
+  };
 
   const planState = () => props.planState ?? "known";
   // Exporting while the plan is still being fetched is what silently truncated
@@ -303,11 +337,11 @@ export default function TripKit(props: TripKitProps) {
               <Show when={props.note}>
                 <p class="text-xs text-muted-foreground mt-1 max-w-prose">{props.note}</p>
               </Show>
-              {/* Saved indicator — shows once the itinerary has an offline copy */}
+              {/* Saved indicator — shows once the itinerary has an offline copy or is kept */}
               <Show when={props.isSaved}>
                 <p class="mt-2 flex items-center gap-1.5 text-xs font-medium text-accent">
                   <CheckCircle2 class="w-3.5 h-3.5" aria-hidden="true" />
-                  Saved on this device
+                  {props.savedLabel ?? "Saved on this device"}
                 </p>
               </Show>
             </div>
@@ -360,6 +394,12 @@ export default function TripKit(props: TripKitProps) {
               onInput={(e) => {
                 setStartValue(e.currentTarget.value);
                 props.onStartDateChange?.(e.currentTarget.value);
+              }}
+              onChange={(e) => {
+                // Typing a year passes through 0002, 0020...: only a finished,
+                // plausible date is offered to a server.
+                const year = Number(e.currentTarget.value.slice(0, 4));
+                if (year >= 2000 && year <= 2100) props.onStartDateCommit?.(e.currentTarget.value);
               }}
             />
             <span class="text-xs text-muted-foreground">
@@ -512,6 +552,13 @@ export default function TripKit(props: TripKitProps) {
                           setLocalNotes(updated);
                           props.onStopNotesChange?.(updated);
                         }}
+                        maxlength={MAX_NOTE_LENGTH}
+                        onFocusIn={(e) => {
+                          if (!focusedWith.has(stop.name)) {
+                            focusedWith.set(stop.name, e.currentTarget.value);
+                          }
+                        }}
+                        onFocusOut={(e) => commitNote(stop.name, e.currentTarget.value)}
                       />
                     </div>
                   )}

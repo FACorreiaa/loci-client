@@ -3,6 +3,8 @@ import { Cloud, Smartphone, Trash2 } from "~/ui/icons";
 import { ShareMenu } from "~/components/ShareMenu";
 import { SHARE_HOME_URL } from "~/lib/share";
 import type { SavedItem, SavedItineraryItem, SavedPlace } from "~/lib/saved/types";
+import type { Trip } from "~/lib/api/trips";
+import TripRowMenu from "~/components/trip/TripRowMenu";
 import PlaceNote from "./PlaceNote";
 import type { JSX } from "@solidjs/web";
 
@@ -19,6 +21,15 @@ interface Props {
   item: SavedItem;
   onRemove: (item: SavedItem) => void;
   removing: boolean;
+  /**
+   * The kept trip behind a trip row. Given, the row shows the trip menu in
+   * place of the remove button; a trip is deleted with Undo, not removed.
+   */
+  trip?: Trip;
+  onRename?: (trip: Trip) => void;
+  onDuplicate?: (trip: Trip) => void;
+  onDelete?: (trip: Trip) => void;
+  onToggleKept?: (trip: Trip) => void;
 }
 
 /**
@@ -97,16 +108,31 @@ export default function SavedRow(props: Props) {
             }}
           />
         </Show>
-        <button
-          type="button"
-          disabled={props.removing}
-          onClick={() => props.onRemove(item())}
-          class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
-          title="Remove"
-          aria-label={`Remove ${item().title}`}
+        <Show
+          when={props.trip}
+          fallback={
+            <button
+              type="button"
+              disabled={props.removing}
+              onClick={() => props.onRemove(item())}
+              class="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+              title="Remove"
+              aria-label={`Remove ${item().title}`}
+            >
+              <Trash2 class="h-4 w-4" />
+            </button>
+          }
         >
-          <Trash2 class="h-4 w-4" />
-        </button>
+          {(trip) => (
+            <TripRowMenu
+              trip={trip()}
+              onRename={() => props.onRename?.(trip())}
+              onDuplicate={() => props.onDuplicate?.(trip())}
+              onDelete={() => props.onDelete?.(trip())}
+              onToggleKept={() => props.onToggleKept?.(trip())}
+            />
+          )}
+        </Show>
       </div>
     </li>
   );

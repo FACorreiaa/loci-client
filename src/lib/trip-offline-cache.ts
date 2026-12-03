@@ -100,6 +100,16 @@ export function getCachedTrip(id: string, userId = currentOfflineUserId()): Trip
   return deserializeTrip(read(userId).trips[id]);
 }
 
+/** Drop one trip's offline copy (it was deleted). Other trips stay. */
+export function removeCachedTrip(id: string, userId = currentOfflineUserId()): void {
+  if (!userId || !id) return;
+  const file = read(userId);
+  if (!(id in file.trips) && !file.order.includes(id)) return;
+  delete file.trips[id];
+  file.order = file.order.filter((x) => x !== id);
+  write(userId, file);
+}
+
 export function listCachedTrips(userId = currentOfflineUserId()): CachedTripSummary[] {
   const file = read(userId);
   return file.order

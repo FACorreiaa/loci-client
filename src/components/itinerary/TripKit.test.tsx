@@ -5,7 +5,7 @@
 
 // `settle` applies queued reactive writes: each simulated event below is its
 // own turn for a real user, so its writes must land before the next one fires.
-import { flush as settle } from "solid-js";
+import { createSignal, flush as settle } from "solid-js";
 import { render } from "@solidjs/web";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import TripKit from "./TripKit";
@@ -153,5 +153,217 @@ describe("TripKit date range", () => {
     expect(addToCalendar().disabled).toBe(true);
     expect(input("trip-range-from")).toBeNull();
     expect(routeDays()).toHaveLength(4);
+  });
+});
+
+const openNotes = (onCommit: (name: string, note: string) => void) => {
+  dispose();
+  dispose = render(
+    () => (
+      <TripKit
+        title="Funchal"
+        cityName="Funchal"
+        stops={fourDays}
+        isPro={true}
+        visible={true}
+        startDate="2026-11-12"
+        onStopNoteCommit={onCommit}
+      />
+    ),
+    host,
+  );
+  [...host.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("Add notes to stops"))!
+    .click();
+  settle();
+};
+const type = (el: HTMLInputElement, value: string) => {
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+};
+
+describe("TripKit note commits", () => {
+  it("typing without blur sends nothing", () => {
+    const calls: [string, string][] = [];
+    openNotes((n, t) => calls.push([n, t]));
+    type(input("note-D1a")!, "book ahead");
+    expect(calls).toEqual([]);
+  });
+
+  it("blur commits the changed text once, and unchanged text sends nothing", () => {
+    const calls: [string, string][] = [];
+    openNotes((n, t) => calls.push([n, t]));
+    const el = input("note-D1a")!;
+    type(el, "book ahead");
+    el.dispatchEvent(new Event("focusout", { bubbles: true }));
+    el.dispatchEvent(new Event("focusout", { bubbles: true }));
+    expect(calls).toEqual([["D1a", "book ahead"]]);
+    const other = input("note-D1b")!;
+    other.dispatchEvent(new Event("focusout", { bubbles: true }));
+    expect(calls).toHaveLength(1);
+  });
+});
+
+const mountControlled = (
+  commit: (name: string, note: string) => boolean | Promise<boolean>,
+  seed: Record<string, string> = {},
+) => {
+  dispose();
+  dispose = render(() => {
+    // As the page does: the parent mirrors every keystroke into stopNotes.
+    const [notes, setNotes] = createSignal<Record<string, string>>(seed);
+    return (
+      <TripKit
+        title="Funchal"
+        cityName="Funchal"
+        stops={fourDays}
+        isPro={true}
+        visible={true}
+        startDate="2026-11-12"
+        stopNotes={notes()}
+        onStopNotesChange={setNotes}
+        onStopNoteCommit={commit}
+      />
+    );
+  }, host);
+  [...host.querySelectorAll("button")]
+    .find((b) => b.textContent?.includes("Add notes to stops"))!
+    .click();
+  settle();
+};
+const typeAndBlur = (id: string, value: string) => {
+  const el = input(id)!;
+  el.dispatchEvent(new Event("focusin", { bubbles: true }));
+  el.value = value;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("focusout", { bubbles: true }));
+};
+const afterTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("TripKit note commits on the real page wiring", () => {
+  it("commits exactly once when typed and blurred, and not again unchanged", async () => {
+    const calls: [string, string][] = [];
+    mountControlled((n, t) => {
+      calls.push([n, t]);
+      return true;
+    });
+    typeAndBlur("note-D1a", "book ahead");
+    await afterTask();
+    typeAndBlur("note-D1a", "book ahead");
+    await afterTask();
+    expect(calls).toEqual([["D1a", "book ahead"]]);
+  });
+
+  it("measures the change against the seeded note", async () => {
+    const calls: string[] = [];
+    mountControlled(
+      (_n, t) => {
+        calls.push(t);
+        return true;
+      },
+      { D1a: "old" },
+    );
+    typeAndBlur("note-D1a", "old");
+    await afterTask();
+    expect(calls).toEqual([]);
+  });
+
+  it("a failed send is retried by blurring again", async () => {
+    let ok = false;
+    const calls: string[] = [];
+    mountControlled((_n, t) => {
+      calls.push(t);
+      return ok;
+    });
+    typeAndBlur("note-D1a", "x");
+    await afterTask();
+    ok = true;
+    typeAndBlur("note-D1a", "x");
+    await afterTask();
+    typeAndBlur("note-D1a", "x");
+    await afterTask();
+    expect(calls).toEqual(["x", "x"]);
+  });
+
+  it("caps a note at 2000 characters", () => {
+    mountControlled(() => true);
+    expect(input("note-D1a")!.maxLength).toBe(2000);
+  });
+
+  it("propagates every input to the device, a cleared date included", () => {
+    const seen: string[] = [];
+    dispose();
+    dispose = render(
+      () => (
+        <TripKit
+          title="Funchal"
+          cityName="Funchal"
+          stops={fourDays}
+          isPro={true}
+          visible={true}
+          startDate="2026-11-12"
+          onStartDateChange={(d) => seen.push(d)}
+        />
+      ),
+      host,
+    );
+    pick("trip-start-date", "", "input");
+    expect(seen).toEqual([""]);
+  });
+
+  it("offers the start date to a server on change, not on every keystroke", () => {
+    const dates: string[] = [];
+    dispose();
+    dispose = render(
+      () => (
+        <TripKit
+          title="Funchal"
+          cityName="Funchal"
+          stops={fourDays}
+          isPro={true}
+          visible={true}
+          startDate="2026-11-12"
+          onStartDateCommit={(d) => dates.push(d)}
+        />
+      ),
+      host,
+    );
+    pick("trip-start-date", "0002-11-12", "input");
+    pick("trip-start-date", "2026-12-01", "input");
+    expect(dates).toEqual([]);
+    pick("trip-start-date", "0002-11-12", "change");
+    expect(dates).toEqual([]);
+    pick("trip-start-date", "2026-12-01", "change");
+    expect(dates).toEqual(["2026-12-01"]);
+  });
+});
+
+const mountSaved = (savedLabel?: string) => {
+  dispose = render(
+    () => (
+      <TripKit
+        title="Funchal"
+        cityName="Funchal"
+        stops={fourDays}
+        isPro={true}
+        visible={true}
+        isSaved
+        savedLabel={savedLabel}
+      />
+    ),
+    host,
+  );
+};
+
+describe("TripKit saved line", () => {
+  it("says Saved on this device by default", () => {
+    mountSaved();
+    expect(host.textContent).toContain("Saved on this device");
+  });
+
+  it("a kept trip with no device copy is not called saved on this device", () => {
+    mountSaved("Saved to your trips");
+    expect(host.textContent).toContain("Saved to your trips");
+    expect(host.textContent).not.toContain("on this device");
   });
 });

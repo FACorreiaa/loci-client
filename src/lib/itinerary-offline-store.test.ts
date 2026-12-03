@@ -12,6 +12,7 @@ import {
   updateItineraryMeta,
   listOfflineItineraries,
   clearOfflineItineraries,
+  detachTripFromDeviceCopies,
   type OfflineItinerary,
 } from "./itinerary-offline-store";
 
@@ -117,5 +118,22 @@ describe("listOfflineItineraries", () => {
     const list = await listOfflineItineraries();
     expect(list[0].id).toBe("new");
     expect(list[1].id).toBe("old");
+  });
+});
+
+describe("detachTripFromDeviceCopies", () => {
+  it("clears tripId and snapshot only on matching records", async () => {
+    await saveItineraryOffline({ ...base, id: "a", tripId: "t1", tripSnapshot: { x: 1 } });
+    await saveItineraryOffline({ ...base, id: "b", tripId: "t2", tripSnapshot: { x: 2 } });
+    await saveItineraryOffline({ ...base, id: "c" });
+    await detachTripFromDeviceCopies("t1");
+    const a = await getOfflineItinerary("a");
+    expect(a).toBeDefined();
+    expect(a?.tripId).toBeUndefined();
+    expect(a?.tripSnapshot).toBeUndefined();
+    expect(a?.title).toBe(base.title);
+    expect((await getOfflineItinerary("b"))?.tripId).toBe("t2");
+    expect((await getOfflineItinerary("b"))?.tripSnapshot).toEqual({ x: 2 });
+    expect(await getOfflineItinerary("c")).toBeDefined();
   });
 });

@@ -8,6 +8,7 @@ import {
   getCachedTrip,
   listCachedTrips,
   offlineCacheKey,
+  removeCachedTrip,
 } from "./trip-offline-cache";
 
 const trip = (id: string, title = id) =>
@@ -84,5 +85,27 @@ describe("offline trip cache", () => {
     expect(currentOfflineUserId()).toBe("u-123");
     localStorage.setItem("access_token", "not-a-jwt");
     expect(currentOfflineUserId()).toBeNull();
+  });
+});
+
+describe("removeCachedTrip", () => {
+  it("drops one trip and leaves the others and other accounts", () => {
+    localStorage.clear();
+    cacheTripOffline(trip("a"), "u1");
+    cacheTripOffline(trip("b"), "u1");
+    cacheTripOffline(trip("a"), "u2");
+    removeCachedTrip("a", "u1");
+    expect(getCachedTrip("a", "u1")).toBeUndefined();
+    expect(getCachedTrip("b", "u1")).toBeDefined();
+    expect(getCachedTrip("a", "u2")).toBeDefined();
+    expect(listCachedTrips("u1").map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("does nothing for an unknown trip or without an account", () => {
+    localStorage.clear();
+    cacheTripOffline(trip("a"), "u1");
+    removeCachedTrip("zzz", "u1");
+    removeCachedTrip("a", "");
+    expect(getCachedTrip("a", "u1")).toBeDefined();
   });
 });

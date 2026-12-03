@@ -25,6 +25,7 @@ import ThemeMetaSync from "~/components/ThemeMetaSync";
 import UpgradePrompt from "~/components/UpgradePrompt";
 import Toaster from "~/components/toast/Toaster";
 import RunWatcher from "~/components/runs/RunWatcher";
+import DeviceCopyReconciler from "~/components/trip/DeviceCopyReconciler";
 import { AssistantMount } from "~/components/assistant/AssistantMount";
 
 const CARD = "https://lociai.fyi/images/brand/og-image.png";
@@ -134,6 +135,7 @@ function RootLayout(props: { children: JSX.Element }) {
                 finish. */}
               <Toaster />
               <RunWatcher />
+              <DeviceCopyReconciler />
             </div>
           </div>
         </LocationProvider>

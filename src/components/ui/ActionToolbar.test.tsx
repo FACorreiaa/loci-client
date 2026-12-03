@@ -43,3 +43,24 @@ describe("ActionToolbar link button", () => {
     expect(linkButton()?.getAttribute("aria-label")).toBe("Anyone with the link can open this");
   });
 });
+
+const saveButton = () => host.querySelector("button[aria-pressed]") as HTMLButtonElement;
+
+describe("ActionToolbar save button", () => {
+  it("keeps today's wording by default", () => {
+    dispose = render(() => <ActionToolbar onSave={() => {}} isSaved />, host);
+    expect(saveButton().getAttribute("aria-label")).toBe("Saved on this device");
+    expect(saveButton().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("a kept trip with no device copy stays filled but says Saved to your trips", () => {
+    dispose = render(
+      () => <ActionToolbar onSave={() => {}} isSaved savedLabel="Saved to your trips" />,
+      host,
+    );
+    expect(saveButton().getAttribute("aria-label")).toBe("Saved to your trips");
+    expect(saveButton().getAttribute("title")).toBe("Saved to your trips");
+    expect(saveButton().getAttribute("aria-pressed")).toBe("true");
+    expect(saveButton().querySelector("svg")?.getAttribute("class")).toContain("fill-current");
+  });
+});

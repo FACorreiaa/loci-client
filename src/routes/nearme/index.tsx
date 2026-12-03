@@ -17,6 +17,8 @@ import { Skeleton } from "~/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "~/ui/card";
 import { Badge } from "~/ui/badge";
 import FavoriteButton from "~/components/shared/FavoriteButton";
+import AddToTripButton from "~/components/trip/AddToTripButton";
+import { toTripPoi } from "~/lib/trips/to-trip-poi";
 import { Button } from "~/ui/button";
 import { useSelection, type SelectionItem } from "~/lib/hooks/useSelection";
 import { SelectionToolbar } from "~/components/ui/SelectionToolbar";
@@ -496,6 +498,9 @@ function NearmeView(props: { adopt: (sessionId: string) => void }) {
                               }}
                               size="sm"
                             />
+                            <Show when={toTripPoi(item)}>
+                              {(tripPoi) => <AddToTripButton poi={tripPoi()} size="sm" />}
+                            </Show>
                             <Badge variant="secondary">{item.category}</Badge>
                           </div>
                         </div>

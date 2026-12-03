@@ -19,6 +19,8 @@ interface ActionToolbarProps {
    */
   onSave?: () => void;
   isSaved?: boolean;
+  /** What the Save button says once saved. Defaults to "Saved on this device". */
+  savedLabel?: string;
   saving?: boolean;
   /** A short line next to the buttons, e.g. "Saved on this device". */
   status?: string;
@@ -60,8 +62,8 @@ export const ActionToolbar: Component<ActionToolbarProps> = (props) => {
           onClick={() => props.onSave?.()}
           disabled={props.saving}
           class={props.isSaved ? activeButton : idleButton}
-          title={props.isSaved ? "Saved on this device" : "Save"}
-          aria-label={props.isSaved ? "Saved on this device" : "Save"}
+          title={props.isSaved ? (props.savedLabel ?? "Saved on this device") : "Save"}
+          aria-label={props.isSaved ? (props.savedLabel ?? "Saved on this device") : "Save"}
           aria-pressed={props.isSaved ? "true" : "false"}
         >
           <Show

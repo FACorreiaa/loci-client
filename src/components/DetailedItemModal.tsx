@@ -1,6 +1,8 @@
 import { useLocale } from "~/contexts/LocaleContext";
 import { buildAppleMapsUrl, buildGoogleMapsUrl, buildGooglePlaceUrl } from "~/lib/trip-kit";
 import FavoriteButton from "~/components/shared/FavoriteButton";
+import AddToTripButton from "~/components/trip/AddToTripButton";
+import { toTripPoi } from "~/lib/trips/to-trip-poi";
 import type { FavoriteItem } from "~/lib/api/favorites";
 import type { POIImageCredit } from "~/lib/api/types";
 import ProgressiveImage from "./itinerary/ProgressiveImage";
@@ -70,6 +72,8 @@ interface DetailedItemModalProps {
   item: DetailedItem | null;
   isOpen: boolean;
   onClose: () => void;
+  /** The place is already on a trip (an itinerary's own stop), so offer no add. */
+  hideAddToTrip?: boolean;
 }
 
 const getTypeColor = (_type: string) => "text-primary";
@@ -454,6 +458,15 @@ export default function DetailedItemModal(props: DetailedItemModalProps) {
               <div class="flex gap-2">
                 <Show when={favoriteItem()}>
                   {(item) => <FavoriteButton item={item()} size="md" />}
+                </Show>
+                <Show
+                  when={
+                    !props.hideAddToTrip && props.item?.type !== "hotel"
+                      ? toTripPoi(props.item)
+                      : undefined
+                  }
+                >
+                  {(tripPoi) => <AddToTripButton poi={tripPoi()} size="md" />}
                 </Show>
                 <button
                   onClick={handleShare}
