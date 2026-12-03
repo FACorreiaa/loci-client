@@ -101,6 +101,22 @@ export function withStopMark<T extends Pick<Trip, "days">>(
 }
 
 /**
+ * The trip without what a tick changes: the marks, the day a last tick
+ * finishes, and the draft the first one keeps. Two trips that differ only by
+ * ticks are the same plan.
+ */
+export const planOf = (trip: Trip): Trip => ({
+  ...trip,
+  savedAt: undefined,
+  updatedAt: "",
+  days: trip.days.map((d) => ({
+    ...d,
+    completedAt: undefined,
+    stops: d.stops.map((s) => ({ ...s, mark: undefined })),
+  })),
+});
+
+/**
  * What /itinerary shows.
  *
  *  - "page": the page as it always was, with no way to the day. While the

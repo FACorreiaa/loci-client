@@ -163,7 +163,9 @@ vi.mock("~/components/trip/TripPlanPanel", () => ({ default: () => null }));
 vi.mock("~/components/trip/StayTransportSection", () => ({ TripStayTransport: () => null }));
 vi.mock("~/components/trip/TripMembersBar", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripProposals", () => ({ default: () => null }));
-vi.mock("~/components/trip/TripComments", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripComments", () => ({
+  default: () => <textarea data-testid="draft" />,
+}));
 vi.mock("~/components/trip/PlacePicker", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripHistorySheet", () => ({
   default: (p: { open: boolean }) => (
@@ -321,6 +323,23 @@ const toOverview = async () => {
 const toDay = async () => {
   host.querySelector<HTMLElement>('[data-testid="trip-view-day"]')!.click();
   await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
+};
+
+/** Types into the composer and answers with a check that it is all still there. */
+const writeComment = async () => {
+  signInAs("u1");
+  h.trip = makeTrip(together);
+  h.search = { view: "overview" };
+  await mountOverview();
+  const draft = host.querySelector<HTMLTextAreaElement>('[data-testid="draft"]')!;
+  draft.value = "Shall we book the";
+  draft.focus();
+  return () => {
+    settle();
+    expect(host.querySelector('[data-testid="draft"]')).toBe(draft);
+    expect(draft.value).toBe("Shall we book the");
+    expect(document.activeElement).toBe(draft);
+  };
 };
 
 // The page loads its two views on demand. Compiling one for the first time can
@@ -672,6 +691,55 @@ describe("trip page: Day and Overview", () => {
     expect(sent.map((c) => [c.message.stopId, c.message.status])).toEqual([
       ["s1", TripStopStatus.OPEN],
     ]);
+  });
+
+  describe("a comment being written in Overview", () => {
+    it("stays while a tick waits for the server and is tried again", async () => {
+      const stillThere = await writeComment();
+      h.fail = new ConnectError("down", Code.Unavailable);
+      walked("Stop s1")!.click();
+      settle();
+      expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("true");
+      await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
+      await new Promise((r) => setTimeout(r, 20));
+      stillThere();
+      for (const tries of [2, 3]) {
+        window.dispatchEvent(new Event("offline"));
+        settle();
+        window.dispatchEvent(new Event("online"));
+        settle();
+        await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(tries));
+        await new Promise((r) => setTimeout(r, 20));
+        stillThere();
+      }
+      expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("true");
+      expect(keptMarks()).toHaveLength(1);
+    });
+
+    it("stays when ticks are saved, the one that finishes the day included", async () => {
+      const stillThere = await writeComment();
+      expect(text()).not.toContain("Day finished");
+      h.answers.MarkStop = { dayFinished: true };
+      // What the server answers when the trip is read again after the tick.
+      h.trip = makeTrip({
+        ...together,
+        savedAt: "2026-12-03T10:00:00.000Z",
+        updatedAt: "2026-12-03T10:00:00.000Z",
+        days: [
+          day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)]),
+          day(2, [stop("s4", 0, { mark: "done" })], { completedAt: "2026-12-03T10:00:00.000Z" }),
+        ],
+      });
+      const reads = h.fetches;
+      walked("Stop s4")!.click();
+      settle();
+      stillThere();
+      await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(reads));
+      await vi.waitFor(() => expect(text()).toContain("Day finished"));
+      stillThere();
+      expect(walked("Stop s4")?.getAttribute("aria-pressed")).toBe("true");
+      expect(text()).toContain("1 walked");
+    });
   });
 
   it("says so when the server refuses a tick made in Overview, and puts it back", async () => {

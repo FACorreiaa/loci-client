@@ -30,6 +30,7 @@ import StopNote from "~/components/trip/StopNote";
 import { CheckStamp } from "~/components/itinerary/LazyCheck";
 import { formatDuration, hhmmToMinutes, minutesToHHMM } from "~/lib/trip-format";
 import type { TripStop } from "~/lib/api/trips";
+import type { StopMark } from "~/lib/api/gamification";
 import type { RecommendationEventName } from "~/lib/api/recommendations";
 import type { JSX } from "@solidjs/web";
 
@@ -37,6 +38,8 @@ const RATINGS = [1, 2, 3, 4, 5];
 
 export interface TripStopRowProps {
   stop: TripStop;
+  /** Walked or skipped; apart from the stop, so a tick does not redraw the row. */
+  mark?: StopMark;
   index: number;
   isFirst: boolean;
   isLast: boolean;
@@ -60,7 +63,7 @@ export interface TripStopRowProps {
    * Walked / skipped, for the trip's owner in read mode. Without it the rail
    * dot is decoration and the stop cannot be marked (shared trips, editing).
    */
-  onMark?: (mark: "open" | "done" | "skipped") => void;
+  onMark?: (mark: StopMark) => void;
   /**
    * How the viewer changes the trip: the owner edits it directly, a
    * co-planner's moves, swaps and removals become suggestions for the owner,
@@ -98,7 +101,7 @@ const timeInputClass =
 export default function TripStopRow(props: TripStopRowProps) {
   const duration = () => formatDuration(props.stop.durationMinutes);
   const startLabel = () => minutesToHHMM(props.stop.startMinute);
-  const mark = () => props.stop.mark ?? "open";
+  const mark = () => props.mark ?? "open";
   const markable = () => !!props.onMark && !props.editing;
   const changes = () => props.changes ?? "direct";
   const suggesting = () => changes() === "suggest";

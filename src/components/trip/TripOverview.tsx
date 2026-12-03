@@ -31,6 +31,7 @@ import {
   useRemoveDay,
   useSetStopNote,
   useReplaceStop,
+  type Trip,
   type TripDay,
   type TripStop,
   type TripConstraint,
@@ -38,7 +39,7 @@ import {
   mayApplySuggestions,
   isTripConflict,
 } from "~/lib/api/trips";
-import { useQueryClient } from "@tanstack/solid-query";
+import { replaceEqualDeep, useQueryClient } from "@tanstack/solid-query";
 import TripPlanPanel from "~/components/trip/TripPlanPanel";
 import { TripStayTransport } from "~/components/trip/StayTransportSection";
 import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
@@ -90,7 +91,7 @@ import { createOnline } from "~/components/liveday/online";
 import { createTripMarks } from "~/components/liveday/trip-marks";
 import type { LiveDayApi } from "~/components/liveday/types";
 import { newestComment } from "~/lib/trips/comments-read";
-import { withStopMark } from "~/lib/trips/live-day-host";
+import { planOf } from "~/lib/trips/live-day-host";
 
 // Opened on demand from the More menu, so their code loads only when asked for.
 const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
@@ -431,15 +432,30 @@ export default function TripOverview(props: { page: TripPage }) {
       }),
     reread: () => page.reread(),
   });
-  const tripWithMarks = createMemo(() => {
+  // Overview is drawn anew when the plan changes, and only then: a tick, sent,
+  // kept or tried again, must not empty what is being written further down.
+  // So the rows below get their ticks one by one.
+  const plan = createMemo((was: Trip | undefined) => {
     const t = trip();
-    return (
-      t && [...marks.unconfirmed()].reduce((was, [id, mark]) => withStopMark(was, id, mark), t)
-    );
+    return t && replaceEqualDeep(was, planOf(t));
   });
+  const serverMarks = createMemo(
+    () => new Map(trip()?.days.flatMap((d) => d.stops.map((s) => [s.id, s.mark ?? "open"]))),
+  );
+  const markOf = (stopId: string): StopMark =>
+    marks.shown(stopId, serverMarks().get(stopId) ?? "open");
+  const dayWithMarks = (day: TripDay): TripDay => ({
+    ...day,
+    completedAt: trip()?.days.find((d) => d.id === day.id)?.completedAt,
+    stops: day.stops.map((s) => ({ ...s, mark: markOf(s.id) })),
+  });
+  const ended = () => {
+    const t = trip();
+    return !!t && tripHasEnded(t);
+  };
   return (
     <>
-      <Show when={tripWithMarks()} keyed>
+      <Show when={plan()} keyed>
         {(t) => (
           <>
             <Show when={page.hasDay()}>
@@ -464,7 +480,7 @@ export default function TripOverview(props: { page: TripPage }) {
               }
             />
 
-            <Show when={tripHasEnded(t)}>
+            <Show when={ended()}>
               <a
                 href={`/recap/trip/${page.tripId()}`}
                 class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
@@ -635,7 +651,7 @@ export default function TripOverview(props: { page: TripPage }) {
                   </For>
 
                   <TripDaySection
-                    day={day}
+                    day={dayWithMarks(day)}
                     tripCityName={t.cityName}
                     dayStart={dayStartFor(day.id)}
                     onRemoveDay={dayControls() ? () => removeDayById(day) : undefined}
@@ -663,6 +679,7 @@ export default function TripOverview(props: { page: TripPage }) {
                         <>
                           <TripStopRow
                             stop={stop}
+                            mark={markOf(stop.id)}
                             index={i()}
                             isFirst={i() === 0}
                             isLast={i() === day.stops.length - 1}
