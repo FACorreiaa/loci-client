@@ -73,8 +73,12 @@ export interface LiveDayProps {
    * conflict). The host stores it and hands it back as `trip`.
    */
   onTrip: (trip: Trip) => void;
-  /** A tick was saved; write it into the host's trip so it does not flip back. */
-  onMarkSaved?: (stopId: string, status: "open" | "done" | "skipped") => void;
+  /**
+   * A tick was saved. Required: the host writes it into its trip, because once
+   * the server has it the screen shows whatever `trip` says, and a host that
+   * ignored this would see the tick flip back.
+   */
+  onMarkSaved: (stopId: string, status: "open" | "done" | "skipped") => void;
   /** The trip is still on its way: draw the skeleton. */
   loading?: boolean;
   /** "Add stop" was tapped for this day. Left out, there is no button. */

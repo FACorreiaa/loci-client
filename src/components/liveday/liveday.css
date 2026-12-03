@@ -82,7 +82,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 28px;
+  height: 44px;
+  margin-bottom: -8px;
   border-radius: 18px 18px 0 0;
   cursor: grab;
   touch-action: none;
@@ -211,10 +212,10 @@
 .ld-row {
   position: relative;
   display: grid;
-  grid-template-columns: 40px 30px minmax(0, 1fr) auto;
+  grid-template-columns: 44px 30px minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 2px;
-  padding: 0 8px 0 2px;
+  padding: 0 8px 0 0;
   background: hsl(var(--background));
 }
 .ld-row[data-plain] {
@@ -247,7 +248,7 @@
 .ld-leg {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: 40px 30px minmax(0, 1fr);
+  grid-template-columns: 44px 30px minmax(0, 1fr);
   align-items: center;
   column-gap: 2px;
   min-height: 22px;
@@ -277,7 +278,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  width: 44px;
   height: 48px;
   border-radius: 10px;
   color: hsl(var(--muted-foreground) / 0.8);
@@ -407,7 +408,7 @@
   grid-column: 1 / -1;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 0 4px 8px 42px;
+  padding: 0 4px 8px 46px;
 }
 .ld-chip-btn {
   display: inline-flex;

@@ -7,7 +7,7 @@ export interface ArrivalCardProps {
 /** "You're at X. Done?" It offers and nothing more: the traveller's tap is what ticks the stop. */
 export default function ArrivalCard(props: ArrivalCardProps) {
   return (
-    <div class="ld-card" role="alertdialog" aria-labelledby="ld-arrival-title">
+    <div class="ld-card" role="status" aria-labelledby="ld-arrival-title">
       <p class="font-coord text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
         You're here
       </p>

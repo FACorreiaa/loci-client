@@ -116,6 +116,15 @@ const mount = (
         access={opts.access ?? "owner"}
         api={api}
         onTrip={setTrip}
+        onMarkSaved={(stopId, status) =>
+          setTrip((t) => ({
+            ...t,
+            days: t.days.map((d) => ({
+              ...d,
+              stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
+            })),
+          }))
+        }
         online={opts.online ?? true}
         location={opts.location ?? makeLocation().location}
         // No street answers in tests: every leg is an estimate.
@@ -210,6 +219,16 @@ describe("LiveDay", () => {
     });
     // What comes next moves on to the next open stop.
     expect(host.querySelector("header")?.textContent).toContain("Casa Milà");
+  });
+
+  it("keeps a tick shown after the server has taken it", async () => {
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(row("a").getAttribute("data-status")).toBe("done");
   });
 
   it("skips a stop from its row, and brings it back", () => {
@@ -328,6 +347,7 @@ describe("LiveDay", () => {
             access="owner"
             api={api}
             onTrip={() => {}}
+            onMarkSaved={() => {}}
             online
             fetchLegs={() => Promise.reject(new Error("no network in tests"))}
           />
@@ -354,6 +374,7 @@ describe("LiveDay", () => {
           access="owner"
           api={api}
           onTrip={() => {}}
+          onMarkSaved={() => {}}
         />
       ),
       host,

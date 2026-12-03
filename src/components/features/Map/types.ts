@@ -65,6 +65,8 @@ export interface MapComponentProps {
   routeLegs?: MapRouteLeg[];
   /** Where the traveller is. Drawn as a dot; never moves the camera. */
   userDot?: { latitude: number; longitude: number } | null;
+  /** What `selectedId` holds: a pin's name (the default, as every older caller passes) or its id. */
+  selectBy?: "name" | "id";
   /** Merge nearby pins into clusters. Default true. */
   cluster?: boolean;
   /** Open a field-note popup on the selected pin. Default true. */

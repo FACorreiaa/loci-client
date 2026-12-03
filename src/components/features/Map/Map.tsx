@@ -89,7 +89,8 @@ const MapComponent = (props: MapComponentProps) => {
   const applySelection = (selectedId?: string) => {
     const map = lifecycle.map();
     if (!map) return;
-    const nextId = selectedId ? (index.featureIdByName.get(selectedId) ?? null) : null;
+    const byKey = props.selectBy === "id" ? index.featureIdById : index.featureIdByName;
+    const nextId = selectedId ? (byKey.get(selectedId) ?? null) : null;
     if (selectedFeatureId === nextId) return;
     setFeatureSelected(map, selectedFeatureId, false);
     selectedFeatureId = nextId;
@@ -113,6 +114,11 @@ const MapComponent = (props: MapComponentProps) => {
       }
     } else {
       popup?.remove();
+      // A map that fits only when its pins change would otherwise stay zoomed
+      // in on the pin just let go of: show the whole day again.
+      if (opt.refitOn() === "ids" && fitted.length > 0) {
+        fitToData(map, fitted, mapContainer, props.cameraPadding);
+      }
     }
   };
 
@@ -148,7 +154,7 @@ const MapComponent = (props: MapComponentProps) => {
       const entry = index.poiByFeatureId.get(fid);
       if (!entry) return;
       props.onSelect?.(entry.poi, entry.index);
-      applySelection(entry.poi.name);
+      applySelection(props.selectBy === "id" ? entry.poi.id : entry.poi.name);
     });
 
     // A tap that hit no pin, for callers that asked (picking a point on the map).

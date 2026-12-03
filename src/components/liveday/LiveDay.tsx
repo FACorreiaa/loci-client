@@ -35,7 +35,7 @@ const LiveMap = lazyChunk(() => import("~/components/features/Map/Map"));
 
 /** Below this width the screen is a map with a sheet over it. */
 const PHONE_WIDTH = 768;
-const PEEK_PX = 136;
+const PEEK_PX = 144;
 type Snap = "peek" | "half" | "full";
 const SNAPS: readonly Snap[] = ["peek", "half", "full"];
 
@@ -54,7 +54,14 @@ const NO_LOCATION: LiveLocation = {
 
 function Skeleton() {
   return (
-    <div class="ld-root" aria-busy="true" aria-label="Loading the day">
+    <div
+      class="ld-root"
+      data-layout={
+        typeof window !== "undefined" && window.innerWidth < PHONE_WIDTH ? "phone" : "desktop"
+      }
+      aria-busy="true"
+      aria-label="Loading the day"
+    >
       <div class="ld-map">
         <div class="ld-skeleton h-full w-full" style={{ "border-radius": "0" }} />
       </div>
@@ -110,7 +117,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     surface: () => mapsSurface(typeof navigator === "undefined" ? undefined : navigator.userAgent),
     movedFar: () => props.movedFar,
     onTrip: (trip) => props.onTrip(trip),
-    onMarkSaved: (stopId, status) => props.onMarkSaved?.(stopId, status),
+    onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
     track: capture,
   });
 
@@ -428,6 +435,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                 popups={false}
                 controls={false}
                 refitOn="ids"
+                selectBy="id"
                 fullBleed
               />
             </Loading>

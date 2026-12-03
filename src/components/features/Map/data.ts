@@ -12,12 +12,15 @@ import type { MapRouteLeg, POI } from "./types";
 export interface PoiIndex {
   /** name -> numeric feature id, so we can drive feature-state for selection. */
   featureIdByName: Map<string, number>;
+  /** id -> numeric feature id, for callers that select by id (`selectBy="id"`). */
+  featureIdById: Map<string, number>;
   /** numeric feature id -> POI, for click + selection lookups. */
   poiByFeatureId: Map<number, { poi: POI; index: number }>;
 }
 
 export const createPoiIndex = (): PoiIndex => ({
   featureIdByName: new Map(),
+  featureIdById: new Map(),
   poiByFeatureId: new Map(),
 });
 
@@ -30,14 +33,14 @@ export interface PoiData {
 /** Build the FeatureCollections for points and per-day route lines. */
 export const buildPoiData = (pois: POI[], index: PoiIndex): PoiData => {
   index.featureIdByName.clear();
+  index.featureIdById.clear();
   index.poiByFeatureId.clear();
 
   const valid = pois.filter(isValidPoi);
   const pointFeatures: Feature[] = valid.map((poi, i) => {
     const fid = i + 1;
     index.featureIdByName.set(poi.name, fid);
-    // A caller may select by id as well; a name always wins a clash.
-    if (poi.id && !index.featureIdByName.has(poi.id)) index.featureIdByName.set(poi.id, fid);
+    if (poi.id) index.featureIdById.set(poi.id, fid);
     index.poiByFeatureId.set(fid, { poi, index: i });
     return {
       type: "Feature",

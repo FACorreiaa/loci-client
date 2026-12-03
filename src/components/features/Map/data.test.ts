@@ -21,11 +21,12 @@ describe("buildPoiData", () => {
     expect(points.features[1].properties).toMatchObject({ label: "B", color: "#123456" });
   });
 
-  it("finds a pin by its id as well as its name", () => {
+  it("indexes a pin by its name and, separately, by its id", () => {
     const index = createPoiIndex();
     buildPoiData([poi({})], index);
     expect(index.featureIdByName.get("Casa Milà")).toBe(1);
-    expect(index.featureIdByName.get("s1")).toBe(1);
+    expect(index.featureIdByName.get("s1")).toBeUndefined();
+    expect(index.featureIdById.get("s1")).toBe(1);
   });
 
   it("draws no straight line through pins that have no day", () => {
