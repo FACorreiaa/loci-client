@@ -1,4 +1,4 @@
-import { createSignal, For, Loading } from "solid-js";
+import { createSignal, For, Loading, untrack } from "solid-js";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
 import type { Trip } from "@/lib/api/trips";
@@ -55,15 +55,20 @@ function seed(state: string | undefined): Trip {
 
 export default function LiveDayPreview() {
   const [params] = useSearchParams();
-  const state = one(params.state);
+  // The address only seeds the page: read it once, on purpose.
+  const seedOf = untrack(() => ({
+    state: one(params.state),
+    day: one(params.day),
+    access: one(params.access) as LiveDayAccess | undefined,
+    offline: one(params.offline) === "1",
+  }));
+  const state = seedOf.state;
 
   const initial = seed(state);
   const [trip, setTrip] = createSignal<Trip>(initial);
-  const [dayId, setDayId] = createSignal(one(params.day) ?? PREVIEW_DAY_ID);
-  const [access, setAccess] = createSignal<LiveDayAccess>(
-    (one(params.access) as LiveDayAccess | undefined) ?? "owner",
-  );
-  const [offline, setOffline] = createSignal(one(params.offline) === "1");
+  const [dayId, setDayId] = createSignal(seedOf.day ?? PREVIEW_DAY_ID);
+  const [access, setAccess] = createSignal<LiveDayAccess>(seedOf.access ?? "owner");
+  const [offline, setOffline] = createSignal(seedOf.offline);
   const [conflictNext, setConflictNext] = createSignal(false);
   const [log, setLog] = createSignal("No saves yet.");
 
