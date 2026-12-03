@@ -7,6 +7,7 @@ import {
   LONGEST_RETRY_MS,
   type MarkInput,
   type TickStore,
+  type Turns,
 } from "./marks";
 import type { StopStatus } from "./types";
 
@@ -85,6 +86,7 @@ const setup = (
     accountId?: string | null;
     signedInAs?: () => string | null;
     maySend?: () => boolean;
+    turns?: Turns;
   } = {},
 ) => {
   const calls: Call[] = [];
@@ -97,6 +99,8 @@ const setup = (
   const marks = createMarks({
     tripId: "t1",
     accountId: "u1",
+    // A page of its own, unless the test is about two screens of one page.
+    turns: new Map(),
     ...opts,
     store,
     isUndelivered: (err) => err instanceof Offline,
@@ -328,16 +332,13 @@ describe("createMarks", () => {
     expect(h.marks.shown("a", "open")).toBe("open");
 
     await h.calls[0].ok();
-    // The host learns what the server now holds; the newer tick stays on top.
-    expect(h.saved).toEqual([["a", "done"]]);
+    // Overtaken: the host is not told of a tick the traveller has taken back.
+    expect(h.saved).toEqual([]);
     expect(h.marks.shown("a", "done")).toBe("open");
     expect(h.calls).toHaveLength(2);
     expect(h.calls[1].input.status).toBe("open");
     await h.calls[1].ok();
-    expect(h.saved).toEqual([
-      ["a", "done"],
-      ["a", "open"],
-    ]);
+    expect(h.saved).toEqual([["a", "open"]]);
   });
 
   it("tries a newer tick on its own when the one before it is refused", async () => {
@@ -467,6 +468,92 @@ describe("a newer choice made elsewhere in the app", () => {
     expect(day.calls).toHaveLength(1);
     expect(day.marks.kept()).toBe(0);
   });
+});
+
+/** The day screen and Overview: one device, one line, and no storage events between them. */
+const page = () => {
+  const { data, tab } = browser();
+  const turns: Turns = new Map();
+  const open = () => setup({ ...tab(), watch: () => () => {} }, { turns });
+  return { data, open };
+};
+
+describe("two screens of one page", () => {
+  it("a newer choice waits for the answer to the one still on its way", async () => {
+    const { data, open } = page();
+    const day = open();
+    day.marks.set("d1", "a", "done");
+    day.marks.close();
+
+    const overview = open();
+    void overview.marks.flush();
+    await settle();
+    expect(overview.calls, "the same tick is not sent twice").toEqual([]);
+    overview.marks.set("d1", "a", "open");
+    await settle();
+    expect(overview.calls).toEqual([]);
+    expect(overview.marks.shown("a", "open")).toBe("open");
+
+    await day.calls[0].ok();
+    // Nobody is told of the overtaken tick, and the newer one goes out now.
+    expect(day.saved).toEqual([]);
+    expect(overview.calls.map((c) => c.input.status)).toEqual(["open"]);
+    expect(day.calls).toHaveLength(1);
+    await overview.calls[0].ok();
+    expect(overview.saved).toEqual([["a", "open"]]);
+    expect(data.size).toBe(0);
+  });
+
+  it("the other screen need not send a tick that landed after all", async () => {
+    const { data, open } = page();
+    const day = open();
+    day.marks.set("d1", "a", "done");
+    day.marks.close();
+    const overview = open();
+    void overview.marks.flush();
+    await day.calls[0].ok();
+    expect(day.saved).toEqual([["a", "done"]]);
+    expect(overview.calls).toEqual([]);
+    expect(overview.marks.kept()).toBe(0);
+    expect(data.size).toBe(0);
+  });
+
+  it("a refusal that reaches a closed screen is heard by the open one", async () => {
+    const { data, open } = page();
+    const day = open();
+    day.marks.set("d1", "a", "done");
+    day.marks.close();
+    const overview = open();
+    void overview.marks.flush();
+    await day.calls[0].fail(new Error("refused"));
+    expect(day.refused).toEqual([]);
+    await overview.calls[0].fail(new Error("refused"));
+    expect(overview.refused).toEqual([["a", "done"]]);
+    expect(data.size).toBe(0);
+  });
+
+  it("other stops do not wait", () => {
+    const { open } = page();
+    const day = open();
+    day.marks.set("d1", "a", "done");
+    const overview = open();
+    overview.marks.set("d1", "b", "done");
+    expect(overview.calls.map((c) => c.input.stopId)).toEqual(["b"]);
+  });
+});
+
+it("an answer is ignored once another tab's newer tick has been confirmed", async () => {
+  const { data, tab } = browser();
+  const here = setup(tab());
+  const there = setup(tab());
+  here.marks.set("d1", "a", "done");
+  there.marks.set("d1", "a", "open");
+  await there.calls[0].ok();
+  expect(data.size).toBe(0);
+  const told = here.saved.length;
+  await here.calls[0].ok();
+  expect(here.saved).toHaveLength(told);
+  expect(here.marks.shown("a", "open")).toBe("open");
 });
 
 describe("accounts", () => {

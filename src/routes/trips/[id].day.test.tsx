@@ -19,10 +19,12 @@ const h = vi.hoisted(() => ({
   capability: "new" as "new" | "old" | "unknown",
   trip: undefined as unknown,
   fetches: 0,
-  calls: [] as { method: string; message: Record<string, unknown> }[],
+  calls: [] as { method: string; message: Record<string, unknown>; signal?: AbortSignal }[],
   fail: undefined as undefined | Error,
   /** A method whose answer never comes, to look at the page mid-request. */
   hang: undefined as undefined | string,
+  /** Lets the last such request through. */
+  answerNow: undefined as undefined | (() => void),
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
   /** The router's #fragment, which is not always the window's. */
   hash: "",
@@ -38,14 +40,18 @@ vi.mock("~/lib/connect-transport", () => ({
   transport: {
     unary: async (
       method: { name: string; output: never },
-      _s: unknown,
+      signal: AbortSignal | undefined,
       _t: unknown,
       _h: unknown,
       message: Record<string, unknown>,
     ) => {
-      h.calls.push({ method: method.name, message });
+      h.calls.push({ method: method.name, message, signal });
       if (h.fail) throw h.fail;
-      if (h.hang === method.name) await new Promise(() => {});
+      if (h.hang === method.name) {
+        await new Promise<void>((r) => {
+          h.answerNow = r;
+        });
+      }
       return {
         stream: false,
         method,
@@ -691,6 +697,34 @@ describe("trip page: Day and Overview", () => {
     expect(sent.map((c) => [c.message.stopId, c.message.status])).toEqual([
       ["s1", TripStopStatus.OPEN],
     ]);
+  });
+
+  it("sends a choice made in Overview after the day screen's tick, never past it", async () => {
+    signInAs("u1");
+    h.hang = "MarkStop";
+    await mountDay();
+    row("s1").querySelector<HTMLElement>(".ld-tick")!.click();
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
+    const first = h.answerNow!;
+    // What waits behind it does not wait for ever.
+    expect(calls("MarkStop")[0].signal).toBeInstanceOf(AbortSignal);
+    h.hang = undefined;
+    await toOverview();
+    expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("true");
+    walked("Stop s1")!.click();
+    settle();
+    expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("false");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(calls("MarkStop")).toHaveLength(1);
+
+    first();
+    await vi.waitFor(() => expect(keptMarks()).toEqual([]));
+    expect(calls("MarkStop").map((c) => c.message.status)).toEqual([
+      TripStopStatus.DONE,
+      TripStopStatus.OPEN,
+    ]);
+    settle();
+    expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("false");
   });
 
   describe("a comment being written in Overview", () => {

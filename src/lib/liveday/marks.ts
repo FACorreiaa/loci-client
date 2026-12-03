@@ -19,6 +19,11 @@
    before a tick is sent, and when its answer is in, the entry is
    read again, because another tab, or Overview, may have sent it
    or put a newer choice in its place.
+
+   The day screen and Overview each have their own copy of this,
+   and one's send may still be out when the other opens. They take
+   turns per stop (`Turns`): two choices on their way at once could
+   arrive in either order.
    ============================================================ */
 
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -39,6 +44,12 @@ export interface TickStore extends KeyValueStore {
   watch: (changed: (key: string | null) => void) => () => void;
 }
 
+/** The sends on their way, by account, trip and stop: the last in line for each. */
+export type Turns = Map<string, Promise<void>>;
+
+/** One line for the whole page, whichever screens come and go. */
+const pageTurns: Turns = new Map();
+
 export interface MarksDeps {
   tripId: string;
   /**
@@ -56,6 +67,8 @@ export interface MarksDeps {
   maySend?(): boolean;
   /** Where unsent ticks are kept; the browser's storage unless told otherwise. */
   store?: TickStore;
+  /** The line the sends wait in; the page's own unless told otherwise. */
+  turns?: Turns;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
   /** What `shown` answers may have changed. */
@@ -172,7 +185,8 @@ export function createMarks(deps: MarksDeps): Marks {
    * made (it is sending them; the next try here finds them gone).
    */
   const waiting = new Set<string>();
-  /** One send per stop at a time. */
+  /** One send per stop at a time, here and (see `inTurn`) on the whole page. */
+  const turns = deps.turns ?? pageTurns;
   const flying = new Map<string, Promise<void>>();
   let timer: unknown;
   let pause = FIRST_RETRY_MS;
@@ -233,14 +247,23 @@ export function createMarks(deps: MarksDeps): Marks {
     deps.onSettledElsewhere?.();
   };
 
-  /** The server has answered for `sent`, yes or no. A newer choice stays, whoever made it. */
-  const answered = (stopId: string, sent: Want) => {
-    if (sent.raw !== undefined && stored(stopId)?.raw === sent.raw) remove(stopId);
-    if (wants.get(stopId) === sent) {
-      wants.delete(stopId);
-      waiting.delete(stopId);
-    }
-    if (stored(stopId)) reconcile(stopId);
+  /** True while `sent` is the latest choice there is, on the device or, failing that, here. */
+  const isLatest = (stopId: string, sent: Want): boolean => {
+    const there = sent.raw === undefined ? undefined : stored(stopId);
+    return there === undefined ? wants.get(stopId) === sent : there?.raw === sent.raw;
+  };
+
+  /** Runs once every send before it for this stop has had its answer. */
+  const inTurn = (stopId: string, run: () => Promise<void>): Promise<void> => {
+    const key = `${accountId ?? ""}:${deps.tripId}:${stopId}`;
+    const before = turns.get(key);
+    const mine = before ? before.then(run) : run();
+    const over = mine.catch(() => {});
+    turns.set(key, over);
+    void over.then(() => {
+      if (turns.get(key) === over) turns.delete(key);
+    });
+    return mine;
   };
 
   const attempt = async (stopId: string): Promise<void> => {
@@ -262,29 +285,45 @@ export function createMarks(deps: MarksDeps): Marks {
     } catch (err) {
       failure = { err };
     }
-    if (failure && undelivered(failure.err)) {
+    // A refusal has to be said, and a screen that has closed cannot say it: the
+    // tick stays, and the next screen that shows it sends it and hears the same.
+    if (failure && (undelivered(failure.err) || (closed && sent.raw !== undefined))) {
       // Kept with whatever the latest choice is, until the next try.
       if (wants.has(stopId)) waiting.add(stopId);
       plan();
       deps.onChange?.();
       return;
     }
-    answered(stopId, sent);
-    if (!failure) {
-      pause = FIRST_RETRY_MS;
-      deps.onSaved?.(stopId, sent.status);
-    } else if (!wants.has(stopId)) {
-      deps.onRefused?.(stopId, sent.status, failure.err);
+    if (!failure) pause = FIRST_RETRY_MS;
+    if (isLatest(stopId, sent)) {
+      if (sent.raw !== undefined) remove(stopId);
+      if (wants.get(stopId) === sent) {
+        wants.delete(stopId);
+        waiting.delete(stopId);
+      }
+      if (failure) deps.onRefused?.(stopId, sent.status, failure.err);
+      else deps.onSaved?.(stopId, sent.status);
+    } else {
+      // Overtaken by a newer choice, made here or elsewhere: this answer is
+      // about neither what the traveller wants nor, for long, what is so.
+      reconcile(stopId);
     }
     deps.onChange?.();
-    // The traveller may have ticked again here meanwhile; that one goes next, on its own.
-    if (wants.has(stopId) && !waiting.has(stopId)) await attempt(stopId);
+  };
+
+  /** Sends the latest choice, then any the traveller made here meanwhile. */
+  const sendAll = async (stopId: string): Promise<void> => {
+    do {
+      // Each goes on its own, after the answer to the one before.
+      // oxlint-disable-next-line no-await-in-loop
+      await inTurn(stopId, () => attempt(stopId));
+    } while (wants.has(stopId) && !waiting.has(stopId));
   };
 
   const send = (stopId: string): Promise<void> => {
     const already = flying.get(stopId);
     if (already) return already;
-    const run = attempt(stopId).finally(() => flying.delete(stopId));
+    const run = sendAll(stopId).finally(() => flying.delete(stopId));
     flying.set(stopId, run);
     return run;
   };

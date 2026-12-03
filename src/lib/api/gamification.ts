@@ -259,6 +259,9 @@ export interface MarkStopResult {
 }
 
 /** Marks a stop of the caller's own trip done, skipped or open again. */
+/** A tick without an answer by then counts as not delivered, and is kept. */
+const MARK_TIMEOUT_MS = 30_000;
+
 export const useMarkStop = () => {
   const queryClient = useQueryClient();
   return useMutation(() => ({
@@ -282,6 +285,10 @@ export const useMarkStop = () => {
           status: MARKS[v.mark],
           timezone: timezone(),
         }),
+        // The next choice for this stop waits for this answer, so there has to
+        // be one. A signal, not `timeoutMs`: that adds a header the API's CORS
+        // rules would have to allow.
+        { signal: AbortSignal.timeout(MARK_TIMEOUT_MS) },
       );
       return {
         mark: stopMarkOf(res.status),
