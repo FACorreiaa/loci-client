@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import type { TripDay } from "@/lib/api/trips";
+import type { OverviewWaiting } from "./types";
 
 export interface DaySwitcherProps {
   days: TripDay[];
@@ -7,7 +8,11 @@ export interface DaySwitcherProps {
   onPick: (dayId: string) => void;
   /** The host's other view of the trip. Shares this row so it costs no height. */
   onOverview?: () => void;
+  /** What is waiting in Overview: counted on its button. */
+  waiting?: OverviewWaiting;
 }
+
+const counted = (n: number, one: string) => (n > 0 ? [`${n} ${one}${n === 1 ? "" : "s"}`] : []);
 
 /** "Mon" and "7". A phone shows only the number: three days and Overview share its width. */
 const shortDate = (iso?: string) => {
@@ -35,6 +40,16 @@ export default function DaySwitcher(props: DaySwitcherProps) {
     const tabs = (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("[role=tab]");
     tabs[props.days.indexOf(next)]?.focus();
   };
+
+  const waiting = () => (props.waiting?.suggestions ?? 0) + (props.waiting?.comments ?? 0);
+  /** "Overview, 2 suggestions and 1 new comment": the number alone says too little aloud. */
+  const overviewLabel = () =>
+    waiting() > 0
+      ? `Overview, ${[
+          ...counted(props.waiting?.suggestions ?? 0, "suggestion"),
+          ...counted(props.waiting?.comments ?? 0, "new comment"),
+        ].join(" and ")}`
+      : undefined;
 
   return (
     <div class="ld-tabs">
@@ -68,9 +83,15 @@ export default function DaySwitcher(props: DaySwitcherProps) {
           type="button"
           class="ld-tab ld-tab--view ld-focus"
           data-testid="ld-overview"
+          aria-label={overviewLabel()}
           onClick={() => props.onOverview?.()}
         >
           Overview
+          <Show when={waiting() > 0}>
+            <span class="ld-tab__count font-coord" title={overviewLabel()}>
+              {waiting() > 9 ? "9+" : waiting()}
+            </span>
+          </Show>
         </button>
       </Show>
     </div>

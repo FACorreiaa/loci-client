@@ -617,6 +617,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           dayId={props.dayId}
           onPick={props.onDayChange}
           onOverview={props.onOverview ? leaveForOverview : undefined}
+          waiting={props.overviewWaiting}
         />
 
         <header class="flex min-h-[46px] flex-none items-center gap-3 border-b border-border px-4 py-1">

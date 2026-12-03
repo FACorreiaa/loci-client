@@ -24,6 +24,10 @@ const h = vi.hoisted(() => ({
   /** A method whose answer never comes, to look at the page mid-request. */
   hang: undefined as undefined | string,
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
+  /** The trip's open suggestions; undefined while the server has not said. */
+  proposals: [] as { id: string; status: string }[] | undefined,
+  paused: false,
+  comments: [] as { id: string; mine: boolean; createdAt: string }[],
   /** Product events, as recorded. */
   events: [] as { event: string; properties?: Record<string, unknown> }[],
 }));
@@ -105,12 +109,35 @@ vi.mock("~/contexts/AuthContext", () => ({
 }));
 vi.mock("~/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
 vi.mock("~/lib/api/trip-proposals", () => ({
-  useTripProposals: () => ({ data: [], isSuccess: true, refetch: () => {} }),
+  // Undefined is a question still on its way; `h.paused` one that waits for a connection.
+  useTripProposals: (_id: unknown, enabled: () => boolean) => ({
+    get data() {
+      h.read();
+      return enabled() ? h.proposals : undefined;
+    },
+    get isSuccess() {
+      h.read();
+      return enabled() && !!h.proposals;
+    },
+    get isPending() {
+      h.read();
+      return !enabled() || !h.proposals;
+    },
+    get fetchStatus() {
+      h.read();
+      if (!enabled() || h.proposals) return "idle";
+      return h.paused ? "paused" : "fetching";
+    },
+    refetch: () => {},
+  }),
   useProposeTripChange: () => ({ mutate: () => {}, isPending: false }),
 }));
 vi.mock("~/lib/api/trip-comments", () => ({
-  useTripComments: () => ({ isPending: true, isLoadingError: false }),
-  flattenCommentPages: () => ({ comments: [], hasMore: false }),
+  useTripComments: () => ({ isPending: false, isLoadingError: false, data: {} }),
+  flattenCommentPages: () => {
+    h.read();
+    return { comments: h.comments, hasMore: false };
+  },
 }));
 // mapbox-gl needs WebGL; these tests are about the page around the map.
 vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
@@ -271,6 +298,23 @@ const emptied = {
   ],
 };
 
+const together = { members: [{ userId: "u2", role: "co_planner" }] };
+const suggestion = { id: "p1", status: "pending" };
+const comment = (id: string, minute: number, mine = false) => ({
+  id,
+  mine,
+  createdAt: `2026-12-01T10:${String(minute).padStart(2, "0")}:00.000Z`,
+});
+const overviewTab = () => host.querySelector<HTMLElement>('[data-testid="ld-overview"]')!;
+const toOverview = async () => {
+  overviewTab().click();
+  await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+};
+const toDay = async () => {
+  host.querySelector<HTMLElement>('[data-testid="trip-view-day"]')!.click();
+  await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
+};
+
 beforeEach(() => {
   // The day screen asks Mapbox for the day's route: answered here, never by Mapbox.
   mapbox = stubMapbox();
@@ -287,6 +331,9 @@ beforeEach(() => {
   h.searchWrites = [];
   h.answers = {};
   h.signedIn = true;
+  h.proposals = [];
+  h.paused = false;
+  h.comments = [];
   h.events = [];
   localStorage.clear();
   sessionStorage.clear();
@@ -426,6 +473,109 @@ describe("trip page: Day and Overview", () => {
     h.search = { day: "2" };
     await mountOverview();
     expect(dayScreen()).toBeNull();
+  });
+
+  describe("suggestions and comments", () => {
+    it("are counted on Overview", async () => {
+      signInAs("u1");
+      h.trip = makeTrip(together);
+      h.search = { view: "day" };
+      h.proposals = [suggestion, { id: "p2", status: "pending" }];
+      h.comments = [comment("c1", 1), comment("c2", 2, true)];
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview3");
+      expect(overviewTab().getAttribute("aria-label")).toBe(
+        "Overview, 2 suggestions and 1 new comment",
+      );
+    });
+
+    it("are not mentioned when there are none", async () => {
+      h.trip = makeTrip(together);
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview");
+      expect(overviewTab().hasAttribute("aria-label")).toBe(false);
+    });
+
+    it("comments count until Overview has shown them, for this account only", async () => {
+      signInAs("u1");
+      h.trip = makeTrip(together);
+      h.comments = [comment("c1", 1), comment("c2", 2)];
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview2");
+      await toOverview();
+      await toDay();
+      expect(overviewTab().textContent).toBe("Overview");
+
+      h.comments = [...h.comments, comment("c3", 3)];
+      h.bump();
+      expect(overviewTab().textContent).toBe("Overview1");
+      dispose();
+      signInAs("u2");
+      h.search = {};
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview3");
+    });
+
+    it("a plain link opens on Overview when suggestions wait for the owner", async () => {
+      h.trip = makeTrip(together);
+      h.proposals = [suggestion];
+      await mountOverview();
+      expect(dayScreen()).toBeNull();
+      // From there the day is a tap away, and it stays.
+      await toDay();
+      expect(overviewTab().textContent).toBe("Overview1");
+    });
+
+    it("a link that names a day or the day view opens there all the same", async () => {
+      h.trip = makeTrip(together);
+      h.proposals = [suggestion];
+      for (const search of [{ view: "day" }, { day: "1" }]) {
+        h.search = search;
+        await mountDay();
+        expect(dayScreen()).not.toBeNull();
+        dispose();
+      }
+    });
+
+    it("a co-planner's own suggestions do not send them to Overview", async () => {
+      h.trip = makeTrip({ viewerRole: "co_planner", owner: { id: "u2", username: "ana" } });
+      h.proposals = [suggestion];
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview");
+    });
+
+    it("waits for the answer rather than changing view under the traveller", async () => {
+      h.trip = makeTrip(together);
+      h.proposals = undefined;
+      await mount();
+      await new Promise((r) => setTimeout(r, 50));
+      settle();
+      expect(dayScreen()).toBeNull();
+      expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+      h.proposals = [suggestion];
+      h.bump();
+      await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+      expect(dayScreen()).toBeNull();
+    });
+
+    it("opens on the day when the answer takes too long, and stays there when it comes", async () => {
+      h.trip = makeTrip(together);
+      h.proposals = undefined;
+      await mount();
+      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 4000 });
+      h.proposals = [suggestion];
+      h.bump();
+      expect(dayScreen()).not.toBeNull();
+      expect(overviewTab().textContent).toBe("Overview1");
+    });
+
+    it("does not wait for an answer that cannot come: offline", async () => {
+      h.trip = makeTrip(together);
+      h.proposals = undefined;
+      h.paused = true;
+      await mount();
+      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 1000 });
+    });
   });
 
   it("shows a tick at once, while the server has not answered", async () => {

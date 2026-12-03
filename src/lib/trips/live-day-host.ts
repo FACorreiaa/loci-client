@@ -49,6 +49,8 @@ export interface ViewChoiceInput {
    * `#fragment`. It goes there unless the link says otherwise.
    */
   pointsIntoOverview: boolean;
+  /** Suggestions wait for the viewer's answer, which only Overview can take. */
+  suggestionsWaiting?: boolean;
   /** The day `?day=` names, when it names one. */
   askedDay?: Pick<TripDay, "stops" | "travelDay">;
   /** What the trip opens on with a plain link (see `openingDayId`). */
@@ -60,6 +62,7 @@ export function chooseView(input: ViewChoiceInput): TripViewName {
   if (input.asked) return input.asked;
   if (input.pointsIntoOverview) return "overview";
   if (input.askedDay) return dayOpens(input.askedDay) ? "day" : "overview";
+  if (input.suggestionsWaiting) return "overview";
   return input.openingDayId ? "day" : "overview";
 }
 

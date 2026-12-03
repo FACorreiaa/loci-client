@@ -139,6 +139,19 @@
   border-left: 1px solid hsl(var(--border));
   border-radius: 0;
 }
+/* Suggestions and comments waiting there. */
+.ld-tab__count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 0.6875rem;
+  line-height: 18px;
+  text-align: center;
+}
 .ld-tab {
   position: relative;
   flex: none;

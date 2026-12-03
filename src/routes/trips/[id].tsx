@@ -96,6 +96,7 @@ import {
   withStopMark,
   type TripViewName,
 } from "~/lib/trips/live-day-host";
+import { newestComment, readUpTo, rememberRead, unreadCount } from "~/lib/trips/comments-read";
 import { toastForMark } from "~/lib/trips/mark-toast";
 import { getAuthToken } from "~/lib/auth/tokens";
 
@@ -106,6 +107,9 @@ const TripHistorySheet = lazyChunk(() => import("~/components/trip/TripHistorySh
 
 /** Per-trip edit-mode memory, so a reload mid-edit does not drop you back into read mode. */
 const editingKey = (tripId: string) => `loci.trip.editing.${tripId}`;
+
+/** The longest a plain link waits to hear whether there are suggestions. */
+const SUGGESTIONS_WAIT_MS = 1500;
 
 /** How long after a trip opens to look once more for a fix the server offers. */
 const FIX_RECHECK_MS = 4000;
@@ -297,6 +301,38 @@ export default function TripEditor() {
     return t ? dayIdFromParam(t, searchParams.day) : undefined;
   };
   const dayId = () => askedDayId() ?? opening()?.dayId ?? trip()?.days[0]?.id;
+  // A co-planner's suggestion is announced with a plain link to the trip, and
+  // only Overview shows it. So for an owner who may have some, a plain link
+  // waits for the answer before it opens on anything: never long, never
+  // offline, and never again once the trip is on screen.
+  const linkSays = () =>
+    viewFromParam(searchParams.view) !== undefined ||
+    typeof searchParams.swap === "string" ||
+    hadHash ||
+    askedDayId() !== undefined;
+  const [waitedFor, setWaitedFor] = createSignal<string | undefined>();
+  /** The trip whose suggestions are being asked for, while that can still change the answer. */
+  const asking = createMemo(() =>
+    isOwner() &&
+    !!opening()?.dayId &&
+    !linkSays() &&
+    proposalsQuery.isPending &&
+    proposalsQuery.fetchStatus === "fetching"
+      ? trip()?.id
+      : undefined,
+  );
+  createEffect(
+    () => asking(),
+    (tripId) => {
+      if (!tripId) return undefined;
+      const timer = setTimeout(() => setWaitedFor(tripId), SUGGESTIONS_WAIT_MS);
+      return () => clearTimeout(timer);
+    },
+  );
+  /** What waits for the owner. A co-planner's own suggestions wait for someone else. */
+  const suggestionsWaiting = () =>
+    isOwner() ? proposals().filter((p) => p.status === "pending").length : 0;
+
   // Which view a link with no `?view=` opens on is decided once per trip too,
   // from the link and the trip as they were then. A day that empties later
   // (its last stop removed) does not change the answer.
@@ -304,10 +340,12 @@ export default function TripEditor() {
     const t = trip();
     if (!t) return was;
     if (was?.id === t.id) return was;
+    if (asking() === t.id && waitedFor() !== t.id) return undefined;
     const asked = dayIdFromParam(t, searchParams.day);
     return {
       id: t.id,
       view: chooseView({
+        suggestionsWaiting: suggestionsWaiting() > 0,
         pointsIntoOverview: typeof searchParams.swap === "string" || hadHash,
         askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
         openingDayId: opening()?.dayId,
@@ -320,6 +358,38 @@ export default function TripEditor() {
     const begun = started();
     return viewFromParam(searchParams.view) ?? (begun?.id === t.id ? begun.view : "overview");
   });
+  /** The trip is here, but not yet what its link opens on. */
+  const undecided = () => !!trip() && !viewFromParam(searchParams.view) && !started();
+
+  // ---- comments read, for the count on the day screen ----
+  const account = () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null);
+  const [readRev, setReadRev] = createSignal(0);
+  createEffect(
+    () => ({
+      accountId: account(),
+      tripId: params.id!,
+      // Overview is where they are shown: once there, they are read.
+      newest:
+        !!trip() && view() === "overview" && !undecided()
+          ? newestComment(comments().comments)
+          : undefined,
+    }),
+    ({ accountId, tripId, newest }) => {
+      if (!newest) return;
+      rememberRead(accountId, tripId, newest);
+      setReadRev((n) => n + 1);
+    },
+  );
+  const overviewWaiting = createMemo(() => {
+    readRev();
+    const accountId = account();
+    return {
+      suggestions: suggestionsWaiting(),
+      // With nobody to remember it for, the count could never go away again.
+      comments: accountId ? unreadCount(comments().comments, readUpTo(accountId, params.id!)) : 0,
+    };
+  });
+
   const showView = (next: TripViewName) => setSearchParams({ view: next });
   /**
    * Another day, picked on the day screen. The view is written with it: the
@@ -623,7 +693,7 @@ export default function TripEditor() {
     // the device shows here too, and a choice made here takes its place.
     const marks = createTripMarks({
       tripId: () => params.id!,
-      accountId: () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null),
+      accountId: account,
       signedInAs: currentOfflineUserId,
       may: () => !!trip() && isOwner(),
       online,
@@ -1022,7 +1092,16 @@ export default function TripEditor() {
   // The day screen sits outside the keyed block above, which rebuilds on
   // every saved trip: a reorder must not remount the map.
   return (
-    <Show when={view() === "day" ? trip() : undefined} fallback={<Overview />}>
+    <Show
+      when={view() === "day" ? trip() : undefined}
+      fallback={
+        <Show when={undecided()} fallback={<Overview />}>
+          <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+            <TripDetailSkeleton />
+          </main>
+        </Show>
+      }
+    >
       {(t) => (
         <TripDayView
           trip={t()}
@@ -1033,6 +1112,7 @@ export default function TripEditor() {
           onTrip={() => {}}
           onMarkSaved={markSaved}
           onOverview={() => showView("overview")}
+          overviewWaiting={overviewWaiting()}
           aboveTabBar={!!user()}
         />
       )}

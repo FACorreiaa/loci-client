@@ -55,6 +55,13 @@ export interface FoundPlace {
   position: Coord;
 }
 
+/** What is waiting in the host's other view, which the day screen does not show. */
+export interface OverviewWaiting {
+  suggestions: number;
+  /** Comments nobody has read here yet. */
+  comments: number;
+}
+
 export interface LiveDayProps {
   /**
    * The latest trip the host has; the screen never fetches it by itself.
@@ -81,6 +88,8 @@ export interface LiveDayProps {
   loading?: boolean;
   /** The host's other view of the trip; shown as "Overview" at the end of the day tabs. */
   onOverview?: () => void;
+  /** Counted on "Overview", so that nobody misses it from here. */
+  overviewWaiting?: OverviewWaiting;
   /** Where signing in happens, for the signed-out note. Defaults to /auth/signin. */
   signInHref?: string;
   /** Searches places for the start picker. Left out, the picker has no search. */

@@ -73,6 +73,13 @@ describe("chooseView", () => {
     expect(chooseView({ ...base, pointsIntoOverview: true })).toBe("overview");
   });
 
+  it("opens on Overview for waiting suggestions, unless the link names a view or a day", () => {
+    const waiting = { ...base, suggestionsWaiting: true };
+    expect(chooseView(waiting)).toBe("overview");
+    expect(chooseView({ ...waiting, asked: "day" })).toBe("day");
+    expect(chooseView({ ...waiting, askedDay: day(2, ["a"]) })).toBe("day");
+  });
+
   it("opens a named day, unless it is a travel day or has no stops", () => {
     expect(chooseView({ ...base, openingDayId: undefined, askedDay: day(2, ["a"]) })).toBe("day");
     expect(chooseView({ ...base, askedDay: day(2, []) })).toBe("overview");
