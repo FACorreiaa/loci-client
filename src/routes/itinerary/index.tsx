@@ -1749,7 +1749,12 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           <TripDayView
             trip={trip()}
             dayId={liveDayId()!}
-            onDayChange={setPickedDayId}
+            // Picked on the day screen: the traveller stays on Day, whatever
+            // the day holds.
+            onDayChange={(id) => {
+              setPickedDayId(id);
+              setPickedView("day");
+            }}
             access={
               tripView.canEdit()
                 ? "owner"

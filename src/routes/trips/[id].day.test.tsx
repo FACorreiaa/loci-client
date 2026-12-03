@@ -237,6 +237,29 @@ const mountOverview = async () => {
   await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
 };
 
+/** Selects a row and removes it: Remove asks once, then does it. */
+const removeRow = async (id: string) => {
+  row(id).querySelector<HTMLElement>(".ld-name")!.click();
+  settle();
+  const remove = () =>
+    [...row(id).querySelectorAll("button")].find((b) => b.textContent?.includes("Remove"))!;
+  remove().click();
+  settle();
+  remove().click();
+  settle();
+  await vi.waitFor(() => expect(calls("RemoveStop")).toHaveLength(1), { timeout: 3000 });
+};
+const emptied = {
+  id: "t1",
+  version: 6n,
+  title: "Lisbon weekend",
+  cityName: "Lisbon",
+  days: [
+    { id: "d1", dayNumber: 1, stops: [{ id: "s1", name: "Stop s1", orderIndex: 0 }] },
+    { id: "d2", dayNumber: 2, stops: [] },
+  ],
+};
+
 beforeEach(() => {
   // The day screen asks Mapbox for the day's route: answered here, never by Mapbox.
   mapbox = stubMapbox();
@@ -335,7 +358,63 @@ describe("trip page: Day and Overview", () => {
     await mountDay();
     host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
     await vi.waitFor(() => expect(rows()).toEqual(["s4"]));
-    expect(h.searchWrites.at(-1)).toEqual({ next: { day: "2" }, replace: true });
+    expect(h.searchWrites.at(-1)).toEqual({ next: { day: "2", view: "day" }, replace: true });
+  });
+
+  it("stays on the day screen when an empty day is picked", async () => {
+    h.trip = makeTrip({ days: [day(1, [stop("s1", 0)]), day(2, [])] });
+    await mountDay();
+    host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
+    await vi.waitFor(() => expect(rows()).toEqual([]));
+    expect(dayScreen()).not.toBeNull();
+    expect(host.querySelector("main")).toBeNull();
+    expect(host.querySelector('[data-day-id="d2"]')?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("stays on the day screen when a travel day is picked", async () => {
+    h.trip = makeTrip({
+      days: [day(1, [stop("s1", 0)]), day(2, [stop("s4", 0)], { travelDay: true })],
+    });
+    await mountDay();
+    host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
+    await vi.waitFor(() => expect(rows()).toEqual(["s4"]));
+    expect(dayScreen()).not.toBeNull();
+  });
+
+  it("stays on the day screen when a picked day's last stop is removed", async () => {
+    h.answers.RemoveStop = emptied;
+    await mountDay();
+    host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
+    await vi.waitFor(() => expect(rows()).toEqual(["s4"]));
+    await removeRow("s4");
+    await vi.waitFor(() =>
+      expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.version).toBe(6n),
+    );
+    settle();
+    expect(rows()).toEqual([]);
+    expect(dayScreen()).not.toBeNull();
+    expect(host.querySelector("main")).toBeNull();
+  });
+
+  it("stays on the day screen when the last stop of a day opened by ?day= is removed", async () => {
+    h.search = { day: "2" };
+    h.answers.RemoveStop = emptied;
+    await mountDay();
+    expect(rows()).toEqual(["s4"]);
+    await removeRow("s4");
+    await vi.waitFor(() =>
+      expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.version).toBe(6n),
+    );
+    settle();
+    expect(rows()).toEqual([]);
+    expect(dayScreen()).not.toBeNull();
+  });
+
+  it("still opens a link to an empty day on Overview", async () => {
+    h.trip = makeTrip({ days: [day(1, [stop("s1", 0)]), day(2, [])] });
+    h.search = { day: "2" };
+    await mountOverview();
+    expect(dayScreen()).toBeNull();
   });
 
   it("shows a tick at once, while the server has not answered", async () => {

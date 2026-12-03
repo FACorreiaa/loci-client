@@ -92,6 +92,7 @@ import {
   openingDayId,
   viewFromParam,
   withStopMark,
+  type TripViewName,
 } from "~/lib/trips/live-day-host";
 import { toastForMark } from "~/lib/trips/mark-toast";
 import { getAuthToken } from "~/lib/auth/tokens";
@@ -295,21 +296,38 @@ export default function TripEditor() {
     return t ? dayIdFromParam(t, searchParams.day) : undefined;
   };
   const dayId = () => askedDayId() ?? opening()?.dayId ?? trip()?.days[0]?.id;
-  const view = createMemo(() => {
+  // Which view a link with no `?view=` opens on is decided once per trip too,
+  // from the link and the trip as they were then. A day that empties later
+  // (its last stop removed) does not change the answer.
+  const started = createMemo((was: { id: string; view: TripViewName } | undefined) => {
+    const t = trip();
+    if (!t) return was;
+    if (was?.id === t.id) return was;
+    const asked = dayIdFromParam(t, searchParams.day);
+    return {
+      id: t.id,
+      view: chooseView({
+        pointsIntoOverview: typeof searchParams.swap === "string" || hadHash,
+        askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
+        openingDayId: opening()?.dayId,
+      }),
+    };
+  });
+  const view = createMemo((): TripViewName => {
     const t = trip();
     if (!t || !dayId()) return "overview";
-    const asked = askedDayId();
-    return chooseView({
-      asked: viewFromParam(searchParams.view),
-      pointsIntoOverview: typeof searchParams.swap === "string" || hadHash,
-      askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
-      openingDayId: opening()?.dayId,
-    });
+    const begun = started();
+    return viewFromParam(searchParams.view) ?? (begun?.id === t.id ? begun.view : "overview");
   });
-  const showView = (next: "day" | "overview") => setSearchParams({ view: next });
+  const showView = (next: TripViewName) => setSearchParams({ view: next });
+  /**
+   * Another day, picked on the day screen. The view is written with it: the
+   * traveller is on Day and stays there, whatever the day holds (nothing, or
+   * a day spent travelling). Only a link opens such a day on Overview.
+   */
   const showDay = (id: string) => {
     const day = trip()?.days.find((d) => d.id === id);
-    if (day) setSearchParams({ day: String(day.dayNumber) }, { replace: true });
+    if (day) setSearchParams({ day: String(day.dayNumber), view: "day" }, { replace: true });
   };
 
   /**
