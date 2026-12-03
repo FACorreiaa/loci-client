@@ -86,6 +86,20 @@ describe("lazyChunk", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // Offline, a reload cannot fetch a newer document: it would only swap the
+  // page for the browser's "no connection" one, or loop back here.
+  it("does not reload while the device is offline; the failure goes to the boundary", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      const wrapped = lazyChunk(() => Promise.reject(MIME_ERROR));
+      await expect(wrapped.preload()).rejects.toBe(MIME_ERROR);
+      expect(reload).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem(RELOAD_KEY)).toBeNull();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it("re-throws a failure a reload cannot explain", async () => {
     const boom = new Error("mapboxgl: invalid access token");
     const wrapped = lazyChunk(() => Promise.reject(boom));

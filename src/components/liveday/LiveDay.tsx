@@ -24,6 +24,7 @@ import type { LiveStop, StopStatus } from "@/lib/liveday/types";
 import ArrivalCard from "./ArrivalCard";
 import { createLiveDay } from "./controller";
 import DaySwitcher from "./DaySwitcher";
+import MapFrame from "./MapFrame";
 import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
 import { locationFromContext } from "./location";
 import ModeTabs from "./ModeTabs";
@@ -39,7 +40,7 @@ const coord = (v: unknown) => {
   return typeof n === "number" && Number.isFinite(n) ? n : undefined;
 };
 
-const LiveMap = lazyChunk(() => import("~/components/features/Map/Map"));
+const loadMap = () => import("~/components/features/Map/Map");
 // The page's own search-and-add panel, fetched when "Add stop" is first tapped.
 const PlacePicker = lazyChunk(() => import("~/components/trip/PlacePicker"));
 
@@ -525,7 +526,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       onSelect={() => select(p.stop.id, "list")}
       onMark={(status) => mark(p.stop.id, status)}
       onMove={(dir) => moveBy(p.stop.id, dir)}
-      onRemove={() => void ctl.remove(p.stop.id)}
+      onRemove={() => ctl.remove(p.stop.id)}
       onGrab={(e) => drag.start(e, p.index)}
     />
   );
@@ -547,28 +548,30 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           }
         >
           {(at) => (
-            <Loading fallback={<div class="ld-skeleton h-full w-full" />}>
-              <LiveMap
-                center={at()}
-                zoom={13}
-                pointsOfInterest={pins()}
-                selectedId={selectedId()}
-                onSelect={onMapSelect}
-                onMapClick={onMapClick}
-                routeLegs={routeLegs()}
-                userDot={userDot()}
-                cameraPadding={padding()}
-                fitPoints={fitExtra().points}
-                fitKey={fitExtra().key}
-                enable3D={false}
-                cluster={false}
-                popups={false}
-                controls={false}
-                refitOn="ids"
-                selectBy="id"
-                fullBleed
-              />
-            </Loading>
+            <MapFrame load={loadMap}>
+              {(LiveMap) => (
+                <LiveMap
+                  center={at()}
+                  zoom={13}
+                  pointsOfInterest={pins()}
+                  selectedId={selectedId()}
+                  onSelect={onMapSelect}
+                  onMapClick={onMapClick}
+                  routeLegs={routeLegs()}
+                  userDot={userDot()}
+                  cameraPadding={padding()}
+                  fitPoints={fitExtra().points}
+                  fitKey={fitExtra().key}
+                  enable3D={false}
+                  cluster={false}
+                  popups={false}
+                  controls={false}
+                  refitOn="ids"
+                  selectBy="id"
+                  fullBleed
+                />
+              )}
+            </MapFrame>
           )}
         </Show>
 
