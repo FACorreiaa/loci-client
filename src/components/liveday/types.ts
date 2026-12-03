@@ -6,7 +6,7 @@ import type { DayModelOptions } from "@/lib/liveday/day-model";
 import type { FetchLegs } from "@/lib/liveday/leg-cache";
 import type { MarkInput } from "@/lib/liveday/marks";
 import type { LocationState } from "@/lib/liveday/origin";
-import type { MoveInput, ReorderInput } from "@/lib/liveday/reorder-queue";
+import type { AddInput, MoveInput, ReorderInput } from "@/lib/liveday/reorder-queue";
 import type { Coord } from "@/lib/liveday/types";
 
 /**
@@ -25,6 +25,11 @@ export interface LiveDayApi {
   fetchTrip(tripId: string): Promise<Trip>;
   /** MarkStop. Rejects when the tick did not land. */
   markStop(input: MarkInput): Promise<unknown>;
+  /**
+   * AddStop, at the end of the day. Resolves with the trip as saved. Left
+   * out, the day has no "Add stop".
+   */
+  addStop?(input: AddInput): Promise<Trip>;
   /** RemoveStop. Left out, rows offer no remove. */
   removeStop?(input: RemoveInput): Promise<Trip>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
@@ -83,8 +88,6 @@ export interface LiveDayProps {
   loading?: boolean;
   /** The host's other view of the trip; shown as "Overview" at the end of the day tabs. */
   onOverview?: () => void;
-  /** "Add stop" was tapped for this day. Left out, there is no button. */
-  onAddStop?: (dayId: string) => void;
   /** Where signing in happens, for the signed-out note. Defaults to /auth/signin. */
   signInHref?: string;
   /** Searches places for the start picker. Left out, the picker has no search. */

@@ -9,12 +9,15 @@ export interface DaySwitcherProps {
   onOverview?: () => void;
 }
 
+/** "Mon" and "7". A phone shows only the number: three days and Overview share its width. */
 const shortDate = (iso?: string) => {
   if (!iso) return undefined;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? undefined
-    : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" });
+  if (Number.isNaN(d.getTime())) return undefined;
+  return {
+    weekday: d.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" }),
+    day: d.toLocaleDateString(undefined, { day: "numeric", timeZone: "UTC" }),
+  };
 };
 
 /**
@@ -48,11 +51,14 @@ export default function DaySwitcher(props: DaySwitcherProps) {
               onClick={() => props.onPick(day.id)}
             >
               Day {day.dayNumber}
-              {shortDate(day.date) ? (
-                <span class="font-coord ml-1.5 text-[0.6875rem] font-normal opacity-80">
-                  {shortDate(day.date)}
-                </span>
-              ) : null}
+              <Show when={shortDate(day.date)}>
+                {(date) => (
+                  <span class="font-coord ml-1.5 text-[0.6875rem] font-normal opacity-80">
+                    <span class="ld-tab__weekday">{date().weekday} </span>
+                    {date().day}
+                  </span>
+                )}
+              </Show>
             </button>
           )}
         </For>

@@ -18,6 +18,28 @@ import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
 // mapbox-gl needs WebGL; the panel does not need the map.
 vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
+// The page's search panel, cut down to its two ways out.
+vi.mock("~/components/trip/PlacePicker", () => ({
+  default: (p: {
+    label: string;
+    onSelect: (poi: Record<string, unknown>) => void;
+    onAddUnknown?: (name: string) => void;
+  }) => (
+    <div data-testid="picker" data-label={p.label}>
+      <button
+        type="button"
+        onClick={() =>
+          p.onSelect({ id: "poi-9", name: "Park Güell", latitude: 41.4145, longitude: 2.1527 })
+        }
+      >
+        Choose
+      </button>
+      <button type="button" onClick={() => p.onAddUnknown?.("Tapas with Marta")}>
+        By name
+      </button>
+    </div>
+  ),
+}));
 
 const stop = (
   id: string,
@@ -77,7 +99,12 @@ const makeApi = () => {
     fetchTrip: vi.fn(async () => makeTrip()),
     markStop: vi.fn(async () => undefined),
     removeStop: vi.fn(async () => makeTrip()),
-    isConflict: () => false,
+    addStop: vi.fn(async (input: { stop: { name: string } }) => {
+      const trip = makeTrip();
+      trip.days[0].stops.push(stop("n1", input.stop.name, 41.4145, 2.1527, 3));
+      return { ...trip, version: 3n };
+    }),
+    isConflict: (err: unknown) => err instanceof Error && err.message === "conflict",
   };
   return api satisfies LiveDayApi;
 };
@@ -147,6 +174,15 @@ const click = (el: Element | null | undefined) => {
 const fold = () => host.querySelector<HTMLElement>(".ld-fold");
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+
+/** Opens "Add stop" and waits for the panel, which is fetched on demand. */
+const openPicker = async () => {
+  click(button("Add stop"));
+  await vi.waitFor(() => {
+    flush();
+    expect(host.querySelector('[data-testid="picker"]')).not.toBeNull();
+  });
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -294,6 +330,116 @@ describe("LiveDay", () => {
     // Still un-tickable.
     click(row("a").querySelector(".ld-tick"));
     expect(names()).toEqual(["a"]);
+  });
+
+  it("hides the travel modes and counts the stops once the day is done", () => {
+    const trip = makeTrip();
+    for (const s of trip.days[0].stops) s.mark = "done";
+    mount({ trip });
+    expect(host.querySelector("header")?.textContent).toContain("All 3 stops done");
+    expect(host.querySelector(".ld-modes")).toBeNull();
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    trip.days[0].stops[2].mark = "skipped";
+    mount({ trip });
+    expect(host.querySelector("header")?.textContent).toContain("2 of 3 done, 1 skipped");
+  });
+
+  it("adds a found place to the open day: on the list at once, then saved", async () => {
+    mount();
+    await openPicker();
+    expect(host.querySelector('[data-testid="picker"]')?.getAttribute("data-label")).toBe(
+      "Add to Day 1",
+    );
+    vi.useFakeTimers();
+    click(button("Choose"));
+    // On screen before any call, and the panel is shut.
+    expect(names()).toEqual(["a", "b", "c", "new:1"]);
+    expect(row("new:1").textContent).toContain("Park Güell");
+    expect(host.querySelector('[data-testid="picker"]')).toBeNull();
+    expect(api.addStop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toEqual({
+      tripId: "t1",
+      dayId: "d1",
+      baseVersion: 1n,
+      stop: {
+        name: "Park Güell",
+        poiId: "poi-9",
+        latitude: 41.4145,
+        longitude: 2.1527,
+        address: undefined,
+      },
+    });
+    flush();
+    expect(names()).toEqual(["a", "b", "c", "n1"]);
+  });
+
+  it("adds a place Loci does not know by its name", async () => {
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("By name"));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({ stop: { name: "Tapas with Marta" } });
+  });
+
+  it("sends an add made while a reorder is unsaved after it, on the version it saved", async () => {
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    row("a")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    click(button("Choose"));
+    expect(names()).toEqual(["b", "a", "c", "new:1"]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.reorderStops).toHaveBeenCalledTimes(1);
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({
+      orderedStopIds: ["b", "a", "c"],
+      baseVersion: 1n,
+    });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop).toHaveBeenCalledTimes(1);
+    // The reorder answered with version 2; the add goes out against that.
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({ baseVersion: 2n });
+  });
+
+  it("re-reads the trip and adds again when the add conflicts", async () => {
+    api.addStop.mockRejectedValueOnce(new Error("conflict"));
+    api.fetchTrip.mockResolvedValueOnce({ ...makeTrip(), version: 2n });
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("Choose"));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.fetchTrip).toHaveBeenCalledTimes(1);
+    expect(api.addStop).toHaveBeenCalledTimes(2);
+    expect(api.addStop.mock.calls[1][0]).toMatchObject({ baseVersion: 2n });
+    flush();
+    expect(names()).toEqual(["a", "b", "c", "n1"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("takes a stop that could not be added off the list and says so", async () => {
+    api.addStop.mockRejectedValueOnce(new Error("down"));
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("Choose"));
+    await vi.advanceTimersByTimeAsync(700);
+    flush();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't add that stop",
+    );
+  });
+
+  it("holds Add stop still while offline", () => {
+    mount({ online: false });
+    expect(button("Add stop")?.disabled).toBe(true);
   });
 
   it("keeps the keyboard's focus in the list when a ticked row folds away", () => {

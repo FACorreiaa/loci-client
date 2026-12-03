@@ -43,6 +43,31 @@ export interface MoveInput {
   baseVersion: bigint;
 }
 
+/** A stop the traveller wants added; the rest is the server's to fill in. */
+export interface NewStop {
+  name: string;
+  poiId?: string;
+  notes?: string;
+  latitude?: number;
+  longitude?: number;
+  address?: string;
+}
+
+export interface AddInput {
+  tripId: string;
+  dayId: string;
+  stop: NewStop;
+  baseVersion: bigint;
+}
+
+/** A stop that is on screen but not on the server yet. */
+export interface PendingStop {
+  /** Stands in for the stop's id until the server gives it one. */
+  tempId: string;
+  dayId: string;
+  stop: NewStop;
+}
+
 /** What the traveller is told: the trip changed elsewhere, or the save just failed. */
 export type ReorderProblem = "conflict" | "failed";
 
@@ -51,6 +76,8 @@ export interface ReorderQueueDeps<T extends QueueTrip> {
   reorder(input: ReorderInput): Promise<T>;
   /** MoveStop. Resolves with the trip as saved. */
   move(input: MoveInput): Promise<T>;
+  /** AddStop, at the end of the day. Resolves with the trip as saved. Left out, `add` does nothing. */
+  add?(input: AddInput): Promise<T>;
   fetchTrip(tripId: string): Promise<T>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
@@ -61,7 +88,7 @@ export interface ReorderQueueDeps<T extends QueueTrip> {
   /** The server's trip, from a save or from the refetch after a conflict. */
   onTrip?(trip: T): void;
   /** A change was given up on; the list already shows the server's order. */
-  onProblem?(problem: ReorderProblem): void;
+  onProblem?(problem: ReorderProblem, change: "reorder" | "move" | "add"): void;
   /** How long after the last drop the save goes out. */
   delayMs?: number;
 }
@@ -75,6 +102,14 @@ export interface ReorderQueue<T extends QueueTrip> {
   drop(dayId: string, orderedStopIds: readonly string[]): void;
   /** The traveller moved a stop to another day (or another place by index). */
   moveToDay(stopId: string, toDayId: string, toIndex: number): void;
+  /**
+   * The traveller added a stop to the end of a day. It is in the shown order
+   * at once under the id this answers with, and is saved in turn with the
+   * drops, so the two can never be sent against the same version.
+   */
+  add(dayId: string, stop: NewStop): string | undefined;
+  /** Added stops the server has not answered for yet. */
+  pending(): PendingStop[];
   /** A trip read from the server by someone else (a refetch on return to the tab). */
   serverChanged(trip: T): void;
   /** True while anything is unsaved or being saved. */
@@ -90,7 +125,8 @@ export const SAVE_DELAY_MS = 600;
 
 type Op =
   | { kind: "reorder"; dayId: string; ids: string[] }
-  | { kind: "move"; stopId: string; toDayId: string; toIndex: number };
+  | { kind: "move"; stopId: string; toDayId: string; toIndex: number }
+  | { kind: "add"; dayId: string; tempId: string; stop: NewStop };
 
 /**
  * The wanted order laid over what the server now has. Stops still in the day
@@ -142,10 +178,22 @@ function moved(orders: DayOrders, op: Op & { kind: "move" }): DayOrders | undefi
 function withOp(orders: DayOrders, op: Op): DayOrders {
   if (op.kind === "move") return moved(orders, op) ?? orders;
   if (!(op.dayId in orders)) return orders;
+  if (op.kind === "add") {
+    return orders[op.dayId].includes(op.tempId)
+      ? orders
+      : { ...orders, [op.dayId]: [...orders[op.dayId], op.tempId] };
+  }
   return { ...orders, [op.dayId]: reapplyOrder(op.ids, orders[op.dayId]) };
 }
 
 const GONE = new Error("The change no longer applies to the trip");
+
+/** The same change with a stand-in id swapped for the stop's real one. */
+function renamed(op: Op, from: string, to: string): Op {
+  if (op.kind === "reorder") return { ...op, ids: op.ids.map((id) => (id === from ? to : id)) };
+  if (op.kind === "move" && op.stopId === from) return { ...op, stopId: to };
+  return op;
+}
 
 export function createReorderQueue<T extends QueueTrip>(
   initial: T,
@@ -160,6 +208,7 @@ export function createReorderQueue<T extends QueueTrip>(
   /** The delay has passed (or was skipped): what is waiting may be sent. */
   let due = false;
   let whenIdle: (() => void)[] = [];
+  let added = 0;
 
   const shown = (): DayOrders => {
     const ops = flying ? [flying, ...waiting] : waiting;
@@ -184,6 +233,15 @@ export function createReorderQueue<T extends QueueTrip>(
       });
     }
     if (!(op.dayId in orders)) return Promise.reject(GONE);
+    if (op.kind === "add") {
+      if (!deps.add) return Promise.reject(GONE);
+      return deps.add({
+        tripId: server.id,
+        dayId: op.dayId,
+        stop: op.stop,
+        baseVersion: server.version,
+      });
+    }
     const ids = reapplyOrder(op.ids, orders[op.dayId]);
     if (sameOrder(ids, orders[op.dayId])) return Promise.resolve(server);
     return deps.reorder({
@@ -232,14 +290,24 @@ export function createReorderQueue<T extends QueueTrip>(
 
   const send = async (op: Op) => {
     flying = op;
+    const before = op.kind === "add" ? new Set(ordersOf(server)[op.dayId]) : undefined;
     const { trips, problem } = await trySave(op);
+    if (op.kind === "add" && before && !problem) {
+      // The stop now has the server's id: a drop made while it was on its
+      // way named it by its stand-in, and must go on meaning the same stop.
+      // A stop added elsewhere in the same moment could be taken for it; the
+      // order then puts ours where the server did, which is still the day's end.
+      const fresh = (ordersOf(server)[op.dayId] ?? []).filter((id) => !before.has(id));
+      const real = fresh.at(-1);
+      if (real) waiting = waiting.map((w) => renamed(w, op.tempId, real));
+    }
     // Given up or saved, the change is no longer on top: the list is the server's.
     flying = undefined;
     // The host is told only now, so a listener that throws cannot pass for a
     // failed save, and whatever it does the queue moves on.
     try {
       for (const trip of trips) deps.onTrip?.(trip);
-      if (problem) deps.onProblem?.(problem);
+      if (problem) deps.onProblem?.(problem, op.kind);
       deps.onChange?.();
     } finally {
       pump();
@@ -288,6 +356,16 @@ export function createReorderQueue<T extends QueueTrip>(
     order: (dayId) => shown()[dayId] ?? [],
     drop: (dayId, orderedStopIds) => enqueue({ kind: "reorder", dayId, ids: [...orderedStopIds] }),
     moveToDay: (stopId, toDayId, toIndex) => enqueue({ kind: "move", stopId, toDayId, toIndex }),
+    add: (dayId, stop) => {
+      if (!deps.add || !(dayId in ordersOf(server))) return undefined;
+      const tempId = `new:${++added}`;
+      enqueue({ kind: "add", dayId, tempId, stop });
+      return tempId;
+    },
+    pending: () =>
+      (flying ? [flying, ...waiting] : waiting).flatMap((op) =>
+        op.kind === "add" ? [{ tempId: op.tempId, dayId: op.dayId, stop: op.stop }] : [],
+      ),
     serverChanged: (trip) => {
       if (trip.id !== server.id || trip.version <= server.version) return;
       server = trip;

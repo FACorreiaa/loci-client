@@ -115,6 +115,31 @@ export default function LiveDayPreview() {
         },
         input.baseVersion,
       ),
+    addStop: (input) =>
+      save(
+        "Add stop",
+        (t) => ({
+          ...t,
+          days: t.days.map((d) =>
+            d.id === input.dayId
+              ? {
+                  ...d,
+                  stops: [
+                    ...d.stops,
+                    {
+                      id: `added-${t.version}`,
+                      poiId: input.stop.poiId ?? "",
+                      orderIndex: d.stops.length,
+                      notes: "",
+                      ...input.stop,
+                    },
+                  ],
+                }
+              : d,
+          ),
+        }),
+        input.baseVersion,
+      ),
     removeStop: (input) =>
       save(
         "Remove",
@@ -204,7 +229,6 @@ export default function LiveDayPreview() {
                 })),
               }))
             }
-            onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
             onOverview={() => setLog("Overview: the host shows its other view here.")}
             searchPlaces={searchPreviewPlaces}
           />

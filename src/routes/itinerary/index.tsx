@@ -109,7 +109,12 @@ import { useMarkStop } from "@/lib/api/gamification";
 import TripDayView from "@/components/trip/TripDayView";
 import TripViewSwitch from "@/components/trip/TripViewSwitch";
 import type { LiveDayApi } from "@/components/liveday/types";
-import { dayAccessOf, openingDayId, withStopMark } from "@/lib/trips/live-day-host";
+import {
+  dayAccessOf,
+  itineraryScreen,
+  openingDayId,
+  withStopMark,
+} from "@/lib/trips/live-day-host";
 import { toastForMark } from "@/lib/trips/mark-toast";
 import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
 import { useQueryClient } from "@tanstack/solid-query";
@@ -675,12 +680,21 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   //
   // Which view is shown lives in a signal, not the address: this page builds
   // its request from the query string.
-  const dayTrip = createMemo(() => {
+  const screenFor = (picked: "day" | "overview" | undefined, opensOnDay: boolean) => {
     const trip = tripView.trip();
-    if (!trip || tripView.status() !== "ready" || isMulti() || store.isLoading) return undefined;
-    if (boundLive() && live.isStreaming()) return undefined;
-    return trip.days.length > 0 ? trip : undefined;
-  });
+    return itineraryScreen({
+      tripReady: !!trip && tripView.status() === "ready",
+      days: trip?.days.length ?? 0,
+      streaming: store.isLoading || (boundLive() && live.isStreaming()),
+      multiCity: isMulti(),
+      opensOnDay,
+      picked,
+    });
+  };
+  /** The trip, once the day screen is on offer at all. */
+  const dayTrip = createMemo(() =>
+    screenFor(undefined, false) === "page" ? undefined : tripView.trip(),
+  );
   // What it opens on is decided once per trip: ticking a day's last stop
   // must not throw the traveller into Overview.
   const opening = createMemo((was: { id: string; dayId?: string } | undefined) => {
@@ -698,10 +712,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     if (picked && trip.days.some((d) => d.id === picked)) return picked;
     return opening()?.dayId ?? trip.days[0]?.id;
   };
-  const showsDay = () =>
-    !!dayTrip() &&
-    !!liveDayId() &&
-    (pickedView() ?? (opening()?.dayId ? "day" : "overview")) === "day";
+  const showsDay = () => !!liveDayId() && screenFor(pickedView(), !!opening()?.dayId) === "day";
 
   const markStop = useMarkStop();
   /**
@@ -717,6 +728,15 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     removeStop: (input) =>
       tripView.send((t) =>
         tripEdits.remove({ tripId: input.tripId, stopId: input.stopId, baseVersion: t.version }),
+      ),
+    addStop: (input) =>
+      tripView.send((t) =>
+        tripEdits.add({
+          tripId: input.tripId,
+          dayId: input.dayId,
+          stop: { id: "", orderIndex: 0, notes: "", poiId: "", ...input.stop },
+          baseVersion: t.version,
+        }),
       ),
     fetchTrip: () => tripView.fresh(),
     markStop: async (input) => {

@@ -17,7 +17,7 @@ import type { MapRouteLeg, POI } from "~/components/features/Map/types";
 import type { Trip } from "@/lib/api/trips";
 import { positionOf } from "@/lib/liveday/day-model";
 import { directionsFetcher } from "@/lib/liveday/directions";
-import { foldSummary } from "@/lib/liveday/fold";
+import { doneSummary, foldSummary } from "@/lib/liveday/fold";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
 import type { LiveStop, StopStatus } from "@/lib/liveday/types";
@@ -33,7 +33,15 @@ import type { LiveDayProps, LiveLocation } from "./types";
 import { useRowDrag } from "./useRowDrag";
 import "./liveday.css";
 
+/** A search result's latitude or longitude, which older answers send as text. */
+const coord = (v: unknown) => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+};
+
 const LiveMap = lazyChunk(() => import("~/components/features/Map/Map"));
+// The page's own search-and-add panel, fetched when "Add stop" is first tapped.
+const PlacePicker = lazyChunk(() => import("~/components/trip/PlacePicker"));
 
 /** Below this width the screen is a map with a sheet over it. */
 const PHONE_WIDTH = 768;
@@ -490,7 +498,15 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     const all = ctl.stops().length;
     const open = ctl.openCount();
     const count = `${all} ${all === 1 ? "stop" : "stops"}`;
+    if (ctl.allDone()) return doneSummary(ctl.stops().map((s) => s.status));
     return open === all ? count : `${open} of ${all} left`;
+  };
+
+  // ---- adding a stop ----
+  const [adding, setAdding] = createSignal(false);
+  const dayNumber = () => props.trip.days.find((d) => d.id === props.dayId)?.dayNumber;
+  const addPlace = (stop: Parameters<typeof ctl.addStop>[0], method: "search" | "named") => {
+    if (ctl.addStop(stop, method)) setAdding(false);
   };
 
   const Row = (p: { stop: LiveStop; index: number; folded: boolean }) => (
@@ -653,20 +669,23 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
 
         <div class="ld-scroll" ref={scroller}>
           <div class="space-y-2 px-3 pb-0.5 pt-1.5">
-            <ModeTabs
-              mode={ctl.mode()}
-              totals={ctl.totals()}
-              hasRoute={ctl.route().length > 1}
-              transitUrl={ctl.transit()?.url}
-              onPick={ctl.setMode}
-              onTransit={() =>
-                capture("itinerary_google_link_opened", {
-                  has_trip: true,
-                  surface: "live_day",
-                  mode: "transit",
-                })
-              }
-            />
+            {/* A finished day has nowhere left to go: no modes, no times. */}
+            <Show when={!ctl.allDone()}>
+              <ModeTabs
+                mode={ctl.mode()}
+                totals={ctl.totals()}
+                hasRoute={ctl.route().length > 1}
+                transitUrl={ctl.transit()?.url}
+                onPick={ctl.setMode}
+                onTransit={() =>
+                  capture("itinerary_google_link_opened", {
+                    has_trip: true,
+                    surface: "live_day",
+                    mode: "transit",
+                  })
+                }
+              />
+            </Show>
 
             <Show when={!online()}>
               <div class="ld-note" data-tone="warn" role="status">
@@ -808,13 +827,45 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             </Show>
           </div>
 
+          <Show when={adding() && ctl.canAdd() && online()}>
+            <div
+              id="ld-add-panel"
+              class="px-3 pt-3"
+              ref={(el) => queueMicrotask(() => el.scrollIntoView?.({ block: "nearest" }))}
+            >
+              <Loading fallback={<div class="ld-skeleton h-[104px] rounded-xl" />}>
+                <PlacePicker
+                  cityName={ctl.day()?.city}
+                  label={dayNumber() ? `Add to Day ${dayNumber()}` : "Add a stop"}
+                  onSelect={(poi) =>
+                    addPlace(
+                      {
+                        name: poi.name,
+                        poiId: poi.id || undefined,
+                        latitude: coord(poi.latitude),
+                        longitude: coord(poi.longitude),
+                        address: poi.address || undefined,
+                      },
+                      "search",
+                    )
+                  }
+                  onAddUnknown={(name) => addPlace({ name }, "named")}
+                  onCancel={() => setAdding(false)}
+                />
+              </Loading>
+            </div>
+          </Show>
+
           <div class="flex flex-wrap items-center gap-2 px-3 pb-6 pt-3">
-            <Show when={ctl.canEdit() && props.onAddStop}>
+            <Show when={ctl.canAdd()}>
               <button
                 type="button"
                 class="ld-chip-btn ld-focus"
+                data-testid="ld-add-stop"
                 disabled={!online()}
-                onClick={() => props.onAddStop?.(props.dayId)}
+                aria-expanded={aria(adding())}
+                aria-controls="ld-add-panel"
+                onClick={() => setAdding((was) => !was)}
               >
                 <Plus class="h-4 w-4" aria-hidden="true" />
                 Add stop

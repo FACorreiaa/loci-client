@@ -346,6 +346,24 @@ export default function TripEditor() {
       }
       return saved;
     },
+    // The same call Overview's "Add another place" makes, for the trip's owner.
+    addStop: async (input) => {
+      const day = trip()?.days.find((d) => d.id === input.dayId);
+      return settle(
+        await tripEdits.add({
+          tripId: input.tripId,
+          dayId: input.dayId,
+          baseVersion: input.baseVersion,
+          stop: {
+            id: crypto.randomUUID(),
+            poiId: "",
+            notes: "",
+            orderIndex: day?.stops.length ?? 0,
+            ...input.stop,
+          },
+        }),
+      );
+    },
     fetchTrip: async (id) => settle(await fetchTrip(id)),
     markStop: async (input) => {
       const day = trip()?.days.find((d) => d.id === input.dayId);

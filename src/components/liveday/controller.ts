@@ -37,7 +37,7 @@ import {
   type StartChoice,
   type StartPrefs,
 } from "@/lib/liveday/origin";
-import { createReorderQueue } from "@/lib/liveday/reorder-queue";
+import { createReorderQueue, type NewStop } from "@/lib/liveday/reorder-queue";
 import {
   TRAVEL_MODES,
   type Coord,
@@ -71,7 +71,7 @@ export type ShownLeg = DrawnLeg & { pending?: boolean };
 
 /** Something the traveller is told once, in the notices strip. */
 export interface LiveNotice {
-  kind: "conflict" | "save_failed" | "tick_refused" | "remove_failed";
+  kind: "conflict" | "save_failed" | "tick_refused" | "remove_failed" | "add_failed";
   text: string;
 }
 
@@ -80,6 +80,7 @@ const NOTICE_TEXT: Record<LiveNotice["kind"], string> = {
   save_failed: "We couldn't save the new order. It is back to how it was.",
   tick_refused: "We couldn't save that tick. It is back to how it was.",
   remove_failed: "We couldn't remove that stop. Try again.",
+  add_failed: "We couldn't add that stop. Try again.",
 };
 
 const pointKey = (c: Coord) => `${round5(c.latitude)},${round5(c.longitude)}`;
@@ -107,13 +108,16 @@ export function createLiveDay(p: LiveDayInput) {
     const q = createReorderQueue<Trip>(untrack(p.trip), {
       reorder: (input) => p.api().reorderStops(input),
       move: (input) => p.api().moveStop(input),
+      add: (input) =>
+        p.api().addStop?.(input) ?? Promise.reject(new Error("This trip takes no new stops here")),
       fetchTrip: (id) => p.api().fetchTrip(id),
       isConflict: (err) => p.api().isConflict(err),
       setTimer: (run, ms) => setTimeout(run, ms),
       clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       onChange: bump,
       onTrip: (trip) => p.onTrip(trip),
-      onProblem: (problem) => tell(problem === "conflict" ? "conflict" : "save_failed"),
+      onProblem: (problem, change) =>
+        tell(problem === "conflict" ? "conflict" : change === "add" ? "add_failed" : "save_failed"),
     });
     // Leaving the screen (or the trip) sends what is waiting at once.
     onCleanup(() => void q.flush());
@@ -166,12 +170,30 @@ export function createLiveDay(p: LiveDayInput) {
     if (!base) return undefined;
     const known = stopsById();
     const m = marks();
-    const stops = queue()
-      .order(base.dayId)
-      .flatMap((id) => {
-        const s = known.get(id);
-        return s ? [{ ...s, status: m.shown(s.id, s.status) }] : [];
-      });
+    const q = queue();
+    // A stop being added is on the list and the map before the server has it.
+    const adding = new Map(q.pending().map((a) => [a.tempId, a.stop]));
+    const stops = q.order(base.dayId).flatMap((id): LiveStop[] => {
+      const s = known.get(id);
+      if (s) return [{ ...s, status: m.shown(s.id, s.status) }];
+      const fresh = adding.get(id);
+      if (!fresh) return [];
+      const placed =
+        typeof fresh.latitude === "number" &&
+        typeof fresh.longitude === "number" &&
+        (fresh.latitude !== 0 || fresh.longitude !== 0);
+      return [
+        {
+          id,
+          name: fresh.name,
+          position: placed ? { latitude: fresh.latitude!, longitude: fresh.longitude! } : undefined,
+          status: "open",
+          locked: false,
+          doubtful: false,
+          city: base.city,
+        },
+      ];
+    });
     return { ...base, stops };
   });
 
@@ -365,8 +387,14 @@ export function createLiveDay(p: LiveDayInput) {
 
   // ---- what the traveller can do ----
 
+  /** True for a stop the server has not answered for yet: it cannot be ticked or removed. */
+  const isAdding = (stopId: string) =>
+    untrack(queue)
+      .pending()
+      .some((a) => a.tempId === stopId);
+
   const mark = (stopId: string, status: StopStatus, via: "row" | "arrival" = "row") => {
-    if (!untrack(canEdit)) return;
+    if (!untrack(canEdit) || isAdding(stopId)) return;
     untrack(marks).set(untrack(p.dayId), stopId, status);
     p.track("live_day_stop_marked", { status, via });
   };
@@ -400,7 +428,7 @@ export function createLiveDay(p: LiveDayInput) {
 
   const remove = async (stopId: string) => {
     const api = untrack(p.api);
-    if (!untrack(canReorder) || !api.removeStop) return;
+    if (!untrack(canReorder) || !api.removeStop || isAdding(stopId)) return;
     try {
       // The order goes first, so the removal is made against what the traveller sees.
       await untrack(queue).flush();
@@ -418,9 +446,25 @@ export function createLiveDay(p: LiveDayInput) {
     }
   };
 
+  /**
+   * Adds a stop to the end of the day on screen. It is saved in turn with
+   * the drops (one queue), so an add and a reorder never go out against the
+   * same version. Answers whether it was taken.
+   */
+  const addStop = (stop: NewStop, method: "search" | "named"): boolean => {
+    if (!untrack(canReorder) || !untrack(p.api).addStop) return false;
+    if (untrack(queue).add(untrack(p.dayId), stop) === undefined) return false;
+    p.track("itinerary_stop_edited", { action: "add", surface: "live_day", method });
+    return true;
+  };
+
+  const canAdd = createMemo(() => canEdit() && !!p.api().addStop);
+
   return {
     day,
     stops,
+    canAdd,
+    addStop,
     start,
     route,
     legs,

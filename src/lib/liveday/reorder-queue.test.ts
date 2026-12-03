@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createReorderQueue,
   reapplyOrder,
+  type AddInput,
   type MoveInput,
   type QueueTrip,
   type ReorderInput,
@@ -21,8 +22,8 @@ const trip = (version: number, days: Record<string, string[]>): QueueTrip => ({
 class Conflict extends Error {}
 
 interface Call {
-  kind: "reorder" | "move" | "fetch";
-  input?: ReorderInput | MoveInput;
+  kind: "reorder" | "move" | "add" | "fetch";
+  input?: ReorderInput | MoveInput | AddInput;
   answer(trip: QueueTrip): Promise<void>;
   fail(err: Error): Promise<void>;
 }
@@ -60,6 +61,7 @@ const setup = (initial: QueueTrip) => {
   const queue = createReorderQueue(initial, {
     reorder: (input) => call("reorder", input),
     move: (input) => call("move", input),
+    add: (input) => call("add", input),
     fetchTrip: () => call("fetch"),
     isConflict: (err) => err instanceof Conflict,
     setTimer: (run) => {
@@ -418,6 +420,101 @@ describe("createReorderQueue", () => {
     expect(h.calls).toHaveLength(2);
     expect(h.problems).toEqual(["conflict"]);
     expect(h.queue.days()).toEqual({ d1: ["a", "b"] });
+  });
+
+  it("shows an added stop at once and saves it at the end of the day", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    const tempId = h.queue.add("d1", { name: "Café", poiId: "p9" })!;
+    expect(h.queue.order("d1")).toEqual(["a", "b", tempId]);
+    expect(h.queue.pending()).toEqual([
+      { tempId, dayId: "d1", stop: { name: "Café", poiId: "p9" } },
+    ]);
+    await h.tick();
+    expect(h.calls[0].kind).toBe("add");
+    expect(h.calls[0].input).toEqual({
+      tripId: "t1",
+      dayId: "d1",
+      stop: { name: "Café", poiId: "p9" },
+      baseVersion: 3n,
+    });
+    await h.calls[0].answer(trip(4, { d1: ["a", "b", "s9"] }));
+    expect(h.queue.order("d1")).toEqual(["a", "b", "s9"]);
+    expect(h.queue.pending()).toEqual([]);
+    expect(h.queue.busy()).toBe(false);
+  });
+
+  it("sends an add made during a pending reorder after it, on the version the reorder saved", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    h.queue.drop("d1", ["c", "a", "b"]);
+    await h.tick();
+    expect(h.calls.map((c) => c.kind)).toEqual(["reorder"]);
+
+    const tempId = h.queue.add("d1", { name: "Café" })!;
+    expect(h.queue.order("d1")).toEqual(["c", "a", "b", tempId]);
+    await h.tick();
+    // Never two at a time: the add waits for the reorder's answer.
+    expect(h.calls).toHaveLength(1);
+
+    await h.calls[0].answer(trip(4, { d1: ["c", "a", "b"] }));
+    expect(h.calls.map((c) => c.kind)).toEqual(["reorder", "add"]);
+    expect((h.calls[1].input as AddInput).baseVersion).toBe(4n);
+    await h.calls[1].answer(trip(5, { d1: ["c", "a", "b", "s9"] }));
+    expect(h.queue.order("d1")).toEqual(["c", "a", "b", "s9"]);
+    expect(h.problems).toEqual([]);
+  });
+
+  it("keeps a drop of a stop that is still being added, under its real id", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    const tempId = h.queue.add("d1", { name: "Café" })!;
+    await h.tick();
+    h.queue.drop("d1", [tempId, "a", "b"]);
+    expect(h.queue.order("d1")).toEqual([tempId, "a", "b"]);
+    await h.calls[0].answer(trip(4, { d1: ["a", "b", "s9"] }));
+    expect(h.queue.order("d1")).toEqual(["s9", "a", "b"]);
+    await h.tick();
+    expect(h.calls[1].input).toEqual({
+      tripId: "t1",
+      dayId: "d1",
+      orderedStopIds: ["s9", "a", "b"],
+      baseVersion: 4n,
+    });
+  });
+
+  it("on a conflict refetches and adds again on the trip as it now is", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.add("d1", { name: "Café" });
+    await h.tick();
+    await h.calls[0].fail(new Conflict());
+    const fresh = trip(7, { d1: ["b", "a", "x"] });
+    await h.calls[1].answer(fresh);
+    expect(h.calls.map((c) => c.kind)).toEqual(["add", "fetch", "add"]);
+    expect((h.calls[2].input as AddInput).baseVersion).toBe(7n);
+    const saved = trip(8, { d1: ["b", "a", "x", "s9"] });
+    await h.calls[2].answer(saved);
+    expect(h.queue.order("d1")).toEqual(["b", "a", "x", "s9"]);
+    expect(h.trips).toEqual([fresh, saved]);
+    expect(h.problems).toEqual([]);
+  });
+
+  it("takes an add that fails off the list and says which change it was", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    const kinds: string[] = [];
+    const q = createReorderQueue(trip(3, { d1: ["a", "b"] }), {
+      reorder: () => Promise.reject(new Error("no")),
+      move: () => Promise.reject(new Error("no")),
+      add: () => Promise.reject(new Error("offline")),
+      fetchTrip: () => Promise.reject(new Error("no")),
+      isConflict: () => false,
+      setTimer: (run) => run,
+      clearTimer: () => {},
+      onProblem: (_p, change) => kinds.push(change),
+    });
+    q.add("d1", { name: "Café" });
+    await q.flush();
+    expect(q.order("d1")).toEqual(["a", "b"]);
+    expect(q.pending()).toEqual([]);
+    expect(kinds).toEqual(["add"]);
+    expect(h.queue.add("nope", { name: "x" })).toBeUndefined();
   });
 
   it("answers for a day it does not have with an empty order", () => {

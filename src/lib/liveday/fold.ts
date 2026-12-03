@@ -36,6 +36,19 @@ export function orderAfterOpenMove(
   return rest;
 }
 
+/**
+ * What the header says under "Day done": "All 6 stops done", or the counts
+ * when some were skipped ("5 done, 1 skipped").
+ */
+export function doneSummary(statuses: readonly ("open" | "done" | "skipped")[]): string {
+  const all = statuses.length;
+  const skipped = statuses.filter((s) => s === "skipped").length;
+  const noun = all === 1 ? "stop" : "stops";
+  if (skipped === 0) return all === 1 ? "The stop is done" : `All ${all} ${noun} done`;
+  if (skipped === all) return all === 1 ? "The stop was skipped" : `All ${all} ${noun} skipped`;
+  return `${all - skipped} of ${all} done, ${skipped} skipped`;
+}
+
 /** "1 done", "2 done, 1 skipped": what the folded line says. Nothing when nothing is folded. */
 export function foldSummary(statuses: readonly ("open" | "done" | "skipped")[]): string {
   const done = statuses.filter((s) => s === "done").length;

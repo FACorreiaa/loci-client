@@ -154,6 +154,9 @@
     color var(--motion-fast) var(--ease-press),
     background-color var(--motion-fast) var(--ease-press);
 }
+.ld-root[data-layout="phone"] .ld-tab__weekday {
+  display: none;
+}
 .ld-tab:hover {
   color: hsl(var(--foreground));
 }
