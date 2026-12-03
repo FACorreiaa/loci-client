@@ -9,7 +9,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { ExternalLink, Plus, WifiOff, X } from "~/ui/icons";
+import { Check, ChevronDown, ExternalLink, Plus, WifiOff, X } from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { capture } from "~/lib/analytics";
 import { useUserLocationIfAny } from "~/contexts/LocationContext";
@@ -17,12 +17,14 @@ import type { MapRouteLeg, POI } from "~/components/features/Map/types";
 import type { Trip } from "@/lib/api/trips";
 import { positionOf } from "@/lib/liveday/day-model";
 import { directionsFetcher } from "@/lib/liveday/directions";
+import { foldSummary } from "@/lib/liveday/fold";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
+import type { LiveStop, StopStatus } from "@/lib/liveday/types";
 import ArrivalCard from "./ArrivalCard";
 import { createLiveDay } from "./controller";
 import DaySwitcher from "./DaySwitcher";
-import { formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
+import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
 import { locationFromContext } from "./location";
 import ModeTabs from "./ModeTabs";
 import StartRow, { startName } from "./StartRow";
@@ -35,7 +37,7 @@ const LiveMap = lazyChunk(() => import("~/components/features/Map/Map"));
 
 /** Below this width the screen is a map with a sheet over it. */
 const PHONE_WIDTH = 768;
-const PEEK_PX = 144;
+const PEEK_PX = 120;
 type Snap = "peek" | "half" | "full";
 const SNAPS: readonly Snap[] = ["peek", "half", "full"];
 
@@ -45,6 +47,7 @@ const PIN_OPEN = "#2B3644";
 const PIN_OFF = "#98A1A8";
 const PIN_START = "#3F6A93";
 const START_PIN_ID = "__start";
+const HOTEL_PIN_ID = "__hotel";
 
 const NO_LOCATION: LiveLocation = {
   state: (): LocationState => ({ status: "unavailable" }),
@@ -132,6 +135,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const [pickerOpen, setPickerOpen] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
   const [announce, setAnnounce] = createSignal("");
+  /** Done and skipped stops are one line until the traveller opens it. */
+  const [foldOpen, setFoldOpen] = createSignal(false);
 
   // ---- the device ----
 
@@ -201,7 +206,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const snapPx = (s: Snap) => {
     const h = height();
     if (s === "peek") return PEEK_PX;
-    if (s === "half") return Math.max(PEEK_PX, Math.round(h * 0.56));
+    if (s === "half") return Math.max(PEEK_PX, Math.round(h * 0.58));
     return Math.max(PEEK_PX, h - 64);
   };
   const sheetPx = () => snapPx(snap());
@@ -275,8 +280,21 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         : [],
     );
     const start = ctl.start();
-    // "My location" is the dot; a stop is already a pin.
-    if (start && start.kind !== "my_location" && start.kind !== "stop") {
+    // The hotel is always on the map, one pin whether or not the route starts there.
+    const hotel = ctl.day()?.hotel;
+    if (hotel) {
+      out.push({
+        id: HOTEL_PIN_ID,
+        name: hotel.name,
+        category: "",
+        latitude: hotel.position.latitude,
+        longitude: hotel.position.longitude,
+        label: "H",
+        color: PIN_START,
+      });
+    }
+    // "My location" is the dot; a stop and the hotel are already pins.
+    if (start && (start.kind === "place" || start.kind === "map_point")) {
       out.push({
         id: START_PIN_ID,
         name: startName(start, labelOf),
@@ -294,7 +312,26 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     ctl.legs().map((leg) => ({
       coordinates: leg.line.coordinates.map((c): [number, number] => [c[0], c[1]]),
       dashed: leg.dashed,
+      // Where to go now is drawn strong; the rest of the day steps back.
+      faint: leg.toStopId !== ctl.nextStopId(),
     })),
+  );
+
+  /**
+   * What the camera frames besides the pins: the start, which is no pin when
+   * it is "my location". Keyed by the kind of start, so walking does not
+   * move the map on every fix.
+   */
+  const fitExtra = createMemo(
+    (): { key: string; points: [number, number][] } => {
+      const start = ctl.start();
+      if (!start) return { key: "none", points: [] };
+      return {
+        key: start.kind === "my_location" ? "me" : `${start.kind}:${start.stopId ?? ""}`,
+        points: [[start.position.longitude, start.position.latitude]],
+      };
+    },
+    { equals: (a, b) => a.key === b.key },
   );
 
   const userDot = createMemo(() => {
@@ -312,8 +349,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   });
 
   const padding = createMemo(() =>
-    // Never so much that the pins have no room left: Mapbox gives up on such a fit.
-    phone() ? { bottom: Math.min(sheetPx(), Math.round(height() * 0.5)) } : undefined,
+    // What the half-height sheet covers. A full sheet hides the map anyway, and
+    // padding by it would leave the pins no room: Mapbox gives up on such a fit.
+    phone() ? { bottom: Math.min(sheetPx(), snapPx("half")) } : undefined,
   );
 
   // ---- selecting ----
@@ -322,14 +360,36 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     setSelectedId(from === "list" && selectedId() === stopId ? undefined : stopId);
     if (from !== "map" || !stopId) return;
     if (phone() && snap() === "peek") setSnap("half");
+    // A grey pin is a folded stop: open the fold to show it.
+    if (ctl.foldedStops().some((s) => s.id === stopId)) setFoldOpen(true);
     flush();
-    list
-      ?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    rowOf(stopId)?.scrollIntoView({ block: "nearest" });
   };
 
+  const rowOf = (stopId: string) =>
+    root?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`) ?? undefined;
+
   const onMapSelect = (poi: POI) => {
-    if (poi.id !== START_PIN_ID) select(poi.id, "map");
+    if (poi.id !== START_PIN_ID && poi.id !== HOTEL_PIN_ID) select(poi.id, "map");
+  };
+
+  /**
+   * A tick or a skip. The row leaves its list (it folds, or comes back), so
+   * the keyboard's focus is put somewhere that still exists.
+   */
+  const mark = (stopId: string, status: StopStatus) => {
+    const at = ctl.openStops().findIndex((s) => s.id === stopId);
+    const focused = rowOf(stopId)?.contains(document.activeElement) ?? false;
+    ctl.mark(stopId, status);
+    if (!focused) return;
+    flush();
+    if (root?.contains(document.activeElement) && document.activeElement !== document.body) return;
+    const near = ctl.openStops()[Math.max(0, at)] ?? ctl.openStops().at(-1);
+    const target =
+      rowOf(stopId)?.querySelector<HTMLElement>(".ld-tick") ??
+      (near && rowOf(near.id)?.querySelector<HTMLElement>(".ld-tick")) ??
+      root?.querySelector<HTMLElement>(".ld-fold");
+    target?.focus();
   };
 
   const onMapClick = (at: { latitude: number; longitude: number }) => {
@@ -350,14 +410,14 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       ),
     enabled: () => ctl.canReorder(),
     onDrop: (from, to) => {
-      const moved = ctl.stops()[from];
+      const moved = ctl.openStops()[from];
       if (!ctl.reorder(from, to, "drag") || !moved) return;
       // In the same turn as the transforms were cleared, so the rows never flash.
       flush();
-      setAnnounce(`${moved.name} moved to stop ${to + 1} of ${ctl.stops().length}.`);
+      setAnnounce(`${moved.name} moved to stop ${to + 1} of ${ctl.openCount()} left.`);
     },
     onDropOnTarget: (from, target) => {
-      const moved = ctl.stops()[from];
+      const moved = ctl.openStops()[from];
       const toDayId = target.dataset.dayId;
       if (!moved || !toDayId) return;
       ctl.moveToDay(moved.id, toDayId);
@@ -369,20 +429,20 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
 
   /** An arrow press. Focus follows the row, which the list has just moved in the document. */
   const moveBy = (stopId: string, dir: -1 | 1) => {
-    const from = ctl.stops().findIndex((s) => s.id === stopId);
+    const from = ctl.openStops().findIndex((s) => s.id === stopId);
     const act =
       document.activeElement instanceof HTMLElement
         ? document.activeElement.dataset.act
         : undefined;
     if (!ctl.reorder(from, from + dir, "keyboard")) return;
     flush();
-    const row = list?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`);
+    const row = rowOf(stopId);
     const again =
       (act && row?.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) ||
       row?.querySelector<HTMLElement>('[data-act="grip"]');
     again?.focus();
-    const name = ctl.stops()[from + dir]?.name ?? "The stop";
-    setAnnounce(`${name} moved to stop ${from + dir + 1} of ${ctl.stops().length}.`);
+    const name = ctl.openStops()[from + dir]?.name ?? "The stop";
+    setAnnounce(`${name} moved to stop ${from + dir + 1} of ${ctl.openCount()} left.`);
   };
 
   // ---- words ----
@@ -396,11 +456,30 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const summary = () => {
     const all = ctl.stops().length;
     const open = ctl.openCount();
-    const city = ctl.day()?.city;
     const count = `${all} ${all === 1 ? "stop" : "stops"}`;
-    const left = open === all ? count : `${open} of ${all} left`;
-    return city ? `${city} · ${left}` : left;
+    return open === all ? count : `${open} of ${all} left`;
   };
+
+  const Row = (p: { stop: LiveStop; index: number; folded: boolean }) => (
+    <StopRow
+      stop={p.stop}
+      label={labelOf(p.stop.id) ?? ""}
+      index={p.index}
+      count={ctl.openCount()}
+      folded={p.folded}
+      leg={p.folded ? undefined : ctl.legTo().get(p.stop.id)}
+      next={!p.folded && p.stop.id === ctl.nextStopId()}
+      selected={selectedId() === p.stop.id}
+      canEdit={ctl.canEdit()}
+      canReorder={ctl.canReorder()}
+      canRemove={props.api.removeStop !== undefined}
+      onSelect={() => select(p.stop.id, "list")}
+      onMark={(status) => mark(p.stop.id, status)}
+      onMove={(dir) => moveBy(p.stop.id, dir)}
+      onRemove={() => void ctl.remove(p.stop.id)}
+      onGrab={(e) => drag.start(e, p.index)}
+    />
+  );
 
   return (
     <div
@@ -430,6 +509,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                 routeLegs={routeLegs()}
                 userDot={userDot()}
                 cameraPadding={padding()}
+                fitPoints={fitExtra().points}
+                fitKey={fitExtra().key}
                 enable3D={false}
                 cluster={false}
                 popups={false}
@@ -483,9 +564,14 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           onKeyDown={onGrabberKey}
         />
 
-        <DaySwitcher days={props.trip.days} dayId={props.dayId} onPick={props.onDayChange} />
+        <DaySwitcher
+          days={props.trip.days}
+          dayId={props.dayId}
+          onPick={props.onDayChange}
+          onOverview={props.onOverview}
+        />
 
-        <header class="flex min-h-[60px] flex-none items-center gap-3 border-b border-border px-4 py-2">
+        <header class="flex min-h-[46px] flex-none items-center gap-3 border-b border-border px-4 py-1">
           <Show
             when={!ctl.allDone() && nextStop()}
             fallback={
@@ -533,7 +619,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         </header>
 
         <div class="ld-scroll" ref={scroller}>
-          <div class="space-y-2 px-3 pb-1 pt-3">
+          <div class="space-y-2 px-3 pb-0.5 pt-1.5">
             <ModeTabs
               mode={ctl.mode()}
               totals={ctl.totals()}
@@ -548,30 +634,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                 })
               }
             />
-
-            <Show when={ctl.day()}>
-              {(day) => (
-                <StartRow
-                  day={day()}
-                  start={ctl.start()}
-                  choice={ctl.choice()}
-                  labelOf={labelOf}
-                  open={pickerOpen()}
-                  onOpenChange={(open) => {
-                    setPickerOpen(open);
-                    if (open && phone()) setSnap("full");
-                  }}
-                  onPick={ctl.setChoice}
-                  onMyLocation={useMyLocation}
-                  onPickOnMap={() => {
-                    setPickerOpen(false);
-                    setPicking(true);
-                    if (phone()) setSnap("peek");
-                  }}
-                  searchPlaces={props.searchPlaces}
-                />
-              )}
-            </Show>
 
             <Show when={!online()}>
               <div class="ld-note" data-tone="warn" role="status">
@@ -634,29 +696,79 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               </p>
             }
           >
-            <ul class="ld-list" ref={list} aria-label="Stops, in order">
-              <For each={ctl.stops()} keyed={(s) => s.id}>
-                {(stop, index) => (
-                  <StopRow
-                    stop={stop()}
-                    label={labelOf(stop().id) ?? ""}
-                    index={index()}
-                    count={ctl.stops().length}
-                    leg={ctl.legTo().get(stop().id)}
-                    next={stop().id === ctl.nextStopId() && !ctl.allDone()}
-                    selected={selectedId() === stop().id}
-                    canEdit={ctl.canEdit()}
-                    canReorder={ctl.canReorder()}
-                    canRemove={props.api.removeStop !== undefined}
-                    onSelect={() => select(stop().id, "list")}
-                    onMark={(status) => ctl.mark(stop().id, status)}
-                    onMove={(dir) => moveBy(stop().id, dir)}
-                    onRemove={() => void ctl.remove(stop().id)}
-                    onGrab={(e) => drag.start(e, index())}
+            <Show
+              when={!ctl.allDone()}
+              fallback={
+                // Nothing left to do: the whole day, as it went.
+                <ul class="ld-list" aria-label="Stops, all done or skipped">
+                  <For each={ctl.foldedStops()} keyed={(s) => s.id}>
+                    {(stop) => <Row stop={stop()} index={-1} folded />}
+                  </For>
+                </ul>
+              }
+            >
+              <Show when={ctl.foldedStops().length > 0}>
+                <button
+                  type="button"
+                  class="ld-fold ld-focus"
+                  data-plain={ctl.canEdit() ? undefined : ""}
+                  aria-expanded={aria(foldOpen())}
+                  aria-controls="ld-folded"
+                  onClick={() => setFoldOpen((open) => !open)}
+                >
+                  <span />
+                  <span class="ld-fold__mark" aria-hidden="true">
+                    <Check class="h-3 w-3" stroke-width={3} />
+                  </span>
+                  <span class="ld-fold__text">
+                    {foldSummary(ctl.foldedStops().map((s) => s.status))}
+                    <ChevronDown
+                      class="h-4 w-4 flex-none"
+                      style={{ transform: foldOpen() ? "rotate(180deg)" : undefined }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+                <Show when={foldOpen()}>
+                  <ul id="ld-folded" class="ld-list" aria-label="Done and skipped stops">
+                    <For each={ctl.foldedStops()} keyed={(s) => s.id}>
+                      {(stop) => <Row stop={stop()} index={-1} folded />}
+                    </For>
+                  </ul>
+                </Show>
+              </Show>
+
+              <Show when={ctl.day()}>
+                {(day) => (
+                  <StartRow
+                    day={day()}
+                    start={ctl.start()}
+                    choice={ctl.choice()}
+                    labelOf={labelOf}
+                    plain={!ctl.canEdit()}
+                    open={pickerOpen()}
+                    onOpenChange={(open) => {
+                      setPickerOpen(open);
+                      if (open && phone()) setSnap("full");
+                    }}
+                    onPick={ctl.setChoice}
+                    onMyLocation={useMyLocation}
+                    onPickOnMap={() => {
+                      setPickerOpen(false);
+                      setPicking(true);
+                      if (phone()) setSnap("peek");
+                    }}
+                    searchPlaces={props.searchPlaces}
                   />
                 )}
-              </For>
-            </ul>
+              </Show>
+
+              <ul class="ld-list" ref={list} aria-label="Stops still to do, in order">
+                <For each={ctl.openStops()} keyed={(s) => s.id}>
+                  {(stop, index) => <Row stop={stop()} index={index()} folded={false} />}
+                </For>
+              </ul>
+            </Show>
           </Show>
 
           <div class="flex flex-wrap items-center gap-2 px-3 pb-6 pt-3">

@@ -9,11 +9,14 @@ export const fitToData = (
   container?: HTMLElement,
   /** Room to keep clear on top of the usual margin, e.g. under a sheet over the map. */
   extra?: { top?: number; bottom?: number; left?: number; right?: number },
+  /** Framed along with the pins, as [longitude, latitude]. */
+  more?: readonly [number, number][],
 ) => {
   if (valid.length === 0) return;
   try {
     const bounds = new mapboxgl.LngLatBounds();
     valid.forEach((poi) => bounds.extend([toNum(poi.longitude), toNum(poi.latitude)]));
+    more?.forEach((at) => bounds.extend(at));
     const isMobile = container ? container.offsetWidth < 768 : true;
     const margin = isMobile ? 30 : 60;
     map.fitBounds(bounds, {

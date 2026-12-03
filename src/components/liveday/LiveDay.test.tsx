@@ -143,6 +143,8 @@ const click = (el: Element | null | undefined) => {
   (el as HTMLElement).click();
   flush();
 };
+/** Opens (or shuts) the one line the done and skipped stops fold into. */
+const fold = () => host.querySelector<HTMLElement>(".ld-fold");
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
@@ -210,6 +212,10 @@ describe("LiveDay", () => {
   it("ticks a stop at once and sends it", () => {
     mount();
     click(row("a").querySelector(".ld-tick"));
+    // It leaves the list for the folded line above the start.
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
+    click(fold());
     expect(row("a").getAttribute("data-status")).toBe("done");
     expect(api.markStop).toHaveBeenCalledWith({
       tripId: "t1",
@@ -228,16 +234,105 @@ describe("LiveDay", () => {
     await Promise.resolve();
     await Promise.resolve();
     flush();
-    expect(row("a").getAttribute("data-status")).toBe("done");
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
+  });
+
+  it("folds done and skipped stops into one line, opened on request and un-ticked from there", () => {
+    const trip = makeTrip();
+    trip.days[0].stops[0].mark = "done";
+    trip.days[0].stops[1].mark = "skipped";
+    mount({ trip });
+    expect(names()).toEqual(["c"]);
+    expect(fold()?.textContent).toContain("1 done, 1 skipped");
+    expect(fold()?.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector('[data-id="a"]')).toBeNull();
+
+    click(fold());
+    // Dimmed rows that keep the letter of their place in the day, with no handle.
+    expect(row("a").hasAttribute("data-folded")).toBe(true);
+    expect(row("a").querySelector(".ld-badge")?.textContent).toBe("A");
+    expect(row("a").querySelector(".ld-handle")).toBeNull();
+    expect(row("c").querySelector(".ld-badge")?.textContent).toBe("C");
+
+    click(row("a").querySelector(".ld-tick"));
+    expect(api.markStop).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stopId: "a", status: "open" }),
+    );
+    expect(names()).toEqual(["a", "c"]);
+    expect(fold()?.textContent).toContain("1 skipped");
+  });
+
+  it("saves the whole day's order when an open stop moves past a folded one", async () => {
+    vi.useFakeTimers();
+    const trip = makeTrip();
+    trip.days[0].stops[1].mark = "done";
+    mount({ trip });
+    expect(names()).toEqual(["a", "c"]);
+    row("a")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    expect(names()).toEqual(["c", "a"]);
+    expect(host.querySelector("[aria-live]")?.textContent).toContain("moved to stop 2 of 2 left");
+    await vi.advanceTimersByTimeAsync(700);
+    // The done stop (b) stays before the open stop it preceded.
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({ orderedStopIds: ["b", "c", "a"] });
+  });
+
+  it("shows every stop, unfolded, once the day is done", () => {
+    const trip = makeTrip();
+    for (const s of trip.days[0].stops) s.mark = "done";
+    trip.days[0].stops[2].mark = "skipped";
+    mount({ trip });
+    expect(fold()).toBeNull();
+    expect(host.querySelector("header")?.textContent).toContain("Day done");
+    expect(
+      [...host.querySelectorAll("[data-folded]")].map((r) => r.getAttribute("data-id")),
+    ).toEqual(["a", "b", "c"]);
+    expect(host.querySelectorAll(".ld-handle").length).toBe(0);
+    // Still un-tickable.
+    click(row("a").querySelector(".ld-tick"));
+    expect(names()).toEqual(["a"]);
+  });
+
+  it("keeps the keyboard's focus in the list when a ticked row folds away", () => {
+    mount();
+    const tick = row("a").querySelector<HTMLElement>(".ld-tick")!;
+    tick.focus();
+    click(tick);
+    expect(document.activeElement).toBe(row("b").querySelector(".ld-tick"));
+  });
+
+  it("starts the timeline with where the route begins, joined to the next stop", async () => {
+    mount({ location: makeLocation({ status: "denied" }).location });
+    const start = host.querySelector(".ld-start");
+    expect(start?.textContent).toContain("Hotel Eixample");
+    // The start row sits right above the first open stop, whose leg comes from it.
+    expect(
+      start?.parentElement?.nextElementSibling
+        ?.querySelector("[data-stop-row]")
+        ?.getAttribute("data-id"),
+    ).toBe("a");
+    expect(row("a").querySelector(".ld-leg")?.textContent).toContain("Finding the way");
+    // The street answer never comes in tests: the estimate stands in for it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(row("a").querySelector(".ld-leg")?.textContent).toMatch(/~\d+ min/);
   });
 
   it("skips a stop from its row, and brings it back", () => {
     mount();
     click(row("b").querySelector(".ld-name"));
     click(button("Skip"));
-    expect(row("b").getAttribute("data-status")).toBe("skipped");
+    expect(names()).toEqual(["a", "c"]);
+    expect(fold()?.textContent).toContain("1 skipped");
     expect(api.markStop).toHaveBeenLastCalledWith(expect.objectContaining({ status: "skipped" }));
+    click(fold());
+    expect(row("b").getAttribute("data-status")).toBe("skipped");
+    // Still selected, so its actions are open under it.
     click(button("Bring back"));
+    expect(names()).toEqual(["a", "b", "c"]);
     expect(row("b").getAttribute("data-status")).toBe("open");
   });
 
@@ -277,7 +372,8 @@ describe("LiveDay", () => {
     expect(host.textContent).toContain("You're offline");
     expect(row("a").querySelector<HTMLButtonElement>(".ld-handle")?.disabled).toBe(true);
     click(row("a").querySelector(".ld-tick"));
-    expect(row("a").getAttribute("data-status")).toBe("done");
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
   });
 
   it("offers arrival after two accurate fixes at a stop, and only offers", () => {
@@ -325,7 +421,7 @@ describe("LiveDay", () => {
     expect(device.watch).toHaveBeenCalledTimes(1);
     expect(device.watch.mock.calls[0][0]?.prompt).not.toBe(true);
 
-    click([...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-controls")));
+    click(host.querySelector('[aria-controls="ld-start-picker"]'));
     click(button("My location"));
     expect(device.watch).toHaveBeenLastCalledWith({ prompt: true });
   });

@@ -81,12 +81,20 @@
   flex: none;
   align-items: center;
   justify-content: center;
+  position: relative;
   width: 100%;
-  height: 44px;
-  margin-bottom: -8px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
   border-radius: 18px 18px 0 0;
   cursor: grab;
   touch-action: none;
+}
+/* A short bar to look at, a 44 px one to grab: the rest reaches up over the map. */
+.ld-root[data-layout="phone"] .ld-grabber::after {
+  content: "";
+  position: absolute;
+  inset: -24px 0 0;
 }
 .ld-grabber::before {
   content: "";
@@ -107,21 +115,36 @@
 .ld-tabs {
   display: flex;
   flex: none;
-  gap: 4px;
-  padding: 4px 12px 0;
-  overflow-x: auto;
+  align-items: stretch;
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid hsl(var(--border));
+}
+.ld-tabs__days {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
   scrollbar-width: none;
 }
-.ld-tabs::-webkit-scrollbar {
+.ld-tabs__days::-webkit-scrollbar {
   display: none;
+}
+/* The host's other view: set apart from the days, at the end of their row. */
+.ld-tab--view {
+  flex: none;
+  min-width: 0;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-left: 1px solid hsl(var(--border));
+  border-radius: 0;
 }
 .ld-tab {
   position: relative;
   flex: none;
-  min-width: 64px;
-  height: 44px;
-  padding: 0 12px;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 10px 10px 0 0;
   color: hsl(var(--muted-foreground));
   font-size: 0.875rem;
@@ -164,19 +187,20 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  padding: 4px;
+  padding: 3px;
   border: 1px solid hsl(var(--border));
   border-radius: 14px;
   background: hsl(var(--muted) / 0.5);
 }
 .ld-mode {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  min-height: 48px;
-  padding: 4px 2px;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px;
   border-radius: 10px;
   color: hsl(var(--muted-foreground));
   font-size: 0.75rem;
@@ -192,12 +216,6 @@
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   box-shadow: 0 0 0 1px hsl(var(--border));
-}
-.ld-mode__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 600;
 }
 
 /* ---- the stop list ---- */
@@ -251,7 +269,7 @@
   grid-template-columns: 44px 30px minmax(0, 1fr);
   align-items: center;
   column-gap: 2px;
-  min-height: 22px;
+  min-height: 18px;
   color: hsl(var(--muted-foreground));
   font-size: 0.6875rem;
   letter-spacing: 0.02em;
@@ -264,7 +282,7 @@
   grid-column: 2;
   justify-self: center;
   width: 0;
-  height: 22px;
+  height: 18px;
   border-left: 2px solid hsl(var(--holo) / 0.7);
 }
 .ld-leg[data-dashed] .ld-leg__line {
@@ -272,6 +290,77 @@
 }
 .ld-leg[data-off] .ld-leg__line {
   border-left-color: hsl(var(--border));
+}
+
+/* ---- the top of the timeline: what is behind, then where the route starts ---- */
+
+.ld-fold,
+.ld-start {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  width: 100%;
+  padding: 0 8px 0 0;
+}
+.ld-fold[data-plain],
+.ld-start[data-plain] {
+  grid-template-columns: 12px 30px minmax(0, 1fr);
+}
+.ld-fold {
+  position: relative;
+  min-height: 40px;
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+}
+.ld-fold:hover {
+  color: hsl(var(--foreground));
+}
+.ld-fold__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+  border-radius: 999px;
+  background: hsl(var(--success));
+  color: hsl(var(--background));
+}
+.ld-fold__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.ld-row[data-folded] {
+  opacity: 0.7;
+}
+.ld-row[data-folded] .ld-name {
+  min-height: 44px;
+}
+.ld-start__dot {
+  width: 12px;
+  height: 12px;
+  justify-self: center;
+  border: 3px solid hsl(var(--holo));
+  border-radius: 999px;
+  background: hsl(var(--background));
+}
+.ld-start__name {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 4px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
 }
 
 .ld-handle {
@@ -295,7 +384,78 @@
   cursor: default;
   opacity: 0.35;
 }
-.ld-row[data-dragging] .ld-handle {
+.ld-row[data-dragging] /* ---- the top of the timeline: what is behind, then where the route starts ---- */
+
+.ld-fold,
+.ld-start {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  width: 100%;
+  padding: 0 8px 0 0;
+}
+.ld-fold[data-plain],
+.ld-start[data-plain] {
+  grid-template-columns: 12px 30px minmax(0, 1fr);
+}
+.ld-fold {
+  position: relative;
+  min-height: 40px;
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+}
+.ld-fold:hover {
+  color: hsl(var(--foreground));
+}
+.ld-fold__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+  border-radius: 999px;
+  background: hsl(var(--success));
+  color: hsl(var(--background));
+}
+.ld-fold__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.ld-row[data-folded] {
+  opacity: 0.7;
+}
+.ld-row[data-folded] .ld-name {
+  min-height: 44px;
+}
+.ld-start__dot {
+  width: 12px;
+  height: 12px;
+  justify-self: center;
+  border: 3px solid hsl(var(--holo));
+  border-radius: 999px;
+  background: hsl(var(--background));
+}
+.ld-start__name {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 4px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ld-handle {
   cursor: grabbing;
 }
 
@@ -328,8 +488,8 @@
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  min-height: 52px;
-  padding: 6px 8px;
+  min-height: 48px;
+  padding: 4px 8px;
   border-radius: 10px;
   text-align: left;
 }
@@ -527,4 +687,14 @@
   .ld-skeleton {
     animation: none;
   }
+}
+
+/* Rows drawn 40 px tall to fit a phone still take a 44 px touch. */
+.ld-tab::before,
+.ld-mode::after,
+.ld-fold::after,
+.ld-start__name::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
 }

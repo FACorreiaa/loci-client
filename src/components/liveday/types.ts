@@ -81,6 +81,8 @@ export interface LiveDayProps {
   onMarkSaved: (stopId: string, status: "open" | "done" | "skipped") => void;
   /** The trip is still on its way: draw the skeleton. */
   loading?: boolean;
+  /** The host's other view of the trip; shown as "Overview" at the end of the day tabs. */
+  onOverview?: () => void;
   /** "Add stop" was tapped for this day. Left out, there is no button. */
   onAddStop?: (dayId: string) => void;
   /** Where signing in happens, for the signed-out note. Defaults to /auth/signin. */

@@ -117,7 +117,7 @@ const MapComponent = (props: MapComponentProps) => {
       // A map that fits only when its pins change would otherwise stay zoomed
       // in on the pin just let go of: show the whole day again.
       if (opt.refitOn() === "ids" && fitted.length > 0) {
-        fitToData(map, fitted, mapContainer, props.cameraPadding);
+        fitToData(map, fitted, mapContainer, props.cameraPadding, props.fitPoints);
       }
     }
   };
@@ -252,7 +252,7 @@ const MapComponent = (props: MapComponentProps) => {
     const refit =
       fit && (opt.refitOn() === "ids" ? ids.length > 0 && !sameIds : shouldRefit(follow, ids));
     fitted = valid;
-    if (refit) fitToData(map, valid, mapContainer, props.cameraPadding);
+    if (refit) fitToData(map, valid, mapContainer, props.cameraPadding, props.fitPoints);
     follow = { ids: new Set(ids), userMoved: refit ? false : (follow?.userMoved ?? false) };
     // Re-apply selection if the selected POI is still present.
     applySelection(props.selectedId);
@@ -402,13 +402,13 @@ const MapComponent = (props: MapComponentProps) => {
   );
 
   createEffect(
-    () => props.cameraPadding,
-    (padding) => {
+    () => ({ padding: props.cameraPadding, key: props.fitKey, more: props.fitPoints }),
+    ({ padding, key, more }) => {
       const map = lifecycle.map();
-      // The room changed (a sheet moved): show the same pins in what is left,
-      // unless the user has taken the camera somewhere themselves.
-      if (map && padding && follow && !follow.userMoved) {
-        fitToData(map, fitted, mapContainer, padding);
+      // The room changed (a sheet moved), or what to frame did: show the same
+      // pins in what is left, unless the user has taken the camera somewhere.
+      if (map && (padding || key !== undefined) && follow && !follow.userMoved) {
+        fitToData(map, fitted, mapContainer, padding, more);
       }
     },
   );

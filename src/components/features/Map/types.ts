@@ -65,6 +65,13 @@ export interface MapComponentProps {
   routeLegs?: MapRouteLeg[];
   /** Where the traveller is. Drawn as a dot; never moves the camera. */
   userDot?: { latitude: number; longitude: number } | null;
+  /**
+   * Points the camera frames along with the pins, as [longitude, latitude]:
+   * somewhere that matters but is no pin (where the traveller is).
+   */
+  fitPoints?: [number, number][];
+  /** When this changes the camera frames the pins again, unless the user has steered. */
+  fitKey?: string;
   /** What `selectedId` holds: a pin's name (the default, as every older caller passes) or its id. */
   selectBy?: "name" | "id";
   /** Merge nearby pins into clusters. Default true. */
@@ -89,4 +96,6 @@ export interface MapRouteLeg {
   coordinates: [number, number][];
   /** An estimate or a leg to a doubted position. */
   dashed: boolean;
+  /** Drawn lighter: a later leg, behind the one to walk now. */
+  faint?: boolean;
 }

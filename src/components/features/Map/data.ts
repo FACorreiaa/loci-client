@@ -92,7 +92,7 @@ export const buildRouteLegData = (legs: readonly MapRouteLeg[]): FeatureCollecti
     .filter((leg) => leg.coordinates.length > 1)
     .map((leg): Feature => ({
       type: "Feature",
-      properties: { dashed: leg.dashed },
+      properties: { dashed: leg.dashed, faint: leg.faint === true },
       geometry: { type: "LineString", coordinates: leg.coordinates },
     })),
 });

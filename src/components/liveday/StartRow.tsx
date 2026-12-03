@@ -20,6 +20,8 @@ export interface StartRowProps {
   /** The traveller wants to tap the map for a start. */
   onPickOnMap: () => void;
   searchPlaces?: (query: string, city: string | undefined) => Promise<FoundPlace[]>;
+  /** The rows below have no drag handle (read only): line up with them. */
+  plain?: boolean;
 }
 
 /** What the start is called, on the row and in the fallback sentence. */
@@ -53,7 +55,8 @@ const optionClass =
   "ld-focus flex min-h-[44px] w-full items-center gap-3 rounded-lg px-2 text-left text-sm hover:bg-muted";
 
 /**
- * "From: My location", and the picker under it: my location, the hotel, a
+ * The first row of the day's timeline: a dot, where the route starts and a
+ * chevron, and the picker under it: my location, the hotel, a
  * stop of the day, a searched place, or a point tapped on the map. When the
  * start in use is not the one picked, the row says why.
  */
@@ -90,28 +93,30 @@ export default function StartRow(props: StartRowProps) {
   };
 
   return (
-    <div>
-      <button
-        type="button"
-        class="ld-focus flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-card px-3 text-left"
-        aria-expanded={aria(props.open)}
-        aria-controls="ld-start-picker"
-        onClick={() => props.onOpenChange(!props.open)}
-      >
-        <span class="flex-none font-coord text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
-          From
-        </span>
-        <span class="min-w-0 flex-1 truncate text-sm font-semibold">{name()}</span>
-        <ChevronDown
-          class="h-4 w-4 flex-none text-muted-foreground"
-          style={{ transform: props.open ? "rotate(180deg)" : undefined }}
-          aria-hidden="true"
-        />
-      </button>
+    <div class="ld-start-wrap">
+      <div class="ld-start" data-plain={props.plain ? "" : undefined}>
+        <span />
+        <span class="ld-start__dot" aria-hidden="true" />
+        <button
+          type="button"
+          class="ld-start__name ld-focus"
+          aria-expanded={aria(props.open)}
+          aria-controls="ld-start-picker"
+          onClick={() => props.onOpenChange(!props.open)}
+        >
+          <span class="sr-only">The route starts from </span>
+          <span class="min-w-0 truncate">{name()}</span>
+          <ChevronDown
+            class="h-4 w-4 flex-none text-muted-foreground"
+            style={{ transform: props.open ? "rotate(180deg)" : undefined }}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
 
       <Show when={props.start?.fallback}>
         {(why) => (
-          <div class="ld-note mt-2" data-tone="warn" role="status">
+          <div class="ld-note mx-3 mb-1" data-tone="warn" role="status">
             <span class="min-w-0 flex-1">
               {fallbackMessage(why(), name())}
               <Show when={why() === "denied"}>
@@ -135,7 +140,7 @@ export default function StartRow(props: StartRowProps) {
       <Show when={props.open}>
         <div
           id="ld-start-picker"
-          class="mt-2 rounded-xl border border-border bg-card p-1.5"
+          class="mx-3 mb-2 rounded-xl border border-border bg-card p-1.5"
           role="group"
           aria-label="Where the route starts"
         >

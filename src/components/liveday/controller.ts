@@ -14,7 +14,7 @@ import type { AnalyticsEvent, AnalyticsProperties } from "@/lib/analytics";
 import { arrivalOffer, dismissArrival, noArrival, onFix, type Fix } from "@/lib/liveday/arrival";
 import { liveDayOf, routeOf, type DayModelOptions } from "@/lib/liveday/day-model";
 import { isAborted, round5 } from "@/lib/liveday/directions";
-import { moveItem } from "@/lib/liveday/drag";
+import { orderAfterOpenMove } from "@/lib/liveday/fold";
 import {
   anchorStart,
   createLegCache,
@@ -237,6 +237,9 @@ export function createLiveDay(p: LiveDayInput) {
     by: Partial<Record<TravelMode, RouteTotal>>;
   }>({ pointsKey: "", by: {} }, { ownedWrite: true });
 
+  /** The plan whose street answer did not come: its estimates are all there will be. */
+  const [failedKey, setFailedKey] = createSignal("", { ownedWrite: true });
+
   createEffect(
     () => plan(),
     (pl) => {
@@ -259,7 +262,10 @@ export function createLiveDay(p: LiveDayInput) {
             stop.signal,
           );
         } catch (err) {
-          if (!isAborted(err)) logger.warn("[liveday] route failed", err);
+          if (isAborted(err)) return;
+          logger.warn("[liveday] route failed", err);
+          // Stop saying "Finding the way": show the estimates as estimates.
+          setFailedKey(pl.key);
         }
       })();
       return () => stop.abort();
@@ -283,7 +289,8 @@ export function createLiveDay(p: LiveDayInput) {
         ? { ...real, from, to, mode: pl.mode, estimate: false }
         : estimateLeg(from, to, pl.mode);
     });
-    return drawLegs(r, stand).map((leg) => ({ ...leg, pending: pl.online && leg.estimate }));
+    const waiting = pl.online && failedKey() !== pl.key;
+    return drawLegs(r, stand).map((leg) => ({ ...leg, pending: waiting && leg.estimate }));
   });
 
   const legTo = createMemo(() => {
@@ -324,7 +331,11 @@ export function createLiveDay(p: LiveDayInput) {
     return r[1]?.stopId;
   });
 
-  const openCount = createMemo(() => stops().filter((s) => s.status === "open").length);
+  /** What is left to do, in order: the rows the traveller drags. */
+  const openStops = createMemo(() => stops().filter((s) => s.status === "open"));
+  /** Done and skipped, in the day's order: folded into one line. */
+  const foldedStops = createMemo(() => stops().filter((s) => s.status !== "open"));
+  const openCount = createMemo(() => openStops().length);
   const allDone = createMemo(() => stops().length > 0 && openCount() === 0);
 
   // ---- arrival ----
@@ -360,13 +371,22 @@ export function createLiveDay(p: LiveDayInput) {
     p.track("live_day_stop_marked", { status, via });
   };
 
-  /** The day's new order after a drop or an arrow press. Answers whether anything moved. */
+  /**
+   * A drop or an arrow press among the open stops: `from` and `to` count open
+   * stops only. The whole day's order is what is saved (see `orderAfterOpenMove`).
+   * Answers whether anything moved.
+   */
   const reorder = (from: number, to: number, method: "drag" | "keyboard"): boolean => {
     if (!untrack(canReorder)) return false;
     const dayId = untrack(p.dayId);
     const ids = untrack(queue).order(dayId);
-    if (from === to || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return false;
-    untrack(queue).drop(dayId, moveItem(ids, from, to));
+    const open = new Set(untrack(openStops).map((s) => s.id));
+    const count = open.size;
+    if (from === to || from < 0 || to < 0 || from >= count || to >= count) return false;
+    untrack(queue).drop(
+      dayId,
+      orderAfterOpenMove(ids, (id) => open.has(id), from, to),
+    );
     p.track("itinerary_stop_edited", { action: "move", surface: "live_day", method });
     return true;
   };
@@ -409,6 +429,8 @@ export function createLiveDay(p: LiveDayInput) {
     mode,
     choice: () => prefs().choice,
     nextStopId,
+    openStops,
+    foldedStops,
     openCount,
     allDone,
     arrived,

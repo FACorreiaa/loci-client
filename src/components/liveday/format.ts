@@ -15,6 +15,16 @@ export function formatTime(seconds: number, estimate = false): string {
   return estimate ? `~${text}` : text;
 }
 
+/** The same, short enough for a mode tab: "8 min", "2h 30". */
+export function formatTimeShort(seconds: number, estimate = false): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const text =
+    minutes < 60
+      ? `${minutes} min`
+      : `${Math.floor(minutes / 60)}h${minutes % 60 === 0 ? "" : ` ${String(minutes % 60).padStart(2, "0")}`}`;
+  return estimate ? `~${text}` : text;
+}
+
 /** "350 m", "1.2 km", "14 km". */
 export function formatDistance(meters: number): string {
   if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;

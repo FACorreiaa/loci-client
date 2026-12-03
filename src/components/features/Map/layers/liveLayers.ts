@@ -41,7 +41,11 @@ export const ensureLiveLayers = (map: mapboxgl.Map) => {
         slot: SLOT,
         filter: ["!", ["get", "dashed"]],
         layout: line,
-        paint: { "line-color": "#ffffff", "line-width": 8, "line-opacity": 0.9 },
+        paint: {
+          "line-color": "#ffffff",
+          "line-width": ["case", ["get", "faint"], 5, 9],
+          "line-opacity": ["case", ["get", "faint"], 0.6, 0.95],
+        },
       },
       under,
     );
@@ -55,7 +59,12 @@ export const ensureLiveLayers = (map: mapboxgl.Map) => {
         slot: SLOT,
         filter: ["!", ["get", "dashed"]],
         layout: line,
-        paint: { "line-color": LIVE_ROUTE_COLOR, "line-width": 5 },
+        // The leg to walk now is strong; the later ones step back.
+        paint: {
+          "line-color": LIVE_ROUTE_COLOR,
+          "line-width": ["case", ["get", "faint"], 3, 6],
+          "line-opacity": ["case", ["get", "faint"], 0.5, 1],
+        },
       },
       under,
     );
@@ -71,8 +80,8 @@ export const ensureLiveLayers = (map: mapboxgl.Map) => {
         layout: { "line-join": "round", "line-cap": "butt" },
         paint: {
           "line-color": LIVE_ROUTE_COLOR,
-          "line-width": 4,
-          "line-opacity": 0.85,
+          "line-width": ["case", ["get", "faint"], 3, 5],
+          "line-opacity": ["case", ["get", "faint"], 0.5, 0.95],
           "line-dasharray": [1.2, 1.6],
         },
       },

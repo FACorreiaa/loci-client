@@ -1,10 +1,12 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import type { TripDay } from "@/lib/api/trips";
 
 export interface DaySwitcherProps {
   days: TripDay[];
   dayId: string;
   onPick: (dayId: string) => void;
+  /** The host's other view of the trip. Shares this row so it costs no height. */
+  onOverview?: () => void;
 }
 
 const shortDate = (iso?: string) => {
@@ -32,27 +34,39 @@ export default function DaySwitcher(props: DaySwitcherProps) {
   };
 
   return (
-    <div class="ld-tabs" role="tablist" aria-label="Days of the trip" onKeyDown={onKey}>
-      <For each={props.days}>
-        {(day) => (
-          <button
-            type="button"
-            role="tab"
-            class="ld-tab ld-focus"
-            data-day-id={day.id}
-            aria-selected={day.id === props.dayId ? "true" : "false"}
-            tabindex={day.id === props.dayId ? 0 : -1}
-            onClick={() => props.onPick(day.id)}
-          >
-            Day {day.dayNumber}
-            {shortDate(day.date) ? (
-              <span class="font-coord ml-1.5 text-[0.6875rem] font-normal opacity-80">
-                {shortDate(day.date)}
-              </span>
-            ) : null}
-          </button>
-        )}
-      </For>
+    <div class="ld-tabs">
+      <div class="ld-tabs__days" role="tablist" aria-label="Days of the trip" onKeyDown={onKey}>
+        <For each={props.days}>
+          {(day) => (
+            <button
+              type="button"
+              role="tab"
+              class="ld-tab ld-focus"
+              data-day-id={day.id}
+              aria-selected={day.id === props.dayId ? "true" : "false"}
+              tabindex={day.id === props.dayId ? 0 : -1}
+              onClick={() => props.onPick(day.id)}
+            >
+              Day {day.dayNumber}
+              {shortDate(day.date) ? (
+                <span class="font-coord ml-1.5 text-[0.6875rem] font-normal opacity-80">
+                  {shortDate(day.date)}
+                </span>
+              ) : null}
+            </button>
+          )}
+        </For>
+      </div>
+      <Show when={props.onOverview}>
+        <button
+          type="button"
+          class="ld-tab ld-tab--view ld-focus"
+          data-testid="ld-overview"
+          onClick={() => props.onOverview?.()}
+        >
+          Overview
+        </button>
+      </Show>
     </div>
   );
 }

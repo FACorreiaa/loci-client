@@ -8,8 +8,11 @@ export interface StopRowProps {
   stop: LiveStop;
   /** The letter on the row and on its pin. */
   label: string;
+  /** Its place among the stops still to do, and how many of those there are. */
   index: number;
   count: number;
+  /** Done or skipped: dimmed, ticked back from here, never dragged. */
+  folded?: boolean;
   /** The leg that arrives here, when the stop is on the route. */
   leg?: ShownLeg;
   /** The stop to go to now: the one place the strong colour is used. */
@@ -76,31 +79,33 @@ export default function StopRow(props: StopRowProps) {
   return (
     <li
       class="ld-row"
-      data-stop-row
+      // Only rows that can be dragged count as slots for a drag.
+      data-stop-row={props.folded ? undefined : ""}
+      data-folded={props.folded ? "" : undefined}
       data-id={props.stop.id}
       data-status={props.stop.status}
       data-selected={props.selected ? "" : undefined}
       data-plain={props.canEdit ? undefined : ""}
     >
-      <div
-        class="ld-leg font-coord"
-        data-dashed={props.leg?.dashed ? "" : undefined}
-        data-off={props.leg ? undefined : ""}
-        aria-hidden={legText() ? undefined : "true"}
-      >
-        <Show when={props.index > 0 || props.leg}>
+      <Show when={!props.folded}>
+        <div
+          class="ld-leg font-coord"
+          data-dashed={props.leg?.dashed ? "" : undefined}
+          data-off={props.leg ? undefined : ""}
+          aria-hidden={legText() ? undefined : "true"}
+        >
           <span class="ld-leg__line" />
-        </Show>
-        <span style={{ "grid-column": "3", "padding-left": "8px" }}>{legText()}</span>
-      </div>
+          <span style={{ "grid-column": "3", "padding-left": "8px" }}>{legText()}</span>
+        </div>
+      </Show>
 
-      <Show when={props.canEdit} fallback={<span />}>
+      <Show when={props.canEdit && !props.folded} fallback={<span />}>
         <button
           type="button"
           class="ld-handle ld-focus"
           data-act="grip"
           disabled={!props.canReorder}
-          aria-label={`Move ${props.stop.name}. Stop ${props.index + 1} of ${props.count}. Drag, or press the up and down arrow keys.`}
+          aria-label={`Move ${props.stop.name}. Stop ${props.index + 1} of ${props.count} left. Drag, or press the up and down arrow keys.`}
           onPointerDown={(e) => props.onGrab(e)}
           onKeyDown={onHandleKey}
         >
@@ -170,28 +175,30 @@ export default function StopRow(props: StopRowProps) {
               Bring back
             </button>
           </Show>
-          <button
-            type="button"
-            class="ld-chip-btn ld-focus"
-            disabled={!props.canReorder || props.index === 0}
-            data-act="up"
-            aria-label={`Move ${props.stop.name} up`}
-            onClick={() => props.onMove(-1)}
-          >
-            <ArrowUp class="h-4 w-4" aria-hidden="true" />
-            Up
-          </button>
-          <button
-            type="button"
-            class="ld-chip-btn ld-focus"
-            disabled={!props.canReorder || props.index === props.count - 1}
-            data-act="down"
-            aria-label={`Move ${props.stop.name} down`}
-            onClick={() => props.onMove(1)}
-          >
-            <ArrowDown class="h-4 w-4" aria-hidden="true" />
-            Down
-          </button>
+          <Show when={!props.folded}>
+            <button
+              type="button"
+              class="ld-chip-btn ld-focus"
+              disabled={!props.canReorder || props.index === 0}
+              data-act="up"
+              aria-label={`Move ${props.stop.name} up`}
+              onClick={() => props.onMove(-1)}
+            >
+              <ArrowUp class="h-4 w-4" aria-hidden="true" />
+              Up
+            </button>
+            <button
+              type="button"
+              class="ld-chip-btn ld-focus"
+              disabled={!props.canReorder || props.index === props.count - 1}
+              data-act="down"
+              aria-label={`Move ${props.stop.name} down`}
+              onClick={() => props.onMove(1)}
+            >
+              <ArrowDown class="h-4 w-4" aria-hidden="true" />
+              Down
+            </button>
+          </Show>
           <Show when={props.canRemove}>
             <button
               type="button"

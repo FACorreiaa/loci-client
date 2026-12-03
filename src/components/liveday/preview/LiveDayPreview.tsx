@@ -61,6 +61,8 @@ export default function LiveDayPreview() {
     day: one(params.day),
     access: one(params.access) as LiveDayAccess | undefined,
     offline: one(params.offline) === "1",
+    // `bare=1` leaves the preview's own strip out, for screenshots of the screen alone.
+    bare: one(params.bare) === "1",
   }));
   const state = seedOf.state;
 
@@ -147,7 +149,10 @@ export default function LiveDayPreview() {
 
   return (
     <div class="flex h-[calc(100dvh-4rem)] flex-col">
-      <div class="flex flex-none items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-border bg-muted/60 px-3 py-1.5 text-xs">
+      <div
+        class="flex flex-none items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-border bg-muted/60 px-3 py-1.5 text-xs"
+        style={{ display: seedOf.bare ? "none" : undefined }}
+      >
         <span class="hidden md:inline font-coord text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
           Preview · fixture data
         </span>
@@ -200,6 +205,7 @@ export default function LiveDayPreview() {
               }))
             }
             onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
+            onOverview={() => setLog("Overview: the host shows its other view here.")}
             searchPlaces={searchPreviewPlaces}
           />
         </Loading>
