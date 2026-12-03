@@ -483,11 +483,13 @@ export function createLiveDay(p: LiveDayInput) {
     return true;
   };
 
-  const moveToDay = (stopId: string, toDayId: string) => {
-    if (!untrack(canReorder) || toDayId === untrack(p.dayId)) return;
+  /** To the end of another day. Answers whether it was taken. */
+  const moveToDay = (stopId: string, toDayId: string, method: "drag" | "keyboard"): boolean => {
+    if (!untrack(canReorder) || toDayId === untrack(p.dayId)) return false;
     const q = untrack(queue);
     q.moveToDay(stopId, toDayId, q.order(toDayId).length);
-    p.track("itinerary_stop_edited", { action: "move_day", surface: "live_day", method: "drag" });
+    p.track("itinerary_stop_edited", { action: "move_day", surface: "live_day", method });
+    return true;
   };
 
   /**

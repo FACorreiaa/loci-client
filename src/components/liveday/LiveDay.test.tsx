@@ -262,6 +262,64 @@ describe("LiveDay", () => {
     expect(row("b").querySelector<HTMLButtonElement>('[data-act="up"]')?.disabled).toBe(true);
   });
 
+  it("moves a stop to another day without a drag, says so, and keeps the focus in the list", async () => {
+    vi.useFakeTimers();
+    mount();
+    click(row("a").querySelector(".ld-name"));
+    const toDay2 = row("a").querySelector<HTMLElement>('[data-act="to-day"]')!;
+    expect(toDay2.getAttribute("aria-label")).toBe("Move Sagrada Família to day 2");
+    toDay2.focus();
+    click(toDay2);
+    expect(names()).toEqual(["b", "c"]);
+    expect(document.activeElement).toBe(row("b").querySelector(".ld-name"));
+    expect(host.querySelector("[aria-live]")?.textContent).toContain(
+      "Sagrada Família moved to day 2",
+    );
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.moveStop).toHaveBeenCalledTimes(1);
+    expect(api.moveStop).toHaveBeenCalledWith(
+      expect.objectContaining({ stopId: "a", toDayId: "d2", toIndex: 0, baseVersion: 1n }),
+    );
+  });
+
+  it("puts the focus on the day's tab when its last stop is moved away", () => {
+    const trip = makeTrip();
+    trip.days[0].stops = trip.days[0].stops.slice(0, 1);
+    mount({ trip });
+    click(row("a").querySelector(".ld-name"));
+    click(row("a").querySelector('[data-act="to-day"]'));
+    expect(names()).toEqual([]);
+    expect(document.activeElement).toBe(host.querySelector('[data-day-id="d1"]'));
+  });
+
+  it("asks which day on a longer trip, and offers none on a trip of one day", () => {
+    const trip = makeTrip();
+    trip.days.push({ id: "d3", dayNumber: 3, stops: [] });
+    mount({ trip });
+    click(row("a").querySelector(".ld-name"));
+    const which = row("a").querySelector<HTMLElement>('[data-act="other-day"]')!;
+    expect(which.getAttribute("aria-expanded")).toBe("false");
+    expect(row("a").querySelector('[data-act="to-day"]')).toBeNull();
+    click(which);
+    expect(which.getAttribute("aria-expanded")).toBe("true");
+    expect([...row("a").querySelectorAll('[data-act="to-day"]')].map((b) => b.textContent)).toEqual(
+      ["To Day 2", "To Day 3"],
+    );
+    dispose?.();
+
+    const short = makeTrip();
+    short.days = short.days.slice(0, 1);
+    mount({ trip: short });
+    click(row("a").querySelector(".ld-name"));
+    expect(row("a").querySelector('[data-act="to-day"], [data-act="other-day"]')).toBeNull();
+  });
+
+  it("holds a stop in its day while offline", () => {
+    mount({ online: false });
+    click(row("a").querySelector(".ld-name"));
+    expect(row("a").querySelector<HTMLButtonElement>('[data-act="to-day"]')?.disabled).toBe(true);
+  });
+
   it("ticks a stop at once and sends it", () => {
     mount();
     click(row("a").querySelector(".ld-tick"));

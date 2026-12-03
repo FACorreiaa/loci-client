@@ -437,12 +437,34 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       const moved = ctl.openStops()[from];
       const toDayId = target.dataset.dayId;
       if (!moved || !toDayId) return;
-      ctl.moveToDay(moved.id, toDayId);
+      if (!ctl.moveToDay(moved.id, toDayId, "drag")) return;
       flush();
-      const day = props.trip.days.find((d) => d.id === toDayId);
-      setAnnounce(`${moved.name} moved to day ${day?.dayNumber ?? ""}.`);
+      sayMovedToDay(moved.name, toDayId);
     },
   });
+
+  const otherDays = createMemo(() => props.trip.days.filter((d) => d.id !== props.dayId));
+  const sayMovedToDay = (name: string, toDayId: string) => {
+    const day = props.trip.days.find((d) => d.id === toDayId);
+    setAnnounce(`${name} moved to day ${day?.dayNumber ?? ""}.`);
+  };
+
+  /**
+   * The same move without a drag, from the row's own buttons. The row leaves
+   * the list, so the focus goes to the stop that took its place.
+   */
+  const moveToDay = (stopId: string, toDayId: string) => {
+    const at = ctl.openStops().findIndex((s) => s.id === stopId);
+    const moved = ctl.openStops()[at];
+    if (!moved || !ctl.moveToDay(stopId, toDayId, "keyboard")) return;
+    flush();
+    const near = ctl.openStops()[at] ?? ctl.openStops().at(-1);
+    const target =
+      (near && rowOf(near.id)?.querySelector<HTMLElement>(".ld-name")) ??
+      root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    target?.focus();
+    sayMovedToDay(moved.name, toDayId);
+  };
 
   /** An arrow press. Focus follows the row, which the list has just moved in the document. */
   const moveBy = (stopId: string, dir: -1 | 1) => {
@@ -522,6 +544,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       onSelect={() => select(p.stop.id, "list")}
       onMark={(status) => mark(p.stop.id, status)}
       onMove={(dir) => moveBy(p.stop.id, dir)}
+      otherDays={otherDays()}
+      onMoveToDay={(dayId) => moveToDay(p.stop.id, dayId)}
       onRemove={() => ctl.remove(p.stop.id)}
       onGrab={(e) => drag.start(e, p.index)}
     />

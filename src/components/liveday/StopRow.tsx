@@ -1,4 +1,5 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
+import type { TripDay } from "@/lib/api/trips";
 import { ArrowDown, ArrowUp, Check, GripVertical, SkipForward, Trash2, Undo2 } from "~/ui/icons";
 import type { LiveStop, StopStatus } from "@/lib/liveday/types";
 import type { ShownLeg } from "./controller";
@@ -26,6 +27,9 @@ export interface StopRowProps {
   onSelect: () => void;
   onMark: (status: StopStatus) => void;
   onMove: (dir: -1 | 1) => void;
+  /** The trip's other days; a stop can be moved to the end of one. */
+  otherDays: readonly Pick<TripDay, "id" | "dayNumber">[];
+  onMoveToDay: (dayId: string) => void;
   onRemove: () => void;
   onGrab: (e: PointerEvent) => void;
 }
@@ -39,6 +43,7 @@ const off = (status: StopStatus) => status !== "open";
  */
 export default function StopRow(props: StopRowProps) {
   const [confirming, setConfirming] = createSignal(false);
+  const [choosingDay, setChoosingDay] = createSignal(false);
   let confirmTimer: ReturnType<typeof setTimeout> | undefined;
 
   const sub = () => {
@@ -198,6 +203,36 @@ export default function StopRow(props: StopRowProps) {
               <ArrowDown class="h-4 w-4" aria-hidden="true" />
               Down
             </button>
+            {/* One other day is named at once; more are asked for first. */}
+            <Show when={props.otherDays.length > 1}>
+              <button
+                type="button"
+                class="ld-chip-btn ld-focus"
+                disabled={!props.canReorder}
+                data-act="other-day"
+                aria-expanded={aria(choosingDay())}
+                aria-label={`Move ${props.stop.name} to another day`}
+                onClick={() => setChoosingDay((was) => !was)}
+              >
+                Another day
+              </button>
+            </Show>
+            <Show when={props.otherDays.length === 1 || choosingDay()}>
+              <For each={props.otherDays}>
+                {(day) => (
+                  <button
+                    type="button"
+                    class="ld-chip-btn ld-focus"
+                    disabled={!props.canReorder}
+                    data-act="to-day"
+                    aria-label={`Move ${props.stop.name} to day ${day.dayNumber}`}
+                    onClick={() => props.onMoveToDay(day.id)}
+                  >
+                    To Day {day.dayNumber}
+                  </button>
+                )}
+              </For>
+            </Show>
           </Show>
           <Show when={props.canRemove}>
             <button
