@@ -3,6 +3,7 @@ import { useLocation, useParams, useSearchParams } from "@solidjs/router";
 import {
   fetchTrip,
   isTripConflict,
+  mayApplySuggestions,
   rememberTrip,
   tripEdits,
   useTrip,
@@ -220,9 +221,17 @@ export default function TripEditor() {
       return () => clearTimeout(timer);
     },
   );
-  /** What waits for the owner. A co-planner's own suggestions wait for someone else. */
-  const suggestionsWaiting = () =>
-    isOwner() ? proposals().filter((p) => p.status === "pending").length : 0;
+  /**
+   * The suggestions that wait for this viewer: the owner's all do, and so do
+   * other people's for a co-planner the owner lets apply them.
+   */
+  const suggestionsWaiting = () => {
+    const t = trip();
+    if (!t || !mayApplySuggestions(t)) return 0;
+    return proposals().filter(
+      (p) => p.status === "pending" && (isOwner() || p.proposer?.id !== user()?.id),
+    ).length;
+  };
 
   // Which view a link with no `?view=` opens on is decided once per trip too,
   // from the link and the trip as they were then. A day that empties later
@@ -236,7 +245,7 @@ export default function TripEditor() {
     return {
       id: t.id,
       view: chooseView({
-        suggestionsWaiting: suggestionsWaiting() > 0,
+        suggestionsWaiting: isOwner() && suggestionsWaiting() > 0,
         pointsIntoOverview: typeof searchParams.swap === "string" || hasFragment(),
         askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
         openingDayId: opening()?.dayId,

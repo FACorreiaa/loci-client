@@ -27,7 +27,7 @@ const h = vi.hoisted(() => ({
   /** The router's #fragment, which is not always the window's. */
   hash: "",
   /** The trip's open suggestions; undefined while the server has not said. */
-  proposals: [] as { id: string; status: string }[] | undefined,
+  proposals: [] as { id: string; status: string; proposer?: { id: string } }[] | undefined,
   paused: false,
   comments: [] as { id: string; mine: boolean; createdAt: string }[],
   /** Product events, as recorded. */
@@ -559,6 +559,20 @@ describe("trip page: Day and Overview", () => {
       h.proposals = [suggestion];
       await mountDay();
       expect(overviewTab().textContent).toBe("Overview");
+    });
+
+    it("are counted for a co-planner who may apply them, their own left out", async () => {
+      h.trip = makeTrip({
+        viewerRole: "co_planner",
+        owner: { id: "u2", username: "ana" },
+        coPlannersMayApply: true,
+      });
+      h.proposals = [
+        { ...suggestion, proposer: { id: "u1" } },
+        { ...suggestion, id: "p2", proposer: { id: "u3" } },
+      ];
+      await mountDay();
+      expect(overviewTab().textContent).toBe("Overview1");
     });
 
     it("waits for the answer rather than changing view under the traveller", async () => {
