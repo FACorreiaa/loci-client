@@ -1,6 +1,28 @@
-import { createMemo, createSignal, Errored, Loading, type Component } from "solid-js";
+import { createMemo, createSignal, Errored, Loading, untrack, type Component } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { lazyChunk } from "~/lib/lazyChunk";
+import { AlertTriangle } from "~/ui/icons";
+import { Alert, AlertTitle } from "~/ui/alert";
+import { Button } from "~/ui/button";
+import { isChunkLoadFailure, lazyChunk } from "~/lib/lazyChunk";
+
+/**
+ * Says that a part did not arrive, for `failed` below. Any other error is a
+ * fault inside the part, and goes on to the page's own boundary.
+ */
+export function PartMissing(props: { error: unknown; title: string; onRetry: () => void }) {
+  // Once: an error that is passed on is thrown as this is drawn.
+  const error = untrack(() => props.error);
+  if (!isChunkLoadFailure(error)) throw error;
+  return (
+    <Alert variant="destructive" class="flex flex-wrap items-center gap-3">
+      <AlertTriangle class="h-4 w-4" aria-hidden="true" />
+      <AlertTitle class="mr-auto">{props.title}</AlertTitle>
+      <Button size="sm" variant="outline" onClick={() => props.onRetry()}>
+        Try again
+      </Button>
+    </Alert>
+  );
+}
 
 /**
  * A part of a page that is its own download, whether or not it arrives.

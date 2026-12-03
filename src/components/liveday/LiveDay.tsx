@@ -4,13 +4,12 @@ import {
   createSignal,
   flush,
   For,
-  Loading,
   onSettled,
   Show,
   untrack,
 } from "solid-js";
 import { Check, ChevronDown, ExternalLink, Plus, WifiOff, X } from "~/ui/icons";
-import { lazyChunk } from "~/lib/lazyChunk";
+import LazyPart, { PartMissing } from "~/components/LazyPart";
 import { capture } from "~/lib/analytics";
 import { useUserLocationIfAny } from "~/contexts/LocationContext";
 import type { MapRouteLeg, POI } from "~/components/features/Map/types";
@@ -44,7 +43,7 @@ const coord = (v: unknown) => {
 
 const loadMap = () => import("~/components/features/Map/Map");
 // The page's own search-and-add panel, fetched when "Add stop" is first tapped.
-const PlacePicker = lazyChunk(() => import("~/components/trip/PlacePicker"));
+const loadPicker = () => import("~/components/trip/PlacePicker");
 
 /** Below this width the screen is a map with a sheet over it. */
 const PHONE_WIDTH = 768;
@@ -857,26 +856,34 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               class="px-3 pt-3"
               ref={(el) => queueMicrotask(() => el.scrollIntoView?.({ block: "nearest" }))}
             >
-              <Loading fallback={<div class="ld-skeleton h-[104px] rounded-xl" />}>
-                <PlacePicker
-                  cityName={ctl.day()?.city}
-                  label={dayNumber() ? `Add to Day ${dayNumber()}` : "Add a stop"}
-                  onSelect={(poi) =>
-                    addPlace(
-                      {
-                        name: poi.name,
-                        poiId: poi.id || undefined,
-                        latitude: coord(poi.latitude),
-                        longitude: coord(poi.longitude),
-                        address: poi.address || undefined,
-                      },
-                      "search",
-                    )
-                  }
-                  onAddUnknown={(name) => addPlace({ name }, "named")}
-                  onCancel={() => setAdding(false)}
-                />
-              </Loading>
+              <LazyPart
+                load={loadPicker}
+                loading={<div class="ld-skeleton h-[104px] rounded-xl" />}
+                failed={(error, retry) => (
+                  <PartMissing error={error} title="Couldn't load the search." onRetry={retry} />
+                )}
+              >
+                {(PlacePicker) => (
+                  <PlacePicker
+                    cityName={ctl.day()?.city}
+                    label={dayNumber() ? `Add to Day ${dayNumber()}` : "Add a stop"}
+                    onSelect={(poi) =>
+                      addPlace(
+                        {
+                          name: poi.name,
+                          poiId: poi.id || undefined,
+                          latitude: coord(poi.latitude),
+                          longitude: coord(poi.longitude),
+                          address: poi.address || undefined,
+                        },
+                        "search",
+                      )
+                    }
+                    onAddUnknown={(name) => addPlace({ name }, "named")}
+                    onCancel={() => setAdding(false)}
+                  />
+                )}
+              </LazyPart>
             </div>
           </Show>
 

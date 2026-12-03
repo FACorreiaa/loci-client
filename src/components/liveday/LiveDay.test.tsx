@@ -18,6 +18,24 @@ import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
 // mapbox-gl needs WebGL; the panel does not need the map.
 vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
+// The real thing, except that a test can take the search panel's file away.
+const chunks = vi.hoisted(() => ({ noPicker: false }));
+vi.mock("~/components/LazyPart", async (orig) => {
+  const actual = await orig<typeof import("~/components/LazyPart")>();
+  return {
+    ...actual,
+    default: (p: Parameters<typeof actual.default>[0]) => (
+      <actual.default
+        {...p}
+        load={() =>
+          chunks.noPicker && String(p.load).includes("PlacePicker")
+            ? Promise.reject(new TypeError("Failed to fetch dynamically imported module: /x.js"))
+            : p.load()
+        }
+      />
+    ),
+  };
+});
 // The page's search panel, cut down to its two ways out.
 vi.mock("~/components/trip/PlacePicker", () => ({
   default: (p: {
@@ -583,6 +601,25 @@ describe("LiveDay", () => {
     flush();
     expect(names()).toEqual(["a", "b", "c", "n1"]);
     expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps the day when the search panel cannot be loaded, and tries again", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    chunks.noPicker = true;
+    mount();
+    click(button("Add stop"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.textContent).toContain("Couldn't load the search.");
+    });
+    expect(names()).toEqual(["a", "b", "c"]);
+    chunks.noPicker = false;
+    online.mockRestore();
+    click(button("Try again"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[data-testid="picker"]')).not.toBeNull();
+    });
   });
 
   it("takes a stop that could not be added off the list and says so", async () => {
