@@ -1753,8 +1753,19 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         )}
       </Show>
       {/* Today's page is Overview. It stays mounted under the day screen, so
-          its map, its scroll and what was typed into it are there on return. */}
-      <div class={showsDay() ? "hidden" : undefined}>
+          its map, its scroll and what was typed into it are there on return.
+          Out of sight but still laid out at its real size: its map is made
+          while the day shows, and a map made in a box with no size frames
+          itself for a phone and for nowhere. */}
+      <div
+        class={
+          showsDay()
+            ? "pointer-events-none invisible fixed inset-x-0 bottom-0 top-16 overflow-hidden"
+            : undefined
+        }
+        inert={showsDay()}
+        aria-hidden={showsDay() ? "true" : undefined}
+      >
         <SplitView listContent={ListContent} mapContent={MapContent} initialMode="split" />
       </div>
       <Show when={detailOpen()}>
