@@ -32,6 +32,16 @@ if (!existsSync(manifestPath)) {
 }
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 
+// The figures depend on the zlib inside Node: Node 26 gzips this build about
+// 0.5% smaller than Node 24, which is what CI runs and what the budget was
+// seeded with. A local pass on another major is not a pass in CI.
+const BUDGET_NODE_MAJOR = 24;
+if (Number(process.versions.node.split(".")[0]) !== BUDGET_NODE_MAJOR) {
+  console.warn(
+    `size budget: measured with Node ${process.versions.node}; CI uses Node ${BUDGET_NODE_MAJOR} and its figures differ (about 0.5%). Run this with Node ${BUDGET_NODE_MAJOR} before trusting a pass.`,
+  );
+}
+
 const gz = new Map();
 const gzipOf = (file) => {
   if (!gz.has(file))
