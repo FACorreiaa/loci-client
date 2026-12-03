@@ -41,6 +41,17 @@ export const SOURCE_SIGNALS = "loci-signals";
 export const LAYER_SIGNAL_HALO = "loci-signals-halo";
 export const LAYER_SIGNAL_POINTS = "loci-signals-point";
 
+// --- Live day ---------------------------------------------------------------
+// The day's street route and the you-are-here dot. Their own sources, so a new
+// fix or a recomputed leg never touches the pins or refits the camera.
+export const SOURCE_LIVE_ROUTE = "loci-live-route";
+export const SOURCE_USER_DOT = "loci-user-dot";
+export const LAYER_LIVE_ROUTE_CASING = "loci-live-route-casing";
+export const LAYER_LIVE_ROUTE = "loci-live-route-line";
+export const LAYER_LIVE_ROUTE_DASHED = "loci-live-route-dashed";
+export const LAYER_USER_DOT_HALO = "loci-user-dot-halo";
+export const LAYER_USER_DOT = "loci-user-dot-point";
+
 export const IMAGE_PILL = "loci-pill";
 
 /**

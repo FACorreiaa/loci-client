@@ -262,6 +262,12 @@ export interface MarkStopResult {
 export const useMarkStop = () => {
   const queryClient = useQueryClient();
   return useMutation(() => ({
+    // Fails at once when offline, and is not repeated by the query client: the
+    // ticks have their own keeping and retrying (lib/liveday/marks). A call
+    // parked here until the connection is back would go out late, over a newer
+    // choice or as whoever is signed in by then.
+    networkMode: "always" as const,
+    retry: false,
     mutationFn: async (v: {
       tripId: string;
       dayId: string;

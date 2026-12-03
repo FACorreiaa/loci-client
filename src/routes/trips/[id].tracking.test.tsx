@@ -46,8 +46,10 @@ vi.mock("@solidjs/router", () => ({
     </a>
   ),
   useParams: () => ({ id: "t1" }),
-  useSearchParams: () => [{}, () => {}],
+  // These are Overview's controls; the day screen has its own test file.
+  useSearchParams: () => [{ view: "overview" }, () => {}],
   useNavigate: () => h.navigate,
+  useLocation: () => ({ hash: "" }),
 }));
 vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
 vi.mock("~/lib/api/trips", async (orig) => {

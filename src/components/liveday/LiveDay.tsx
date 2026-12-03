@@ -1,0 +1,930 @@
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  flush,
+  For,
+  Loading,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
+import { Check, ChevronDown, ExternalLink, Plus, WifiOff, X } from "~/ui/icons";
+import { lazyChunk } from "~/lib/lazyChunk";
+import { capture } from "~/lib/analytics";
+import { useUserLocationIfAny } from "~/contexts/LocationContext";
+import type { MapRouteLeg, POI } from "~/components/features/Map/types";
+import type { Trip } from "@/lib/api/trips";
+import { positionOf } from "@/lib/liveday/day-model";
+import { directionsFetcher } from "@/lib/liveday/directions";
+import { doneSummary, foldSummary } from "@/lib/liveday/fold";
+import { currentOfflineUserId } from "@/lib/trip-offline-cache";
+import { mapsSurface } from "@/lib/liveday/maps-handoff";
+import type { LocationState } from "@/lib/liveday/origin";
+import type { LiveStop, StopStatus } from "@/lib/liveday/types";
+import ArrivalCard from "./ArrivalCard";
+import { createLiveDay } from "./controller";
+import DaySwitcher from "./DaySwitcher";
+import MapFrame from "./MapFrame";
+import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
+import { locationFromContext } from "./location";
+import ModeTabs from "./ModeTabs";
+import { createOnline } from "./online";
+import StartRow, { startName } from "./StartRow";
+import StopRow from "./StopRow";
+import type { LiveDayProps, LiveLocation } from "./types";
+import { useRowDrag } from "./useRowDrag";
+import "./liveday.css";
+
+/** A search result's latitude or longitude, which older answers send as text. */
+const coord = (v: unknown) => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : undefined;
+};
+
+const loadMap = () => import("~/components/features/Map/Map");
+// The page's own search-and-add panel, fetched when "Add stop" is first tapped.
+const PlacePicker = lazyChunk(() => import("~/components/trip/PlacePicker"));
+
+/** Below this width the screen is a map with a sheet over it. */
+const PHONE_WIDTH = 768;
+const PEEK_PX = 120;
+const HALF_MIN_PX = 448;
+type Snap = "peek" | "half" | "full";
+const SNAPS: readonly Snap[] = ["peek", "half", "full"];
+
+// Pins: coral for what comes next, ink for the rest of the route, grey for what is behind.
+const PIN_NEXT = "#E2664A";
+const PIN_OPEN = "#2B3644";
+const PIN_OFF = "#98A1A8";
+const PIN_START = "#3F6A93";
+const START_PIN_ID = "__start";
+const HOTEL_PIN_ID = "__hotel";
+
+const NO_LOCATION: LiveLocation = {
+  state: (): LocationState => ({ status: "unavailable" }),
+  fix: () => null,
+  watch: () => () => {},
+};
+
+function Skeleton() {
+  return (
+    <div
+      class="ld-root"
+      data-layout={
+        typeof window !== "undefined" && window.innerWidth < PHONE_WIDTH ? "phone" : "desktop"
+      }
+      aria-busy="true"
+      aria-label="Loading the day"
+    >
+      <div class="ld-map">
+        <div class="ld-skeleton h-full w-full" style={{ "border-radius": "0" }} />
+      </div>
+      <div class="ld-panel">
+        <div class="space-y-3 p-4">
+          <div class="ld-skeleton h-10 w-2/3" />
+          <div class="ld-skeleton h-12 w-full" />
+          <For each={[0, 1, 2, 3]}>{() => <div class="ld-skeleton h-14 w-full" />}</For>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One day of a trip as a map you can reorder, walk and tick off.
+ *
+ * The host supplies the trip and the server calls (see `LiveDayProps`); this
+ * screen fetches nothing by itself except street routes.
+ */
+export default function LiveDay(props: LiveDayProps) {
+  return (
+    <Show when={!props.loading && props.trip} fallback={<Skeleton />}>
+      {(trip) => <Screen {...props} trip={trip()} />}
+    </Show>
+  );
+}
+
+function Screen(props: LiveDayProps & { trip: Trip }) {
+  const fromContext = useUserLocationIfAny();
+  const contextLocation = fromContext ? locationFromContext(fromContext) : NO_LOCATION;
+  const source = createMemo(() => props.location ?? contextLocation);
+  const location: LiveLocation = {
+    state: () => source().state(),
+    fix: () => source().fix(),
+    watch: (opts) => source().watch(opts),
+  };
+
+  const browserOnline = createOnline();
+  const online = () => props.online ?? browserOnline();
+
+  const ctl = createLiveDay({
+    trip: () => props.trip,
+    dayId: () => props.dayId,
+    access: () => props.access,
+    accountId: () => (props.access === "signed_out" ? null : currentOfflineUserId()),
+    signedInAs: currentOfflineUserId,
+    api: () => props.api,
+    location,
+    online,
+    fetchLegs: (points, mode, signal) =>
+      (props.fetchLegs ?? directionsFetcher((url, init) => fetch(url, init)))(points, mode, signal),
+    surface: () => mapsSurface(typeof navigator === "undefined" ? undefined : navigator.userAgent),
+    movedFar: () => props.movedFar,
+    onTrip: (trip) => props.onTrip(trip),
+    onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
+    track: capture,
+  });
+
+  let root: HTMLDivElement | undefined;
+  let scroller: HTMLDivElement | undefined;
+  let list: HTMLUListElement | undefined;
+
+  const [layout, setLayout] = createSignal<"desktop" | "phone">("desktop");
+  const [height, setHeight] = createSignal(0);
+  const [snap, setSnap] = createSignal<Snap>("half");
+  const [selectedId, setSelectedId] = createSignal<string | undefined>();
+  const [pickerOpen, setPickerOpen] = createSignal(false);
+  const [picking, setPicking] = createSignal(false);
+  const [announce, setAnnounce] = createSignal("");
+  /** Done and skipped stops are one line until the traveller opens it. */
+  const [foldOpen, setFoldOpen] = createSignal(false);
+
+  // ---- the device ----
+
+  // A page being hidden may never come back: send a waiting order now.
+  const hidden = () => {
+    if (document.visibilityState === "hidden") void ctl.flush();
+  };
+
+  let closed = false;
+  /** Every watch this screen holds; all are let go when it closes. */
+  const watches: (() => void)[] = [];
+  onSettled(() => {
+    // Without `prompt`: this starts only if permission was already granted.
+    watches.push(location.watch());
+    window.addEventListener("pagehide", hidden);
+    document.addEventListener("visibilitychange", hidden);
+
+    const measure = () => {
+      if (!root) return;
+      const { width, height: h } = root.getBoundingClientRect();
+      setLayout(width > 0 && width < PHONE_WIDTH ? "phone" : "desktop");
+      setHeight(h);
+    };
+    measure();
+    const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    if (root) sizes?.observe(root);
+
+    return () => {
+      closed = true;
+      for (const release of watches) release();
+      window.removeEventListener("pagehide", hidden);
+      document.removeEventListener("visibilitychange", hidden);
+      sizes?.disconnect();
+    };
+  });
+
+  /** From a tap only: the browser may ask for permission here and nowhere else. */
+  const useMyLocation = () => {
+    watches.push(location.watch({ prompt: true }));
+    ctl.setChoice({ kind: "my_location" });
+  };
+
+  // Once per day shown. What it reports is the day as it stood when it opened,
+  // so those reads are deliberately not what re-runs it.
+  createEffect(
+    () => {
+      const dayId = props.dayId;
+      return untrack(() => ({
+        day: props.trip.days.find((d) => d.id === dayId)?.dayNumber,
+        access: props.access,
+        stops: ctl.stops().length,
+        open: ctl.openCount(),
+        mode: ctl.mode(),
+        start: ctl.start()?.kind ?? "none",
+      }));
+    },
+    (opened) => capture("live_day_opened", opened),
+  );
+
+  // ---- the sheet (phone) ----
+
+  const phone = () => layout() === "phone";
+  const snapPx = (s: Snap) => {
+    const h = height();
+    if (s === "peek") return PEEK_PX;
+    // Tall enough for three stops under the header on a short screen, and
+    // never so tall that the map is gone.
+    if (s === "half") {
+      return Math.max(PEEK_PX, Math.round(h * 0.58), Math.min(HALF_MIN_PX, h - 200));
+    }
+    return Math.max(PEEK_PX, h - 64);
+  };
+  const sheetPx = () => snapPx(snap());
+
+  let resize: { id: number; startY: number; startPx: number; moved: boolean } | undefined;
+  let panel: HTMLElement | undefined;
+
+  const onGrabberDown = (e: PointerEvent) => {
+    if (!phone()) return;
+    e.preventDefault();
+    resize = { id: e.pointerId, startY: e.clientY, startPx: sheetPx(), moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onGrabberMove = (e: PointerEvent) => {
+    if (!resize || e.pointerId !== resize.id || !root || !panel) return;
+    const dy = e.clientY - resize.startY;
+    if (Math.abs(dy) > 4) resize.moved = true;
+    if (!resize.moved) return;
+    const px = Math.max(PEEK_PX, Math.min(snapPx("full"), resize.startPx - dy));
+    panel.setAttribute("data-resizing", "");
+    root.style.setProperty("--ld-sheet", `${px}px`);
+  };
+  const onGrabberUp = (e: PointerEvent) => {
+    if (!resize || e.pointerId !== resize.id || !root || !panel) return;
+    const { moved, startPx, startY } = resize;
+    resize = undefined;
+    panel.removeAttribute("data-resizing");
+    if (!moved) {
+      // A tap steps through the heights.
+      setSnap(snap() === "peek" ? "half" : snap() === "half" ? "full" : "half");
+    } else {
+      const px = startPx - (e.clientY - startY);
+      let nearest: Snap = "peek";
+      for (const s of SNAPS) {
+        if (Math.abs(snapPx(s) - px) < Math.abs(snapPx(nearest) - px)) nearest = s;
+      }
+      setSnap(nearest);
+    }
+    flush();
+    root.style.setProperty("--ld-sheet", `${sheetPx()}px`);
+  };
+  const onGrabberKey = (e: KeyboardEvent) => {
+    const i = SNAPS.indexOf(snap());
+    const next =
+      e.key === "ArrowUp" ? SNAPS[i + 1] : e.key === "ArrowDown" ? SNAPS[i - 1] : undefined;
+    if (!next) return;
+    e.preventDefault();
+    setSnap(next);
+  };
+
+  // ---- labels, pins and lines ----
+
+  const labels = createMemo(() => new Map(ctl.stops().map((s, i) => [s.id, pinLabel(i)])));
+  const labelOf = (stopId: string) => labels().get(stopId);
+
+  const pins = createMemo((): POI[] => {
+    const next = ctl.nextStopId();
+    const out: POI[] = ctl.stops().flatMap((s) =>
+      s.position
+        ? [
+            {
+              id: s.id,
+              name: s.name,
+              category: "",
+              latitude: s.position.latitude,
+              longitude: s.position.longitude,
+              label: labelOf(s.id),
+              color: s.status !== "open" ? PIN_OFF : s.id === next ? PIN_NEXT : PIN_OPEN,
+            },
+          ]
+        : [],
+    );
+    const start = ctl.start();
+    // The hotel is always on the map, one pin whether or not the route starts there.
+    const hotel = ctl.day()?.hotel;
+    if (hotel) {
+      out.push({
+        id: HOTEL_PIN_ID,
+        name: hotel.name,
+        category: "",
+        latitude: hotel.position.latitude,
+        longitude: hotel.position.longitude,
+        label: "H",
+        color: PIN_START,
+      });
+    }
+    // "My location" is the dot; a stop and the hotel are already pins.
+    if (start && (start.kind === "place" || start.kind === "map_point")) {
+      out.push({
+        id: START_PIN_ID,
+        name: startName(start, labelOf),
+        category: "",
+        latitude: start.position.latitude,
+        longitude: start.position.longitude,
+        label: "•",
+        color: PIN_START,
+      });
+    }
+    return out;
+  });
+
+  const routeLegs = createMemo((): MapRouteLeg[] => {
+    const legs = ctl.legs();
+    // Where to go now is drawn strong; the rest of the day steps back. A
+    // route that begins at the next stop has no leg into it: its first leg
+    // is then the one to walk.
+    const toNext = legs.findIndex((leg) => leg.toStopId === ctl.nextStopId());
+    const strong = Math.max(0, toNext);
+    return legs.map((leg, i) => ({
+      coordinates: leg.line.coordinates.map((c): [number, number] => [c[0], c[1]]),
+      dashed: leg.dashed,
+      faint: i !== strong,
+    }));
+  });
+
+  /**
+   * What the camera frames besides the pins: the start, which is no pin when
+   * it is "my location". Keyed by the kind of start, so walking does not
+   * move the map on every fix.
+   */
+  const fitExtra = createMemo(
+    (): { key: string; points: [number, number][] } => {
+      const start = ctl.start();
+      if (!start) return { key: "none", points: [] };
+      return {
+        key: start.kind === "my_location" ? "me" : `${start.kind}:${start.stopId ?? ""}`,
+        points: [[start.position.longitude, start.position.latitude]],
+      };
+    },
+    { equals: (a, b) => a.key === b.key },
+  );
+
+  const userDot = createMemo(() => {
+    const state = location.state();
+    return state.status === "granted" ? state.position : null;
+  });
+
+  /** Somewhere to open the map on; nothing when the day gives no clue at all. */
+  const center = createMemo((): [number, number] | undefined => {
+    const first = pins()[0];
+    if (first) return [Number(first.longitude), Number(first.latitude)];
+    const day = props.trip.days.find((d) => d.id === props.dayId);
+    const city = day && positionOf({ latitude: day.cityLat, longitude: day.cityLon });
+    return city ? [city.longitude, city.latitude] : undefined;
+  });
+
+  const padding = createMemo(() =>
+    // What the half-height sheet covers. A full sheet hides the map anyway, and
+    // padding by it would leave the pins no room: Mapbox gives up on such a fit.
+    phone() ? { bottom: Math.min(sheetPx(), snapPx("half")) } : undefined,
+  );
+
+  // ---- selecting ----
+
+  const select = (stopId: string | undefined, from: "list" | "map") => {
+    setSelectedId(from === "list" && selectedId() === stopId ? undefined : stopId);
+    if (from !== "map" || !stopId) return;
+    if (phone() && snap() === "peek") setSnap("half");
+    // A grey pin is a folded stop: open the fold to show it.
+    if (ctl.foldedStops().some((s) => s.id === stopId)) setFoldOpen(true);
+    flush();
+    rowOf(stopId)?.scrollIntoView({ block: "nearest" });
+  };
+
+  const rowOf = (stopId: string) =>
+    root?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`) ?? undefined;
+
+  const onMapSelect = (poi: POI) => {
+    if (poi.id !== START_PIN_ID && poi.id !== HOTEL_PIN_ID) select(poi.id, "map");
+  };
+
+  /**
+   * A tick or a skip. The row leaves its list (it folds, or comes back), so
+   * the keyboard's focus is put somewhere that still exists.
+   */
+  const mark = (stopId: string, status: StopStatus) => {
+    const at = ctl.openStops().findIndex((s) => s.id === stopId);
+    const focused = rowOf(stopId)?.contains(document.activeElement) ?? false;
+    ctl.mark(stopId, status);
+    if (!focused) return;
+    flush();
+    if (root?.contains(document.activeElement) && document.activeElement !== document.body) return;
+    const near = ctl.openStops()[Math.max(0, at)] ?? ctl.openStops().at(-1);
+    const target =
+      rowOf(stopId)?.querySelector<HTMLElement>(".ld-tick") ??
+      (near && rowOf(near.id)?.querySelector<HTMLElement>(".ld-tick")) ??
+      root?.querySelector<HTMLElement>(".ld-fold");
+    target?.focus();
+  };
+
+  const onMapClick = (at: { latitude: number; longitude: number }) => {
+    if (!picking()) return;
+    setPicking(false);
+    ctl.setChoice({ kind: "map_point", position: at });
+  };
+
+  // ---- reordering ----
+
+  const drag = useRowDrag({
+    list: () => list,
+    scroller: () => scroller,
+    root: () => root,
+    targets: () =>
+      [...(root?.querySelectorAll<HTMLElement>("[data-day-id]") ?? [])].filter(
+        (el) => el.dataset.dayId !== props.dayId,
+      ),
+    enabled: () => ctl.canReorder(),
+    onDrop: (from, to) => {
+      const moved = ctl.openStops()[from];
+      if (!ctl.reorder(from, to, "drag") || !moved) return;
+      // In the same turn as the transforms were cleared, so the rows never flash.
+      flush();
+      setAnnounce(`${moved.name} moved to stop ${to + 1} of ${ctl.openCount()} left.`);
+    },
+    onDropOnTarget: (from, target) => {
+      const moved = ctl.openStops()[from];
+      const toDayId = target.dataset.dayId;
+      if (!moved || !toDayId) return;
+      if (!ctl.moveToDay(moved.id, toDayId, "drag")) return;
+      flush();
+      sayMovedToDay(moved.name, toDayId);
+    },
+  });
+
+  const otherDays = createMemo(() => props.trip.days.filter((d) => d.id !== props.dayId));
+  const sayMovedToDay = (name: string, toDayId: string) => {
+    const day = props.trip.days.find((d) => d.id === toDayId);
+    setAnnounce(`${name} moved to day ${day?.dayNumber ?? ""}.`);
+  };
+
+  /**
+   * The same move without a drag, from the row's own buttons. The row leaves
+   * the list, so the focus goes to the stop that took its place.
+   */
+  const moveToDay = (stopId: string, toDayId: string) => {
+    const at = ctl.openStops().findIndex((s) => s.id === stopId);
+    const moved = ctl.openStops()[at];
+    if (!moved || !ctl.moveToDay(stopId, toDayId, "keyboard")) return;
+    flush();
+    const near = ctl.openStops()[at] ?? ctl.openStops().at(-1);
+    const target =
+      (near && rowOf(near.id)?.querySelector<HTMLElement>(".ld-name")) ??
+      root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    target?.focus();
+    sayMovedToDay(moved.name, toDayId);
+  };
+
+  /** An arrow press. Focus follows the row, which the list has just moved in the document. */
+  const moveBy = (stopId: string, dir: -1 | 1) => {
+    const from = ctl.openStops().findIndex((s) => s.id === stopId);
+    const act =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement.dataset.act
+        : undefined;
+    if (!ctl.reorder(from, from + dir, "keyboard")) return;
+    flush();
+    const row = rowOf(stopId);
+    const again =
+      (act && row?.querySelector<HTMLElement>(`[data-act="${act}"]:not(:disabled)`)) ||
+      row?.querySelector<HTMLElement>('[data-act="grip"]');
+    again?.focus();
+    const name = ctl.openStops()[from + dir]?.name ?? "The stop";
+    setAnnounce(`${name} moved to stop ${from + dir + 1} of ${ctl.openCount()} left.`);
+  };
+
+  /**
+   * The host's Overview edits the same trip. An order still on its way must
+   * land first, or the next edit there would be sent against an old version.
+   * Capped, so a slow network never traps the traveller on this screen.
+   */
+  const leaveForOverview = () => {
+    if (!ctl.saving()) {
+      props.onOverview?.();
+      return;
+    }
+    let left = false;
+    const leave = () => {
+      // `closed`: the screen went away by other means while this waited.
+      if (left || closed) return;
+      left = true;
+      props.onOverview?.();
+    };
+    void ctl.flush().then(leave, leave);
+    setTimeout(leave, 4000);
+  };
+
+  // ---- words ----
+
+  const nextStop = createMemo(() => ctl.stops().find((s) => s.id === ctl.nextStopId()));
+  const nextLeg = createMemo(() => {
+    const id = ctl.nextStopId();
+    return id ? ctl.legTo().get(id) : undefined;
+  });
+  const hasPositions = () => ctl.stops().some((s) => s.position);
+  const summary = () => {
+    const all = ctl.stops().length;
+    const open = ctl.openCount();
+    const count = `${all} ${all === 1 ? "stop" : "stops"}`;
+    if (ctl.allDone()) return doneSummary(ctl.stops().map((s) => s.status));
+    return open === all ? count : `${open} of ${all} left`;
+  };
+
+  // ---- adding a stop ----
+  const [adding, setAdding] = createSignal(false);
+  const dayNumber = () => props.trip.days.find((d) => d.id === props.dayId)?.dayNumber;
+  const addPlace = (stop: Parameters<typeof ctl.addStop>[0], method: "search" | "named") => {
+    if (ctl.addStop(stop, method)) setAdding(false);
+  };
+
+  const Row = (p: { stop: LiveStop; index: number; folded: boolean }) => (
+    <StopRow
+      stop={p.stop}
+      label={labelOf(p.stop.id) ?? ""}
+      index={p.index}
+      count={ctl.openCount()}
+      folded={p.folded}
+      leg={p.folded ? undefined : ctl.legTo().get(p.stop.id)}
+      next={!p.folded && p.stop.id === ctl.nextStopId()}
+      selected={selectedId() === p.stop.id}
+      canEdit={ctl.canEdit()}
+      canReorder={ctl.canReorder()}
+      canRemove={props.api.removeStop !== undefined}
+      onSelect={() => select(p.stop.id, "list")}
+      onMark={(status) => mark(p.stop.id, status)}
+      onMove={(dir) => moveBy(p.stop.id, dir)}
+      otherDays={otherDays()}
+      onMoveToDay={(dayId) => moveToDay(p.stop.id, dayId)}
+      onRemove={() => ctl.remove(p.stop.id)}
+      onGrab={(e) => drag.start(e, p.index)}
+    />
+  );
+
+  return (
+    <div
+      class="ld-root"
+      ref={root}
+      data-layout={layout()}
+      style={{ "--ld-sheet": `${sheetPx()}px` }}
+    >
+      <div class="ld-map">
+        <Show
+          when={center()}
+          fallback={
+            <div class="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground">
+              Nothing to put on the map yet.
+            </div>
+          }
+        >
+          {(at) => (
+            <MapFrame load={loadMap}>
+              {(LiveMap) => (
+                <LiveMap
+                  center={at()}
+                  zoom={13}
+                  pointsOfInterest={pins()}
+                  selectedId={selectedId()}
+                  onSelect={onMapSelect}
+                  onMapClick={onMapClick}
+                  routeLegs={routeLegs()}
+                  userDot={userDot()}
+                  cameraPadding={padding()}
+                  fitPoints={fitExtra().points}
+                  fitKey={fitExtra().key}
+                  enable3D={false}
+                  cluster={false}
+                  popups={false}
+                  controls={false}
+                  refitOn="ids"
+                  selectBy="id"
+                  fullBleed
+                />
+              )}
+            </MapFrame>
+          )}
+        </Show>
+
+        <div class="ld-float">
+          <Show
+            when={picking()}
+            fallback={
+              <Show when={ctl.arrived()}>
+                {(stop) => (
+                  <ArrivalCard
+                    name={stop().name}
+                    onDone={() => ctl.mark(stop().id, "done", "arrival")}
+                    onNotYet={() => ctl.notYet(stop().id)}
+                  />
+                )}
+              </Show>
+            }
+          >
+            <div class="ld-card flex items-center gap-3" role="status">
+              <p class="min-w-0 flex-1 text-sm font-medium">Tap the map where the route starts.</p>
+              <button
+                type="button"
+                class="ld-chip-btn ld-focus flex-none"
+                onClick={() => setPicking(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </Show>
+        </div>
+      </div>
+
+      <section class="ld-panel" ref={panel} aria-label="The day's stops">
+        <button
+          type="button"
+          class="ld-grabber"
+          aria-label={`Stop list height: ${snap()}. Press the up or down arrow key to resize.`}
+          onPointerDown={onGrabberDown}
+          onPointerMove={onGrabberMove}
+          onPointerUp={onGrabberUp}
+          onPointerCancel={onGrabberUp}
+          onKeyDown={onGrabberKey}
+        />
+
+        <DaySwitcher
+          days={props.trip.days}
+          dayId={props.dayId}
+          onPick={props.onDayChange}
+          onOverview={props.onOverview ? leaveForOverview : undefined}
+          waiting={props.overviewWaiting}
+        />
+
+        <header class="flex min-h-[46px] flex-none items-center gap-3 border-b border-border px-4 py-1">
+          <Show
+            when={!ctl.allDone() && nextStop()}
+            fallback={
+              <div class="min-w-0">
+                <p class="text-[0.9375rem] font-semibold leading-tight">
+                  {ctl.allDone()
+                    ? "Day done"
+                    : ctl.stops().length === 0
+                      ? "No stops yet"
+                      : "No route yet"}
+                </p>
+                <p class="font-coord mt-0.5 truncate text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
+                  {summary()}
+                </p>
+              </div>
+            }
+          >
+            {(stop) => (
+              <>
+                <span class="ld-badge font-coord flex-none" data-next aria-hidden="true">
+                  {labelOf(stop().id)}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-[0.9375rem] font-semibold leading-tight">
+                    <span class="font-normal text-muted-foreground">Next: </span>
+                    {stop().name}
+                  </p>
+                  <p class="font-coord mt-0.5 truncate text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
+                    <Show when={nextLeg()} fallback={summary()}>
+                      {(leg) => (
+                        <>
+                          {leg().pending
+                            ? "Finding the way…"
+                            : `${formatTime(leg().seconds, leg().estimate)} ${MODE_LABEL[ctl.mode()].toLowerCase()} · ${formatDistance(leg().meters)}`}
+                          {" · "}
+                          {summary()}
+                        </>
+                      )}
+                    </Show>
+                  </p>
+                </div>
+              </>
+            )}
+          </Show>
+        </header>
+
+        <div class="ld-scroll" ref={scroller}>
+          <div class="space-y-2 px-3 pb-0.5 pt-1.5">
+            {/* A finished day has nowhere left to go: no modes, no times. */}
+            <Show when={!ctl.allDone()}>
+              <ModeTabs
+                mode={ctl.mode()}
+                totals={ctl.totals()}
+                hasRoute={ctl.route().length > 1}
+                transitUrl={ctl.transit()?.url}
+                onPick={ctl.setMode}
+                onTransit={() =>
+                  capture("itinerary_google_link_opened", {
+                    has_trip: true,
+                    surface: "live_day",
+                    mode: "transit",
+                  })
+                }
+              />
+            </Show>
+
+            <Show when={!online()}>
+              <div class="ld-note" data-tone="warn" role="status">
+                <WifiOff class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+                <span>
+                  You're offline. Times are estimates and the order can't be changed.
+                  <Show when={ctl.canEdit()}> Ticks are kept on this device and sent later.</Show>
+                </span>
+              </div>
+            </Show>
+            <Show when={online() && ctl.keptTicks() > 0}>
+              <div class="ld-note" role="status">
+                Sending {ctl.keptTicks()} {ctl.keptTicks() === 1 ? "tick" : "ticks"} kept on this
+                device.
+              </div>
+            </Show>
+            <Show when={ctl.notice()}>
+              {(notice) => (
+                <div class="ld-note" data-tone="warn" role="alert">
+                  <span class="min-w-0 flex-1">{notice().text}</span>
+                  <button
+                    type="button"
+                    class="ld-icon-btn ld-focus -my-2 -mr-2 flex-none"
+                    aria-label="Dismiss"
+                    onClick={ctl.dismissNotice}
+                  >
+                    <X class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </Show>
+            <Show when={ctl.stops().length > 0 && !hasPositions()}>
+              <div class="ld-note">
+                None of these stops has a position yet, so there is no route to draw.
+              </div>
+            </Show>
+          </div>
+
+          <Show
+            when={ctl.stops().length > 0}
+            fallback={
+              <p class="px-4 py-8 text-center text-sm text-muted-foreground">
+                No stops on this day yet.
+              </p>
+            }
+          >
+            <Show
+              when={!ctl.allDone()}
+              fallback={
+                // Nothing left to do: the whole day, as it went.
+                <ul class="ld-list" aria-label="Stops, all done or skipped">
+                  <For each={ctl.foldedStops()} keyed={(s) => s.id}>
+                    {(stop) => <Row stop={stop()} index={-1} folded />}
+                  </For>
+                </ul>
+              }
+            >
+              <Show when={ctl.foldedStops().length > 0}>
+                <button
+                  type="button"
+                  class="ld-fold ld-focus"
+                  data-plain={ctl.canEdit() ? undefined : ""}
+                  aria-expanded={aria(foldOpen())}
+                  aria-controls="ld-folded"
+                  onClick={() => setFoldOpen((open) => !open)}
+                >
+                  <span />
+                  <span class="ld-fold__mark" aria-hidden="true">
+                    <Check class="h-3 w-3" stroke-width={3} />
+                  </span>
+                  <span class="ld-fold__text">
+                    {foldSummary(ctl.foldedStops().map((s) => s.status))}
+                    <ChevronDown
+                      class="h-4 w-4 flex-none"
+                      style={{ transform: foldOpen() ? "rotate(180deg)" : undefined }}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+                <Show when={foldOpen()}>
+                  <ul id="ld-folded" class="ld-list" aria-label="Done and skipped stops">
+                    <For each={ctl.foldedStops()} keyed={(s) => s.id}>
+                      {(stop) => <Row stop={stop()} index={-1} folded />}
+                    </For>
+                  </ul>
+                </Show>
+              </Show>
+
+              <Show when={ctl.day()}>
+                {(day) => (
+                  <StartRow
+                    day={day()}
+                    start={ctl.start()}
+                    choice={ctl.choice()}
+                    labelOf={labelOf}
+                    plain={!ctl.canEdit()}
+                    open={pickerOpen()}
+                    onOpenChange={(open) => {
+                      setPickerOpen(open);
+                      if (open && phone()) setSnap("full");
+                    }}
+                    onPick={ctl.setChoice}
+                    onMyLocation={useMyLocation}
+                    onPickOnMap={() => {
+                      setPickerOpen(false);
+                      setPicking(true);
+                      if (phone()) setSnap("peek");
+                    }}
+                    searchPlaces={props.searchPlaces}
+                  />
+                )}
+              </Show>
+
+              <ul class="ld-list" ref={list} aria-label="Stops still to do, in order">
+                <For each={ctl.openStops()} keyed={(s) => s.id}>
+                  {(stop, index) => <Row stop={stop()} index={index()} folded={false} />}
+                </For>
+              </ul>
+            </Show>
+          </Show>
+
+          {/* Under the list, not over it: on a phone the stops come first. */}
+          <div class="space-y-2 px-3 pt-3 empty:hidden">
+            <Show when={props.access === "read_only"}>
+              <div class="ld-note">
+                Only the trip's owner can tick stops off or change the order.
+              </div>
+            </Show>
+            <Show when={props.access === "signed_out"}>
+              <div class="ld-note">
+                <span class="min-w-0 flex-1">Sign in to tick stops off and change the order.</span>
+                <a
+                  class="ld-focus -my-1 inline-flex min-h-[44px] flex-none items-center rounded-lg px-2 font-semibold underline underline-offset-2"
+                  href={props.signInHref ?? "/auth/signin"}
+                >
+                  Sign in
+                </a>
+              </div>
+            </Show>
+          </div>
+
+          <Show when={adding() && ctl.canAdd() && online()}>
+            <div
+              id="ld-add-panel"
+              class="px-3 pt-3"
+              ref={(el) => queueMicrotask(() => el.scrollIntoView?.({ block: "nearest" }))}
+            >
+              <Loading fallback={<div class="ld-skeleton h-[104px] rounded-xl" />}>
+                <PlacePicker
+                  cityName={ctl.day()?.city}
+                  label={dayNumber() ? `Add to Day ${dayNumber()}` : "Add a stop"}
+                  onSelect={(poi) =>
+                    addPlace(
+                      {
+                        name: poi.name,
+                        poiId: poi.id || undefined,
+                        latitude: coord(poi.latitude),
+                        longitude: coord(poi.longitude),
+                        address: poi.address || undefined,
+                      },
+                      "search",
+                    )
+                  }
+                  onAddUnknown={(name) => addPlace({ name }, "named")}
+                  onCancel={() => setAdding(false)}
+                />
+              </Loading>
+            </div>
+          </Show>
+
+          <div class="flex flex-wrap items-center gap-2 px-3 pb-6 pt-3">
+            <Show when={ctl.canAdd()}>
+              <button
+                type="button"
+                class="ld-chip-btn ld-focus"
+                data-testid="ld-add-stop"
+                disabled={!online()}
+                aria-expanded={aria(adding())}
+                aria-controls="ld-add-panel"
+                onClick={() => setAdding((was) => !was)}
+              >
+                <Plus class="h-4 w-4" aria-hidden="true" />
+                Add stop
+              </button>
+            </Show>
+            <Show when={ctl.handoff()}>
+              {(handoff) => (
+                <a
+                  class="ld-chip-btn ld-focus"
+                  href={handoff().url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() =>
+                    capture("itinerary_google_link_opened", {
+                      has_trip: true,
+                      surface: "live_day",
+                      mode: ctl.mode(),
+                    })
+                  }
+                >
+                  Open in Google Maps
+                  <ExternalLink class="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+            </Show>
+            <Show when={ctl.handoff()?.note}>
+              <p class="w-full px-1 text-xs text-muted-foreground">{ctl.handoff()?.note}.</p>
+            </Show>
+          </div>
+        </div>
+
+        <div class="sr-only" aria-live="polite">
+          {announce()}
+        </div>
+      </section>
+    </div>
+  );
+}

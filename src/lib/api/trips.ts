@@ -697,20 +697,43 @@ export const tripEdits = {
   }) => mapTrip(await tripClient.moveStop(create(MoveStopRequestSchema, i))),
 };
 
-export const useTrip = (id: () => string | undefined) =>
-  useAppQuery(() => ({
+/**
+ * Which copy of a trip to keep. A trip's version only ever goes up, so a
+ * lower one is an answer that was overtaken on its way here (a slow read
+ * arriving after a save) and must not replace what the page already shows.
+ * An equal version is taken: a tick or a link setting changes the trip
+ * without moving its version.
+ */
+export const newerTrip = (held: Trip | undefined, incoming: Trip): Trip =>
+  held && held.id === incoming.id && held.version > incoming.version ? held : incoming;
+
+/** Writes a trip into the cache unless a newer one is there; answers with the one kept. */
+const storeTrip = (qc: QueryClient, trip: Trip): Trip => {
+  const key = tripKeys.detail(trip.id);
+  const kept = newerTrip(qc.getQueryData<Trip>(key), trip);
+  if (kept === trip) qc.setQueryData(key, trip);
+  return kept;
+};
+
+/** GetTrip for the trip page: the server's answer, unless the page already holds a newer one. */
+export const readTrip = async (qc: QueryClient, tripId: string): Promise<Trip> => {
+  const res = await tripClient.getTrip(create(GetTripRequestSchema, { tripId }));
+  const trip = newerTrip(qc.getQueryData<Trip>(tripKeys.detail(tripId)), mapTrip(res));
+  cacheTripOffline(trip);
+  return trip;
+};
+
+export const useTrip = (id: () => string | undefined) => {
+  const qc = useQueryClient();
+  return useAppQuery(() => ({
     queryKey: tripKeys.detail(id() ?? ""),
     enabled: !!id(),
-    queryFn: async () => {
-      const res = await tripClient.getTrip(create(GetTripRequestSchema, { tripId: id()! }));
-      const trip = mapTrip(res);
-      cacheTripOffline(trip);
-      return trip;
-    },
+    queryFn: () => readTrip(qc, id()!),
     // Serve last cached copy while offline / before network returns.
     placeholderData: () => getCachedTrip(id() ?? ""),
     networkMode: "offlineFirst",
   }));
+};
 
 // ---- mutations ----
 
@@ -732,7 +755,7 @@ export const useSaveTrip = () => {
         stop_count: t.days.reduce((count, day) => count + day.stops.length, 0),
       });
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
-      qc.setQueryData(tripKeys.detail(t.id), t);
+      storeTrip(qc, t);
     },
   }));
 };
@@ -743,7 +766,7 @@ export const useSaveTrip = () => {
  */
 const settleTrip = (qc: QueryClient, t: Trip) => {
   const before = qc.getQueryData<Trip>(tripKeys.detail(t.id));
-  qc.setQueryData(tripKeys.detail(t.id), t);
+  storeTrip(qc, t);
   if (before?.savedAt !== t.savedAt) void qc.invalidateQueries({ queryKey: tripKeys.list() });
 };
 
@@ -900,10 +923,12 @@ export const mayApplySuggestions = (
   trip: Pick<Trip, "owner" | "viewerRole" | "coPlannersMayApply">,
 ) => !trip.owner || (trip.viewerRole === "co_planner" && !!trip.coPlannersMayApply);
 
-export const rememberTrip = (qc: QueryClient, trip: Trip) => {
-  qc.setQueryData(tripKeys.detail(trip.id), trip);
+export const rememberTrip = (qc: QueryClient, trip: Trip): Trip => {
+  // An answer overtaken by a newer one is not kept; the caller gets the one that is.
+  const kept = storeTrip(qc, trip);
   void qc.invalidateQueries({ queryKey: tripKeys.list() });
-  cacheTripOffline(trip);
+  cacheTripOffline(kept);
+  return kept;
 };
 
 // The trip's plan: dates, a stay per city, flights. Each has its own RPC

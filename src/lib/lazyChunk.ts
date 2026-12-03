@@ -66,8 +66,9 @@ export function isChunkLoadFailure(error: unknown): boolean {
 /**
  * `lazy()`, plus one reload when the chunk is missing because the build moved.
  *
- * A failure that a reload cannot explain is re-thrown untouched, so the
- * nearest ErrorBoundary still sees a real error rather than a blank refresh.
+ * A failure that a reload cannot explain or cannot fix (the device is offline)
+ * is re-thrown untouched, so the nearest ErrorBoundary still sees a real error
+ * rather than a blank refresh.
  */
 // The constraint mirrors solid-js `lazy` exactly, props included: narrowing it
 // here would reject components this is meant to wrap.
@@ -76,6 +77,13 @@ export function lazyChunk<T extends Component<any>>(loader: () => Promise<{ defa
   return lazy<T>(() =>
     loader().catch((error: unknown) => {
       if (!isChunkLoadFailure(error) || typeof window === "undefined") throw error;
+      // Offline, a reload cannot fetch a newer document: at best it changes
+      // nothing, at worst it swaps a working page for "no connection". The
+      // nearest boundary shows the failure and the page stays usable.
+      // (`onLine` missing altogether is not "offline".)
+      if (typeof navigator !== "undefined" && "onLine" in navigator && !navigator.onLine) {
+        throw error;
+      }
       if (reloadedRecently()) {
         logger.error("[chunk] still missing after a reload; not reloading again", error);
         throw error;

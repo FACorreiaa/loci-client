@@ -126,6 +126,76 @@ describe("trip view keep, notes and dates", () => {
     );
   });
 
+  it("send waits for an edit in flight and sends the version the view then holds", async () => {
+    const view = await mountView(base());
+    let release!: (t: Trip) => void;
+    setDates.mockReturnValueOnce(new Promise<Trip>((resolve) => (release = resolve)));
+    const first = view.setStartDate("2026-12-01");
+    await vi.waitFor(() => expect(view.busy()).toBe(true));
+    const edit = vi.fn(async (current: Trip) => ({ ...current, version: current.version + 1n }));
+    const sent = view.send(edit);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(edit).not.toHaveBeenCalled();
+    release(base({ startDate: "2026-12-01", version: 5n }));
+    await first;
+    const saved = await sent;
+    expect(edit.mock.calls[0][0].version).toBe(5n);
+    expect(saved.version).toBe(6n);
+    expect(view.trip()?.version).toBe(6n);
+    expect(view.busy()).toBe(false);
+  });
+
+  it("send hands a failure back as it is: no toast, no reload", async () => {
+    const view = await mountView(base());
+    const { showToast } = await import("@/lib/toast-store");
+    fetchTrip.mockClear();
+    const refused = new ConnectError("stale", Code.FailedPrecondition);
+    await expect(view.send(() => Promise.reject(refused))).rejects.toBe(refused);
+    expect(showToast).not.toHaveBeenCalled();
+    expect(fetchTrip).not.toHaveBeenCalled();
+    expect(view.trip()?.version).toBe(4n);
+    expect(view.busy()).toBe(false);
+  });
+
+  it("fresh reads the trip again and answers with it", async () => {
+    const view = await mountView(base());
+    fetchTrip.mockResolvedValue(base({ version: 9n }));
+    expect((await view.fresh()).version).toBe(9n);
+    expect(view.trip()?.version).toBe(9n);
+  });
+
+  it("never goes back to a lower version: a slow read cannot undo a newer save", async () => {
+    const view = await mountView(base());
+    // A read starts while the trip is at version 4 and is slow to answer.
+    let answerRead!: (t: Trip) => void;
+    fetchTrip.mockReturnValueOnce(new Promise<Trip>((resolve) => (answerRead = resolve)));
+    const reading = view.refetch();
+    // Meanwhile a save lands at version 5.
+    const saved = base({ version: 5n, title: "saved" });
+    await view.send(async () => saved);
+    expect(view.trip()?.version).toBe(5n);
+    // The read answers with what the server had before the save.
+    answerRead(base({ version: 4n, title: "old" }));
+    await reading;
+    expect(view.trip()?.version).toBe(5n);
+    expect(view.trip()?.title).toBe("saved");
+  });
+
+  it("adopt answers with the trip it kept, and takes a same-version change", async () => {
+    const view = await mountView(base({ version: 5n }));
+    expect(view.adopt(base({ version: 3n, title: "older" })).version).toBe(5n);
+    expect(view.trip()?.title).not.toBe("older");
+    // A tick or a link setting changes the trip without moving its version.
+    expect(view.adopt(base({ version: 5n, title: "same version" })).title).toBe("same version");
+    await vi.waitFor(() => expect(view.trip()?.title).toBe("same version"));
+  });
+
+  it("fresh answers with the newer trip the view holds when the read was older", async () => {
+    const view = await mountView(base({ version: 5n }));
+    fetchTrip.mockResolvedValueOnce(base({ version: 4n }));
+    expect((await view.fresh()).version).toBe(5n);
+  });
+
   it("keep waits for an edit in flight, then keeps and returns the trip", async () => {
     const view = await mountView(base());
     let release!: (t: Trip) => void;

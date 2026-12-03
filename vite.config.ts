@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { API_CACHE_PATTERN } from "./src/lib/sw-api-cache";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -73,7 +74,8 @@ const pwa = VitePWA({
         },
       },
       {
-        urlPattern: /^https:\/\/api\.*/i,
+        // Loci's own API only; never Mapbox. See the module.
+        urlPattern: API_CACHE_PATTERN,
         handler: "NetworkFirst",
         options: {
           cacheName: "api-cache",

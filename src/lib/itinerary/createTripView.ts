@@ -67,6 +67,9 @@ export function createTripView(opts: TripViewOptions) {
 
   const adopt = (next: Trip): Trip => {
     const prev = trip();
+    // A trip's version only goes up: a lower one is an answer overtaken on
+    // its way here (a slow read landing after a save), and is not shown.
+    if (prev && prev.id === next.id && next.version < prev.version) return prev;
     // Edit responses carry the trip but not who is looking at it; that does
     // not change with an edit, so it is kept from the trip as it was read.
     const merged: Trip =
@@ -285,6 +288,35 @@ export function createTripView(opts: TripViewOptions) {
     },
     refetch: load,
     adopt,
+    /**
+     * One edit from a caller that queues and retries by itself (the live
+     * day's reorder queue). Unlike the edits below it waits for an edit in
+     * flight instead of being dropped, is handed the trip as it stands then
+     * (so it sends the version this view holds, whatever the caller last
+     * saw), and throws what the server said with no toast and no reload.
+     */
+    send: async (edit: (current: Trip) => Promise<Trip>): Promise<Trip> => {
+      for (let waited = 0; busy() && waited < 10_000; waited += 50) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const current = trip();
+      if (!current) throw new Error("There is no trip to edit");
+      setBusy(true);
+      try {
+        return adopt(await edit(current));
+      } finally {
+        setBusy(false);
+        flush();
+        void flushQueued();
+      }
+    },
+    /** Reads the trip again and answers with what this view then holds. */
+    fresh: async (): Promise<Trip> => {
+      await load();
+      const current = trip();
+      if (!current) throw new Error("The trip could not be read");
+      return current;
+    },
     /**
      * Keeps the trip (Save). Owner-only: resolves with the kept trip, or null
      * when there is no trip of the caller's to keep. Waits for an edit in

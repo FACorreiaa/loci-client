@@ -89,7 +89,15 @@ export type AnalyticsEvent =
   /** "Getting around from …" was shown for a stay. source, status, stops, day_starts, has_airport. */
   | "stay_transport_viewed"
   /** A Directions link from a stay was opened. source, kind: day | airport, mode?. */
-  | "stay_directions_opened";
+  | "stay_directions_opened"
+  /** The live day screen was shown for a trip day. access, stops, open, mode, start. */
+  | "live_day_opened"
+  /** A stop was ticked, skipped or reopened on the live day. status, via: row | arrival. */
+  | "live_day_stop_marked"
+  /** The live day's travel mode was changed. mode. */
+  | "live_day_mode_changed"
+  /** The live day's start was picked. kind: my_location | hotel | stop | place | map_point | default. */
+  | "live_day_start_changed";
 
 export type AnalyticsProperties = Record<string, unknown>;
 

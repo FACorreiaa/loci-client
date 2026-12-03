@@ -79,10 +79,10 @@
     "/support": 255918,
     "/t/[code]": 269486,
     "/trip-setup": 259866,
-    "/trips/[id]": 375832,
+    "/trips/[id]": 279508,
     "/trips": 314963,
     "/u/[username]": 275638,
     "/visited": 265026
   },
-  "totalJs": 1798352
+  "totalJs": 1806336
 }

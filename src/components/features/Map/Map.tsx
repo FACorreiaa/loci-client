@@ -15,11 +15,14 @@ import {
   LAYER_ROUTES,
   LAYER_SIGNAL_HALO,
   LAYER_SIGNAL_POINTS,
+  SOURCE_LIVE_ROUTE,
   SOURCE_POIS,
   SOURCE_ROUTES,
   SOURCE_SIGNALS,
+  SOURCE_USER_DOT,
 } from "./constants";
-import { buildPoiData, createPoiIndex } from "./data";
+import { buildPoiData, buildRouteLegData, buildUserDotData, createPoiIndex } from "./data";
+import { ensureLiveLayers } from "./layers/liveLayers";
 import { toNum } from "./geo";
 import { animateRoutes, ensurePoiLayers } from "./layers/poiLayers";
 import { buildSignalData, ensureSignalLayers } from "./layers/signalLayers";
@@ -50,6 +53,12 @@ const MapComponent = (props: MapComponentProps) => {
     followColorMode: () => props.followColorMode ?? true,
     enable3D: () => props.enable3D ?? true,
     cinematic: () => props.cinematic ?? false,
+    cluster: () => props.cluster ?? true,
+    popups: () => props.popups ?? true,
+    controls: () => props.controls ?? true,
+    refitOn: () => props.refitOn ?? "data",
+    // The live day's layers exist only on a map that is handed a route or a dot.
+    live: () => props.routeLegs !== undefined || props.userDot !== undefined,
   };
   const theme = useTheme();
   let mapContainer: HTMLDivElement | undefined;
@@ -61,6 +70,8 @@ const MapComponent = (props: MapComponentProps) => {
   let handlersBound = false;
   // What the camera last fitted, and whether the user has steered since. See refit.ts.
   let follow: CameraFollow | null = null;
+  // The pins the camera was last asked to show, for fitting them again.
+  let fitted: POI[] = [];
   // Decided once at creation from the container width: phones get a gentler
   // pitch and no terrain.
   let isMobileMap = false;
@@ -78,7 +89,8 @@ const MapComponent = (props: MapComponentProps) => {
   const applySelection = (selectedId?: string) => {
     const map = lifecycle.map();
     if (!map) return;
-    const nextId = selectedId ? (index.featureIdByName.get(selectedId) ?? null) : null;
+    const byKey = props.selectBy === "id" ? index.featureIdById : index.featureIdByName;
+    const nextId = selectedId ? (byKey.get(selectedId) ?? null) : null;
     if (selectedFeatureId === nextId) return;
     setFeatureSelected(map, selectedFeatureId, false);
     selectedFeatureId = nextId;
@@ -89,6 +101,7 @@ const MapComponent = (props: MapComponentProps) => {
       if (entry) {
         const lngLat: [number, number] = [toNum(entry.poi.longitude), toNum(entry.poi.latitude)];
         moveCameraTo(map, { center: lngLat, zoom: Math.max(map.getZoom(), 14) }, "fly");
+        if (!opt.popups()) return;
         popup
           ?.setLngLat(lngLat)
           .setDOMContent(
@@ -101,6 +114,11 @@ const MapComponent = (props: MapComponentProps) => {
       }
     } else {
       popup?.remove();
+      // A map that fits only when its pins change would otherwise stay zoomed
+      // in on the pin just let go of: show the whole day again.
+      if (opt.refitOn() === "ids" && fitted.length > 0) {
+        fitToData(map, fitted, mapContainer, props.cameraPadding, props.fitPoints);
+      }
     }
   };
 
@@ -136,7 +154,16 @@ const MapComponent = (props: MapComponentProps) => {
       const entry = index.poiByFeatureId.get(fid);
       if (!entry) return;
       props.onSelect?.(entry.poi, entry.index);
-      applySelection(entry.poi.name);
+      applySelection(props.selectBy === "id" ? entry.poi.id : entry.poi.name);
+    });
+
+    // A tap that hit no pin, for callers that asked (picking a point on the map).
+    // eslint-disable-next-line solid/reactivity -- a map event handler: it reads the current props when the event fires
+    map.on("click", (e) => {
+      if (!props.onMapClick) return;
+      const layers = [LAYER_POINTS, LAYER_CLUSTERS].filter((id) => map.getLayer(id));
+      if (map.queryRenderedFeatures(e.point, { layers }).length > 0) return;
+      props.onMapClick({ latitude: e.lngLat.lat, longitude: e.lngLat.lng });
     });
 
     const pointer = (layer: string) => {
@@ -148,8 +175,9 @@ const MapComponent = (props: MapComponentProps) => {
   };
 
   const ensureLayers = (map: mapboxgl.Map) => {
-    ensurePoiLayers(map);
+    ensurePoiLayers(map, { cluster: opt.cluster() });
     ensureSignalLayers(map);
+    if (opt.live()) ensureLiveLayers(map);
     bindHandlers(map);
   };
 
@@ -175,6 +203,17 @@ const MapComponent = (props: MapComponentProps) => {
     for (const id of [LAYER_SIGNAL_HALO, LAYER_SIGNAL_POINTS]) {
       set(id, visible.alerts);
     }
+  };
+
+  /** The live day's route and dot, each in its own source: neither ever moves the camera. */
+  const pushLive = (map: mapboxgl.Map, legs = props.routeLegs, dot = props.userDot) => {
+    if (legs === undefined && dot === undefined) return;
+    if (!map.getSource(SOURCE_POIS) && !map.isStyleLoaded()) return;
+    ensureLiveLayers(map);
+    map
+      .getSource<mapboxgl.GeoJSONSource>(SOURCE_LIVE_ROUTE)
+      ?.setData(buildRouteLegData(legs ?? []));
+    map.getSource<mapboxgl.GeoJSONSource>(SOURCE_USER_DOT)?.setData(buildUserDotData(dot));
   };
 
   /** Update source data in place — no marker teardown/rebuild churn. */
@@ -203,12 +242,17 @@ const MapComponent = (props: MapComponentProps) => {
     map
       .getSource<mapboxgl.GeoJSONSource>(SOURCE_SIGNALS)
       ?.setData(buildSignalData(props.alerts ?? []));
+    pushLive(map);
     applyVisibility(map);
     // Follow the pins only while the user is not steering (refit.ts): a city
     // still streaming must not cancel the pan they just started.
     const ids = valid.map((p) => p.id ?? p.name);
-    const refit = fit && shouldRefit(follow, ids);
-    if (refit) fitToData(map, valid, mapContainer);
+    const sameIds =
+      follow !== null && follow.ids.size === ids.length && ids.every((id) => follow!.ids.has(id));
+    const refit =
+      fit && (opt.refitOn() === "ids" ? ids.length > 0 && !sameIds : shouldRefit(follow, ids));
+    fitted = valid;
+    if (refit) fitToData(map, valid, mapContainer, props.cameraPadding, props.fitPoints);
     follow = { ids: new Set(ids), userMoved: refit ? false : (follow?.userMoved ?? false) };
     // Re-apply selection if the selected POI is still present.
     applySelection(props.selectedId);
@@ -261,15 +305,17 @@ const MapComponent = (props: MapComponentProps) => {
     // style.load must find a popup already there.
     onCreated: (map) => {
       map.getContainer().setAttribute("aria-label", "Map of itinerary points of interest");
-      map.addControl(new mapboxgl.NavigationControl(), "top-right");
-      map.addControl(
-        new mapboxgl.GeolocateControl({
-          positionOptions: { enableHighAccuracy: true },
-          trackUserLocation: true,
-          showUserHeading: true,
-        }),
-        "top-right",
-      );
+      if (opt.controls()) {
+        map.addControl(new mapboxgl.NavigationControl(), "top-right");
+        map.addControl(
+          new mapboxgl.GeolocateControl({
+            positionOptions: { enableHighAccuracy: true },
+            trackUserLocation: true,
+            showUserHeading: true,
+          }),
+          "top-right",
+        );
+      }
       popup = new mapboxgl.Popup({ offset: 18, closeButton: true, closeOnClick: false });
       // A gesture or a control button carries originalEvent; our own fits and
       // fly-throughs do not, so they never count as the user steering.
@@ -343,6 +389,27 @@ const MapComponent = (props: MapComponentProps) => {
       if (!map) return;
       const source = map.getSource<mapboxgl.GeoJSONSource>(SOURCE_SIGNALS);
       source?.setData(buildSignalData(alerts ?? []));
+    },
+  );
+
+  // The live day's route and you-are-here dot: in place, never a refit.
+  createEffect(
+    () => ({ legs: props.routeLegs, dot: props.userDot }),
+    ({ legs, dot }) => {
+      const map = lifecycle.map();
+      if (map) pushLive(map, legs, dot);
+    },
+  );
+
+  createEffect(
+    () => ({ padding: props.cameraPadding, key: props.fitKey, more: props.fitPoints }),
+    ({ padding, key, more }) => {
+      const map = lifecycle.map();
+      // The room changed (a sheet moved), or what to frame did: show the same
+      // pins in what is left, unless the user has taken the camera somewhere.
+      if (map && (padding || key !== undefined) && follow && !follow.userMoved) {
+        fitToData(map, fitted, mapContainer, padding, more);
+      }
     },
   );
 

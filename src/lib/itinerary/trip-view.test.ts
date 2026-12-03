@@ -48,6 +48,24 @@ describe("mergeTripIntoStops", () => {
     expect(view.stops[1].check).toBeUndefined();
   });
 
+  it("carries whether a stop is done or skipped onto the card", () => {
+    const view = mergeTripIntoStops(
+      trip([
+        {
+          id: "d1",
+          dayNumber: 1,
+          stops: [
+            stop({ id: "s1", name: "Museu", mark: "done" }),
+            stop({ id: "s2", name: "Miradouro", mark: "skipped", orderIndex: 1 }),
+            stop({ id: "s3", name: "Cafe", orderIndex: 2 }),
+          ],
+        },
+      ]),
+      [card({ key: "g1", name: "Museu" })],
+    );
+    expect(view.stops.map((s) => s.mark)).toEqual(["done", "skipped", undefined]);
+  });
+
   it("draws the trip's order, not the generated one", () => {
     const view = mergeTripIntoStops(
       trip([
