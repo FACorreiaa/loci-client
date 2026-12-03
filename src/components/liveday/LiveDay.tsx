@@ -445,6 +445,26 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     setAnnounce(`${name} moved to stop ${from + dir + 1} of ${ctl.openCount()} left.`);
   };
 
+  /**
+   * The host's Overview edits the same trip. An order still on its way must
+   * land first, or the next edit there would be sent against an old version.
+   * Capped, so a slow network never traps the traveller on this screen.
+   */
+  const leaveForOverview = () => {
+    if (!ctl.saving()) {
+      props.onOverview?.();
+      return;
+    }
+    let left = false;
+    const leave = () => {
+      if (left) return;
+      left = true;
+      props.onOverview?.();
+    };
+    void ctl.flush().then(leave, leave);
+    setTimeout(leave, 4000);
+  };
+
   // ---- words ----
 
   const nextStop = createMemo(() => ctl.stops().find((s) => s.id === ctl.nextStopId()));
@@ -568,7 +588,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           days={props.trip.days}
           dayId={props.dayId}
           onPick={props.onDayChange}
-          onOverview={props.onOverview}
+          onOverview={props.onOverview ? leaveForOverview : undefined}
         />
 
         <header class="flex min-h-[46px] flex-none items-center gap-3 border-b border-border px-4 py-1">

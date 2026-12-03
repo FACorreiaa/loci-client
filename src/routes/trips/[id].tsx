@@ -80,6 +80,19 @@ import { FindFlightsButton } from "~/components/flights/FindFlightsDialog";
 import { planApi } from "~/lib/api/trip-plan";
 import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { fetchTrip, tripEdits } from "~/lib/api/trips";
+import TripDayView from "~/components/trip/TripDayView";
+import TripViewSwitch from "~/components/trip/TripViewSwitch";
+import type { LiveDayApi } from "~/components/liveday/types";
+import {
+  chooseView,
+  dayAccessOf,
+  dayIdFromParam,
+  openingDayId,
+  viewFromParam,
+  withStopMark,
+} from "~/lib/trips/live-day-host";
+import { toastForMark } from "~/lib/trips/mark-toast";
 
 // Opened on demand from the More menu, so their code loads only when asked for.
 const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
@@ -254,13 +267,108 @@ export default function TripEditor() {
     },
     (hit) => {
       if (!hit) return;
-      setSearchParams({ swap: undefined }, { replace: true });
+      // The picker it opens is in Overview: stay there once the param is gone.
+      setSearchParams({ swap: undefined, view: "overview" }, { replace: true });
       if (hit.mode === "none" || !hit.found) return;
       if (hit.mode === "direct") setEditing(true);
       else setSuggesting(true);
       setReplacingStopID(hit.swap);
     },
   );
+  // ---- Day (the live day screen) and Overview (everything below) ----
+  //
+  // What a plain link opens on is decided once per trip, when it first loads:
+  // ticking the last stop of a day must not throw the traveller into Overview.
+  const opening = createMemo((was: { id: string; dayId?: string } | undefined) => {
+    const t = trip();
+    if (!t) return undefined;
+    if (was?.id === t.id) return was;
+    return { id: t.id, dayId: openingDayId(t, new Date()) };
+  });
+  // A #fragment can only mean something in Overview. Read once: the router
+  // does not rebuild this page for a hash.
+  const hadHash = typeof window !== "undefined" && window.location.hash.length > 1;
+  const askedDayId = () => {
+    const t = trip();
+    return t ? dayIdFromParam(t, searchParams.day) : undefined;
+  };
+  const dayId = () => askedDayId() ?? opening()?.dayId ?? trip()?.days[0]?.id;
+  const view = createMemo(() => {
+    const t = trip();
+    if (!t || !dayId()) return "overview";
+    const asked = askedDayId();
+    return chooseView({
+      asked: viewFromParam(searchParams.view),
+      pointsIntoOverview: typeof searchParams.swap === "string" || hadHash,
+      askedDay: asked ? t.days.find((d) => d.id === asked) : undefined,
+      openingDayId: opening()?.dayId,
+    });
+  });
+  const showView = (next: "day" | "overview") => setSearchParams({ view: next });
+  const showDay = (id: string) => {
+    const day = trip()?.days.find((d) => d.id === id);
+    if (day) setSearchParams({ day: String(day.dayNumber) }, { replace: true });
+  };
+
+  /** Writes a trip the server sent into the one copy this page reads. */
+  const settle = (saved: Trip) => {
+    rememberTrip(queryClient, saved);
+    return saved;
+  };
+  /**
+   * The day screen's saves. They write the same cached trip the Overview's
+   * edits read their version from, so the two never hold different versions.
+   */
+  const dayApi: LiveDayApi = {
+    reorderStops: async (input) => settle(await tripEdits.reorder(input)),
+    moveStop: async (input) => settle(await tripEdits.move(input)),
+    removeStop: async (input) => {
+      const gone = trip()
+        ?.days.flatMap((d) => d.stops)
+        .find((s) => s.id === input.stopId);
+      const saved = settle(
+        await tripEdits.remove({
+          tripId: input.tripId,
+          stopId: input.stopId,
+          baseVersion: input.baseVersion,
+        }),
+      );
+      // As Overview's remove does: a recommended place taken out is a signal.
+      if (gone?.recommendationTrace) {
+        void recordRecommendationEvents([
+          {
+            eventType: "RECOMMENDATION_EVENT_TYPE_REMOVED_FROM_TRIP",
+            trace: gone.recommendationTrace,
+            poiId: gone.poiId,
+            tripId: saved.id,
+          },
+        ]);
+      }
+      return saved;
+    },
+    fetchTrip: async (id) => settle(await fetchTrip(id)),
+    markStop: async (input) => {
+      const day = trip()?.days.find((d) => d.id === input.dayId);
+      // A mutation holds the writes made in the same frame until it settles;
+      // land the tick first so it shows while the call is in flight.
+      flush();
+      const res = await markStop.mutate({
+        tripId: input.tripId,
+        dayId: input.dayId,
+        stopId: input.stopId,
+        mark: input.status,
+      });
+      if (day) {
+        toastForMark(res, { tripId: input.tripId, dayId: day.id, dayNumber: day.dayNumber });
+      }
+    },
+    isConflict: isTripConflict,
+  };
+  const markSaved = (stopId: string, status: StopMark) =>
+    queryClient.setQueryData(["trips", "detail", params.id!], (old: Trip | undefined) =>
+      old ? withStopMark(old, stopId, status) : old,
+    );
+
   const suggest = async (change: SuggestedChange, onDone?: () => void) => {
     try {
       const p = await propose.mutate({ tripId: params.id!, baseVersion: version(), change });
@@ -371,19 +479,7 @@ export default function TripEditor() {
     flush();
     try {
       const res = await markStop.mutate({ tripId: t.id, dayId: day.id, stopId: stop.id, mark });
-      if (res.tripFinished) {
-        showToast({
-          id: `field-trip-${t.id}`,
-          title: `Trip finished · +${res.points} field score`,
-          action: { label: "Field", href: "/field" },
-        });
-      } else if (res.dayFinished) {
-        showToast({
-          id: `field-day-${day.id}`,
-          title: `Day ${day.dayNumber} finished · +${res.points} field score`,
-          action: { label: "Field", href: "/field" },
-        });
-      }
+      toastForMark(res, { tripId: t.id, dayId: day.id, dayNumber: day.dayNumber });
     } catch {
       void queryClient.invalidateQueries({ queryKey: key });
     } finally {
@@ -516,7 +612,8 @@ export default function TripEditor() {
     ]);
   };
 
-  return (
+  // Today's page, whole: what "Overview" shows.
+  const Overview = () => (
     <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <Show when={tripQuery.isLoading}>
         <TripDetailSkeleton />
@@ -535,6 +632,9 @@ export default function TripEditor() {
       <Show when={trip()} keyed>
         {(t) => (
           <>
+            <Show when={dayId()}>
+              <TripViewSwitch class="mb-4" onDay={() => showView("day")} />
+            </Show>
             <TripHero
               trip={t}
               tripId={params.id!}
@@ -884,5 +984,24 @@ export default function TripEditor() {
         )}
       </Show>
     </main>
+  );
+
+  // The day screen sits outside the keyed block above, which rebuilds on
+  // every saved trip: a reorder must not remount the map.
+  return (
+    <Show when={view() === "day" ? trip() : undefined} fallback={<Overview />}>
+      {(t) => (
+        <TripDayView
+          trip={t()}
+          dayId={dayId()!}
+          onDayChange={showDay}
+          access={dayAccessOf(t(), !!user())}
+          api={dayApi}
+          onTrip={() => {}}
+          onMarkSaved={markSaved}
+          onOverview={() => showView("overview")}
+        />
+      )}
+    </Show>
   );
 }

@@ -1,0 +1,414 @@
+// @vitest-environment happy-dom
+import "fake-indexeddb/auto";
+import { createSignal, flush as settle, Show } from "solid-js";
+import { render } from "@solidjs/web";
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { Code, ConnectError } from "@connectrpc/connect";
+
+const h = vi.hoisted(() => ({
+  /** The address's query, and every write the page makes to it. */
+  search: {} as Record<string, string | undefined>,
+  searchWrites: [] as { next: Record<string, string | undefined>; replace?: boolean }[],
+  bump: undefined as unknown as () => void,
+  read: undefined as unknown as () => number,
+  /** What a call answers with, by method name; the default is a bare trip. */
+  answers: {} as Record<string, Record<string, unknown>>,
+  signedIn: true,
+  capability: "new" as "new" | "old" | "unknown",
+  trip: undefined as unknown,
+  fetches: 0,
+  calls: [] as { method: string; message: Record<string, unknown> }[],
+  fail: undefined as undefined | Error,
+  /** A method whose answer never comes, to look at the page mid-request. */
+  hang: undefined as undefined | string,
+  navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
+}));
+
+vi.mock("~/lib/connect-transport", () => ({
+  transport: {
+    unary: async (
+      method: { name: string; output: never },
+      _s: unknown,
+      _t: unknown,
+      _h: unknown,
+      message: Record<string, unknown>,
+    ) => {
+      h.calls.push({ method: method.name, message });
+      if (h.fail) throw h.fail;
+      if (h.hang === method.name) await new Promise(() => {});
+      return {
+        stream: false,
+        method,
+        header: new Headers(),
+        trailer: new Headers(),
+        message: create(
+          method.output,
+          (h.answers[method.name] ?? { id: "t1", version: 6n }) as never,
+        ),
+      };
+    },
+  },
+}));
+vi.mock("@solidjs/router", () => ({
+  A: (p: { href: string; class?: string; children?: unknown }) => (
+    <a href={p.href} class={p.class}>
+      {p.children as never}
+    </a>
+  ),
+  useParams: () => ({ id: "t1" }),
+  useSearchParams: () => [
+    new Proxy(
+      {},
+      {
+        get: (_t, key: string) => {
+          h.read();
+          return h.search[key];
+        },
+      },
+    ),
+    (next: Record<string, string | undefined>, opts?: { replace?: boolean }) => {
+      h.searchWrites.push({ next, replace: opts?.replace });
+      Object.assign(h.search, next);
+      h.bump();
+    },
+  ],
+  useNavigate: () => h.navigate,
+}));
+vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
+vi.mock("~/lib/api/trips", async (orig) => {
+  const actual = await orig<typeof import("~/lib/api/trips")>();
+  const { useAppQuery } = await import("~/lib/api/authed-query");
+  return {
+    ...actual,
+    useTrip: () =>
+      useAppQuery(() => ({
+        queryKey: actual.tripKeys.detail("t1"),
+        queryFn: async () => {
+          h.fetches++;
+          return h.trip as never;
+        },
+      })),
+  };
+});
+vi.mock("~/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: () => (h.signedIn ? { id: "u1" } : undefined) }),
+}));
+vi.mock("~/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
+vi.mock("~/lib/api/trip-proposals", () => ({
+  useTripProposals: () => ({ data: [], isSuccess: true, refetch: () => {} }),
+  useProposeTripChange: () => ({ mutate: () => {}, isPending: false }),
+}));
+vi.mock("~/lib/api/trip-comments", () => ({
+  useTripComments: () => ({ isPending: true, isLoadingError: false }),
+  flattenCommentPages: () => ({ comments: [], hasMore: false }),
+}));
+// mapbox-gl needs WebGL; these tests are about the page around the map.
+vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
+vi.mock("~/lib/trip-offline-cache", async (orig) => ({
+  ...(await orig<typeof import("~/lib/trip-offline-cache")>()),
+  cacheTripOffline: () => {},
+}));
+vi.mock("~/lib/api/recommendations", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/recommendations")>()),
+  recordRecommendationEvents: async () => {},
+}));
+vi.mock("~/components/trip/TripExportMenu", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripChecklists", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripPlanPanel", () => ({ default: () => null }));
+vi.mock("~/components/trip/StayTransportSection", () => ({ TripStayTransport: () => null }));
+vi.mock("~/components/trip/TripMembersBar", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripProposals", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripComments", () => ({ default: () => null }));
+vi.mock("~/components/trip/PlacePicker", () => ({ default: () => null }));
+vi.mock("~/components/trip/TripHistorySheet", () => ({
+  default: (p: { open: boolean }) => (
+    <Show when={p.open}>
+      <div>History sheet open</div>
+    </Show>
+  ),
+}));
+vi.mock("~/components/social/TripSharePanel", () => ({ default: () => null }));
+vi.mock("~/components/features/Globe/TripGlobe", () => ({ default: () => null }));
+vi.mock("~/components/flights/FindFlightsDialog", () => ({ FindFlightsButton: () => null }));
+vi.mock("~/components/ranking/HowWasIt", () => ({ default: () => null }));
+vi.mock("~/components/TripMoney", () => ({ default: () => null }));
+vi.mock("~/components/LocalWeather", () => ({ default: () => null }));
+
+import { create } from "@bufbuild/protobuf";
+import type { Trip } from "~/lib/api/trips";
+import { dismissToast, toasts } from "~/lib/toast-store";
+import TripEditor from "./[id]";
+
+const [tick, setTick] = createSignal(0);
+h.read = tick;
+h.bump = () => {
+  setTick((n) => n + 1);
+  settle();
+};
+
+const stop = (id: string, orderIndex: number, over: Record<string, unknown> = {}) => ({
+  id,
+  name: `Stop ${id}`,
+  poiId: "",
+  notes: "",
+  orderIndex,
+  latitude: 38.71 + orderIndex / 100,
+  longitude: -9.14,
+  ...over,
+});
+const day = (n: number, stops: unknown[], over: Record<string, unknown> = {}) => ({
+  id: `d${n}`,
+  dayNumber: n,
+  cityName: "Lisbon",
+  stops,
+  ...over,
+});
+const makeTrip = (over: Record<string, unknown> = {}) =>
+  ({
+    id: "t1",
+    userId: "u1",
+    title: "Lisbon weekend",
+    cityName: "Lisbon",
+    version: 5n,
+    constraints: {},
+    cities: [],
+    stays: [],
+    flights: [],
+    legs: [],
+    days: [day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)]), day(2, [stop("s4", 0)])],
+    ...over,
+  }) as unknown as Trip;
+/** The same trip as the server answers with it after a save. */
+const answer = (version: bigint, order = ["s1", "s2", "s3"]) => ({
+  id: "t1",
+  version,
+  title: "Lisbon weekend",
+  cityName: "Lisbon",
+  days: [
+    {
+      id: "d1",
+      dayNumber: 1,
+      stops: order.map((id, i) => ({ id, name: `Stop ${id}`, orderIndex: i })),
+    },
+    { id: "d2", dayNumber: 2, stops: [{ id: "s4", name: "Stop s4", orderIndex: 0 }] },
+  ],
+});
+
+let host: HTMLDivElement;
+let dispose: () => void;
+let qc: QueryClient;
+
+const text = () => host.textContent ?? "";
+const dayScreen = () => host.querySelector('[data-testid="trip-day"]');
+const rows = () =>
+  [...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-id"));
+const row = (id: string) => host.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+const calls = (method: string) => h.calls.filter((c) => c.method === method);
+const mount = async () => {
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  dispose = render(
+    () => (
+      <QueryClientProvider client={qc}>
+        <TripEditor />
+      </QueryClientProvider>
+    ),
+    host,
+  );
+  await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(0));
+};
+/** Mounts and waits for the day screen's own chunk and its rows. */
+const mountDay = async () => {
+  await mount();
+  await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
+};
+const mountOverview = async () => {
+  await mount();
+  await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+};
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  h.capability = "new";
+  h.trip = makeTrip();
+  h.fetches = 0;
+  h.calls = [];
+  h.fail = undefined;
+  h.hang = undefined;
+  h.navigate = vi.fn();
+  h.search = {};
+  h.searchWrites = [];
+  h.answers = {};
+  h.signedIn = true;
+  localStorage.clear();
+  history.replaceState(null, "", "/trips/t1");
+});
+afterEach(() => {
+  dispose();
+  host.remove();
+  document.body.innerHTML = "";
+  for (const id of toasts.map((t) => t.id)) dismissToast(id);
+  vi.restoreAllMocks();
+});
+
+describe("trip page: Day and Overview", () => {
+  it("opens on the day screen, on the first day with stops", async () => {
+    await mountDay();
+    expect(dayScreen()).not.toBeNull();
+    expect(rows()).toEqual(["s1", "s2", "s3"]);
+    // Overview's page is not drawn under it.
+    expect(host.querySelector("main")).toBeNull();
+  });
+
+  it("opens on Overview when the trip has no stops", async () => {
+    h.trip = makeTrip({ days: [day(1, []), day(2, [])] });
+    await mountOverview();
+    expect(dayScreen()).toBeNull();
+    expect(host.querySelector("main")).not.toBeNull();
+  });
+
+  it("opens on Overview on a travel day", async () => {
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}T00:00:00.000Z`;
+    h.trip = makeTrip({
+      days: [day(1, [stop("s1", 0)]), day(2, [stop("s4", 0)], { date: iso, travelDay: true })],
+    });
+    await mountOverview();
+    expect(dayScreen()).toBeNull();
+  });
+
+  it("goes where the link says: ?view=overview, ?day=2", async () => {
+    h.search = { view: "overview" };
+    await mountOverview();
+    expect(dayScreen()).toBeNull();
+    dispose();
+
+    h.search = { day: "2" };
+    await mountDay();
+    expect(rows()).toEqual(["s4"]);
+  });
+
+  it("keeps a ?swap= link on Overview, also after the param is cleared", async () => {
+    h.search = { swap: "s2" };
+    await mountOverview();
+    await vi.waitFor(() => expect(h.search.swap).toBeUndefined());
+    expect(h.search.view).toBe("overview");
+    expect(dayScreen()).toBeNull();
+  });
+
+  it("opens a #fragment link on Overview", async () => {
+    history.replaceState(null, "", "/trips/t1#comments");
+    await mountOverview();
+    expect(dayScreen()).toBeNull();
+  });
+
+  it("switches to Overview and back, writing the view into the address", async () => {
+    await mountDay();
+    host.querySelector<HTMLElement>('[data-testid="ld-overview"]')!.click();
+    await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+    expect(h.searchWrites.at(-1)?.next).toEqual({ view: "overview" });
+    expect(dayScreen()).toBeNull();
+
+    host.querySelector<HTMLElement>('[data-testid="trip-view-day"]')!.click();
+    await vi.waitFor(() => expect(dayScreen()).not.toBeNull());
+    expect(h.searchWrites.at(-1)?.next).toEqual({ view: "day" });
+  });
+
+  it("writes the day into the address when another day is picked", async () => {
+    await mountDay();
+    host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
+    await vi.waitFor(() => expect(rows()).toEqual(["s4"]));
+    expect(h.searchWrites.at(-1)).toEqual({ next: { day: "2" }, replace: true });
+  });
+
+  it("shows a tick at once, while the server has not answered", async () => {
+    h.hang = "MarkStop";
+    await mountDay();
+    row("s1").querySelector<HTMLElement>(".ld-tick")!.click();
+    settle();
+    expect(rows()).toEqual(["s2", "s3"]);
+    expect(host.querySelector(".ld-fold")?.textContent).toContain("1 done");
+    await vi.waitFor(() => expect(calls("MarkStop").length).toBe(1));
+    expect(calls("MarkStop")[0].message).toMatchObject({ tripId: "t1", dayId: "d1", stopId: "s1" });
+  });
+
+  it("keeps a saved tick and says so when the day is finished", async () => {
+    h.answers.MarkStop = { dayFinished: true, pointsAwarded: 30 };
+    h.trip = makeTrip({
+      days: [day(1, [stop("s1", 0, { mark: "done" }), stop("s2", 1)]), day(2, [stop("s4", 0)])],
+    });
+    await mountDay();
+    row("s2").querySelector<HTMLElement>(".ld-tick")!.click();
+    await vi.waitFor(() =>
+      expect(toasts.some((t) => t.title.includes("Day 1 finished · +30"))).toBe(true),
+    );
+    const cached = qc.getQueryData<Trip>(["trips", "detail", "t1"]);
+    expect(cached?.days[0].stops[1].mark).toBe("done");
+  });
+
+  it("moves a stop at once, then saves the whole day against the page's version", async () => {
+    h.hang = "ReorderStops";
+    await mountDay();
+    row("s1")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    settle();
+    expect(rows()).toEqual(["s2", "s1", "s3"]);
+    await vi.waitFor(() => expect(calls("ReorderStops").length).toBe(1), { timeout: 2000 });
+    expect(calls("ReorderStops")[0].message).toMatchObject({
+      tripId: "t1",
+      dayId: "d1",
+      orderedStopIds: ["s2", "s1", "s3"],
+      baseVersion: 5n,
+    });
+    expect(rows()).toEqual(["s2", "s1", "s3"]);
+  });
+
+  it("puts a saved order into the one trip Overview edits from", async () => {
+    h.answers.ReorderStops = answer(6n, ["s2", "s1", "s3"]);
+    await mountDay();
+    row("s1")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await vi.waitFor(
+      () => expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.version).toBe(6n),
+      { timeout: 2000 },
+    );
+    expect(rows()).toEqual(["s2", "s1", "s3"]);
+  });
+
+  it("sends a waiting order before it leaves for Overview", async () => {
+    h.answers.ReorderStops = answer(6n, ["s2", "s1", "s3"]);
+    await mountDay();
+    row("s1")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    settle();
+    // Straight away, well inside the queue's own delay.
+    host.querySelector<HTMLElement>('[data-testid="ld-overview"]')!.click();
+    await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+    expect(calls("ReorderStops").length).toBe(1);
+    expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.version).toBe(6n);
+  });
+
+  it("is read only for a co-planner and for a viewer", async () => {
+    for (const viewerRole of ["co_planner", "viewer"]) {
+      h.trip = makeTrip({ viewerRole, owner: { id: "u2", username: "ana" } });
+      await mountDay();
+      expect(host.querySelectorAll(".ld-handle, .ld-tick").length).toBe(0);
+      expect(text()).toContain("Only the trip's owner can tick stops off");
+      dispose();
+    }
+    h.trip = makeTrip();
+    await mountDay();
+    expect(host.querySelectorAll(".ld-tick").length).toBe(3);
+  });
+
+  it("is read only, with a way to sign in, for someone signed out", async () => {
+    h.signedIn = false;
+    await mountDay();
+    expect(host.querySelectorAll(".ld-handle, .ld-tick").length).toBe(0);
+    expect(host.querySelector('a[href="/auth/signin"]')).not.toBeNull();
+  });
+});
