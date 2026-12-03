@@ -30,8 +30,8 @@ export const newestComment = (comments: readonly Dated[]): string | undefined =>
   );
 
 /** These are on screen: they count as read from here on. */
-export function rememberRead(accountId: string | null, tripId: string, newest: string): void {
-  if (!accountId || newest <= (readUpTo(accountId, tripId) ?? "")) return;
+export function rememberRead(accountId: string, tripId: string, newest: string): void {
+  if (newest <= (readUpTo(accountId, tripId) ?? "")) return;
   try {
     localStorage.setItem(key(accountId, tripId), newest);
   } catch {
