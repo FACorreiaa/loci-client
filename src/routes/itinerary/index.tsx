@@ -1400,6 +1400,30 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   );
 
   // Map Content
+  // Memos of their own, not conditions written into the props: the map reads
+  // its centre and zoom for the first time while it is being made, where the memo a
+  // condition in JSX compiles to may not be created (dev builds refuse).
+  const mapCenter = createMemo((): [number, number] =>
+    isMulti()
+      ? mapView(
+          mapPois().map((p) => ({
+            latitude: toNum(p.latitude),
+            longitude: toNum(p.longitude),
+          })),
+        ).center
+      : [toNum(mapPois()[0]?.longitude), toNum(mapPois()[0]?.latitude)],
+  );
+  const mapZoom = createMemo(() =>
+    isMulti()
+      ? mapView(
+          mapPois().map((p) => ({
+            latitude: toNum(p.latitude),
+            longitude: toNum(p.longitude),
+          })),
+        ).zoom
+      : 12,
+  );
+
   const MapContent = (
     <div class="h-full w-full bg-muted relative">
       <Show
@@ -1415,27 +1439,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         }
       >
         <MapComponent
-          center={
-            isMulti()
-              ? mapView(
-                  mapPois().map((p) => ({
-                    latitude: toNum(p.latitude),
-                    longitude: toNum(p.longitude),
-                  })),
-                ).center
-              : [toNum(mapPois()[0]?.longitude), toNum(mapPois()[0]?.latitude)]
-          }
+          center={mapCenter()}
           pointsOfInterest={mapPois()}
-          zoom={
-            isMulti()
-              ? mapView(
-                  mapPois().map((p) => ({
-                    latitude: toNum(p.latitude),
-                    longitude: toNum(p.longitude),
-                  })),
-                ).zoom
-              : 12
-          }
+          zoom={mapZoom()}
           selectedId={selectedId()}
           onSelect={(poi) => setSelectedId(poi.name)}
           onActivate={(poi) => openDetail(poi)}
