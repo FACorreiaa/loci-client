@@ -5,6 +5,7 @@ import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { expectNoStrays, stubMapbox, type MapboxStub } from "~/test/mapbox-stub";
 
 const h = vi.hoisted(() => ({
   /** The address's query, and every write the page makes to it. */
@@ -198,6 +199,7 @@ const answer = (version: bigint, order = ["s1", "s2", "s3"]) => ({
 let host: HTMLDivElement;
 let dispose: () => void;
 let qc: QueryClient;
+let mapbox: MapboxStub;
 
 const text = () => host.textContent ?? "";
 const dayScreen = () => host.querySelector('[data-testid="trip-day"]');
@@ -228,6 +230,8 @@ const mountOverview = async () => {
 };
 
 beforeEach(() => {
+  // The day screen asks Mapbox for the day's route: answered here, never by Mapbox.
+  mapbox = stubMapbox();
   host = document.createElement("div");
   document.body.appendChild(host);
   h.capability = "new";
@@ -250,6 +254,8 @@ afterEach(() => {
   document.body.innerHTML = "";
   for (const id of toasts.map((t) => t.id)) dismissToast(id);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  expectNoStrays(mapbox);
 });
 
 describe("trip page: Day and Overview", () => {
