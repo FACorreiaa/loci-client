@@ -148,6 +148,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     if (document.visibilityState === "hidden") void ctl.flush();
   };
 
+  let closed = false;
   /** Every watch this screen holds; all are let go when it closes. */
   const watches: (() => void)[] = [];
   onSettled(() => {
@@ -169,6 +170,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     if (root) sizes?.observe(root);
 
     return () => {
+      closed = true;
       for (const release of watches) release();
       window.removeEventListener("online", up);
       window.removeEventListener("offline", down);
@@ -313,14 +315,19 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     return out;
   });
 
-  const routeLegs = createMemo((): MapRouteLeg[] =>
-    ctl.legs().map((leg) => ({
+  const routeLegs = createMemo((): MapRouteLeg[] => {
+    const legs = ctl.legs();
+    // Where to go now is drawn strong; the rest of the day steps back. A
+    // route that begins at the next stop has no leg into it: its first leg
+    // is then the one to walk.
+    const toNext = legs.findIndex((leg) => leg.toStopId === ctl.nextStopId());
+    const strong = Math.max(0, toNext);
+    return legs.map((leg, i) => ({
       coordinates: leg.line.coordinates.map((c): [number, number] => [c[0], c[1]]),
       dashed: leg.dashed,
-      // Where to go now is drawn strong; the rest of the day steps back.
-      faint: leg.toStopId !== ctl.nextStopId(),
-    })),
-  );
+      faint: i !== strong,
+    }));
+  });
 
   /**
    * What the camera frames besides the pins: the start, which is no pin when
@@ -462,7 +469,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     }
     let left = false;
     const leave = () => {
-      if (left) return;
+      // `closed`: the screen went away by other means while this waited.
+      if (left || closed) return;
       left = true;
       props.onOverview?.();
     };
@@ -675,22 +683,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                 device.
               </div>
             </Show>
-            <Show when={props.access === "read_only"}>
-              <div class="ld-note">
-                Only the trip's owner can tick stops off or change the order.
-              </div>
-            </Show>
-            <Show when={props.access === "signed_out"}>
-              <div class="ld-note">
-                <span class="min-w-0 flex-1">Sign in to tick stops off and change the order.</span>
-                <a
-                  class="ld-focus -my-1 inline-flex min-h-[44px] flex-none items-center rounded-lg px-2 font-semibold underline underline-offset-2"
-                  href={props.signInHref ?? "/auth/signin"}
-                >
-                  Sign in
-                </a>
-              </div>
-            </Show>
             <Show when={ctl.notice()}>
               {(notice) => (
                 <div class="ld-note" data-tone="warn" role="alert">
@@ -795,6 +787,26 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               </ul>
             </Show>
           </Show>
+
+          {/* Under the list, not over it: on a phone the stops come first. */}
+          <div class="space-y-2 px-3 pt-3 empty:hidden">
+            <Show when={props.access === "read_only"}>
+              <div class="ld-note">
+                Only the trip's owner can tick stops off or change the order.
+              </div>
+            </Show>
+            <Show when={props.access === "signed_out"}>
+              <div class="ld-note">
+                <span class="min-w-0 flex-1">Sign in to tick stops off and change the order.</span>
+                <a
+                  class="ld-focus -my-1 inline-flex min-h-[44px] flex-none items-center rounded-lg px-2 font-semibold underline underline-offset-2"
+                  href={props.signInHref ?? "/auth/signin"}
+                >
+                  Sign in
+                </a>
+              </div>
+            </Show>
+          </div>
 
           <div class="flex flex-wrap items-center gap-2 px-3 pb-6 pt-3">
             <Show when={ctl.canEdit() && props.onAddStop}>

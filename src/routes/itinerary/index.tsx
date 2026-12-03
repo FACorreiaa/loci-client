@@ -735,7 +735,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       }
       // A tick may move the trip's version on; read it so the next reorder
       // is sent against the right one. A failed read keeps the trip shown.
-      void tripView.refetch();
+      // Not while an edit is in flight: an older read must not land over it.
+      if (!tripView.busy()) void tripView.refetch();
     },
     isConflict: isTripConflict,
   };

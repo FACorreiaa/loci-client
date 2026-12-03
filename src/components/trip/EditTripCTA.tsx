@@ -24,7 +24,8 @@ export default function EditTripCTA(props: EditTripCTAProps) {
             </div>
           </div>
           <a
-            href={`/trips/${id()}`}
+            // The trip opens on its day screen; what this promises is in Overview.
+            href={`/trips/${id()}?view=overview`}
             class="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
           >
             <Pencil class="h-4 w-4" />

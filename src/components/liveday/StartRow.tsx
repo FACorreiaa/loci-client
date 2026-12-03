@@ -67,6 +67,12 @@ export default function StartRow(props: StartRowProps) {
   const [searchFailed, setSearchFailed] = createSignal(false);
 
   const name = () => (props.start ? startName(props.start, props.labelOf) : "Nowhere yet");
+  /**
+   * What the row says. A route that begins at the first stop only because
+   * there was nowhere else to begin would name the very stop under it.
+   */
+  const shown = () =>
+    props.start?.kind === "stop" && !props.start.chosen ? "At the first stop" : name();
   const isChosen = (kind: StartChoice["kind"], stopId?: string) =>
     props.choice?.kind === kind &&
     (kind !== "stop" || (props.choice.kind === "stop" && props.choice.stopId === stopId));
@@ -104,8 +110,8 @@ export default function StartRow(props: StartRowProps) {
           aria-controls="ld-start-picker"
           onClick={() => props.onOpenChange(!props.open)}
         >
-          <span class="sr-only">The route starts from </span>
-          <span class="min-w-0 truncate">{name()}</span>
+          <span class="sr-only">Where the route starts: </span>
+          <span class="min-w-0 truncate">{shown()}</span>
           <ChevronDown
             class="h-4 w-4 flex-none text-muted-foreground"
             style={{ transform: props.open ? "rotate(180deg)" : undefined }}
