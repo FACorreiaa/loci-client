@@ -34,7 +34,8 @@ export interface LiveFix extends UserLocation {
   timestamp: number;
 }
 
-const LocationContext = createContext<LocationContextValue>();
+// Null rather than no default, so a screen outside the provider can ask and get "none".
+const LocationContext = createContext<LocationContextValue | null>(null);
 
 export function useUserLocation() {
   const context = useContext(LocationContext);
@@ -46,7 +47,7 @@ export function useUserLocation() {
 
 /** The same, or nothing where there is no provider (a component test, an embed). */
 export function useUserLocationIfAny(): LocationContextValue | undefined {
-  return useContext(LocationContext);
+  return useContext(LocationContext) ?? undefined;
 }
 
 interface LocationProviderProps {
