@@ -312,11 +312,11 @@ export default function TripEditor() {
     if (day) setSearchParams({ day: String(day.dayNumber) }, { replace: true });
   };
 
-  /** Writes a trip the server sent into the one copy this page reads. */
-  const settle = (saved: Trip) => {
-    rememberTrip(queryClient, saved);
-    return saved;
-  };
+  /**
+   * Writes a trip the server sent into the one copy this page reads, and
+   * answers with the copy kept: never a lower version than the page holds.
+   */
+  const settle = (saved: Trip) => rememberTrip(queryClient, saved);
   /**
    * The day screen's saves. They write the same cached trip the Overview's
    * edits read their version from, so the two never hold different versions.

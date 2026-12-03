@@ -67,6 +67,9 @@ export function createTripView(opts: TripViewOptions) {
 
   const adopt = (next: Trip): Trip => {
     const prev = trip();
+    // A trip's version only goes up: a lower one is an answer overtaken on
+    // its way here (a slow read landing after a save), and is not shown.
+    if (prev && prev.id === next.id && next.version < prev.version) return prev;
     // Edit responses carry the trip but not who is looking at it; that does
     // not change with an edit, so it is kept from the trip as it was read.
     const merged: Trip =
