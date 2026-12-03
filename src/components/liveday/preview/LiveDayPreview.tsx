@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import type { Trip } from "@/lib/api/trips";
 import LiveDay from "../LiveDay";
@@ -138,9 +138,9 @@ export default function LiveDayPreview() {
     "inline-flex h-8 items-center rounded-md border border-border bg-card px-2 text-xs font-medium";
 
   return (
-    <div class="flex h-[calc(100dvh-4rem-5rem)] flex-col md:h-[calc(100dvh-4rem)]">
-      <div class="flex flex-none flex-wrap items-center gap-2 border-b border-border bg-muted/60 px-3 py-1.5 text-xs">
-        <span class="font-coord text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
+    <div class="flex h-[calc(100dvh-4rem)] flex-col">
+      <div class="flex flex-none items-center gap-2 overflow-x-auto whitespace-nowrap border-b border-border bg-muted/60 px-3 py-1.5 text-xs">
+        <span class="hidden md:inline font-coord text-[0.6875rem] uppercase tracking-wider text-muted-foreground">
           Preview · fixture data
         </span>
         <For each={["owner", "read_only", "signed_out"] as LiveDayAccess[]}>
@@ -172,36 +172,28 @@ export default function LiveDayPreview() {
         </span>
       </div>
       <div class="min-h-0 flex-1">
-        <Show when={state !== "loading"} fallback={<LiveDayHost loading />}>
-          <LiveDayHost />
-        </Show>
+        <LiveDay
+          trip={trip()}
+          loading={state === "loading"}
+          dayId={dayId()}
+          onDayChange={setDayId}
+          access={access()}
+          api={api}
+          online={offline() ? false : undefined}
+          onTrip={(t) => setTrip(t)}
+          onMarkSaved={(stopId, status) =>
+            setTrip((t) => ({
+              ...t,
+              days: t.days.map((d) => ({
+                ...d,
+                stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
+              })),
+            }))
+          }
+          onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
+          searchPlaces={searchPreviewPlaces}
+        />
       </div>
     </div>
   );
-
-  function LiveDayHost(p: { loading?: boolean }) {
-    return (
-      <LiveDay
-        trip={trip()}
-        loading={p.loading}
-        dayId={dayId()}
-        onDayChange={setDayId}
-        access={access()}
-        api={api}
-        online={offline() ? false : undefined}
-        onTrip={(t) => setTrip(t)}
-        onMarkSaved={(stopId, status) =>
-          setTrip((t) => ({
-            ...t,
-            days: t.days.map((d) => ({
-              ...d,
-              stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
-            })),
-          }))
-        }
-        onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
-        searchPlaces={searchPreviewPlaces}
-      />
-    );
-  }
 }

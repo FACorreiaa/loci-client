@@ -3,14 +3,28 @@ import { prefersReducedMotion } from "~/lib/hooks/useInView";
 import { isValidPoi, toNum } from "./geo";
 import type { POI } from "./types";
 
-export const fitToData = (map: mapboxgl.Map, valid: POI[], container?: HTMLElement) => {
+export const fitToData = (
+  map: mapboxgl.Map,
+  valid: POI[],
+  container?: HTMLElement,
+  /** Room to keep clear on top of the usual margin, e.g. under a sheet over the map. */
+  extra?: { top?: number; bottom?: number; left?: number; right?: number },
+) => {
   if (valid.length === 0) return;
   try {
     const bounds = new mapboxgl.LngLatBounds();
     valid.forEach((poi) => bounds.extend([toNum(poi.longitude), toNum(poi.latitude)]));
     const isMobile = container ? container.offsetWidth < 768 : true;
+    const margin = isMobile ? 30 : 60;
     map.fitBounds(bounds, {
-      padding: isMobile ? 30 : 60,
+      padding: extra
+        ? {
+            top: margin + (extra.top ?? 0),
+            bottom: margin + (extra.bottom ?? 0),
+            left: margin + (extra.left ?? 0),
+            right: margin + (extra.right ?? 0),
+          }
+        : margin,
       maxZoom: isMobile ? 14 : 16,
     });
   } catch (error) {

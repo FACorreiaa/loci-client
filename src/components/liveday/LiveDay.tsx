@@ -194,7 +194,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const snapPx = (s: Snap) => {
     const h = height();
     if (s === "peek") return PEEK_PX;
-    if (s === "half") return Math.max(PEEK_PX, Math.round(h * 0.5));
+    if (s === "half") return Math.max(PEEK_PX, Math.round(h * 0.56));
     return Math.max(PEEK_PX, h - 64);
   };
   const sheetPx = () => snapPx(snap());
@@ -305,7 +305,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   });
 
   const padding = createMemo(() =>
-    phone() ? { bottom: Math.min(sheetPx(), snapPx("half")) } : undefined,
+    // Never so much that the pins have no room left: Mapbox gives up on such a fit.
+    phone() ? { bottom: Math.min(sheetPx(), Math.round(height() * 0.5)) } : undefined,
   );
 
   // ---- selecting ----

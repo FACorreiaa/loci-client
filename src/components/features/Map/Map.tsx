@@ -70,6 +70,8 @@ const MapComponent = (props: MapComponentProps) => {
   let handlersBound = false;
   // What the camera last fitted, and whether the user has steered since. See refit.ts.
   let follow: CameraFollow | null = null;
+  // The pins the camera was last asked to show, for fitting them again.
+  let fitted: POI[] = [];
   // Decided once at creation from the container width: phones get a gentler
   // pitch and no terrain.
   let isMobileMap = false;
@@ -197,24 +199,9 @@ const MapComponent = (props: MapComponentProps) => {
     }
   };
 
-  /**
-   * Keeps the pins clear of whatever covers part of the map. Mapbox adds this
-   * to every later fit and fly, so it is set before the first fit.
-   */
-  const applyPadding = (map: mapboxgl.Map) => {
-    const p = props.cameraPadding;
-    if (!p) return;
-    map.setPadding({
-      top: p.top ?? 0,
-      bottom: p.bottom ?? 0,
-      left: p.left ?? 0,
-      right: p.right ?? 0,
-    });
-  };
-
   /** The live day's route and dot, each in its own source: neither ever moves the camera. */
   const pushLive = (map: mapboxgl.Map, legs = props.routeLegs, dot = props.userDot) => {
-    if (!opt.live()) return;
+    if (legs === undefined && dot === undefined) return;
     if (!map.getSource(SOURCE_POIS) && !map.isStyleLoaded()) return;
     ensureLiveLayers(map);
     map
@@ -258,7 +245,8 @@ const MapComponent = (props: MapComponentProps) => {
       follow !== null && follow.ids.size === ids.length && ids.every((id) => follow!.ids.has(id));
     const refit =
       fit && (opt.refitOn() === "ids" ? ids.length > 0 && !sameIds : shouldRefit(follow, ids));
-    if (refit) fitToData(map, valid, mapContainer);
+    fitted = valid;
+    if (refit) fitToData(map, valid, mapContainer, props.cameraPadding);
     follow = { ids: new Set(ids), userMoved: refit ? false : (follow?.userMoved ?? false) };
     // Re-apply selection if the selected POI is still present.
     applySelection(props.selectedId);
@@ -334,7 +322,6 @@ const MapComponent = (props: MapComponentProps) => {
     },
     ensureLayers,
     onStyleReady: (map) => {
-      applyPadding(map);
       updateData(props.pointsOfInterest, true);
       if (opt.cinematic()) {
         cancelFlyThrough?.();
@@ -410,9 +397,13 @@ const MapComponent = (props: MapComponentProps) => {
 
   createEffect(
     () => props.cameraPadding,
-    () => {
+    (padding) => {
       const map = lifecycle.map();
-      if (map) applyPadding(map);
+      // The room changed (a sheet moved): show the same pins in what is left,
+      // unless the user has taken the camera somewhere themselves.
+      if (map && padding && follow && !follow.userMoved) {
+        fitToData(map, fitted, mapContainer, padding);
+      }
     },
   );
 
