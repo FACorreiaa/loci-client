@@ -38,6 +38,7 @@ const LiveMap = lazyChunk(() => import("~/components/features/Map/Map"));
 /** Below this width the screen is a map with a sheet over it. */
 const PHONE_WIDTH = 768;
 const PEEK_PX = 120;
+const HALF_MIN_PX = 448;
 type Snap = "peek" | "half" | "full";
 const SNAPS: readonly Snap[] = ["peek", "half", "full"];
 
@@ -206,7 +207,11 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const snapPx = (s: Snap) => {
     const h = height();
     if (s === "peek") return PEEK_PX;
-    if (s === "half") return Math.max(PEEK_PX, Math.round(h * 0.58));
+    // Tall enough for three stops under the header on a short screen, and
+    // never so tall that the map is gone.
+    if (s === "half") {
+      return Math.max(PEEK_PX, Math.round(h * 0.58), Math.min(HALF_MIN_PX, h - 200));
+    }
     return Math.max(PEEK_PX, h - 64);
   };
   const sheetPx = () => snapPx(snap());

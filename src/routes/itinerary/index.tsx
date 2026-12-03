@@ -1727,6 +1727,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
               if (now) tripView.adopt(withStopMark(now, stopId, status));
             }}
             onOverview={() => setPickedView("overview")}
+            aboveTabBar={isAuthenticated()}
           />
         )}
       </Show>

@@ -1000,6 +1000,7 @@ export default function TripEditor() {
           onTrip={() => {}}
           onMarkSaved={markSaved}
           onOverview={() => showView("overview")}
+          aboveTabBar={!!user()}
         />
       )}
     </Show>
