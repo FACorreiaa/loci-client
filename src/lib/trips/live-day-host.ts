@@ -87,3 +87,31 @@ export function withStopMark<T extends Pick<Trip, "days">>(
     ),
   };
 }
+
+/**
+ * What /itinerary shows.
+ *
+ *  - "page": the page as it always was, with no way to the day. While the
+ *    answer streams, before the trip behind it has been read (or when there
+ *    is none: signed out, a device copy), and on a multi-city page.
+ *  - "day": the live day.
+ *  - "overview": the page as it always was, with the way back to the day.
+ */
+export type ItineraryScreen = "page" | "day" | "overview";
+
+export function itineraryScreen(i: {
+  /** The trip behind the itinerary has been read from the server. */
+  tripReady: boolean;
+  /** How many days that trip has. */
+  days: number;
+  /** The answer is still arriving. */
+  streaming: boolean;
+  multiCity: boolean;
+  /** The trip has a day worth opening on (see `openingDayId`). */
+  opensOnDay: boolean;
+  /** What the traveller last chose on this page, if anything. */
+  picked?: "day" | "overview";
+}): ItineraryScreen {
+  if (!i.tripReady || i.streaming || i.multiCity || i.days === 0) return "page";
+  return (i.picked ?? (i.opensOnDay ? "day" : "overview")) === "day" ? "day" : "overview";
+}

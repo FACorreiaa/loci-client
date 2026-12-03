@@ -5,6 +5,7 @@ import {
   dayAccessOf,
   dayIdFromParam,
   dayOpens,
+  itineraryScreen,
   openingDayId,
   viewFromParam,
   withStopMark,
@@ -115,5 +116,35 @@ describe("the small ones", () => {
     expect(next.days[0].stops.map((s) => s.mark)).toEqual([undefined, "done"]);
     expect(next.days[1]).toBe(t.days[1]);
     expect(t.days[0].stops[1].mark).toBeUndefined();
+  });
+});
+
+describe("itineraryScreen", () => {
+  const ready = { tripReady: true, days: 2, streaming: false, multiCity: false, opensOnDay: true };
+
+  it("is the day once the trip behind the itinerary is ready", () => {
+    expect(itineraryScreen(ready)).toBe("day");
+  });
+
+  it("stays the page as it was while the answer streams", () => {
+    expect(itineraryScreen({ ...ready, streaming: true })).toBe("page");
+    // Even after the traveller had asked for the day.
+    expect(itineraryScreen({ ...ready, streaming: true, picked: "day" })).toBe("page");
+  });
+
+  it("stays the page as it was with no trip, on a multi-city page and for a trip with no days", () => {
+    expect(itineraryScreen({ ...ready, tripReady: false })).toBe("page");
+    expect(itineraryScreen({ ...ready, multiCity: true })).toBe("page");
+    expect(itineraryScreen({ ...ready, days: 0 })).toBe("page");
+  });
+
+  it("opens on Overview when no day is worth opening on, and still lets the day be asked for", () => {
+    expect(itineraryScreen({ ...ready, opensOnDay: false })).toBe("overview");
+    expect(itineraryScreen({ ...ready, opensOnDay: false, picked: "day" })).toBe("day");
+  });
+
+  it("is Overview once the traveller picks it, and the day again when they go back", () => {
+    expect(itineraryScreen({ ...ready, picked: "overview" })).toBe("overview");
+    expect(itineraryScreen({ ...ready, picked: "day" })).toBe("day");
   });
 });
