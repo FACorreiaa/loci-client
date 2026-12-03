@@ -616,11 +616,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                 None of these stops has a position yet, so there is no route to draw.
               </div>
             </Show>
-            <Show when={ctl.allDone()}>
-              <div class="ld-note" role="status">
-                Every stop on this day is ticked off or skipped.
-              </div>
-            </Show>
           </div>
 
           <Show
