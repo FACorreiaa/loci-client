@@ -1,7 +1,7 @@
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Loading } from "solid-js";
+import { lazyChunk } from "~/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
 import type { Trip } from "@/lib/api/trips";
-import LiveDay from "../LiveDay";
 import type { LiveDayAccess, LiveDayApi } from "../types";
 import { barcelonaTrip, PREVIEW_DAY_ID, searchPreviewPlaces } from "./fixture";
 
@@ -12,6 +12,9 @@ import { barcelonaTrip, PREVIEW_DAY_ID, searchPreviewPlaces } from "./fixture";
  * be taken again: `access` (owner | read_only | signed_out), `state` (done |
  * empty | nopos | loading), `offline=1`, `day`.
  */
+
+// Loaded the way a real page will load it: the screen is its own chunk.
+const LiveDay = lazyChunk(() => import("../LiveDay"));
 
 class PreviewConflict extends Error {}
 
@@ -172,27 +175,29 @@ export default function LiveDayPreview() {
         </span>
       </div>
       <div class="min-h-0 flex-1">
-        <LiveDay
-          trip={trip()}
-          loading={state === "loading"}
-          dayId={dayId()}
-          onDayChange={setDayId}
-          access={access()}
-          api={api}
-          online={offline() ? false : undefined}
-          onTrip={(t) => setTrip(t)}
-          onMarkSaved={(stopId, status) =>
-            setTrip((t) => ({
-              ...t,
-              days: t.days.map((d) => ({
-                ...d,
-                stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
-              })),
-            }))
-          }
-          onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
-          searchPlaces={searchPreviewPlaces}
-        />
+        <Loading fallback={<div class="h-full w-full bg-muted" />}>
+          <LiveDay
+            trip={trip()}
+            loading={state === "loading"}
+            dayId={dayId()}
+            onDayChange={setDayId}
+            access={access()}
+            api={api}
+            online={offline() ? false : undefined}
+            onTrip={(t) => setTrip(t)}
+            onMarkSaved={(stopId, status) =>
+              setTrip((t) => ({
+                ...t,
+                days: t.days.map((d) => ({
+                  ...d,
+                  stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
+                })),
+              }))
+            }
+            onAddStop={() => setLog("Add stop: the host opens its own picker here.")}
+            searchPlaces={searchPreviewPlaces}
+          />
+        </Loading>
       </div>
     </div>
   );
