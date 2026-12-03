@@ -71,6 +71,8 @@ const setup = () => {
       trip,
       dayId: () => "d1",
       access: () => "owner",
+      accountId: () => "u1",
+      signedInAs: () => "u1",
       api: () => ({}) as LiveDayApi,
       location: { state, fix, watch: () => () => {} },
       online: () => true,

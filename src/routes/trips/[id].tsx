@@ -37,7 +37,7 @@ import { TripStayTransport } from "~/components/trip/StayTransportSection";
 import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { useUserSubscription } from "~/lib/api/billing";
 import { canUsePro } from "~/lib/subscription";
-import { cacheTripOffline } from "~/lib/trip-offline-cache";
+import { cacheTripOffline, currentOfflineUserId } from "~/lib/trip-offline-cache";
 import {
   recordRecommendationEvents,
   type RecommendationEventName,
@@ -83,6 +83,8 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { fetchTrip, tripEdits } from "~/lib/api/trips";
 import TripDayView from "~/components/trip/TripDayView";
 import TripViewSwitch from "~/components/trip/TripViewSwitch";
+import { createOnline } from "~/components/liveday/online";
+import { createTripMarks } from "~/components/liveday/trip-marks";
 import type { LiveDayApi } from "~/components/liveday/types";
 import {
   chooseView,
@@ -129,7 +131,6 @@ export default function TripEditor() {
   const navigate = useNavigate();
   const tracking = useTripTracking();
   const markStop = useMarkStop();
-  const [markingStopID, setMarkingStopID] = createSignal<string | null>(null);
 
   const [sharing, setSharing] = createSignal(false);
   const [conflict, setConflict] = createSignal(false);
@@ -490,41 +491,6 @@ export default function TripEditor() {
     navigate("/trips");
   };
 
-  /**
-   * Walked or skipped. Shown at once (the server only adds points), put back
-   * from the server if the call fails. A finished day or trip is the one
-   * moment worth a toast.
-   */
-  const setStopMark = async (day: TripDay, stop: TripStop, mark: StopMark) => {
-    const t = trip();
-    if (!t) return;
-    const key = ["trips", "detail", t.id];
-    queryClient.setQueryData(key, (old: Trip | undefined) =>
-      old
-        ? {
-            ...old,
-            days: old.days.map((d) =>
-              d.id !== day.id
-                ? d
-                : { ...d, stops: d.stops.map((s) => (s.id === stop.id ? { ...s, mark } : s)) },
-            ),
-          }
-        : old,
-    );
-    setMarkingStopID(stop.id);
-    // A mutation holds the writes made in the same frame until it settles;
-    // land the busy mark first so it shows while the call is in flight.
-    flush();
-    try {
-      const res = await markStop.mutate({ tripId: t.id, dayId: day.id, stopId: stop.id, mark });
-      toastForMark(res, { tripId: t.id, dayId: day.id, dayNumber: day.dayNumber });
-    } catch {
-      void queryClient.invalidateQueries({ queryKey: key });
-    } finally {
-      setMarkingStopID(null);
-    }
-  };
-
   const moveStop = (day: TripDay, index: number, dir: -1 | 1) => {
     const ids = day.stops.map((s) => s.id);
     const j = index + dir;
@@ -651,378 +617,407 @@ export default function TripEditor() {
   };
 
   // Today's page, whole: what "Overview" shows.
-  const Overview = () => (
-    <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Show when={tripQuery.isLoading}>
-        <TripDetailSkeleton />
-      </Show>
+  const Overview = () => {
+    const online = createOnline();
+    // Walked or skipped. The same ticks the day screen holds: one that waits on
+    // the device shows here too, and a choice made here takes its place.
+    const marks = createTripMarks({
+      tripId: () => params.id!,
+      accountId: () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null),
+      signedInAs: currentOfflineUserId,
+      may: () => !!trip() && isOwner(),
+      online,
+      mark: (input) => dayApi.markStop(input),
+      onSaved: markSaved,
+      onRefused: (stopId) =>
+        showToast({
+          id: `mark-refused-${stopId}`,
+          title: "We couldn't save that tick. It is back to how it was.",
+        }),
+      reread: () => dayApi.fetchTrip(params.id!),
+    });
+    const tripWithMarks = createMemo(() => {
+      const t = trip();
+      return (
+        t && [...marks.unconfirmed()].reduce((was, [id, mark]) => withStopMark(was, id, mark), t)
+      );
+    });
+    return (
+      <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+        <Show when={tripQuery.isLoading}>
+          <TripDetailSkeleton />
+        </Show>
 
-      <Show when={tripQuery.isError}>
-        <Alert variant="destructive" class="flex flex-wrap items-center gap-3">
-          <AlertTriangle class="h-4 w-4" aria-hidden="true" />
-          <AlertTitle class="mr-auto">Couldn't load this trip.</AlertTitle>
-          <Button size="sm" variant="outline" onClick={() => void tripQuery.refetch()}>
-            Retry
-          </Button>
-        </Alert>
-      </Show>
+        <Show when={tripQuery.isError}>
+          <Alert variant="destructive" class="flex flex-wrap items-center gap-3">
+            <AlertTriangle class="h-4 w-4" aria-hidden="true" />
+            <AlertTitle class="mr-auto">Couldn't load this trip.</AlertTitle>
+            <Button size="sm" variant="outline" onClick={() => void tripQuery.refetch()}>
+              Retry
+            </Button>
+          </Alert>
+        </Show>
 
-      <Show when={trip()} keyed>
-        {(t) => (
-          <>
-            <Show when={dayId()}>
-              <TripViewSwitch class="mb-4" onDay={() => showView("day")} />
-            </Show>
-            <TripHero
-              trip={t}
-              tripId={params.id!}
-              isPro={isPro()}
-              editing={editing() && isOwner()}
-              onEditingChange={setEditing}
-              onShare={() => setSharing(true)}
-              sharing={false}
-              more={
-                ownerTools()
-                  ? {
-                      onRename: () => setDialog("rename"),
-                      onHistory: () => setDialog("history"),
-                      onDelete: () => setDialog("delete"),
-                    }
-                  : undefined
-              }
-            />
+        <Show when={tripWithMarks()} keyed>
+          {(t) => (
+            <>
+              <Show when={dayId()}>
+                <TripViewSwitch class="mb-4" onDay={() => showView("day")} />
+              </Show>
+              <TripHero
+                trip={t}
+                tripId={params.id!}
+                isPro={isPro()}
+                editing={editing() && isOwner()}
+                onEditingChange={setEditing}
+                onShare={() => setSharing(true)}
+                sharing={false}
+                more={
+                  ownerTools()
+                    ? {
+                        onRename: () => setDialog("rename"),
+                        onHistory: () => setDialog("history"),
+                        onDelete: () => setDialog("delete"),
+                      }
+                    : undefined
+                }
+              />
 
-            <Show when={tripHasEnded(t)}>
-              <a
-                href={`/recap/trip/${params.id}`}
-                class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
-              >
-                <Sparkles class="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                <span class="min-w-0 flex-1">
-                  <span class="block font-medium">Your trip recap</span>
-                  <span class="block text-sm text-muted-foreground">
-                    The places, the kilometres and what Loci learned about your taste.
+              <Show when={tripHasEnded(t)}>
+                <a
+                  href={`/recap/trip/${params.id}`}
+                  class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
+                >
+                  <Sparkles class="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium">Your trip recap</span>
+                    <span class="block text-sm text-muted-foreground">
+                      The places, the kilometres and what Loci learned about your taste.
+                    </span>
                   </span>
-                </span>
-                <span class="text-sm font-medium text-primary">See it</span>
-              </a>
-            </Show>
+                  <span class="text-sm font-medium text-primary">See it</span>
+                </a>
+              </Show>
 
-            <TripMembersBar
-              trip={t}
-              currentUserId={user()?.id}
-              suggesting={canSuggest() ? suggesting() : undefined}
-              onToggleSuggest={() => setSuggesting((on) => !on)}
-            />
-
-            <Show when={proposals().length > 0}>
-              <TripProposals
-                tripId={t.id}
-                proposals={proposals()}
-                isOwner={isOwner()}
-                reactions={shared()}
-                mayApply={mayApplySuggestions(t)}
+              <TripMembersBar
+                trip={t}
                 currentUserId={user()?.id}
-                baseVersion={tripQuery.isFetching ? undefined : t.version}
-                onConflict={() => tripQuery.refetch()}
+                suggesting={canSuggest() ? suggesting() : undefined}
+                onToggleSuggest={() => setSuggesting((on) => !on)}
               />
-            </Show>
 
-            <Show when={shared()}>
-              <TripComments
-                tripId={t.id}
-                comments={comments().comments}
-                hasMore={comments().hasMore}
-                loadingOlder={commentsQuery.isFetchingNextPage}
-                olderFailed={commentsQuery.isFetchNextPageError}
-                onLoadOlder={() => void commentsQuery.fetchNextPage()}
-                stops={t.days.flatMap((d) => d.stops.map((s) => ({ id: s.id, name: s.name })))}
+              <Show when={proposals().length > 0}>
+                <TripProposals
+                  tripId={t.id}
+                  proposals={proposals()}
+                  isOwner={isOwner()}
+                  reactions={shared()}
+                  mayApply={mayApplySuggestions(t)}
+                  currentUserId={user()?.id}
+                  baseVersion={tripQuery.isFetching ? undefined : t.version}
+                  onConflict={() => tripQuery.refetch()}
+                />
+              </Show>
+
+              <Show when={shared()}>
+                <TripComments
+                  tripId={t.id}
+                  comments={comments().comments}
+                  hasMore={comments().hasMore}
+                  loadingOlder={commentsQuery.isFetchingNextPage}
+                  olderFailed={commentsQuery.isFetchNextPageError}
+                  onLoadOlder={() => void commentsQuery.fetchNextPage()}
+                  stops={t.days.flatMap((d) => d.stops.map((s) => ({ id: s.id, name: s.name })))}
+                />
+              </Show>
+
+              <TripSharePanel
+                open={sharing()}
+                onOpenChange={setSharing}
+                tripId={params.id!}
+                visibility={t.visibility}
+                shareCode={t.shareCode}
               />
-            </Show>
 
-            <TripSharePanel
-              open={sharing()}
-              onOpenChange={setSharing}
-              tripId={params.id!}
-              visibility={t.visibility}
-              shareCode={t.shareCode}
-            />
+              <Show when={conflict()}>
+                <Alert class="mb-4 border-accent/50">
+                  <AlertTriangle class="h-4 w-4" aria-hidden="true" />
+                  <AlertTitle>This trip changed on another device</AlertTitle>
+                  <AlertDescription>
+                    Reloaded the latest version — re-apply your edit.
+                  </AlertDescription>
+                </Alert>
+              </Show>
 
-            <Show when={conflict()}>
-              <Alert class="mb-4 border-accent/50">
-                <AlertTriangle class="h-4 w-4" aria-hidden="true" />
-                <AlertTitle>This trip changed on another device</AlertTitle>
-                <AlertDescription>
-                  Reloaded the latest version — re-apply your edit.
-                </AlertDescription>
-              </Alert>
-            </Show>
-
-            {/* Trip-time context for the primary city, and what the driving
+              {/* Trip-time context for the primary city, and what the driving
                 costs. driveKm is the sum of the legs the trip actually
                 carries — the fuel estimate is meaningless without it, and this
                 is the only page that knows the real distances. */}
-            <Show when={primaryCityCoords()}>
-              {(c) => (
-                <section aria-label="Trip context" class="mb-6 space-y-3">
-                  <LocalWeather latitude={c().lat} longitude={c().lon} />
-                  <TripMoney latitude={c().lat} longitude={c().lon} driveKm={totalDriveKm()} />
-                </section>
-              )}
-            </Show>
+              <Show when={primaryCityCoords()}>
+                {(c) => (
+                  <section aria-label="Trip context" class="mb-6 space-y-3">
+                    <LocalWeather latitude={c().lat} longitude={c().lon} />
+                    <TripMoney latitude={c().lat} longitude={c().lon} driveKm={totalDriveKm()} />
+                  </section>
+                )}
+              </Show>
 
-            {/* This trip's own cities and legs. Only rendered when the trip
+              {/* This trip's own cities and legs. Only rendered when the trip
                 actually carries coordinates — a single-city trip with no legs
                 has no geometry worth a globe. */}
-            <Show when={t.legs && t.legs.length > 0}>
-              <section aria-labelledby="trip-globe-heading" class="mb-6">
-                <h2
-                  id="trip-globe-heading"
-                  class="font-coord mb-3 text-[11px] uppercase tracking-[0.16em] text-muted-foreground"
-                >
-                  Route
-                </h2>
-                <div class="overflow-hidden rounded-2xl border border-border">
-                  <TripGlobe trips={[t]} class="h-[320px]" />
-                </div>
-              </section>
-            </Show>
+              <Show when={t.legs && t.legs.length > 0}>
+                <section aria-labelledby="trip-globe-heading" class="mb-6">
+                  <h2
+                    id="trip-globe-heading"
+                    class="font-coord mb-3 text-[11px] uppercase tracking-[0.16em] text-muted-foreground"
+                  >
+                    Route
+                  </h2>
+                  <div class="overflow-hidden rounded-2xl border border-border">
+                    <TripGlobe trips={[t]} class="h-[320px]" />
+                  </div>
+                </section>
+              </Show>
 
-            {/* The plan (dates, stays, flights) is the owner's to edit; a friend
+              {/* The plan (dates, stays, flights) is the owner's to edit; a friend
                 reading a shared trip sees it in the day list and header. */}
-            <Show when={!t.owner && t.cityName}>
-              <div class="mb-3">
-                <FindFlightsButton
-                  source="trip"
-                  city={t.cityName}
-                  lat={t.days[0]?.cityLat}
-                  lon={t.days[0]?.cityLon}
-                  startDate={t.startDate}
-                  endDate={t.endDate}
-                  // eslint-disable-next-line solid/reactivity -- an event callback prop: it runs on the event, not as a tracked scope
-                  onSave={async (search) => {
-                    try {
-                      rememberTrip(
-                        queryClient,
-                        mapTrip(await planApi.addFlight(t.id, search, t.version)),
-                      );
-                      return true;
-                    } catch (err) {
-                      if (err instanceof ConnectError && err.code === Code.FailedPrecondition) {
-                        setConflict(true);
-                        void tripQuery.refetch();
+              <Show when={!t.owner && t.cityName}>
+                <div class="mb-3">
+                  <FindFlightsButton
+                    source="trip"
+                    city={t.cityName}
+                    lat={t.days[0]?.cityLat}
+                    lon={t.days[0]?.cityLon}
+                    startDate={t.startDate}
+                    endDate={t.endDate}
+                    // eslint-disable-next-line solid/reactivity -- an event callback prop: it runs on the event, not as a tracked scope
+                    onSave={async (search) => {
+                      try {
+                        rememberTrip(
+                          queryClient,
+                          mapTrip(await planApi.addFlight(t.id, search, t.version)),
+                        );
+                        return true;
+                      } catch (err) {
+                        if (err instanceof ConnectError && err.code === Code.FailedPrecondition) {
+                          setConflict(true);
+                          void tripQuery.refetch();
+                        }
+                        return false;
                       }
-                      return false;
-                    }
+                    }}
+                  />
+                </div>
+              </Show>
+              <Show when={!t.owner}>
+                <TripPlanPanel
+                  trip={t}
+                  onUpdated={(updated) => rememberTrip(queryClient, updated)}
+                  onConflict={() => {
+                    setConflict(true);
+                    void tripQuery.refetch();
                   }}
                 />
-              </div>
-            </Show>
-            <Show when={!t.owner}>
-              <TripPlanPanel
-                trip={t}
-                onUpdated={(updated) => rememberTrip(queryClient, updated)}
-                onConflict={() => {
-                  setConflict(true);
-                  void tripQuery.refetch();
-                }}
-              />
-            </Show>
+              </Show>
 
-            {/* Getting around from each stay. Unlike the plan panel this is
+              {/* Getting around from each stay. Unlike the plan panel this is
                 for everyone who can open the trip: a friend reading it wants
                 to know how far the metro is as much as the planner does. */}
-            <For each={t.stays}>
-              {(stay) => (
-                <TripStayTransport
-                  tripId={t.id}
-                  cityName={stay.cityName}
-                  stayName={stay.name}
-                  version={t.version}
-                  source="trip"
-                  onDayStarts={reportDayStarts}
-                />
-              )}
-            </For>
+              <For each={t.stays}>
+                {(stay) => (
+                  <TripStayTransport
+                    tripId={t.id}
+                    cityName={stay.cityName}
+                    stayName={stay.name}
+                    version={t.version}
+                    source="trip"
+                    onDayStarts={reportDayStarts}
+                  />
+                )}
+              </For>
 
-            <Show when={isOwner()}>
-              <TripPreferences constraints={t.constraints} onChange={updateConstraints} />
-            </Show>
+              <Show when={isOwner()}>
+                <TripPreferences constraints={t.constraints} onChange={updateConstraints} />
+              </Show>
 
-            <For each={t.days}>
-              {(day) => (
-                <>
-                  {/* On a multi-city trip, the drive to the next city belongs
+              <For each={t.days}>
+                {(day) => (
+                  <>
+                    {/* On a multi-city trip, the drive to the next city belongs
                       between the days, which is where it actually happens. */}
-                  <For
-                    each={(t.legs ?? []).filter(
-                      (l) => l.afterDay === day.dayNumber - 1 && l.afterDay > 0,
-                    )}
-                  >
-                    {(leg) => <TripLegRow leg={leg} />}
-                  </For>
-
-                  <TripDaySection
-                    day={day}
-                    tripCityName={t.cityName}
-                    dayStart={dayStartFor(day.id)}
-                    onRemoveDay={dayControls() ? () => removeDayById(day) : undefined}
-                    removeConfirming={removeDayConfirmID() === day.id}
-                    onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
-                    removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
-                    dotColor={colorForMapDay(day.dayNumber - 1)}
-                    addSlot={
-                      stopControls() ? (
-                        <PlacePicker
-                          cityName={t.cityName}
-                          label={
-                            isOwner()
-                              ? `Add another place to Day ${day.dayNumber}`
-                              : `Suggest a place for Day ${day.dayNumber}`
-                          }
-                          busy={add.isPending || propose.isPending}
-                          onSelect={(poi) => addStop(day, poi)}
-                        />
-                      ) : undefined
-                    }
-                  >
-                    <For each={day.stops}>
-                      {(stop, i) => (
-                        <>
-                          <TripStopRow
-                            stop={stop}
-                            index={i()}
-                            isFirst={i() === 0}
-                            isLast={i() === day.stops.length - 1}
-                            editing={stopControls()}
-                            changes={changes()}
-                            dotColor={colorForMapDay(day.dayNumber - 1)}
-                            replacing={replacingStopID() === stop.id}
-                            removeConfirming={removeConfirmID() === stop.id}
-                            onMove={(dir) => moveStop(day, i(), dir)}
-                            onRename={(name) => renameStop(stop, name)}
-                            onRetime={(start, duration) => retimeStop(stop, start, duration)}
-                            onToggleReplace={() =>
-                              setReplacingStopID((current) =>
-                                current === stop.id ? null : stop.id,
-                              )
-                            }
-                            onRemove={() => removeStop(stop)}
-                            onCancelRemove={() => setRemoveConfirmID(null)}
-                            onOutcome={(eventType, rating) =>
-                              recordStopOutcome(stop, eventType, rating)
-                            }
-                            onMark={isOwner() ? (mark) => setStopMark(day, stop, mark) : undefined}
-                            marking={markingStopID() === stop.id}
-                            dayDate={day.date}
-                            onSetNote={ownerTools() ? (note) => saveNote(stop, note) : undefined}
-                            noting={noteStopID() === stop.id}
-                            onNotingChange={(open) => {
-                              setNoteStopID(open ? stop.id : null);
-                              setNoteDraft(undefined);
-                            }}
-                            noteDraft={noteStopID() === stop.id ? noteDraft() : undefined}
-                            onNoteDraft={setNoteDraft}
-                          >
-                            <PlacePicker
-                              cityName={t.cityName}
-                              label={`Replace ${stop.name}`}
-                              busy={replace.isPending || propose.isPending}
-                              onSelect={(poi) => replaceStop(stop, poi)}
-                              onCancel={() => setReplacingStopID(null)}
-                            />
-                          </TripStopRow>
-                          <Show when={ratingStopID() === stop.id}>
-                            <div class="my-2 ml-8">
-                              <HowWasIt
-                                poiId={stop.poiId}
-                                name={stop.name}
-                                cityName={t.cityName}
-                                onDone={() => setRatingStopID(null)}
-                              />
-                            </div>
-                          </Show>
-                        </>
+                    <For
+                      each={(t.legs ?? []).filter(
+                        (l) => l.afterDay === day.dayNumber - 1 && l.afterDay > 0,
                       )}
+                    >
+                      {(leg) => <TripLegRow leg={leg} />}
                     </For>
-                  </TripDaySection>
-                </>
-              )}
-            </For>
 
-            <Show when={dayControls()}>
-              <div class="no-print mb-6">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="gap-1.5"
-                  disabled={addDay.isPending}
-                  onClick={addDayAtEnd}
-                >
-                  <Plus class="h-4 w-4" aria-hidden="true" />
-                  Add day
-                </Button>
-              </div>
-            </Show>
+                    <TripDaySection
+                      day={day}
+                      tripCityName={t.cityName}
+                      dayStart={dayStartFor(day.id)}
+                      onRemoveDay={dayControls() ? () => removeDayById(day) : undefined}
+                      removeConfirming={removeDayConfirmID() === day.id}
+                      onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
+                      removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
+                      dotColor={colorForMapDay(day.dayNumber - 1)}
+                      addSlot={
+                        stopControls() ? (
+                          <PlacePicker
+                            cityName={t.cityName}
+                            label={
+                              isOwner()
+                                ? `Add another place to Day ${day.dayNumber}`
+                                : `Suggest a place for Day ${day.dayNumber}`
+                            }
+                            busy={add.isPending || propose.isPending}
+                            onSelect={(poi) => addStop(day, poi)}
+                          />
+                        ) : undefined
+                      }
+                    >
+                      <For each={day.stops}>
+                        {(stop, i) => (
+                          <>
+                            <TripStopRow
+                              stop={stop}
+                              index={i()}
+                              isFirst={i() === 0}
+                              isLast={i() === day.stops.length - 1}
+                              editing={stopControls()}
+                              changes={changes()}
+                              dotColor={colorForMapDay(day.dayNumber - 1)}
+                              replacing={replacingStopID() === stop.id}
+                              removeConfirming={removeConfirmID() === stop.id}
+                              onMove={(dir) => moveStop(day, i(), dir)}
+                              onRename={(name) => renameStop(stop, name)}
+                              onRetime={(start, duration) => retimeStop(stop, start, duration)}
+                              onToggleReplace={() =>
+                                setReplacingStopID((current) =>
+                                  current === stop.id ? null : stop.id,
+                                )
+                              }
+                              onRemove={() => removeStop(stop)}
+                              onCancelRemove={() => setRemoveConfirmID(null)}
+                              onOutcome={(eventType, rating) =>
+                                recordStopOutcome(stop, eventType, rating)
+                              }
+                              onMark={
+                                isOwner() ? (mark) => marks.set(day.id, stop.id, mark) : undefined
+                              }
+                              dayDate={day.date}
+                              onSetNote={ownerTools() ? (note) => saveNote(stop, note) : undefined}
+                              noting={noteStopID() === stop.id}
+                              onNotingChange={(open) => {
+                                setNoteStopID(open ? stop.id : null);
+                                setNoteDraft(undefined);
+                              }}
+                              noteDraft={noteStopID() === stop.id ? noteDraft() : undefined}
+                              onNoteDraft={setNoteDraft}
+                            >
+                              <PlacePicker
+                                cityName={t.cityName}
+                                label={`Replace ${stop.name}`}
+                                busy={replace.isPending || propose.isPending}
+                                onSelect={(poi) => replaceStop(stop, poi)}
+                                onCancel={() => setReplacingStopID(null)}
+                              />
+                            </TripStopRow>
+                            <Show when={ratingStopID() === stop.id}>
+                              <div class="my-2 ml-8">
+                                <HowWasIt
+                                  poiId={stop.poiId}
+                                  name={stop.name}
+                                  cityName={t.cityName}
+                                  onDone={() => setRatingStopID(null)}
+                                />
+                              </div>
+                            </Show>
+                          </>
+                        )}
+                      </For>
+                    </TripDaySection>
+                  </>
+                )}
+              </For>
 
-            <Show when={t.days.some((d) => d.stops.some((s) => s.check))}>
-              <CheckSourceNote class="mb-6" />
-            </Show>
+              <Show when={dayControls()}>
+                <div class="no-print mb-6">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="gap-1.5"
+                    disabled={addDay.isPending}
+                    onClick={addDayAtEnd}
+                  >
+                    <Plus class="h-4 w-4" aria-hidden="true" />
+                    Add day
+                  </Button>
+                </div>
+              </Show>
 
-            {/* The journey home, which has no day after it. */}
-            <For each={(t.legs ?? []).filter((l) => l.afterDay >= t.days.length && l.afterDay > 0)}>
-              {(leg) => <TripLegRow leg={leg} homeward />}
-            </For>
+              <Show when={t.days.some((d) => d.stops.some((s) => s.check))}>
+                <CheckSourceNote class="mb-6" />
+              </Show>
 
-            {/* Packing and expenses are the owner's own lists. */}
-            <Show when={isOwner()}>
-              <TripChecklists tripId={params.id!} />
-            </Show>
-          </>
-        )}
-      </Show>
+              {/* The journey home, which has no day after it. */}
+              <For
+                each={(t.legs ?? []).filter((l) => l.afterDay >= t.days.length && l.afterDay > 0)}
+              >
+                {(leg) => <TripLegRow leg={leg} homeward />}
+              </For>
 
-      {/* Outside the keyed block above: a conflict refetch swaps in a new trip
+              {/* Packing and expenses are the owner's own lists. */}
+              <Show when={isOwner()}>
+                <TripChecklists tripId={params.id!} />
+              </Show>
+            </>
+          )}
+        </Show>
+
+        {/* Outside the keyed block above: a conflict refetch swaps in a new trip
           object, and these must keep their typed text and messages. */}
-      <Show when={ownerTools() ? trip() : undefined}>
-        {(t) => (
-          <>
-            {/* Each is loaded the first time it opens, and mounted only while open. */}
-            <Show when={dialog() === "rename"}>
-              <Loading>
-                <RenameTripDialog
-                  trip={t()}
-                  open
-                  onClose={() => setDialog(null)}
-                  onConflict={() => setConflict(true)}
-                />
-              </Loading>
-            </Show>
-            <Show when={dialog() === "history"}>
-              <Loading>
-                <TripHistorySheet
-                  tripId={t().id}
-                  version={t().version}
-                  open
-                  onClose={() => setDialog(null)}
-                />
-              </Loading>
-            </Show>
-            <Show when={dialog() === "delete"}>
-              <Loading>
-                <DeleteTripDialog
-                  title={t().title}
-                  open
-                  onConfirm={deleteThisTrip}
-                  onClose={() => setDialog(null)}
-                />
-              </Loading>
-            </Show>
-          </>
-        )}
-      </Show>
-    </main>
-  );
+        <Show when={ownerTools() ? trip() : undefined}>
+          {(t) => (
+            <>
+              {/* Each is loaded the first time it opens, and mounted only while open. */}
+              <Show when={dialog() === "rename"}>
+                <Loading>
+                  <RenameTripDialog
+                    trip={t()}
+                    open
+                    onClose={() => setDialog(null)}
+                    onConflict={() => setConflict(true)}
+                  />
+                </Loading>
+              </Show>
+              <Show when={dialog() === "history"}>
+                <Loading>
+                  <TripHistorySheet
+                    tripId={t().id}
+                    version={t().version}
+                    open
+                    onClose={() => setDialog(null)}
+                  />
+                </Loading>
+              </Show>
+              <Show when={dialog() === "delete"}>
+                <Loading>
+                  <DeleteTripDialog
+                    title={t().title}
+                    open
+                    onConfirm={deleteThisTrip}
+                    onClose={() => setDialog(null)}
+                  />
+                </Loading>
+              </Show>
+            </>
+          )}
+        </Show>
+      </main>
+    );
+  };
 
   // The day screen sits outside the keyed block above, which rebuilds on
   // every saved trip: a reorder must not remount the map.

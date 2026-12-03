@@ -188,6 +188,10 @@ const removeRow = (id: string) => {
   click(remove());
 };
 
+/** A session whose token says who it is. */
+const signInAs = (userId: string) =>
+  localStorage.setItem("access_token", `x.${btoa(JSON.stringify({ user_id: userId }))}.y`);
+
 /** Opens "Add stop" and waits for the panel, which is fetched on demand. */
 const openPicker = async () => {
   click(button("Add stop"));
@@ -274,6 +278,79 @@ describe("LiveDay", () => {
     });
     // What comes next moves on to the next open stop.
     expect(host.querySelector("header")?.textContent).toContain("Casa Milà");
+  });
+
+  it("sends a kept tick again by itself while the screen is open", async () => {
+    vi.useFakeTimers();
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect(host.textContent).toContain("1 tick kept on this device");
+    // The browser never said it was offline, so no "online" will come.
+    await vi.advanceTimersByTimeAsync(60_000);
+    flush();
+    expect(api.markStop).toHaveBeenCalledTimes(3);
+    expect(host.textContent).not.toContain("kept on this device");
+    expect(names()).toEqual(["b", "c"]);
+  });
+
+  it("keeps the ticks of two open tabs, whichever wrote last", async () => {
+    signInAs("ana");
+    api.markStop.mockRejectedValue(new TypeError("Failed to fetch"));
+    const waitsHere = () =>
+      vi.waitFor(() => {
+        flush();
+        expect(host.textContent).toContain("kept on this device");
+      });
+    // Both tabs are open before either ticks anything.
+    const here = host;
+    mount();
+    const closeFirst = dispose;
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    mount();
+    const there = host;
+    const closeSecond = dispose;
+
+    host = here;
+    click(row("a").querySelector(".ld-tick"));
+    await waitsHere();
+    host = there;
+    click(row("b").querySelector(".ld-tick"));
+    await waitsHere();
+    closeFirst?.();
+    closeSecond?.();
+    there.remove();
+
+    host = here;
+    mount();
+    expect(names()).toEqual(["c"]);
+  });
+
+  it("does not show or send a tick another account left on this device", async () => {
+    signInAs("ana");
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.textContent).toContain("1 tick kept on this device");
+    });
+    dispose?.();
+
+    signInAs("rui");
+    mount();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(api.markStop).toHaveBeenCalledTimes(1);
+    dispose?.();
+
+    signInAs("ana");
+    mount();
+    expect(names()).toEqual(["b", "c"]);
+    await vi.waitFor(() => expect(api.markStop).toHaveBeenCalledTimes(2));
   });
 
   it("keeps a tick shown after the server has taken it", async () => {

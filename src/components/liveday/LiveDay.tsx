@@ -18,6 +18,7 @@ import type { Trip } from "@/lib/api/trips";
 import { positionOf } from "@/lib/liveday/day-model";
 import { directionsFetcher } from "@/lib/liveday/directions";
 import { doneSummary, foldSummary } from "@/lib/liveday/fold";
+import { currentOfflineUserId } from "@/lib/trip-offline-cache";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
 import type { LiveStop, StopStatus } from "@/lib/liveday/types";
@@ -28,6 +29,7 @@ import MapFrame from "./MapFrame";
 import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
 import { locationFromContext } from "./location";
 import ModeTabs from "./ModeTabs";
+import { createOnline } from "./online";
 import StartRow, { startName } from "./StartRow";
 import StopRow from "./StopRow";
 import type { LiveDayProps, LiveLocation } from "./types";
@@ -113,15 +115,15 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     watch: (opts) => source().watch(opts),
   };
 
-  const [browserOnline, setBrowserOnline] = createSignal(
-    typeof navigator === "undefined" || navigator.onLine,
-  );
+  const browserOnline = createOnline();
   const online = () => props.online ?? browserOnline();
 
   const ctl = createLiveDay({
     trip: () => props.trip,
     dayId: () => props.dayId,
     access: () => props.access,
+    accountId: () => (props.access === "signed_out" ? null : currentOfflineUserId()),
+    signedInAs: currentOfflineUserId,
     api: () => props.api,
     location,
     online,
@@ -150,8 +152,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
 
   // ---- the device ----
 
-  const up = () => setBrowserOnline(true);
-  const down = () => setBrowserOnline(false);
   // A page being hidden may never come back: send a waiting order now.
   const hidden = () => {
     if (document.visibilityState === "hidden") void ctl.flush();
@@ -163,8 +163,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   onSettled(() => {
     // Without `prompt`: this starts only if permission was already granted.
     watches.push(location.watch());
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
     window.addEventListener("pagehide", hidden);
     document.addEventListener("visibilitychange", hidden);
 
@@ -181,8 +179,6 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     return () => {
       closed = true;
       for (const release of watches) release();
-      window.removeEventListener("online", up);
-      window.removeEventListener("offline", down);
       window.removeEventListener("pagehide", hidden);
       document.removeEventListener("visibilitychange", hidden);
       sizes?.disconnect();

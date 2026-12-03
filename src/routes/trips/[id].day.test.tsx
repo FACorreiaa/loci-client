@@ -145,6 +145,7 @@ vi.mock("~/components/TripMoney", () => ({ default: () => null }));
 vi.mock("~/components/LocalWeather", () => ({ default: () => null }));
 
 import { create } from "@bufbuild/protobuf";
+import { TripStopStatus } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import type { Trip } from "~/lib/api/trips";
 import { dismissToast, toasts } from "~/lib/toast-store";
 import TripEditor from "./[id]";
@@ -214,6 +215,16 @@ const dayScreen = () => host.querySelector('[data-testid="trip-day"]');
 const rows = () =>
   [...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-id"));
 const row = (id: string) => host.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+/** Overview's dot for a stop: pressed when it was walked. */
+const walked = (name: string) =>
+  [...host.querySelectorAll<HTMLElement>("main button[aria-pressed]")].find((b) =>
+    b.getAttribute("aria-label")?.includes(name),
+  );
+/** A session whose token says who it is; the server is never asked about it. */
+const signInAs = (userId: string) =>
+  localStorage.setItem("access_token", `x.${btoa(JSON.stringify({ user_id: userId }))}.y`);
+/** The ticks waiting on the device. */
+const keptMarks = () => Object.keys(localStorage).filter((k) => k.startsWith("loci.liveday.marks"));
 const calls = (method: string) => h.calls.filter((c) => c.method === method);
 const mount = async () => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -440,6 +451,49 @@ describe("trip page: Day and Overview", () => {
     );
     const cached = qc.getQueryData<Trip>(["trips", "detail", "t1"]);
     expect(cached?.days[0].stops[1].mark).toBe("done");
+  });
+
+  it("shows a tick kept from the day screen in Overview, and a choice made there replaces it", async () => {
+    signInAs("u1");
+    h.fail = new ConnectError("down", Code.Unavailable);
+    await mountDay();
+    row("s1").querySelector<HTMLElement>(".ld-tick")!.click();
+    await vi.waitFor(() => expect(text()).toContain("1 tick kept on this device"));
+
+    host.querySelector<HTMLElement>('[data-testid="ld-overview"]')!.click();
+    await vi.waitFor(() => expect(text()).toContain("Lisbon weekend"));
+    expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("true");
+    expect(walked("Stop s2")?.getAttribute("aria-pressed")).toBe("false");
+
+    // Overview tries it too, in vain.
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Not walked after all. Back on the day screen nothing sends the old tick.
+    h.fail = undefined;
+    const before = calls("MarkStop").length;
+    walked("Stop s1")!.click();
+    settle();
+    expect(walked("Stop s1")?.getAttribute("aria-pressed")).toBe("false");
+    await vi.waitFor(() => expect(keptMarks()).toEqual([]));
+    host.querySelector<HTMLElement>('[data-testid="trip-view-day"]')!.click();
+    await vi.waitFor(() => expect(rows()).toEqual(["s1", "s2", "s3"]));
+    const sent = calls("MarkStop").slice(before);
+    expect(sent.map((c) => [c.message.stopId, c.message.status])).toEqual([
+      ["s1", TripStopStatus.OPEN],
+    ]);
+  });
+
+  it("says so when the server refuses a tick made in Overview, and puts it back", async () => {
+    h.search = { view: "overview" };
+    h.fail = new ConnectError("no", Code.PermissionDenied);
+    await mountOverview();
+    walked("Stop s2")!.click();
+    await vi.waitFor(() =>
+      expect(toasts.map((t) => t.title).join()).toContain("We couldn't save that tick"),
+    );
+    settle();
+    expect(walked("Stop s2")?.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("moves a stop at once, then saves the whole day against the page's version", async () => {

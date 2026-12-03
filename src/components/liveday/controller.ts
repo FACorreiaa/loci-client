@@ -31,7 +31,6 @@ import {
   type StartAnchor,
 } from "@/lib/liveday/leg-cache";
 import { mapsHandoff, type Handoff, type MapsSurface } from "@/lib/liveday/maps-handoff";
-import { createMarks } from "@/lib/liveday/marks";
 import {
   loadStartPrefs,
   resolveStart,
@@ -51,12 +50,17 @@ import {
   type TravelMode,
 } from "@/lib/liveday/types";
 import { logger } from "@/lib/logger";
+import { createTripMarks } from "./trip-marks";
 import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
 export interface LiveDayInput {
   trip: () => Trip;
   dayId: () => string;
   access: () => LiveDayAccess;
+  /** The account the page is shown to; its unsent ticks are the ones shown and sent. */
+  accountId: () => string | null;
+  /** Who a call would be made as at this moment (see `MarksDeps`). */
+  signedInAs: () => string | null;
   api: () => LiveDayApi;
   location: LiveLocation;
   online: () => boolean;
@@ -146,24 +150,18 @@ export function createLiveDay(p: LiveDayInput) {
 
   // ---- ticks ----
 
-  const marks = createMemo(() => {
-    const m = createMarks({
-      tripId: tripId(),
-      mark: (input) => p.api().markStop(input),
-      onChange: bump,
-      onSaved: (stopId, status) => p.onMarkSaved?.(stopId, status),
-      onRefused: () => tell("tick_refused"),
-    });
-    return m;
+  const marks = createTripMarks({
+    tripId,
+    accountId: p.accountId,
+    signedInAs: p.signedInAs,
+    may: canEdit,
+    online: p.online,
+    mark: (input) => p.api().markStop(input),
+    onSaved: (stopId, status) => p.onMarkSaved?.(stopId, status),
+    onRefused: () => tell("tick_refused"),
+    // Another tab had the answer: show what the server now says.
+    reread: async () => p.onTrip(await p.api().fetchTrip(untrack(tripId))),
   });
-
-  // Ticks kept on the device go out when the screen opens and when the connection is back.
-  createEffect(
-    () => ({ m: marks(), online: p.online(), may: canEdit() }),
-    ({ m, online, may }) => {
-      if (online && may) void m.flush();
-    },
-  );
 
   // ---- the day ----
 
@@ -184,13 +182,12 @@ export function createLiveDay(p: LiveDayInput) {
     const base = liveDayOf(trip, p.dayId());
     if (!base) return undefined;
     const known = stopsById();
-    const m = marks();
     const q = queue();
     // A stop being added is on the list and the map before the server has it.
     const adding = new Map(q.pending().map((a) => [a.tempId, a.stop]));
     const stops = q.order(base.dayId).flatMap((id): LiveStop[] => {
       const s = known.get(id);
-      if (s) return [{ ...s, status: m.shown(s.id, s.status) }];
+      if (s) return [{ ...s, status: marks.shown(s.id, s.status) }];
       const fresh = adding.get(id);
       if (!fresh) return [];
       const placed =
@@ -213,10 +210,7 @@ export function createLiveDay(p: LiveDayInput) {
   });
 
   const stops = createMemo(() => day()?.stops ?? []);
-  const keptTicks = createMemo(() => {
-    rev();
-    return marks().kept();
-  });
+  const keptTicks = createMemo(() => marks.kept());
 
   // ---- start and mode, remembered per trip day ----
 
@@ -465,7 +459,7 @@ export function createLiveDay(p: LiveDayInput) {
 
   const mark = (stopId: string, status: StopStatus, via: "row" | "arrival" = "row") => {
     if (!untrack(canEdit) || isAdding(stopId)) return;
-    untrack(marks).set(untrack(p.dayId), stopId, status);
+    marks.set(untrack(p.dayId), stopId, status);
     p.track("live_day_stop_marked", { status, via });
   };
 

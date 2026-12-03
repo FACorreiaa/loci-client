@@ -61,7 +61,6 @@ export interface TripStopRowProps {
    * dot is decoration and the stop cannot be marked (shared trips, editing).
    */
   onMark?: (mark: "open" | "done" | "skipped") => void;
-  marking?: boolean;
   /**
    * How the viewer changes the trip: the owner edits it directly, a
    * co-planner's moves, swaps and removals become suggestions for the owner,
@@ -263,14 +262,13 @@ export default function TripStopRow(props: TripStopRowProps) {
           {/* The dot is the tick: one tap marks the stop walked, another reopens it. */}
           <button
             type="button"
-            class="absolute left-0 top-[0.35rem] grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            class="absolute left-0 top-[0.35rem] grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={
               mark() === "done"
                 ? `${props.stop.name}: walked. Mark not walked`
                 : `Mark ${props.stop.name} walked`
             }
             aria-pressed={mark() === "done" ? "true" : "false"}
-            disabled={props.marking}
             onClick={() => props.onMark?.(mark() === "done" ? "open" : "done")}
           >
             <Show
