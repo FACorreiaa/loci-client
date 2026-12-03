@@ -3,7 +3,7 @@ import "fake-indexeddb/auto";
 import { createSignal, flush as settle, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { expectNoStrays, stubMapbox, type MapboxStub } from "~/test/mapbox-stub";
 
@@ -322,6 +322,15 @@ const toDay = async () => {
   host.querySelector<HTMLElement>('[data-testid="trip-view-day"]')!.click();
   await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0));
 };
+
+// The page loads its two views on demand. Compiling one for the first time can
+// take longer than a test waits on a busy CI machine, so that happens here.
+beforeAll(async () => {
+  await Promise.all([
+    import("~/components/trip/TripOverview"),
+    import("~/components/liveday/LiveDay"),
+  ]);
+}, 60_000);
 
 beforeEach(() => {
   // The day screen asks Mapbox for the day's route: answered here, never by Mapbox.
