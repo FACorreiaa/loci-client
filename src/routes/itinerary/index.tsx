@@ -714,6 +714,14 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   };
   const showsDay = () => !!liveDayId() && screenFor(pickedView(), !!opening()?.dayId) === "day";
 
+  /**
+   * Overview has been on screen at least once. Its map is not made before
+   * that: under the day it would be made in a box with no size (it then
+   * takes the phone settings and frames nothing), and a second live map
+   * behind the day's is work for nothing.
+   */
+  const overviewSeen = createMemo((seen: boolean | undefined) => seen || !showsDay());
+
   const markStop = useMarkStop();
   /**
    * The day screen's saves go through the trip view, like every other edit
@@ -1427,7 +1435,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const MapContent = (
     <div class="h-full w-full bg-muted relative">
       <Show
-        when={mapPois().length > 0}
+        when={overviewSeen() && mapPois().length > 0}
         fallback={
           <div class="h-full w-full flex items-center justify-center text-muted-foreground p-4 text-center">
             {store.isLoading
@@ -1759,19 +1767,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         )}
       </Show>
       {/* Today's page is Overview. It stays mounted under the day screen, so
-          its map, its scroll and what was typed into it are there on return.
-          Out of sight but still laid out at its real size: its map is made
-          while the day shows, and a map made in a box with no size frames
-          itself for a phone and for nowhere. */}
-      <div
-        class={
-          showsDay()
-            ? "pointer-events-none invisible fixed inset-x-0 bottom-0 top-16 overflow-hidden"
-            : undefined
-        }
-        inert={showsDay()}
-        aria-hidden={showsDay() ? "true" : undefined}
-      >
+          its scroll and what was typed into it are there on return. Its map
+          waits for the first look at Overview (see `overviewSeen`). */}
+      <div class={showsDay() ? "hidden" : undefined}>
         <SplitView listContent={ListContent} mapContent={MapContent} initialMode="split" />
       </div>
       <Show when={detailOpen()}>
