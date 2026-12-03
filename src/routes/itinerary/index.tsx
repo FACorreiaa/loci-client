@@ -96,7 +96,21 @@ import {
   tripIdToAdopt,
   tripWideResponse,
 } from "@/components/features/MultiCity/multi-city-view";
-import { fetchTrip, fetchTripForSession, tripKeys, tripTracking, type Trip } from "@/lib/api/trips";
+import {
+  fetchTrip,
+  fetchTripForSession,
+  isTripConflict,
+  tripEdits,
+  tripKeys,
+  tripTracking,
+  type Trip,
+} from "@/lib/api/trips";
+import { useMarkStop } from "@/lib/api/gamification";
+import TripDayView from "@/components/trip/TripDayView";
+import TripViewSwitch from "@/components/trip/TripViewSwitch";
+import type { LiveDayApi } from "@/components/liveday/types";
+import { dayAccessOf, openingDayId, withStopMark } from "@/lib/trips/live-day-host";
+import { toastForMark } from "@/lib/trips/mark-toast";
 import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
 import { useQueryClient } from "@tanstack/solid-query";
 import {
@@ -653,6 +667,79 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     if (!trip || !shown || isMulti()) return null;
     return mergeTripIntoStops(trip, itineraryModel().stops);
   });
+  // --- The live day ---------------------------------------------------
+  // Once the trip behind the itinerary is ready, the page is its day screen
+  // (the same one /trips/:id opens on) and everything below is "Overview".
+  // While the answer streams, with no trip, on a multi-city page and on a
+  // device copy, the page stays as it was.
+  //
+  // Which view is shown lives in a signal, not the address: this page builds
+  // its request from the query string.
+  const dayTrip = createMemo(() => {
+    const trip = tripView.trip();
+    if (!trip || tripView.status() !== "ready" || isMulti() || store.isLoading) return undefined;
+    if (boundLive() && live.isStreaming()) return undefined;
+    return trip.days.length > 0 ? trip : undefined;
+  });
+  // What it opens on is decided once per trip: ticking a day's last stop
+  // must not throw the traveller into Overview.
+  const opening = createMemo((was: { id: string; dayId?: string } | undefined) => {
+    const trip = dayTrip();
+    if (!trip) return was;
+    if (was?.id === trip.id) return was;
+    return { id: trip.id, dayId: openingDayId(trip, new Date()) };
+  });
+  const [pickedView, setPickedView] = createSignal<"day" | "overview" | undefined>();
+  const [pickedDayId, setPickedDayId] = createSignal<string | undefined>();
+  const liveDayId = () => {
+    const trip = dayTrip();
+    if (!trip) return undefined;
+    const picked = pickedDayId();
+    if (picked && trip.days.some((d) => d.id === picked)) return picked;
+    return opening()?.dayId ?? trip.days[0]?.id;
+  };
+  const showsDay = () =>
+    !!dayTrip() &&
+    !!liveDayId() &&
+    (pickedView() ?? (opening()?.dayId ? "day" : "overview")) === "day";
+
+  const markStop = useMarkStop();
+  /**
+   * The day screen's saves go through the trip view, like every other edit
+   * on this page: each waits for an edit in flight and is sent with the
+   * version the view holds, so a reorder and an Overview edit cannot be sent
+   * against different versions.
+   */
+  const dayApi: LiveDayApi = {
+    reorderStops: (input) =>
+      tripView.send((t) => tripEdits.reorder({ ...input, baseVersion: t.version })),
+    moveStop: (input) => tripView.send((t) => tripEdits.move({ ...input, baseVersion: t.version })),
+    removeStop: (input) =>
+      tripView.send((t) =>
+        tripEdits.remove({ tripId: input.tripId, stopId: input.stopId, baseVersion: t.version }),
+      ),
+    fetchTrip: () => tripView.fresh(),
+    markStop: async (input) => {
+      const day = tripView.trip()?.days.find((d) => d.id === input.dayId);
+      // A mutation holds the writes made in the same frame until it settles;
+      // land the tick first so it shows while the call is in flight.
+      flush();
+      const res = await markStop.mutate({
+        tripId: input.tripId,
+        dayId: input.dayId,
+        stopId: input.stopId,
+        mark: input.status,
+      });
+      if (day) {
+        toastForMark(res, { tripId: input.tripId, dayId: day.id, dayNumber: day.dayNumber });
+      }
+      // A tick may move the trip's version on; read it so the next reorder
+      // is sent against the right one. A failed read keeps the trip shown.
+      void tripView.refetch();
+    },
+    isConflict: isTripConflict,
+  };
+
   // What the list, the map and Trip Kit draw: the trip's stops when there is
   // a trip, the generated ones until then (and for anyone signed out).
   const listStops = createMemo(() => tripMerged()?.stops ?? itineraryModel().stops);
@@ -1368,6 +1455,9 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const ListContent = (
     <div class="h-full overflow-y-auto px-4 py-6 md:px-8 bg-background">
       <div class="max-w-3xl mx-auto pb-24">
+        <Show when={dayTrip() && liveDayId()}>
+          <TripViewSwitch class="mb-4" onDay={() => setPickedView("day")} />
+        </Show>
         <Show
           when={!store.error || store.data}
           fallback={
@@ -1622,7 +1712,29 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
 
   return (
     <>
-      <SplitView listContent={ListContent} mapContent={MapContent} initialMode="split" />
+      <Show when={showsDay() ? dayTrip() : undefined}>
+        {(trip) => (
+          <TripDayView
+            trip={trip()}
+            dayId={liveDayId()!}
+            onDayChange={setPickedDayId}
+            access={tripView.canEdit() ? "owner" : dayAccessOf(trip(), isAuthenticated())}
+            api={dayApi}
+            // The trip view has already taken the saved trip (see `send`).
+            onTrip={() => {}}
+            onMarkSaved={(stopId, status) => {
+              const now = tripView.trip();
+              if (now) tripView.adopt(withStopMark(now, stopId, status));
+            }}
+            onOverview={() => setPickedView("overview")}
+          />
+        )}
+      </Show>
+      {/* Today's page is Overview. It stays mounted under the day screen, so
+          its map, its scroll and what was typed into it are there on return. */}
+      <div class={showsDay() ? "hidden" : undefined}>
+        <SplitView listContent={ListContent} mapContent={MapContent} initialMode="split" />
+      </div>
       <Show when={detailOpen()}>
         <DetailedItemModal
           item={detailItem()}
