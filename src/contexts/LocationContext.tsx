@@ -44,6 +44,11 @@ export function useUserLocation() {
   return context;
 }
 
+/** The same, or nothing where there is no provider (a component test, an embed). */
+export function useUserLocationIfAny(): LocationContextValue | undefined {
+  return useContext(LocationContext);
+}
+
 interface LocationProviderProps {
   children: JSX.Element;
 }

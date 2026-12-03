@@ -213,16 +213,14 @@ const MapComponent = (props: MapComponentProps) => {
   };
 
   /** The live day's route and dot, each in its own source: neither ever moves the camera. */
-  const pushLive = (map: mapboxgl.Map) => {
+  const pushLive = (map: mapboxgl.Map, legs = props.routeLegs, dot = props.userDot) => {
     if (!opt.live()) return;
     if (!map.getSource(SOURCE_POIS) && !map.isStyleLoaded()) return;
     ensureLiveLayers(map);
     map
       .getSource<mapboxgl.GeoJSONSource>(SOURCE_LIVE_ROUTE)
-      ?.setData(buildRouteLegData(props.routeLegs ?? []));
-    map
-      .getSource<mapboxgl.GeoJSONSource>(SOURCE_USER_DOT)
-      ?.setData(buildUserDotData(props.userDot));
+      ?.setData(buildRouteLegData(legs ?? []));
+    map.getSource<mapboxgl.GeoJSONSource>(SOURCE_USER_DOT)?.setData(buildUserDotData(dot));
   };
 
   /** Update source data in place — no marker teardown/rebuild churn. */
@@ -404,9 +402,9 @@ const MapComponent = (props: MapComponentProps) => {
   // The live day's route and you-are-here dot: in place, never a refit.
   createEffect(
     () => ({ legs: props.routeLegs, dot: props.userDot }),
-    () => {
+    ({ legs, dot }) => {
       const map = lifecycle.map();
-      if (map) pushLive(map);
+      if (map) pushLive(map, legs, dot);
     },
   );
 
