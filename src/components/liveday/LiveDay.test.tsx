@@ -98,7 +98,11 @@ const makeApi = () => {
     moveStop: vi.fn(async () => makeTrip()),
     fetchTrip: vi.fn(async () => makeTrip()),
     markStop: vi.fn(async () => undefined),
-    removeStop: vi.fn(async () => makeTrip()),
+    removeStop: vi.fn(async (input: { stopId: string; baseVersion: bigint }) => {
+      const trip = makeTrip();
+      trip.days[0].stops = trip.days[0].stops.filter((s) => s.id !== input.stopId);
+      return { ...trip, version: input.baseVersion + 1n };
+    }),
     addStop: vi.fn(async (input: { stop: { name: string } }) => {
       const trip = makeTrip();
       trip.days[0].stops.push(stop("n1", input.stop.name, 41.4145, 2.1527, 3));
@@ -174,6 +178,15 @@ const click = (el: Element | null | undefined) => {
 const fold = () => host.querySelector<HTMLElement>(".ld-fold");
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+
+/** Selects a row and presses Remove twice: once to ask, once to confirm. */
+const removeRow = (id: string) => {
+  click(row(id).querySelector(".ld-name"));
+  const remove = () =>
+    [...row(id).querySelectorAll("button")].find((b) => b.textContent?.includes("Remove"));
+  click(remove());
+  click(remove());
+};
 
 /** Opens "Add stop" and waits for the panel, which is fetched on demand. */
 const openPicker = async () => {
@@ -434,6 +447,61 @@ describe("LiveDay", () => {
     expect(names()).toEqual(["a", "b", "c"]);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       "We couldn't add that stop",
+    );
+  });
+
+  it("takes a removed stop off the list at once and removes it after the wait", async () => {
+    vi.useFakeTimers();
+    mount();
+    removeRow("b");
+    expect(names()).toEqual(["a", "c"]);
+    expect(api.removeStop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.removeStop).toHaveBeenCalledTimes(1);
+    expect(api.removeStop.mock.calls[0][0]).toMatchObject({ stopId: "b", baseVersion: 1n });
+    flush();
+    expect(names()).toEqual(["a", "c"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("re-reads the trip and removes again when its version was stale", async () => {
+    vi.useFakeTimers();
+    api.removeStop.mockRejectedValueOnce(new Error("conflict"));
+    api.fetchTrip.mockResolvedValueOnce({ ...makeTrip(), version: 7n });
+    mount();
+    removeRow("b");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.fetchTrip).toHaveBeenCalledTimes(1);
+    expect(api.removeStop).toHaveBeenCalledTimes(2);
+    expect(api.removeStop.mock.calls[1][0]).toMatchObject({ stopId: "b", baseVersion: 7n });
+    flush();
+    expect(names()).toEqual(["a", "c"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps the second of two quick removes", async () => {
+    vi.useFakeTimers();
+    mount();
+    removeRow("a");
+    removeRow("b");
+    expect(names()).toEqual(["c"]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.removeStop).toHaveBeenCalledTimes(2);
+    expect(api.removeStop.mock.calls[0][0]).toMatchObject({ stopId: "a", baseVersion: 1n });
+    // The first removal answered with version 2; the second goes out against that.
+    expect(api.removeStop.mock.calls[1][0]).toMatchObject({ stopId: "b", baseVersion: 2n });
+  });
+
+  it("puts a stop that could not be removed back and says so", async () => {
+    vi.useFakeTimers();
+    api.removeStop.mockRejectedValueOnce(new Error("down"));
+    mount();
+    removeRow("b");
+    await vi.advanceTimersByTimeAsync(700);
+    flush();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't remove that stop",
     );
   });
 

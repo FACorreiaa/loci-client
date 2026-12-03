@@ -5,6 +5,7 @@ import {
   type AddInput,
   type MoveInput,
   type QueueTrip,
+  type RemoveInput,
   type ReorderInput,
   type ReorderProblem,
 } from "./reorder-queue";
@@ -20,10 +21,11 @@ const trip = (version: number, days: Record<string, string[]>): QueueTrip => ({
 });
 
 class Conflict extends Error {}
+class Missing extends Error {}
 
 interface Call {
-  kind: "reorder" | "move" | "add" | "fetch";
-  input?: ReorderInput | MoveInput | AddInput;
+  kind: "reorder" | "move" | "add" | "remove" | "fetch";
+  input?: ReorderInput | MoveInput | AddInput | RemoveInput;
   answer(trip: QueueTrip): Promise<void>;
   fail(err: Error): Promise<void>;
 }
@@ -38,6 +40,7 @@ const setup = (initial: QueueTrip) => {
   const calls: Call[] = [];
   const trips: QueueTrip[] = [];
   const problems: ReorderProblem[] = [];
+  const problemChanges: string[] = [];
   let changes = 0;
   let timer: (() => void) | undefined;
   let timersSet = 0;
@@ -62,8 +65,10 @@ const setup = (initial: QueueTrip) => {
     reorder: (input) => call("reorder", input),
     move: (input) => call("move", input),
     add: (input) => call("add", input),
+    remove: (input) => call("remove", input),
     fetchTrip: () => call("fetch"),
     isConflict: (err) => err instanceof Conflict,
+    isGone: (err) => err instanceof Missing,
     setTimer: (run) => {
       timersSet++;
       timer = run;
@@ -74,7 +79,10 @@ const setup = (initial: QueueTrip) => {
     },
     onChange: () => changes++,
     onTrip: (t) => trips.push(t),
-    onProblem: (p) => problems.push(p),
+    onProblem: (p, change) => {
+      problems.push(p);
+      problemChanges.push(change);
+    },
   });
 
   return {
@@ -82,6 +90,7 @@ const setup = (initial: QueueTrip) => {
     calls,
     trips,
     problems,
+    problemChanges,
     changes: () => changes,
     timersSet: () => timersSet,
     /** The 600 ms pass. */
@@ -515,6 +524,113 @@ describe("createReorderQueue", () => {
     expect(q.pending()).toEqual([]);
     expect(kinds).toEqual(["add"]);
     expect(h.queue.add("nope", { name: "x" })).toBeUndefined();
+  });
+
+  it("takes a removed stop off the list at once and removes it through the queue", async () => {
+    const s = setup(trip(1, { d1: ["a", "b", "c"] }));
+    expect(s.queue.remove("b")).toBe(true);
+    expect(s.queue.order("d1")).toEqual(["a", "c"]);
+    expect(s.queue.busy()).toBe(true);
+    expect(s.calls).toHaveLength(0);
+
+    await s.tick();
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove"]);
+    expect(s.calls[0].input).toEqual({ tripId: "t1", dayId: "d1", stopId: "b", baseVersion: 1n });
+    await s.calls[0].answer(trip(2, { d1: ["a", "c"] }));
+    expect(s.queue.order("d1")).toEqual(["a", "c"]);
+    expect(s.queue.busy()).toBe(false);
+    expect(s.problems).toEqual([]);
+  });
+
+  it("sends the second of two quick removes on the version the first one saved", async () => {
+    const s = setup(trip(1, { d1: ["a", "b", "c"] }));
+    s.queue.remove("a");
+    s.queue.remove("b");
+    expect(s.queue.order("d1")).toEqual(["c"]);
+    await s.tick();
+    expect(s.calls).toHaveLength(1);
+    await s.calls[0].answer(trip(2, { d1: ["b", "c"] }));
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove", "remove"]);
+    expect(s.calls[1].input).toEqual({ tripId: "t1", dayId: "d1", stopId: "b", baseVersion: 2n });
+    await s.calls[1].answer(trip(3, { d1: ["c"] }));
+    expect(s.queue.order("d1")).toEqual(["c"]);
+    expect(s.problems).toEqual([]);
+  });
+
+  it("removes after a pending reorder, never against the same version", async () => {
+    const s = setup(trip(1, { d1: ["a", "b", "c"] }));
+    s.queue.drop("d1", ["c", "a", "b"]);
+    s.queue.remove("a");
+    expect(s.queue.order("d1")).toEqual(["c", "b"]);
+    await s.tick();
+    expect(s.calls.map((c) => c.kind)).toEqual(["reorder"]);
+    await s.calls[0].answer(trip(2, { d1: ["c", "a", "b"] }));
+    expect(s.calls.map((c) => c.kind)).toEqual(["reorder", "remove"]);
+    expect((s.calls[1].input as RemoveInput).baseVersion).toBe(2n);
+  });
+
+  it("on a conflict refetches and removes again on the version it then has", async () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    s.queue.remove("a");
+    await s.tick();
+    await s.calls[0].fail(new Conflict());
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove", "fetch"]);
+    await s.calls[1].answer(trip(5, { d1: ["a", "x", "b"] }));
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove", "fetch", "remove"]);
+    expect((s.calls[2].input as RemoveInput).baseVersion).toBe(5n);
+    await s.calls[2].answer(trip(6, { d1: ["x", "b"] }));
+    expect(s.queue.order("d1")).toEqual(["x", "b"]);
+    expect(s.problems).toEqual([]);
+  });
+
+  it("counts a stop that is already gone after the refetch as removed", async () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    s.queue.remove("a");
+    await s.tick();
+    await s.calls[0].fail(new Conflict());
+    await s.calls[1].answer(trip(5, { d1: ["b"] }));
+    // Nothing more to send, and nothing to tell the traveller.
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove", "fetch"]);
+    expect(s.problems).toEqual([]);
+    expect(s.queue.order("d1")).toEqual(["b"]);
+    expect(s.queue.busy()).toBe(false);
+  });
+
+  it("makes no call for a stop that left before the removal's turn came", async () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    s.queue.remove("a");
+    s.queue.serverChanged(trip(2, { d1: ["b"] }));
+    await s.tick();
+    expect(s.calls).toHaveLength(0);
+    expect(s.problems).toEqual([]);
+  });
+
+  it("puts the stop back and says so when the removal fails", async () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    s.queue.remove("a");
+    await s.tick();
+    await s.calls[0].fail(new Error("boom"));
+    expect(s.queue.order("d1")).toEqual(["a", "b"]);
+    expect(s.problems).toEqual(["failed"]);
+    expect(s.problemChanges).toEqual(["remove"]);
+  });
+
+  it("reads the trip again when the server says the stop is not there", async () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    s.queue.remove("a");
+    await s.tick();
+    await s.calls[0].fail(new Missing());
+    expect(s.calls.map((c) => c.kind)).toEqual(["remove", "fetch"]);
+    await s.calls[1].answer(trip(2, { d1: ["b"] }));
+    expect(s.problems).toEqual([]);
+    expect(s.queue.order("d1")).toEqual(["b"]);
+  });
+
+  it("does not take a second removal of a stop already on its way out", () => {
+    const s = setup(trip(1, { d1: ["a", "b"] }));
+    expect(s.queue.remove("a")).toBe(true);
+    expect(s.queue.remove("a")).toBe(false);
+    expect(s.queue.remove("nope")).toBe(false);
   });
 
   it("answers for a day it does not have with an empty order", () => {

@@ -6,7 +6,7 @@ import type { DayModelOptions } from "@/lib/liveday/day-model";
 import type { FetchLegs } from "@/lib/liveday/leg-cache";
 import type { MarkInput } from "@/lib/liveday/marks";
 import type { LocationState } from "@/lib/liveday/origin";
-import type { AddInput, MoveInput, ReorderInput } from "@/lib/liveday/reorder-queue";
+import type { AddInput, MoveInput, RemoveInput, ReorderInput } from "@/lib/liveday/reorder-queue";
 import type { Coord } from "@/lib/liveday/types";
 
 /**
@@ -34,13 +34,6 @@ export interface LiveDayApi {
   removeStop?(input: RemoveInput): Promise<Trip>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
-}
-
-export interface RemoveInput {
-  tripId: string;
-  dayId: string;
-  stopId: string;
-  baseVersion: bigint;
 }
 
 /** The device's position, as the screen reads it. `locationFromContext` makes one. */

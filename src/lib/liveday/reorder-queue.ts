@@ -1,8 +1,9 @@
 /* ============================================================
-   Saving a reordered day.
+   Saving a changed day: a new order, a move to another day, an
+   added stop, a removed stop.
 
-   A drop changes the screen at once and the save follows: one
-   call about 600 ms after the last drop, never two at a time,
+   A change shows on the screen at once and the save follows: one
+   call about 600 ms after the last change, never two at a time,
    each carrying the version of the latest trip the server sent.
 
    What the screen shows is always "the server's order with the
@@ -60,6 +61,16 @@ export interface AddInput {
   baseVersion: bigint;
 }
 
+export interface RemoveInput {
+  tripId: string;
+  dayId: string;
+  stopId: string;
+  baseVersion: bigint;
+}
+
+/** Which kind of change a problem was with. */
+export type QueueChange = "reorder" | "move" | "add" | "remove";
+
 /** A stop that is on screen but not on the server yet. */
 export interface PendingStop {
   /** Stands in for the stop's id until the server gives it one. */
@@ -78,9 +89,16 @@ export interface ReorderQueueDeps<T extends QueueTrip> {
   move(input: MoveInput): Promise<T>;
   /** AddStop, at the end of the day. Resolves with the trip as saved. Left out, `add` does nothing. */
   add?(input: AddInput): Promise<T>;
+  /** RemoveStop. Resolves with the trip as saved. Left out, `remove` does nothing. */
+  remove?(input: RemoveInput): Promise<T>;
   fetchTrip(tripId: string): Promise<T>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
+  /**
+   * True for the server's "there is no such stop". A removal that gets it
+   * reads the trip again like a conflict does: a stop that is gone is removed.
+   */
+  isGone?(err: unknown): boolean;
   setTimer(run: () => void, ms: number): unknown;
   clearTimer(handle: unknown): void;
   /** The shown order may have changed. */
@@ -88,7 +106,7 @@ export interface ReorderQueueDeps<T extends QueueTrip> {
   /** The server's trip, from a save or from the refetch after a conflict. */
   onTrip?(trip: T): void;
   /** A change was given up on; the list already shows the server's order. */
-  onProblem?(problem: ReorderProblem, change: "reorder" | "move" | "add"): void;
+  onProblem?(problem: ReorderProblem, change: QueueChange): void;
   /** How long after the last drop the save goes out. */
   delayMs?: number;
 }
@@ -108,6 +126,13 @@ export interface ReorderQueue<T extends QueueTrip> {
    * drops, so the two can never be sent against the same version.
    */
   add(dayId: string, stop: NewStop): string | undefined;
+  /**
+   * The traveller removed a stop. It leaves the shown order at once and is
+   * removed in turn with the other changes, each on the version the one
+   * before it saved. A stop that turns out to be gone already counts as
+   * removed. Answers whether it was taken.
+   */
+  remove(stopId: string): boolean;
   /** Added stops the server has not answered for yet. */
   pending(): PendingStop[];
   /** A trip read from the server by someone else (a refetch on return to the tab). */
@@ -126,7 +151,8 @@ export const SAVE_DELAY_MS = 600;
 type Op =
   | { kind: "reorder"; dayId: string; ids: string[] }
   | { kind: "move"; stopId: string; toDayId: string; toIndex: number }
-  | { kind: "add"; dayId: string; tempId: string; stop: NewStop };
+  | { kind: "add"; dayId: string; tempId: string; stop: NewStop }
+  | { kind: "remove"; stopId: string };
 
 /**
  * The wanted order laid over what the server now has. Stops still in the day
@@ -162,7 +188,7 @@ const clamp = (n: number, max: number) => Math.max(0, Math.min(Math.trunc(n), ma
 
 /** Where a move would put things, or nothing when it no longer makes sense. */
 function moved(orders: DayOrders, op: Op & { kind: "move" }): DayOrders | undefined {
-  const fromDayId = Object.keys(orders).find((id) => orders[id].includes(op.stopId));
+  const fromDayId = dayOf(orders, op.stopId);
   if (fromDayId === undefined || !(op.toDayId in orders)) return undefined;
   const next: DayOrders = {
     ...orders,
@@ -174,9 +200,18 @@ function moved(orders: DayOrders, op: Op & { kind: "move" }): DayOrders | undefi
   return next;
 }
 
+const dayOf = (orders: DayOrders, stopId: string) =>
+  Object.keys(orders).find((id) => orders[id].includes(stopId));
+
 /** The orders with one unsaved change on top. A change that no longer applies changes nothing. */
 function withOp(orders: DayOrders, op: Op): DayOrders {
   if (op.kind === "move") return moved(orders, op) ?? orders;
+  if (op.kind === "remove") {
+    const dayId = dayOf(orders, op.stopId);
+    return dayId === undefined
+      ? orders
+      : { ...orders, [dayId]: orders[dayId].filter((id) => id !== op.stopId) };
+  }
   if (!(op.dayId in orders)) return orders;
   if (op.kind === "add") {
     return orders[op.dayId].includes(op.tempId)
@@ -191,7 +226,9 @@ const GONE = new Error("The change no longer applies to the trip");
 /** The same change with a stand-in id swapped for the stop's real one. */
 function renamed(op: Op, from: string, to: string): Op {
   if (op.kind === "reorder") return { ...op, ids: op.ids.map((id) => (id === from ? to : id)) };
-  if (op.kind === "move" && op.stopId === from) return { ...op, stopId: to };
+  if ((op.kind === "move" || op.kind === "remove") && op.stopId === from) {
+    return { ...op, stopId: to };
+  }
   return op;
 }
 
@@ -229,6 +266,18 @@ export function createReorderQueue<T extends QueueTrip>(
         stopId: op.stopId,
         toDayId: op.toDayId,
         toIndex: after[op.toDayId].indexOf(op.stopId),
+        baseVersion: server.version,
+      });
+    }
+    if (op.kind === "remove") {
+      const dayId = dayOf(orders, op.stopId);
+      // Already gone (removed elsewhere, or by a retry that did land): done.
+      if (dayId === undefined) return Promise.resolve(server);
+      if (!deps.remove) return Promise.reject(GONE);
+      return deps.remove({
+        tripId: server.id,
+        dayId,
+        stopId: op.stopId,
         baseVersion: server.version,
       });
     }
@@ -276,8 +325,9 @@ export function createReorderQueue<T extends QueueTrip>(
       try {
         saved = await save(op);
       } catch (err) {
-        if (!deps.isConflict(err)) throw err;
-        problem = "conflict";
+        const stale = deps.isConflict(err);
+        if (!stale && !(op.kind === "remove" && deps.isGone?.(err))) throw err;
+        if (stale) problem = "conflict";
         take(await deps.fetchTrip(server.id), trips);
         saved = await save(op);
       }
@@ -361,6 +411,11 @@ export function createReorderQueue<T extends QueueTrip>(
       const tempId = `new:${++added}`;
       enqueue({ kind: "add", dayId, tempId, stop });
       return tempId;
+    },
+    remove: (stopId) => {
+      if (!deps.remove || dayOf(shown(), stopId) === undefined) return false;
+      enqueue({ kind: "remove", stopId });
+      return true;
     },
     pending: () =>
       (flying ? [flying, ...waiting] : waiting).flatMap((op) =>

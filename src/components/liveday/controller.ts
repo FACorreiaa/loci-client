@@ -8,6 +8,7 @@
    callbacks become signals.
    ============================================================ */
 
+import { Code, ConnectError } from "@connectrpc/connect";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { Trip } from "@/lib/api/trips";
 import type { AnalyticsEvent, AnalyticsProperties } from "@/lib/analytics";
@@ -110,14 +111,26 @@ export function createLiveDay(p: LiveDayInput) {
       move: (input) => p.api().moveStop(input),
       add: (input) =>
         p.api().addStop?.(input) ?? Promise.reject(new Error("This trip takes no new stops here")),
+      remove: (input) =>
+        p.api().removeStop?.(input) ??
+        Promise.reject(new Error("This trip's stops cannot be removed here")),
       fetchTrip: (id) => p.api().fetchTrip(id),
       isConflict: (err) => p.api().isConflict(err),
+      isGone: (err) => err instanceof ConnectError && err.code === Code.NotFound,
       setTimer: (run, ms) => setTimeout(run, ms),
       clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       onChange: bump,
       onTrip: (trip) => p.onTrip(trip),
       onProblem: (problem, change) =>
-        tell(problem === "conflict" ? "conflict" : change === "add" ? "add_failed" : "save_failed"),
+        tell(
+          problem === "conflict"
+            ? "conflict"
+            : change === "add"
+              ? "add_failed"
+              : change === "remove"
+                ? "remove_failed"
+                : "save_failed",
+        ),
     });
     // Leaving the screen (or the trip) sends what is waiting at once.
     onCleanup(() => void q.flush());
@@ -426,24 +439,16 @@ export function createLiveDay(p: LiveDayInput) {
     p.track("itinerary_stop_edited", { action: "move_day", surface: "live_day", method: "drag" });
   };
 
-  const remove = async (stopId: string) => {
-    const api = untrack(p.api);
-    if (!untrack(canReorder) || !api.removeStop || isAdding(stopId)) return;
-    try {
-      // The order goes first, so the removal is made against what the traveller sees.
-      await untrack(queue).flush();
-      const trip = untrack(p.trip);
-      const saved = await api.removeStop({
-        tripId: trip.id,
-        dayId: untrack(p.dayId),
-        stopId,
-        baseVersion: trip.version,
-      });
-      p.onTrip(saved);
-      p.track("itinerary_stop_edited", { action: "remove", surface: "live_day" });
-    } catch {
-      tell("remove_failed");
-    }
+  /**
+   * Removes a stop. It leaves the list at once and is removed in turn with
+   * the drops and the adds (one queue), so two quick removes each go out on
+   * the version the one before saved, and a stale version is read again and
+   * retried like any other change.
+   */
+  const remove = (stopId: string) => {
+    if (!untrack(canReorder) || !untrack(p.api).removeStop || isAdding(stopId)) return;
+    if (!untrack(queue).remove(stopId)) return;
+    p.track("itinerary_stop_edited", { action: "remove", surface: "live_day" });
   };
 
   /**
