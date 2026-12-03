@@ -126,6 +126,44 @@ describe("trip view keep, notes and dates", () => {
     );
   });
 
+  it("send waits for an edit in flight and sends the version the view then holds", async () => {
+    const view = await mountView(base());
+    let release!: (t: Trip) => void;
+    setDates.mockReturnValueOnce(new Promise<Trip>((resolve) => (release = resolve)));
+    const first = view.setStartDate("2026-12-01");
+    await vi.waitFor(() => expect(view.busy()).toBe(true));
+    const edit = vi.fn(async (current: Trip) => ({ ...current, version: current.version + 1n }));
+    const sent = view.send(edit);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(edit).not.toHaveBeenCalled();
+    release(base({ startDate: "2026-12-01", version: 5n }));
+    await first;
+    const saved = await sent;
+    expect(edit.mock.calls[0][0].version).toBe(5n);
+    expect(saved.version).toBe(6n);
+    expect(view.trip()?.version).toBe(6n);
+    expect(view.busy()).toBe(false);
+  });
+
+  it("send hands a failure back as it is: no toast, no reload", async () => {
+    const view = await mountView(base());
+    const { showToast } = await import("@/lib/toast-store");
+    fetchTrip.mockClear();
+    const refused = new ConnectError("stale", Code.FailedPrecondition);
+    await expect(view.send(() => Promise.reject(refused))).rejects.toBe(refused);
+    expect(showToast).not.toHaveBeenCalled();
+    expect(fetchTrip).not.toHaveBeenCalled();
+    expect(view.trip()?.version).toBe(4n);
+    expect(view.busy()).toBe(false);
+  });
+
+  it("fresh reads the trip again and answers with it", async () => {
+    const view = await mountView(base());
+    fetchTrip.mockResolvedValue(base({ version: 9n }));
+    expect((await view.fresh()).version).toBe(9n);
+    expect(view.trip()?.version).toBe(9n);
+  });
+
   it("keep waits for an edit in flight, then keeps and returns the trip", async () => {
     const view = await mountView(base());
     let release!: (t: Trip) => void;

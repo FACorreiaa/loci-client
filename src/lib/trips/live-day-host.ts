@@ -1,0 +1,89 @@
+/* ============================================================
+   What a page needs to decide before it shows a trip's live day:
+   which view opens, on which day, and what the visitor may do.
+
+   Pure, and apart from the screen itself, so a page can ask
+   without loading the screen's code.
+   ============================================================ */
+
+import type { Trip, TripDay } from "@/lib/api/trips";
+
+export type TripViewName = "day" | "overview";
+export type TripDayAccess = "owner" | "read_only" | "signed_out";
+
+/** A day worth opening the day screen on: it has stops and is not spent travelling. */
+export const dayOpens = (day: Pick<TripDay, "stops" | "travelDay">): boolean =>
+  day.stops.length > 0 && day.travelDay !== true;
+
+const sameDate = (iso: string | undefined, today: Date): boolean => {
+  if (!iso) return false;
+  const local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return iso.slice(0, 10) === local;
+};
+
+/**
+ * The day the day screen opens on, or nothing when the trip should open on
+ * Overview instead. Today's day when the trip is under way (a travel day or
+ * an empty one means Overview); otherwise the first day with stops.
+ */
+export function openingDayId(trip: Pick<Trip, "days">, today: Date): string | undefined {
+  const now = trip.days.find((d) => sameDate(d.date, today));
+  if (now) return dayOpens(now) ? now.id : undefined;
+  return trip.days.find(dayOpens)?.id;
+}
+
+/** The day a `?day=` names, by its number. */
+export function dayIdFromParam(trip: Pick<Trip, "days">, param: unknown): string | undefined {
+  if (typeof param !== "string" || !/^\d+$/.test(param)) return undefined;
+  return trip.days.find((d) => d.dayNumber === Number(param))?.id;
+}
+
+export const viewFromParam = (param: unknown): TripViewName | undefined =>
+  param === "day" || param === "overview" ? param : undefined;
+
+export interface ViewChoiceInput {
+  /** `?view=`, when the link says. */
+  asked?: TripViewName;
+  /**
+   * The link points at something that lives in Overview: `?swap=`, or a
+   * `#fragment`. It goes there unless the link says otherwise.
+   */
+  pointsIntoOverview: boolean;
+  /** The day `?day=` names, when it names one. */
+  askedDay?: Pick<TripDay, "stops" | "travelDay">;
+  /** What the trip opens on with a plain link (see `openingDayId`). */
+  openingDayId?: string;
+}
+
+/** Day or Overview, for a link that may or may not say. */
+export function chooseView(input: ViewChoiceInput): TripViewName {
+  if (input.asked) return input.asked;
+  if (input.pointsIntoOverview) return "overview";
+  if (input.askedDay) return dayOpens(input.askedDay) ? "day" : "overview";
+  return input.openingDayId ? "day" : "overview";
+}
+
+/** Only the owner ticks and reorders: the server refuses everyone else. */
+export function dayAccessOf(
+  trip: Pick<Trip, "owner" | "viewerRole">,
+  signedIn: boolean,
+): TripDayAccess {
+  if (!signedIn) return "signed_out";
+  return !trip.owner && (trip.viewerRole ?? "owner") === "owner" ? "owner" : "read_only";
+}
+
+/** The trip with one stop's tick written in: what a saved tick does to the page's copy. */
+export function withStopMark<T extends Pick<Trip, "days">>(
+  trip: T,
+  stopId: string,
+  mark: "open" | "done" | "skipped",
+): T {
+  return {
+    ...trip,
+    days: trip.days.map((d) =>
+      d.stops.some((s) => s.id === stopId)
+        ? { ...d, stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark } : s)) }
+        : d,
+    ),
+  };
+}
