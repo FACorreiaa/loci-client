@@ -714,14 +714,6 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   };
   const showsDay = () => !!liveDayId() && screenFor(pickedView(), !!opening()?.dayId) === "day";
 
-  /**
-   * Overview has been on screen at least once. Its map is not made before
-   * that: under the day it would be made in a box with no size (it then
-   * takes the phone settings and frames nothing), and a second live map
-   * behind the day's is work for nothing.
-   */
-  const overviewSeen = createMemo((seen: boolean | undefined) => seen || !showsDay());
-
   const markStop = useMarkStop();
   /**
    * The day screen's saves go through the trip view, like every other edit
@@ -1435,7 +1427,10 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const MapContent = (
     <div class="h-full w-full bg-muted relative">
       <Show
-        when={overviewSeen() && mapPois().length > 0}
+        // Only while Overview is on screen. Under the day its box has no
+        // size, and a map made or refitted there frames nothing: it came
+        // back flat and zoomed far out. It is made afresh on each return.
+        when={!showsDay() && mapPois().length > 0}
         fallback={
           <div class="h-full w-full flex items-center justify-center text-muted-foreground p-4 text-center">
             {store.isLoading
@@ -1768,7 +1763,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
       </Show>
       {/* Today's page is Overview. It stays mounted under the day screen, so
           its scroll and what was typed into it are there on return. Its map
-          waits for the first look at Overview (see `overviewSeen`). */}
+          is the exception: see MapContent. */}
       <div class={showsDay() ? "hidden" : undefined}>
         <SplitView listContent={ListContent} mapContent={MapContent} initialMode="split" />
       </div>
