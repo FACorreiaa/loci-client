@@ -7,11 +7,11 @@ import {
   type DirectionsLeg,
 } from "./directions";
 import {
-  anchorStart,
+  nextAnchor,
   createLegCache,
   drawLegs,
   estimateLeg,
-  loadOtherTotals,
+  loadOtherRoutes,
   sumLegs,
   type FetchLegs,
 } from "./leg-cache";
@@ -35,7 +35,7 @@ const leg = (from: Coord, to: Coord): DirectionsLeg => ({
 const answerAll: FetchLegs = async (points) => points.slice(1).map((to, i) => leg(points[i], to));
 
 const refuse =
-  (kind: "no_route" | "rate_limited"): FetchLegs =>
+  (kind: "no_route" | "rate_limited" | "http"): FetchLegs =>
   async () => {
     throw new DirectionsError(kind, kind);
   };
@@ -161,11 +161,11 @@ describe("createLegCache", () => {
   });
 
   it("falls back to estimates when the request fails, and asks again next time", async () => {
-    const fetchLegs = vi.fn(refuse("rate_limited"));
+    const fetchLegs = vi.fn(refuse("http"));
     const cache = createLegCache(fetchLegs);
     const legs = await cache.route([S, A, B], "walk");
     expect(legs.map((l) => l.estimate)).toEqual([true, true]);
-    expect(legs[0].failure).toBe("rate_limited");
+    expect(legs[0].failure).toBe("http");
     expect(cache.peek(S, A, "walk")).toBeUndefined();
     await cache.route([S, A, B], "walk");
     expect(fetchLegs).toHaveBeenCalledTimes(2);
@@ -340,7 +340,7 @@ describe("totals", () => {
     const { calls, fetchLegs } = held();
     const cache = createLegCache(fetchLegs);
     const got: TravelMode[] = [];
-    const loading = loadOtherTotals(cache, [S, A], "walk", (mode) => got.push(mode));
+    const loading = loadOtherRoutes(cache, [S, A], ["bike", "car"], (mode) => got.push(mode));
     await tick();
     expect(calls).toHaveLength(1);
     calls[0].release();
@@ -357,7 +357,13 @@ describe("totals", () => {
     const cache = createLegCache(fetchLegs);
     const stop = new AbortController();
     const got: TravelMode[] = [];
-    const loading = loadOtherTotals(cache, [S, A], "car", (mode) => got.push(mode), stop.signal);
+    const loading = loadOtherRoutes(
+      cache,
+      [S, A],
+      ["walk", "bike"],
+      (mode) => got.push(mode),
+      stop.signal,
+    );
     await tick();
     stop.abort();
     await loading;
@@ -365,14 +371,80 @@ describe("totals", () => {
   });
 });
 
-describe("anchorStart", () => {
-  it("stays put until the traveller has moved 75 m", () => {
-    const at = { latitude: 38.7, longitude: -9.14 };
-    const near = { latitude: 38.7005, longitude: -9.14 }; // about 56 m
-    const far = { latitude: 38.7008, longitude: -9.14 }; // about 89 m
-    expect(anchorStart(undefined, at)).toBe(at);
-    expect(anchorStart(at, near)).toBe(at);
-    expect(anchorStart(at, far)).toBe(far);
+describe("nextAnchor", () => {
+  const at = { latitude: 38.7, longitude: -9.14 };
+  const near = { latitude: 38.7005, longitude: -9.14 }; // about 56 m
+  const far = { latitude: 38.7008, longitude: -9.14 }; // about 89 m
+
+  it("starts where the first fix is", () => {
+    expect(nextAnchor(undefined, at, 1000)).toEqual({ anchor: { at, since: 1000 } });
+  });
+
+  it("stays put until the traveller has moved 75 m, however long that takes", () => {
+    const last = { at, since: 0 };
+    expect(nextAnchor(last, near, 10 * 60_000)).toEqual({ anchor: last });
+  });
+
+  it("moves after 75 m once 30 s have passed since the last time", () => {
+    const last = { at, since: 0 };
+    expect(nextAnchor(last, far, 30_000)).toEqual({ anchor: { at: far, since: 30_000 } });
+  });
+
+  it("stays put within the 30 s and says when to look again", () => {
+    const last = { at, since: 0 };
+    expect(nextAnchor(last, far, 12_000)).toEqual({ anchor: last, retryInMs: 18_000 });
+  });
+});
+
+/** Turned away with a 429 the first time, answered after that. */
+const limited = (retryAfterSeconds?: number): FetchLegs => {
+  let first = true;
+  return vi.fn(async (points, mode, signal) => {
+    if (first) {
+      first = false;
+      throw new DirectionsError("rate_limited", "slow down", { status: 429, retryAfterSeconds });
+    }
+    return answerAll(points, mode, signal);
+  });
+};
+
+describe("Mapbox's rate limit", () => {
+  it("asks nothing for as long as the 429 said, in any mode", async () => {
+    let now = 0;
+    const until: number[] = [];
+    const fetchLegs = limited(90);
+    const cache = createLegCache(fetchLegs, { now: () => now, onLimited: (ms) => until.push(ms) });
+    expect((await cache.route([S, A], "walk"))[0]).toMatchObject({
+      estimate: true,
+      failure: "rate_limited",
+    });
+    expect(until).toEqual([90_000]);
+
+    now = 89_000;
+    expect((await cache.route([S, A], "walk"))[0].failure).toBe("rate_limited");
+    expect((await cache.route([S, A], "car"))[0].failure).toBe("rate_limited");
+    expect(fetchLegs).toHaveBeenCalledTimes(1);
+
+    now = 90_000;
+    expect((await cache.route([S, A], "walk"))[0].estimate).toBe(false);
+    expect(fetchLegs).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits a minute when the 429 names less, or nothing", async () => {
+    for (const asked of [undefined, 5]) {
+      let now = 0;
+      const until: number[] = [];
+      const fetchLegs = limited(asked);
+      const cache = createLegCache(fetchLegs, {
+        now: () => now,
+        onLimited: (ms) => until.push(ms),
+      });
+      await cache.route([S, A], "walk");
+      expect(until).toEqual([60_000]);
+      now = 59_000;
+      await cache.route([S, A], "walk");
+      expect(fetchLegs).toHaveBeenCalledTimes(1);
+    }
   });
 });
 

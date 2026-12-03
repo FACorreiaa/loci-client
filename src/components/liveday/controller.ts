@@ -17,16 +17,18 @@ import { liveDayOf, routeOf, type DayModelOptions } from "@/lib/liveday/day-mode
 import { isAborted, round5 } from "@/lib/liveday/directions";
 import { orderAfterOpenMove } from "@/lib/liveday/fold";
 import {
-  anchorStart,
   createLegCache,
   drawLegs,
   estimateLeg,
-  loadOtherTotals,
+  loadOtherRoutes,
+  mapboxLimit,
+  nextAnchor,
   sumLegs,
   type DrawnLeg,
   type FetchLegs,
   type RouteLeg,
   type RouteTotal,
+  type StartAnchor,
 } from "@/lib/liveday/leg-cache";
 import { mapsHandoff, type Handoff, type MapsSurface } from "@/lib/liveday/maps-handoff";
 import { createMarks } from "@/lib/liveday/marks";
@@ -226,21 +228,36 @@ export function createLiveDay(p: LiveDayInput) {
     saveStartPrefs(untrack(tripId), untrack(p.dayId), next);
   };
 
-  /** Where "my location" was when the first leg was last worked out. */
-  let anchor: Coord | undefined;
+  /** Where "my location" was when the first leg was last worked out, and when. */
+  let anchor: StartAnchor | undefined;
+  /** Bumped when a wait is over and something should be looked at again. */
+  const [clock, setClock] = createSignal(0, { ownedWrite: true });
 
-  const start = createMemo((): ResolvedStart | undefined => {
+  const anchored = createMemo((): { start?: ResolvedStart; retryInMs?: number } => {
+    clock();
     const d = day();
-    if (!d) return undefined;
+    if (!d) return {};
     const resolved = resolveStart(d, p.location.state(), prefs().choice);
-    if (resolved?.kind !== "my_location") {
-      anchor = undefined;
-      return resolved;
-    }
-    // Walking does not ask for a new first leg on every fix: see `anchorStart`.
-    anchor = anchorStart(anchor, resolved.position);
-    return { ...resolved, position: anchor };
+    // The anchor outlives a start elsewhere: a position that comes and goes
+    // must not ask for a new first leg each time it is back.
+    if (resolved?.kind !== "my_location") return { start: resolved };
+    // Moving does not ask for a new first leg on every fix: see `nextAnchor`.
+    const next = nextAnchor(anchor, resolved.position, Date.now());
+    anchor = next.anchor;
+    return { start: { ...resolved, position: anchor.at }, retryInMs: next.retryInMs };
   });
+  const start = createMemo(() => anchored().start);
+
+  // The traveller went far enough within the 30 s and may now be standing
+  // still: no new fix would come to move the start, so the clock does.
+  createEffect(
+    () => anchored().retryInMs,
+    (ms) => {
+      if (ms === undefined) return undefined;
+      const timer = setTimeout(() => setClock((n) => n + 1), ms);
+      return () => clearTimeout(timer);
+    },
+  );
 
   const route = createMemo((): RoutePoint[] => {
     const d = day();
@@ -249,8 +266,26 @@ export function createLiveDay(p: LiveDayInput) {
 
   // ---- legs ----
 
-  const cache = createLegCache((points, m, signal) => p.fetchLegs(points, m, signal));
+  /** Until when Mapbox asked to be left alone (a 429); 0 when it has not. */
+  const [limitedUntil, setLimitedUntil] = createSignal(mapboxLimit.until, { ownedWrite: true });
+  /** Bumped when that wait is over: the same route is asked for again. */
+  const [attempt, setAttempt] = createSignal(0, { ownedWrite: true });
+  const cache = createLegCache((points, m, signal) => p.fetchLegs(points, m, signal), {
+    onLimited: setLimitedUntil,
+    limit: mapboxLimit,
+  });
   onCleanup(() => cache.clear());
+
+  createEffect(
+    () => limitedUntil(),
+    (until) => {
+      if (until <= Date.now()) return undefined;
+      // A little after, never before: a timer that fires early would find the
+      // wait still on and nothing would ask again.
+      const timer = setTimeout(() => setAttempt((n) => n + 1), until - Date.now() + 250);
+      return () => clearTimeout(timer);
+    },
+  );
 
   /** What to fetch. Equal keys mean the same points in the same mode: nothing to ask again. */
   const plan = createMemo(
@@ -258,7 +293,21 @@ export function createLiveDay(p: LiveDayInput) {
       const points = route().map((r) => r.position);
       const m = mode();
       const pointsKey = points.map(pointKey).join(";");
-      return { key: `${m}|${pointsKey}`, pointsKey, points, mode: m, online: p.online() };
+      // What the other modes' totals belong to: the stops and their order,
+      // not where the traveller happens to be. Moving changes `pointsKey`
+      // (the first leg) and leaves this alone.
+      const moving = start()?.kind === "my_location";
+      const dayKey = `${moving ? "me;" : ""}${points
+        .slice(moving ? 1 : 0)
+        .map(pointKey)
+        .join(";")}`;
+      return {
+        key: `${m}|${pointsKey}|${attempt()}`,
+        dayKey,
+        points,
+        mode: m,
+        online: p.online(),
+      };
     },
     { equals: (a, b) => a.key === b.key && a.online === b.online },
   );
@@ -267,10 +316,17 @@ export function createLiveDay(p: LiveDayInput) {
     { key: "", legs: [] },
     { ownedWrite: true },
   );
-  const [otherTotals, setOtherTotals] = createSignal<{
-    pointsKey: string;
+  /**
+   * Each mode's total for the day's stops in their order (`dayKey`). The
+   * selected mode's is written whenever its route arrives; the others are
+   * asked for once per `dayKey`, so not because the traveller moved.
+   */
+  const [dayTotals, setDayTotals] = createSignal<{
+    dayKey: string;
     by: Partial<Record<TravelMode, RouteTotal>>;
-  }>({ pointsKey: "", by: {} }, { ownedWrite: true });
+  }>({ dayKey: "", by: {} }, { ownedWrite: true });
+  /** The modes that have had their answer under a `dayKey`; one Mapbox turned away (a 429) has not. */
+  let askedFor = { dayKey: "", modes: new Set<TravelMode>() };
 
   /** The plan whose street answer did not come: its estimates are all there will be. */
   const [failedKey, setFailedKey] = createSignal("", { ownedWrite: true });
@@ -282,20 +338,21 @@ export function createLiveDay(p: LiveDayInput) {
       const stop = new AbortController();
       void (async () => {
         try {
+          const keep = (m: TravelMode, got: readonly RouteLeg[]) => {
+            if (!got.some((l) => l.failure === "rate_limited")) askedFor.modes.add(m);
+            setDayTotals((was) => ({
+              dayKey: pl.dayKey,
+              by: { ...(was.dayKey === pl.dayKey ? was.by : {}), [m]: sumLegs(got) },
+            }));
+          };
           const legs = await cache.route(pl.points, pl.mode, stop.signal);
           setFetched({ key: pl.key, legs });
-          await loadOtherTotals(
-            cache,
-            pl.points,
-            pl.mode,
-            (m, total) => {
-              setOtherTotals((was) => ({
-                pointsKey: pl.pointsKey,
-                by: { ...(was.pointsKey === pl.pointsKey ? was.by : {}), [m]: total },
-              }));
-            },
-            stop.signal,
-          );
+          // The other modes: once for these stops in this order. A move, or
+          // picking another mode, finds them asked for and asks nothing.
+          if (askedFor.dayKey !== pl.dayKey) askedFor = { dayKey: pl.dayKey, modes: new Set() };
+          keep(pl.mode, legs);
+          const missing = TRAVEL_MODES.filter((m) => m !== pl.mode && !askedFor.modes.has(m));
+          await loadOtherRoutes(cache, pl.points, missing, keep, stop.signal);
         } catch (err) {
           if (isAborted(err)) return;
           logger.warn("[liveday] route failed", err);
@@ -341,12 +398,12 @@ export function createLiveDay(p: LiveDayInput) {
     const out: Partial<Record<TravelMode, RouteTotal>> = {};
     if (pl.points.length < 2) return out;
     if (!now.some((l) => l.pending)) out[pl.mode] = sumLegs(now);
-    const others = otherTotals();
+    const others = dayTotals();
     for (const m of TRAVEL_MODES) {
       if (m === pl.mode) continue;
       if (!pl.online) {
         out[m] = sumLegs(pl.points.slice(1).map((to, i) => estimateLeg(pl.points[i], to, m)));
-      } else if (others.pointsKey === pl.pointsKey) {
+      } else if (others.dayKey === pl.dayKey) {
         out[m] = others.by[m];
       }
     }

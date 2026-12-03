@@ -7,7 +7,10 @@
    them go out in a single request.
 
    When a request fails its legs are drawn as straight estimates
-   and nothing is kept, so the next look asks again.
+   and nothing is kept, so the next look asks again. The one
+   exception is Mapbox saying "too many requests": then nothing
+   is asked at all until the wait it names (at least a minute)
+   is over.
    ============================================================ */
 
 import { distanceKm } from "@/lib/itinerary/geo";
@@ -18,7 +21,7 @@ import {
   type DirectionsFailure,
   type DirectionsLeg,
 } from "./directions";
-import { TRAVEL_MODES, type Coord, type RoutePoint, type TravelMode } from "./types";
+import type { Coord, RoutePoint, TravelMode } from "./types";
 
 export interface RouteLeg extends DirectionsLeg {
   from: Coord;
@@ -104,7 +107,47 @@ export interface LegCache {
   clear(): void;
 }
 
-export function createLegCache(fetchLegs: FetchLegs): LegCache {
+/** After a 429 nothing is asked for at least this long, whatever `Retry-After` says. */
+export const MIN_LIMIT_WAIT_MS = 60_000;
+
+/** Until when Mapbox has asked to be left alone (ms); 0 when it has not. */
+export interface RateLimit {
+  until: number;
+}
+
+/** The page's one wait: it goes on when the day screen is closed and opened again. */
+export const mapboxLimit: RateLimit = { until: 0 };
+
+export interface LegCacheOptions {
+  /** The clock, in milliseconds. */
+  now?: () => number;
+  /** Mapbox answered 429: nothing will be asked before `untilMs`. Ask again then. */
+  onLimited?: (untilMs: number) => void;
+  /** Where the wait is kept; its own unless told to share one. */
+  limit?: RateLimit;
+}
+
+export function createLegCache(fetchLegs: FetchLegs, options: LegCacheOptions = {}): LegCache {
+  const now = options.now ?? (() => Date.now());
+  const limit = options.limit ?? { until: 0 };
+
+  /** `fetchLegs`, held back while Mapbox is rate limiting, and noting when it starts to. */
+  const ask: FetchLegs = async (points, mode, signal) => {
+    if (now() < limit.until) {
+      throw new DirectionsError("rate_limited", "Waiting out Mapbox's rate limit");
+    }
+    try {
+      return await fetchLegs(points, mode, signal);
+    } catch (err) {
+      if (err instanceof DirectionsError && err.kind === "rate_limited") {
+        const asked = (err.retryAfterSeconds ?? 0) * 1000;
+        limit.until = now() + Math.max(MIN_LIMIT_WAIT_MS, asked);
+        options.onLimited?.(limit.until);
+      }
+      throw err;
+    }
+  };
+
   const kept = new Map<string, DirectionsLeg>();
   const flying = new Map<string, Flight>();
   /** Legs Mapbox has no route for. They are drawn as estimates and not asked for again. */
@@ -139,7 +182,7 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
     for (const [from, to] of legs) {
       const key = legKey(from, to, mode);
       try {
-        const [leg] = await fetchLegs([from, to], mode, signal);
+        const [leg] = await ask([from, to], mode, signal);
         keep(key, leg);
       } catch (err) {
         const why = failureOf(err);
@@ -169,7 +212,7 @@ export function createLegCache(fetchLegs: FetchLegs): LegCache {
 
     const work = async (): Promise<DirectionsFailure | undefined> => {
       try {
-        const legs = await fetchLegs(asked, mode, controller.signal);
+        const legs = await ask(asked, mode, controller.signal);
         if (legs.length !== keys.length) return "bad_response";
         legs.forEach((leg, i) => keep(keys[i], leg));
         return undefined;
@@ -294,20 +337,23 @@ export const sumLegs = (legs: readonly RouteLeg[]): RouteTotal => ({
 });
 
 /**
- * The totals for the modes that are not drawn, one mode at a time so a day
- * never costs more than one request at once. Stops quietly when aborted.
+ * The routes for modes that are not drawn (their totals are shown), one mode
+ * at a time so a day never costs more than one request at once. Stops quietly
+ * when aborted.
+ *
+ * The caller says which modes: all but the selected one when the day's stops
+ * or their order changed, none when the traveller merely moved.
  */
-export async function loadOtherTotals(
+export async function loadOtherRoutes(
   cache: LegCache,
   points: readonly Coord[],
-  selected: TravelMode,
-  onTotal: (mode: TravelMode, total: RouteTotal) => void,
+  modes: readonly TravelMode[],
+  onRoute: (mode: TravelMode, legs: RouteLeg[]) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  for (const mode of TRAVEL_MODES) {
-    if (mode === selected) continue;
+  for (const mode of modes) {
     try {
-      onTotal(mode, sumLegs(await cache.route(points, mode, signal)));
+      onRoute(mode, await cache.route(points, mode, signal));
     } catch (err) {
       if (isAborted(err)) return;
       throw err;
@@ -318,15 +364,36 @@ export async function loadOtherTotals(
 /** How far the traveller moves before the first leg is worked out again. */
 export const REFETCH_AFTER_METERS = 75;
 
+/** The first leg is worked out again at most this often, however fast the traveller moves. */
+export const REFETCH_EVERY_MS = 30_000;
+
+/** Where "my location" counts as being, for routing, and since when. */
+export interface StartAnchor {
+  at: Coord;
+  /** When the first leg was last worked out from here (ms). */
+  since: number;
+}
+
 /**
  * Where "my location" counts as being, for routing. It stays where the first
- * leg was last computed until the traveller is 75 m from there, so walking
- * does not ask for a new first leg on every fix. The other legs never change
+ * leg was last computed until the traveller is 75 m from there, and for at
+ * least 30 s: walking does not ask for a new first leg on every fix, and
+ * driving does not ask for one every few seconds. The other legs never change
  * with it, so they come from the cache.
+ *
+ * `retryInMs` is set when the traveller has gone far enough but the 30 s are
+ * not over: look again then, because no new fix may come (they stopped).
  */
-export function anchorStart(lastComputed: Coord | undefined, fix: Coord): Coord {
-  if (!lastComputed) return fix;
-  return distanceKm(lastComputed, fix) * 1000 >= REFETCH_AFTER_METERS ? fix : lastComputed;
+export function nextAnchor(
+  last: StartAnchor | undefined,
+  fix: Coord,
+  now: number,
+): { anchor: StartAnchor; retryInMs?: number } {
+  if (!last) return { anchor: { at: fix, since: now } };
+  if (distanceKm(last.at, fix) * 1000 < REFETCH_AFTER_METERS) return { anchor: last };
+  const wait = last.since + REFETCH_EVERY_MS - now;
+  if (wait > 0) return { anchor: last, retryInMs: wait };
+  return { anchor: { at: fix, since: now } };
 }
 
 export interface DrawnLeg extends RouteLeg {
