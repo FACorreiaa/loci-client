@@ -314,6 +314,7 @@ export function useChat(
   // An AI trip edit or a trip pick is a card of its own, keyed by the turn's
   // request id (lib/chat/trip-turn.ts); the edit is applied as it arrives.
   const onStreamEvent = (event: LociStreamEvent, t: Turn) => {
+    if (t !== liveTurn) return;
     dispatchMuse(event);
     if (startsSearch(event)) t.sawSearch = true;
     // The same words typed again reuse a failed send's id: once that request
@@ -394,6 +395,9 @@ export function useChat(
   // Plain, not the isLoading signal: a second tap in the same frame must see
   // the first. Set when a request goes out, cleared when its turn ends.
   let sending = false;
+  // The send whose stream this chat is showing. A turn left behind (another
+  // conversation opened, or a new chat) is no longer it: its callbacks are ignored.
+  let liveTurn: Turn | null = null;
   // This chat's own: "Try again" and the same words typed again reuse the id
   // of a send that failed, so the server replays an edit instead of making it twice.
   const retryIds = createRetryIds();
@@ -446,6 +450,7 @@ export function useChat(
       reported: false,
       pickId: o.pickId,
     };
+    liveTurn = t;
     setStreamingMessageId(streamId);
     appendMessage({
       id: streamId,
@@ -577,6 +582,8 @@ export function useChat(
 
   /** The turn failed. One that got a notice shows only the notice. */
   const finishWithError = (t: Turn, content: string) => {
+    if (t !== liveTurn) return;
+    liveTurn = null;
     sending = false;
     dispatchMuse({ kind: "error" });
     setIsLoading(false);
@@ -652,6 +659,7 @@ export function useChat(
         hostPath: chatHostPath(),
         onEvent: (event) => onStreamEvent(event, t),
         onProgress: (updated) => {
+          if (t !== liveTurn) return;
           setStreamingSession({ ...updated });
           setStreamProgress(progressLabel(updated));
           // Live: surface partial results in the streaming message as they arrive.
@@ -660,6 +668,7 @@ export function useChat(
         },
         onComplete: (completed) => finalizeStream(completed, t),
         onError: (error) => {
+          if (t !== liveTurn) return;
           if (t.answered) return finalizeStream(session, t);
           if (!t.noticed) logger.error("Streaming error:", error);
           finishWithError(
@@ -709,6 +718,7 @@ export function useChat(
         hostPath: chatHostPath(),
         onEvent: (event) => onStreamEvent(event, t),
         onProgress: (updated) => {
+          if (t !== liveTurn) return;
           setStreamingSession({ ...updated });
           setStreamProgress(
             "general_city_data" in updated.data && updated.data.general_city_data
@@ -720,6 +730,7 @@ export function useChat(
         },
         onComplete: (completed) => finalizeStream(completed, t),
         onError: (error) => {
+          if (t !== liveTurn) return;
           if (t.answered) return finalizeStream(session, t);
           if (!t.noticed) logger.error("ContinueChat streaming error:", error);
           if (error.includes("not found") || error.includes("expired")) setSessionId(null);
@@ -737,6 +748,8 @@ export function useChat(
 
   /** Finalize the streaming placeholder into a completed assistant message. */
   const finalizeStream = (completed: any, t: Turn) => {
+    if (t !== liveTurn) return;
+    liveTurn = null;
     // Also covers a stopped stream or one that ended without a complete frame.
     sending = false;
     dispatchMuse({ kind: "complete" });
@@ -825,7 +838,28 @@ export function useChat(
     streamingService.stop(streamingSession()?.sessionId || activeRequestId || undefined);
   };
 
+  /**
+   * Another conversation takes the thread: the running send, if any, is
+   * stopped, and nothing it still sends reaches this chat. The composer and
+   * Stop are free for the next message.
+   */
+  const leaveTurn = () => {
+    const t = liveTurn;
+    if (!t) return;
+    liveTurn = null;
+    sending = false;
+    activeRequestId = "";
+    setIsLoading(false);
+    setStreamProgress("");
+    setStreamingMessageId(null);
+    setStreamingSession(null);
+    dispatchMuse({ kind: "settle" });
+    // By request id: no id would stop every run, the background ones too.
+    streamingService.stop(t.requestId);
+  };
+
   const newChat = () => {
+    leaveTurn();
     setMessages([
       {
         id: "welcome-new",
@@ -853,6 +887,7 @@ export function useChat(
    * details endpoint was removed.
    */
   const loadSession = (session: any) => {
+    leaveTurn();
     setSelectedSession(session);
     setCurrentMessage("");
     setExpandedResults(new Set<string>());

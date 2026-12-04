@@ -674,3 +674,51 @@ describe("notices", () => {
     expect(types()).toEqual(["user", "error"]);
   });
 });
+
+/** A search that has started, then stays open until the request is aborted. */
+const started = (signal: AbortSignal) =>
+  (async function* () {
+    yield ev({
+      eventId: "e0",
+      payload: { case: "start", value: { sessionId: "s1", cityName: "Lisbon" } },
+    });
+    await new Promise((r) => signal.addEventListener("abort", r));
+  })();
+const signalOf = (i: number) => (streamChat.mock.calls[i][1] as { signal: AbortSignal }).signal;
+
+describe("leaving a turn that is still running", () => {
+  const porto = { id: "s-old", title: "Porto", cityName: "Porto", conversationHistory: [] };
+
+  it("a conversation opened mid-stream stops the old run, and the composer and Stop work", async () => {
+    script(started);
+    mountChat();
+    await say("3 days in Lisbon");
+    expect(chat.isLoading()).toBe(true);
+    chat.loadSession(porto);
+    await say("and a museum");
+    expect(streamChat).toHaveBeenCalledTimes(2);
+    // The old run is stopped, and nothing it still sends reaches this chat.
+    expect(signalOf(0).aborted).toBe(true);
+    expect(request(1)).toMatchObject({ message: "and a museum", sessionId: "s-old" });
+    expect(chat.isLoading()).toBe(true);
+    expect(chat.sessionId()).toBe("s-old");
+    expect(localStorage.getItem("localChatSessions")).toBeNull();
+    chat.stopStreaming();
+    await flush();
+    expect(signalOf(1).aborted).toBe(true);
+    expect(chat.isLoading()).toBe(false);
+  });
+
+  it("a new chat mid-stream stops the old run, and the next message is sent", async () => {
+    script(started);
+    mountChat();
+    await say("3 days in Lisbon");
+    chat.newChat();
+    await say("2 days in Porto");
+    expect(streamChat).toHaveBeenCalledTimes(2);
+    expect(signalOf(0).aborted).toBe(true);
+    expect(request(1).sessionId).toBeFalsy();
+    expect(chat.isLoading()).toBe(true);
+    expect(chat.messages().map((m) => m.content)).not.toContain("That's already been handled.");
+  });
+});
