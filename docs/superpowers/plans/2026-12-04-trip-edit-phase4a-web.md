@@ -46,7 +46,7 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-trip-edit
   - A signal read right after its write returns the old value. Keep a plain variable beside any signal that the same synchronous frame reads back, and call `flush()` before asserting in tests.
 - **bigint:** a `TripEditView` and a proto payload carry bigints. Never put one on a `StreamingSession` or into `sessionStorage`/`localStorage`; `JSON.stringify` throws on them.
 - **Conflicts** are detected by code with `isTripConflict` (`Code.FailedPrecondition`), never by message text.
-- **Test ids:** `trip-edit`, `trip-edit-open`, `trip-edit-undo`, `trip-edit-search`, `trip-pick`, `trip-pick-row`, `trip-notice`, `trip-notice-retry`, `trip-notice-search`, `trip-notice-plans`, `trip-action-plans`, `bound-trip-action`, `trip-turn-panel`.
+- **Test ids:** `trip-edit`, `trip-edit-open`, `trip-edit-undo`, `trip-edit-search`, `trip-pick`, `trip-pick-row`, `trip-notice`, `trip-notice-retry`, `trip-notice-search`, `trip-notice-plans`, `trip-action-plans`, `bound-trip-action`, `trip-turn-panel`, `trip-edit-day-select`.
 
 ## Review Focus
 
@@ -130,6 +130,7 @@ git commit -m "chore(proto): take v5.60.0 for trip edits"
 - Modify: `src/lib/streaming/chatStream.ts` (params :145-168, union :53-143, `mapPayload` :194-331, `buildRequest` :337-358, `terminalError` :496-512)
 - Modify: `src/lib/quota-error.ts`, `src/lib/hooks/useChatSession.ts` (`toLegacyEvent`), `src/lib/streaming-service.ts` (`project`, `handleComplete`, `handleStreamComplete`)
 - Test: `src/lib/streaming/chatStream.trip-edit.test.ts` (new; model it on `chatStream.hotel.test.ts`), `src/lib/streaming-service.test.ts`
+- Modify (mocks only): `src/lib/streaming-service.test.ts` (:30), `src/lib/hooks/useChatRPC.test.ts` (:27), `src/lib/hooks/useStreamedRpc.test.ts` (:17)
 
 **Interfaces:**
 - Produces:
@@ -144,6 +145,7 @@ export type { TripEditPayload, TripCandidate };            // re-exported proto 
 export const EDIT_IN_FLIGHT = "edit_in_flight";
 /** An event only a search sends: start, token, partial, city_data, itinerary, general_pois, hotels, restaurants, activities, gastronomy, hotel_comparison, route, accessible_route. */
 export function isSearchEvent(ev: LociStreamEvent): boolean;
+export function terminalError(connErr: ConnectError | undefined, err: unknown, opts?: { tripEdit?: boolean }): Extract<LociStreamEvent, { kind: "error" }>;
 interface ChatStreamParams { rendersTripEdit?: boolean; intent?: "search" /* plus the existing fields */ }
 type LociStreamEvent =
   | { kind: "trip_edit"; edit: TripEditPayload; message: string }
@@ -178,15 +180,18 @@ it("carries the edit cap's reason and the server's own words", () => {
   const err = new ConnectError(text, Code.ResourceExhausted, new Headers({ "x-loci-quota-reason": "edit_daily_limit" }));
   expect(terminalError(err, err)).toMatchObject({ quotaReason: "edit_daily_limit", userMessage: text, retryable: false });
 });
-it("names a second send while the first is running", () => {
+it("names a second send while the first is running, for a capable request only", () => {
   const err = new ConnectError("Still working on your last message. Try again in a moment.", Code.Aborted);
-  expect(terminalError(err, err)).toMatchObject({ internalCode: "edit_in_flight", retryable: true,
+  expect(terminalError(err, err, { tripEdit: true })).toMatchObject({ internalCode: "edit_in_flight", retryable: true,
     userMessage: "Still working on your last message. Try again in a moment." });
+  expect(terminalError(err, err).internalCode).toBe("Aborted");
 });
 it("knows a search event from a trip event", () => {
   expect(isSearchEvent({ kind: "start", sessionId: "s1", domain: "itinerary" })).toBe(true);
   expect(isSearchEvent({ kind: "progress", stage: "x" })).toBe(false);
   expect(isSearchEvent({ kind: "complete", sessionId: "" })).toBe(false);
+  expect(isSearchEvent({ kind: "trip_edit", edit: create(TripEditPayloadSchema, {}), message: "" })).toBe(false);
+  expect(isSearchEvent({ kind: "action_proposal", proposal: create(ActionProposalSchema, {}) })).toBe(false);
 });
 ```
 
@@ -204,14 +209,16 @@ it("a trip turn in a continued session saves no completed session and unlists th
 });
 ```
 
-- [ ] **Step 2: Run them.** `pnpm exec vp test run src/lib/streaming/chatStream.trip-edit.test.ts src/lib/streaming-service.test.ts`. Expected: FAIL.
+- [ ] **Step 2: Keep the real exports in the three `chatStream` mocks.** In `streaming-service.test.ts`, `useChatRPC.test.ts` and `useStreamedRpc.test.ts` the factory becomes `async (importOriginal) => ({ ...(await importOriginal<typeof import("…/chatStream")>()), streamChatEvents })`. Without it, `isSearchEvent` and `EDIT_IN_FLIGHT` are missing from the mock and those suites throw.
+
+- [ ] **Step 2b: Run the tests.** `pnpm exec vp test run src/lib/streaming/chatStream.trip-edit.test.ts src/lib/streaming-service.test.ts`. Expected: FAIL.
 
 - [ ] **Step 3: Implement `editQuotaReason` in `src/lib/quota-error.ts`.**
 
 - [ ] **Step 4: Change `chatStream.ts`.**
   - `buildRequest`: capabilities in the order hotel, then trip edit; `intent: params.intent === "search" ? ChatIntent.SEARCH : undefined`.
   - `mapPayload`: cases `tripEdit` and `tripPick`, each taking `message` from `ev.message`.
-  - `terminalError`: read `editQuotaReason(connErr)` first and pass the raw message through with `retryable: false`; map `Code.Aborted` to `internalCode: EDIT_IN_FLIGHT`, `retryable: true`, the raw message, and the fallback "Still working on your last message. Try again in a moment." when it is empty.
+  - `terminalError`: read `editQuotaReason(connErr)` first and pass the raw message through with `retryable: false`; the signature becomes `terminalError(connErr, err, opts?: { tripEdit?: boolean })`, and only with `opts.tripEdit` is `Code.Aborted` mapped to `internalCode: EDIT_IN_FLIGHT`, `retryable: true`, the raw message, and the fallback "Still working on your last message. Try again in a moment." when it is empty. `streamChatEvents` passes `{ tripEdit: params.rendersTripEdit }`. A request without the capability keeps today's mapping.
   - `streamChatEvents`: the error built by hand after the one-shot refresh and reopen (:438-443) goes through `terminalError` too, so it keeps `quotaReason` and `EDIT_IN_FLIGHT`.
   - Add `isSearchEvent`.
 
@@ -247,15 +254,15 @@ git commit -m "feat(stream): map trip_edit, trip_pick and the edit errors"
 // trip-edit.ts (pure)
 export type TripEditState = "applied" | "unchanged" | "not_found" | "failed";
 export interface EditedStop { id: string; name: string; dayNumber: number }
-export interface UnresolvedPlace { query: string; cityName: string; dayNumber: number }
+export interface UnresolvedLine { query: string; cityName: string; dayNumber: number }   // not the proto's UnresolvedPlace
 export interface TripEditView {
   key: string; tripId: string; tripTitle?: string; state: TripEditState; summary: string;
-  added: EditedStop[]; changed: EditedStop[]; unresolved: UnresolvedPlace[];
+  added: EditedStop[]; changed: EditedStop[]; unresolved: UnresolvedLine[];
   awaitsOwner: boolean; priorVersion: bigint; appliedVersion: bigint; canUndo: boolean; trip?: Trip;
 }
 export const EDIT_FAILED_MESSAGE = "I couldn't work that change out. Nothing was changed.";
 export function toTripEditView(edit: TripEditPayload, message: string, key: string): TripEditView;
-export function unresolvedLine(u: UnresolvedPlace): string;   // `"Query" in City, day 2`
+export function unresolvedLine(u: UnresolvedLine): string;   // `"Query" in City, day 2`
 export function stopLine(s: EditedStop): string;              // `Name · Day 2`
 
 // edit-highlights.ts
@@ -310,16 +317,17 @@ it("applied with no trip still has the summary", () => {
 });
 ```
 
-Highlights (fake timers):
+Highlights (fake timers). Store writes land on the next flush, so every write is followed by `flush()` from `solid-js` before the assert, as `toast-store.test.ts` does:
 
 ```ts
-setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n });
+setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n }); flush();
 expect(editHighlights("t1")?.added.has("s1")).toBe(true);
 expect(editHighlights("t2")).toBeUndefined();
-vi.advanceTimersByTime(HIGHLIGHT_TTL_MS);
+vi.advanceTimersByTime(HIGHLIGHT_TTL_MS); flush();
 expect(editHighlights("t1")).toBeUndefined();
-setEditHighlights("t1", { added: ["s1"], changed: [], version: 4n });
-clearEditHighlights("t1");
+setEditHighlights("t1", { added: ["s1"], changed: [], version: 4n }); flush();
+expect(editHighlights("t1")?.added.has("s1")).toBe(true);
+clearEditHighlights("t1"); flush();
 expect(editHighlights("t1")).toBeUndefined();
 ```
 
@@ -351,7 +359,7 @@ export function undoTripEdit(qc: QueryClient, view: TripEditView, deps?: UndoDep
 export function undoStatus(view: TripEditView): UndoStatus;      // reactive, keyed by view.key
 ```
 
-- State is a module-level store keyed by `view.key`, holding the status and the hooks given at apply time.
+- State is a module-level plain `Map` keyed by `view.key`, holding the status and the hooks given at apply time. The `Map` is the source of truth for "applied once" and for Undo's guard, because a store read in the same frame as its write returns the old value. Each status change is mirrored into a `createStore` that only `undoStatus` reads.
 - **Apply, first time for a key, applied view only:**
   - `rememberTrip(qc, view.trip)` when the view has a trip; otherwise invalidate `tripKeys.detail` and `tripKeys.list()`.
   - Invalidate `tripKeys.versions(tripId)`.
@@ -361,18 +369,18 @@ export function undoStatus(view: TripEditView): UndoStatus;      // reactive, ke
 - **Apply, again for a known key (a replay):** `rememberTrip` only. No toast, no highlights, status untouched.
 - **A view that is not applied:** nothing.
 - **Undo:**
-  - Returns at once when the status is `undoing` or `undone`.
+  - Returns at once when the `Map`'s status is `undoing` or `undone`.
   - Calls `restoreVersion({ tripId, version: priorVersion, baseVersion: appliedVersion })`.
   - Success: `rememberTrip`, invalidate versions, clear highlights, status `undone`, toast "Change undone" under the same id, and last `onTrip(restored)`.
   - `isTripConflict`: status `stale`, invalidate detail and versions, toast "This trip has changed since. Use History on the trip to go back."
   - Any other error: status `failed`, the toast is dismissed.
 - **`onTrip` is never trusted:** every call is wrapped in `try/catch` and logged with `logger.warn`. The page that gave the hook may be gone by the time the toast's Undo runs.
 
-- [ ] **Step 1: Write the failing tests** (`applied` is an applied view with `trip.version === 4n`, key `"r1"`; `deps.restoreVersion` is a `vi.fn` that resolves the trip at version `5n`)
+- [ ] **Step 1: Write the failing tests** (`applied` is an applied view with `trip.version === 4n`, key `"r1"`; `deps.restoreVersion` is a `vi.fn` that resolves the trip at version `5n`). Call `flush()` after every synchronous write (`applyTripEdit`, `dismissToast`) and after every awaited `undoTripEdit`, before asserting on `toasts`, `editHighlights` or `undoStatus`; the blocks below show it where an assert follows a synchronous write.
 
 ```ts
 it("apply writes the trip, marks versions stale, sets highlights and offers Undo", () => {
-  applyTripEdit(qc, applied, { onTrip });
+  applyTripEdit(qc, applied, { onTrip }); flush();
   expect(qc.getQueryData<Trip>(tripKeys.detail("t1"))!.version >= 4n).toBe(true);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: tripKeys.versions("t1") });
   expect(editHighlights("t1")?.added.has("s1")).toBe(true);
@@ -380,7 +388,7 @@ it("apply writes the trip, marks versions stale, sets highlights and offers Undo
   expect(onTrip).toHaveBeenCalledTimes(1);
 });
 it("a view that changed nothing does none of that", () => {
-  applyTripEdit(qc, { ...applied, state: "unchanged", canUndo: false });
+  applyTripEdit(qc, { ...applied, state: "unchanged", canUndo: false }); flush();
   expect(toasts).toHaveLength(0);
   expect(editHighlights("t1")).toBeUndefined();
 });
@@ -416,15 +424,15 @@ it("a hook that throws does not turn a good Undo into a failed one", async () =>
 it("Undo from the card and from the toast restores once", async () => {
   applyTripEdit(qc, applied);
   await Promise.all([undoTripEdit(qc, applied, deps), undoTripEdit(qc, applied, deps)]);
-  await undoTripEdit(qc, applied, deps);
+  await undoTripEdit(qc, applied, deps); flush();
   expect(deps.restoreVersion).toHaveBeenCalledTimes(1);
   expect(undoStatus(applied)).toBe("undone");
 });
 // Review Focus 4
 it("a replay after Undo raises no toast, sets no highlights and stays undone", async () => {
   applyTripEdit(qc, applied); await undoTripEdit(qc, applied, deps);
-  dismissToast("trip-edit-r1");
-  applyTripEdit(qc, applied);
+  dismissToast("trip-edit-r1"); flush();
+  applyTripEdit(qc, applied); flush();
   expect(toasts).toHaveLength(0);
   expect(editHighlights("t1")).toBeUndefined();
   expect(undoStatus(applied)).toBe("undone");
@@ -457,7 +465,8 @@ TripEditCard(props: { view: TripEditView; searchedInstead?: boolean; onSearchIns
   onNavigate?: () => void; undo?: (view: TripEditView) => Promise<void> /* tests */ });
 TripPickCard(props: { title: string; candidates: TripCandidate[]; pickedTripId?: string; onPick: (tripId: string) => void });
 TripNotice(props: { notice: TripNoticeData; searchedInstead?: boolean; onSearchInstead?: () => void; onRetry?: () => void });
-BoundTripActionCard(props: { proposal: ActionProposal; onApplied: TripActionCardProps["onApplied"]; onDismissed: () => void });
+BoundTripActionCard(props: { proposal: ActionProposal; onApplied: TripActionCardProps["onApplied"]; onDismissed: () => void;
+  api?: TripActionApi /* tests; passed through to TripActionCard */ });
 // LazyTripCards.tsx: the same four under the same names, each `lazy()` inside its own <Loading>
 // src/lib/api/trip-actions.ts
 export const REPLAN_LIMIT_FALLBACK = "You've used today's AI re-plans. Try again tomorrow.";
@@ -468,9 +477,9 @@ Copy and buttons come from design section 2. Decisions the design leaves open:
 
 - **TripEditCard**
   - The title by state: "Trip updated", "Nothing to change", "Couldn't find those places"; `failed` shows the summary alone.
-  - Buttons in the design's order. "Open trip" is an `<A href={`/trips/${tripId}?view=overview`}>` that calls `onNavigate`.
+  - Buttons in the design's order. "Open trip" is a plain `<a href={`/trips/${tripId}?view=overview`}>`, not the router's `<A>` (which throws outside a `<Router>`, as in the overlay and in tests). Its `onClick` runs `props.onNavigate?.()` inside `onFlush`, the `leaveForTrip` pattern in `HotelComparisonCard.tsx` (:209-213). The app's router intercepts same-origin anchors.
   - Undo is drawn only when `view.canUndo`, and reads `undoStatus(props.view)` in JSX.
-  - "Search instead" is drawn only when `onSearchInstead` is given. With `searchedInstead` it is replaced by the text "Searched instead"; an applied card whose status is not `undone` adds "Your trip keeps this change. Undo it if you didn't want it."
+  - "Search instead" is drawn only when `onSearchInstead` is given. With `searchedInstead` it is replaced by the text "Searched instead"; an applied card adds "Your trip keeps this change. Undo it if you didn't want it." only while Undo is possible: `view.canUndo` and a status that is neither `undone` nor `stale`.
   - The co-planner line shows when `view.awaitsOwner`.
 - **TripPickCard**
   - The row's second line is `${cityName} · ${dayCount} days · Saved` when `savedAt` is set, else `· Draft`; "1 day" in the singular.
@@ -482,7 +491,8 @@ Copy and buttons come from design section 2. Decisions the design leaves open:
   - Body: `proposal.summary`, or `Replace your plan with this: ${dayCount} days, ${stopCount} stops.`
   - Note: "You can get your current plan back from History."
   - Buttons: "Replace plan" (the confirm button) and "Keep my plan" (the dismiss button).
-- **TripActionCard, re-plan limit:** `tripActionErrorMessage` returns the server's message for `isReplanLimit`, else `REPLAN_LIMIT_FALLBACK`. The card then shows a "See Pro plans" link (`trip-action-plans`) and leaves Confirm enabled.
+- **TripActionCard, re-plan limit:** `tripActionErrorMessage` checks the limit first, before its existing switch: `if (isReplanLimit(err)) return (err as ConnectError).rawMessage || REPLAN_LIMIT_FALLBACK;`. Every other branch is unchanged. Only when `isReplanLimit` does the card show a "See Pro plans" link (`trip-action-plans`); Confirm stays enabled.
+- **`TripNoticeData` is a type in a component file:** every `lib/` module takes it with `import type`, so `TripNotice.tsx` stays out of the static chunk.
 - **BoundTripActionCard:** wraps `TripActionCard` with `baseVersion` and `suggestion` from `useTrip(() => props.proposal.tripId)`. `onConflict` invalidates that trip's detail key.
 
 - [ ] **Step 1: Check that a replaced plan can be restored.** Read `ReplaceDays` in `/Volumes/PortableSSD/Work/production/apps/Loci/loci-connect-server` and confirm it writes a trip version. If it does not, leave the History note out and report it.
@@ -553,6 +563,17 @@ it("searched instead replaces the button and says the trip keeps the change", ()
   expect(q("trip-edit-search")).toBeNull();
   expect(text()).toContain("Searched instead");
   expect(text()).toContain("Your trip keeps this change. Undo it if you didn't want it.");
+  expect(q("trip-edit-undo")).not.toBeNull();
+});
+it("does not tell a co-planner, or a stale card, to Undo", () => {
+  mount({ view: { ...applied, awaitsOwner: true, canUndo: false }, searchedInstead: true, onSearchInstead });
+  expect(text()).not.toContain("Your trip keeps this change.");
+  mount({ view: applied, searchedInstead: true, onSearchInstead }); setStatus("stale"); flush();
+  expect(text()).not.toContain("Your trip keeps this change.");
+});
+it("Open trip tells the host it is leaving", () => {
+  mount({ view: applied, onNavigate }); q("trip-edit-open")!.click(); flush();
+  expect(onNavigate).toHaveBeenCalledTimes(1);
 });
 it("no Search instead without a handler (Ask Loci)", () => { mount({ view: applied }); expect(q("trip-edit-search")).toBeNull(); });
 
@@ -585,6 +606,11 @@ it("replace_plan: its own buttons and the count fallback", () => {
   expect(q("trip-action-confirm")!.textContent).toBe("Replace plan");
   expect(q("trip-action-dismiss")!.textContent).toBe("Keep my plan");
 });
+it("any other error keeps its own words and shows no Pro plans link", async () => {
+  // api.apply rejects new ConnectError("gone", Code.NotFound)
+  expect(q("trip-action-error")!.textContent).toBe("This suggestion is no longer available.");
+  expect(q("trip-action-plans")).toBeNull();
+});
 it("the re-plan limit stays on the card with Pro plans and Confirm enabled", async () => {
   // api.apply rejects ResourceExhausted with header replan_daily_limit and the server's message
   expect(q("trip-action-error")!.textContent).toContain("You've used today's 3 AI re-plans. Try again tomorrow.");
@@ -595,7 +621,7 @@ it("the re-plan limit stays on the card with Pro plans and Confirm enabled", asy
 // BoundTripActionCard.test.tsx
 it("is disabled until its trip has loaded, then applies against that version", async () => {
   expect((q("trip-action-confirm") as HTMLButtonElement).disabled).toBe(true);
-  // after the trip query resolves with version 7n and Confirm is clicked:
+  // mounted with the `api` prop; after the trip query resolves with version 7n and Confirm is clicked:
   expect(api.apply).toHaveBeenCalledWith("p1", undefined, 7n);
 });
 ```
@@ -609,6 +635,7 @@ it("is disabled until its trip has loaded, then applies against that version", a
 - [ ] **Step 9: Implement `BoundTripActionCard.tsx`.**
 - [ ] **Step 10: Implement `LazyTripCards.tsx`.**
 - [ ] **Step 11: Run the tests, `pnpm typecheck`, `pnpm lint`.** Expected: pass.
+- [ ] **Step 11b: Run `pnpm exec vp build && pnpm size`.** Expected: `/chat` within budget; `TripActionCard.tsx` is in its static graph. If it is over, stop and report.
 - [ ] **Step 12: Commit** `feat(chat): trip edit, pick and notice cards; replace_plan`.
 
 ---
@@ -635,12 +662,12 @@ export const retryKey = (text: string, tripId?: string): string;   // `${tripId 
 ```
 
 - **`streamWithEditRecovery`** wraps `streamChatEvents`. Everything it does not handle passes through untouched.
-  - An `error` with `internalCode === EDIT_IN_FLIGHT`: wait `editRetryMs[n]`, open the same params again; after the third wait, yield the error.
+  - An `error` with `internalCode === EDIT_IN_FLIGHT` on a request with `rendersTripEdit`: wait `editRetryMs[n]`, open the same params again; after the third wait, yield the error.
   - A transport error after a `trip_edit`, `trip_pick` or `action_proposal` when no `isSearchEvent` has arrived on this request: wait `backoffMs[n]`, open `{ ...params, resumeToken: undefined }` again; out of tries, yield the error. Replayed events are yielded again; consumers fold them by request id.
-- **`streamWithReconnect`** iterates `streamWithEditRecovery` where it iterated `streamChatEvents`, and gains one rule. A transport failure on a request with `rendersTripEdit` and no `resumeToken`, before any event of that request was yielded, is yielded as it is: no resume, no `GetRunStatus` poll. A request without the capability behaves exactly as today.
+- **`streamWithReconnect`** iterates `streamWithEditRecovery` where it iterated `streamChatEvents`, and gains one rule. A transport failure on a request with `rendersTripEdit` and no `resumeToken`, while no `isSearchEvent` of that request has been yielded, is yielded as it is: never resumed, never polled with `GetRunStatus`. That covers a drop before any event and the error `streamWithEditRecovery` gives up with after its re-sends, which would otherwise be resumed with a `trip_edit` event id as the token. A request without the capability behaves exactly as today.
 - **One `createRetryIds()` per surface** (each `useChat`, DeskHero, discover), never a shared one, and every key is built with `retryKey`. A failed "add a cafe" on one trip must not hand its id to the same words about another trip: the server would replay the first trip's edit.
 - **`idFor(key)`** returns a new id (`newRequestId()`), unless `failed(key)` was called for the id it last gave and neither `settled(key)` nor `ttlMs` has passed since; then it returns that id again.
-- **`consume`'s `finally`** deletes the run only when `this.runs.get(run.requestId) === run`, so a retry that reuses an id is not unlisted by the old reader.
+- **`consume`'s `finally`** deletes the run only when `this.runs.get(run.requestId) === run`, so a retry that reuses an id is not unlisted by the old reader. This replaces the design's "waits for the old run to be removed" (design 6.7): the intent is the same, and in every caller the old run has already ended. Record the deviation in the pull request.
 
 - [ ] **Step 1: Write the failing tests** (`reconnect.test.ts` mocks `./chatStream`'s `streamChatEvents` with scripted generators, records each call's params in `calls`, mocks `../api/llm`'s `getRunStatuses`, and sets `backoffMs` and `editRetryMs` to zeros)
 
@@ -674,6 +701,21 @@ it("passes a drop before any event through and sends nothing again, also in a co
   expect(calls).toHaveLength(1);
   expect(getRunStatuses).not.toHaveBeenCalled();
   expect(out).toEqual([expect.objectContaining({ kind: "error", transport: true })]);
+});
+
+// Review Focus 1
+it("never resumes or polls once the re-sends of an edit turn are used up", async () => {
+  script([tripEdit("e1"), transportError()], [tripEdit("e2"), transportError()], [tripEdit("e3"), transportError()], [tripEdit("e4"), transportError()]);
+  const out = await collect(streamWithReconnect({ message: "add a cafe", requestId: "r1", sessionId: "s1", rendersTripEdit: true }));
+  expect(calls).toHaveLength(4);
+  expect(calls.every((c) => c.resumeToken === undefined)).toBe(true);
+  expect(getRunStatuses).not.toHaveBeenCalled();
+  expect(out.at(-1)).toMatchObject({ kind: "error", transport: true });
+});
+it("does not retry Aborted for a request without the capability", async () => {
+  script([aborted()]);   // the error as terminalError maps it with no capability: internalCode "Aborted"
+  await collect(streamWithReconnect({ message: "m", requestId: "r1" }));
+  expect(calls).toHaveLength(1);
 });
 
 // retry-id.test.ts (fake timers)
@@ -725,14 +767,16 @@ export function noticeFor(ev: LociStreamEvent, sawSearch: boolean): TripNoticeDa
 export const tripEditMessageId = (requestId: string) => `trip-edit-${requestId}`;
 export const tripPickMessageId = (requestId: string) => `trip-pick-${requestId}`;
 export const tripNoticeMessageId = (requestId: string) => `trip-notice-${requestId}`;
-export interface ThreadTurn { requestId: string; text: string; sawSearch: boolean; beforeId?: string }
+export interface ThreadTurn { requestId: string; text: string; sawSearch: boolean; beforeId?: string;
+  intent?: "search"; tripId?: string | null }   // what the request was sent with
 export function foldTripMessages(messages: ChatMessage[], ev: LociStreamEvent, turn: ThreadTurn, now?: Date): ChatMessage[];
 export const HANDLED_MESSAGE = "That's already been handled.";
 
 // src/lib/hooks/useChat.ts
 ChatMessage.type gains "trip-edit" | "trip-pick" | "notice";
 ChatMessage gains { tripEdit?: TripEditView; tripPick?: { title: string; candidates: TripCandidate[]; pickedTripId?: string };
-  notice?: TripNoticeData; searchedInstead?: boolean; requestId?: string; requestText?: string };
+  notice?: TripNoticeData; searchedInstead?: boolean; requestId?: string; requestText?: string;
+  requestIntent?: "search"; requestTripId?: string | null };
 useChat(opts) gains opts.onTripEdited?: (trip: Trip) => void;
 useChat() returns also searchInstead(messageId: string): void; pickTrip(messageId: string, tripId: string): void; retry(messageId: string): void;
 ```
@@ -746,31 +790,32 @@ useChat() returns also searchInstead(messageId: string): void; pickTrip(messageI
   - Returns the same array when nothing changes.
   - A `trip_edit` or `trip_pick` puts its message before `turn.beforeId` (the streaming placeholder). A message with that id already there is replaced in place, keeping `searchedInstead`.
   - A notice goes at the end.
-  - Every message it adds carries `requestId` and `requestText` from `turn`; that is what `searchInstead`, `pickTrip` and `retry` re-send.
+  - Every message it adds carries `requestId`, `requestText`, `requestIntent` and `requestTripId` from `turn`; that is what `searchInstead`, `pickTrip` and `retry` re-send.
 - **`useChat`**
   - Both `startStream` calls add `rendersTripEdit: true`.
   - The send path becomes one internal `send(text, o?: { intent?: "search"; tripId?: string | null; requestId?: string; userBubble?: boolean })`. `tripId: null` sends no trip id; undefined sends `opts.tripId?.()`. `sendMessage` calls it with the composer text and `requestId: retryIds.idFor(retryKey(text, opts.tripId?.()))`, where `retryIds` is this hook's own `createRetryIds()`.
   - `onStreamEvent` keeps plain per-turn flags (`sawSearch` from `isSearchEvent`, `sawComplete`, `tripCards`, `noticed`). It folds with `foldTripMessages`, and outside the updater calls `applyTripEdit(queryClient, view, { onTrip })` for a `trip_edit`.
   - `onTrip` forwards to `opts.onTripEdited` until the hook's owner is disposed (`onCleanup` sets a plain `disposed` flag), then does nothing: a toast's Undo can outlive the page.
+  - A transport error that arrives after a trip card was shown this turn makes no notice and no error bubble: the edit did answer, so the turn ends as a `complete` would.
   - A turn that gets a notice shows only the notice: `finishWithError` still resets the loading state, but removes the placeholder instead of turning it into an error. The notice calls `retryIds.failed(key)`; a `complete` calls `retryIds.settled(key)`.
   - `finalizeStream`, before its existing branches:
     - trip cards and no proposals: drop the placeholder;
     - trip cards and proposals: the existing "Here's what I can change…" line, which then sits between the edit card and the proposal cards;
     - `sawComplete && !sawSearch` with no card, report, notice or content: the placeholder reads `HANDLED_MESSAGE`.
     - None of the three persists a local session or writes `completedStreamingSession`.
-  - `searchInstead`, `pickTrip` and `retry` do nothing while `isLoading()`. They add no user bubble.
+  - `send` keeps one plain `sending` flag, set when a request goes out and cleared when its turn ends (complete, error or stop). `sendMessage`, `searchInstead`, `pickTrip` and `retry` do nothing while it is set; `isLoading()` is a signal and is stale within a frame, so it cannot guard a double tap. The three re-sends add no user bubble.
     - `searchInstead` marks the message through a plain `Set` first, then `send(requestText, { intent: "search", tripId: null })` with a new id.
     - `pickTrip` sets `pickedTripId` and sends `{ tripId }` with a new id. If that send ends in an ordinary error, `pickedTripId` is cleared.
-    - `retry` removes the notice and sends with the notice's `requestId`.
+    - `retry` removes the notice and re-sends exactly what failed: the notice's `requestText`, `requestId`, `requestIntent` and `requestTripId`.
 - **`/chat` route:** turn the nested `<Show>` chain into `<Switch>/<Match>` with `ChatMessage` as the fallback, and add matches for `trip-edit`, `trip-pick` and `notice` using `LazyTripCards`. A `trip-action` whose `proposal.tripId` differs from `tripQuery.data?.id` uses `BoundTripActionCard`.
 - **TripChat:** the same three cards, drawn through `card`.
   - `useChat` gets `onTripEdited: (trip) => { if (trip.id === props.trip.id) props.onTripChanged?.(trip, "trip_edit") }`. That reaches `/itinerary`'s `tripView.adopt` on apply and on Undo, without editing that page.
   - A proposal for another trip uses `BoundTripActionCard`.
-  - Change `emptyStateSubtitle` (TripChat.tsx:85) to exactly "Say what to add, move or drop." (owner, 2026-12-04). The old second sentence becomes untrue once auto-apply is on, and "Changes apply right away" would be untrue while the server flags are still off. Add an assertion for the new string to the TripChat test in this task.
+  - Change `emptyStateSubtitle` (TripChat.tsx:85) to exactly "Say what to add, move or drop." (owner, 2026-12-04). The old second sentence becomes untrue once auto-apply is on, and "Changes apply right away" would be untrue while the server flags are still off. The test in this task asserts it on the prop handed to `ChatInterface`, which draws the subtitle only once the chat is open.
 
 - [ ] **Step 1: Update `useChat.capability.test.ts`:** both chat expectations become `[ClientCapability.HOTEL_COMPARISON, ClientCapability.TRIP_EDIT]`. The plain stream-service test stays `[]`.
 
-- [ ] **Step 2: Write the failing tests** (`useChat.trip-edit.test.ts` reuses the capability test's mock block, mocks `~/lib/trips/apply-trip-edit`, and scripts `streamChat` per call; `types()` is `chat.messages().map((m) => m.type)` after `flush()`)
+- [ ] **Step 2: Write the failing tests** (`useChat.trip-edit.test.ts` reuses the capability test's mock block, except that its `~/lib/api/trips` mock spreads the real module through `importOriginal` so `mapTrip` is there for `toTripEditView`; it mocks `~/lib/trips/apply-trip-edit`, and scripts `streamChat` per call; `types()` is `chat.messages().map((m) => m.type)` after `flush()`)
 
 ```ts
 // trip-turn.test.ts
@@ -826,10 +871,22 @@ it("the edit limit is one notice, not an error", async () => {
   expect(types()).toEqual(["user", "notice"]);
   expect(chat.messages()[1].notice).toMatchObject({ kind: "edit_limit" });
 });
-it("Try again reuses the request id; a newly typed message gets a new one", async () => {
-  chat.retry(noticeId); await flush();
+it("Try again reuses the request id, however often it is tapped; other words get a new one", async () => {
+  chat.retry(noticeId); chat.retry(noticeId); await flush();
+  expect(streamChat).toHaveBeenCalledTimes(2);
   expect(request(1).requestId).toBe(request(0).requestId);
   expect(types().filter((t) => t === "notice")).toHaveLength(0);
+  // then a different message is typed and sent:
+  expect(request(2).requestId).not.toBe(request(0).requestId);
+});
+it("Try again on a dropped Search instead is still a search, with no trip", async () => {
+  // bound to trip "t1"; turn 1 is an edit; searchInstead's stream drops before any event; then retry its notice
+  expect(request(2)).toMatchObject({ intent: ChatIntent.SEARCH, requestId: request(1).requestId });
+  expect(request(2).tripId).toBeFalsy();
+});
+it("a drop after the edit card shows no notice and no error", async () => {
+  // stream: trip_edit, then every re-send drops
+  expect(types()).toEqual(["user", "trip-edit"]);
 });
 it("the hook goes quiet once the chat is disposed", async () => {
   dispose!(); applyTripEdit.mock.calls[0][2].onTrip({ id: "t1" } as Trip);
@@ -850,6 +907,10 @@ it("hands the page its own trip's edit, and no other trip's", () => {
   expect(onTripChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "page-trip" }), "trip_edit");
 });
 it("draws a proposal for another trip with the bound card", () => { expect(q("bound-trip-action")).not.toBeNull(); });
+it("promises nothing about confirming", () => {
+  // ~/components/ui/ChatInterface is mocked and its props captured
+  expect(chatInterfaceProps.emptyStateSubtitle).toBe("Say what to add, move or drop.");
+});
 ```
 
 - [ ] **Step 3: Run them.** Expected: FAIL.
@@ -878,15 +939,17 @@ it("draws a proposal for another trip with the bound card", () => { expect(q("bo
 // src/lib/chat/trip-turn.ts
 export interface TripTurn { requestId: string; text: string; sawSearch: boolean; done: boolean; edit?: TripEditView;
   pick?: { title: string; candidates: TripCandidate[]; pickedTripId?: string };
-  proposals: ActionProposal[]; searchedInstead: boolean; notice?: TripNoticeData }
+  proposals: ActionProposal[]; searchedInstead: boolean; notice?: TripNoticeData;
+  intent?: "search"; tripId?: string }   // what the current request was sent with; Try again re-sends them
 export function foldTripTurnEvent(turn: TripTurn, ev: LociStreamEvent): TripTurn;   // idempotent; same object when nothing changes
 export function tripTurnShown(turn: TripTurn): boolean;   // an edit, a pick, a proposal, a notice, or done with no search event
 export function boxParams(requestId: string, extra?: { intent?: "search"; tripId?: string }):
   Pick<ChatStreamParams, "requestId" | "rendersTripEdit" | "intent" | "tripId">;
 export function createTripTurn(qc: QueryClient): {
-  turn: () => TripTurn | null;             // null until tripTurnShown
+  turn: () => TripTurn | null;             // reactive; null until tripTurnShown
+  current(): TripTurn | null;              // the plain variable: right in the frame that wrote it
   begin(text: string, requestId: string): void;
-  resend(requestId: string, change?: { searchedInstead?: true; pickedTripId?: string }): void;
+  resend(requestId: string, change?: { searchedInstead?: true; pickedTripId?: string; intent?: "search"; tripId?: string }): void;
   onEvent(ev: LociStreamEvent): boolean;   // true when the event was this turn's notice: the caller shows no error of its own
   reset(): void };
 
@@ -896,7 +959,8 @@ TripTurnPanel(props: { turn: TripTurn; onSearchInstead: () => void; onPick: (tri
 - **`createTripTurn`**
   - Keeps the turn in a plain variable and mirrors it into a signal.
   - Calls `applyTripEdit(qc, view)` for a `trip_edit`.
-  - `resend` continues the same turn under a new request: it sets `requestId`, resets `sawSearch` and `done`, and clears `notice`.
+  - `resend` continues the same turn under a new request: it sets `requestId`, resets `sawSearch` and `done`, and clears `notice`. `intent` and `tripId` are replaced by the `change` when it names them, and kept otherwise, so Try again repeats the request that failed.
+  - A transport error after an edit or pick card is shown makes no notice and returns true: the turn already answered.
   - After an `isSearchEvent`, events belong to a search and leave the turn alone.
   - An ordinary error after a pick clears `pickedTripId` and returns false.
 - **`TripTurnPanel`** (`trip-turn-panel`)
@@ -904,17 +968,22 @@ TripTurnPanel(props: { turn: TripTurn; onSearchInstead: () => void; onPick: (tri
   - An applied or dismissed proposal leaves the panel through the panel's own local set of ids.
   - `onSearchInstead` and `onPick` are guarded once, as the cards are.
 - **DeskHero**
-  - The stream call moves into `run(message, extra?)`, which spreads `boxParams(...)`.
-  - A new submit calls `tripTurn.begin(message, retryIds.idFor(retryKey(message)))`, with the component's own `createRetryIds()`; a notice marks the key failed and a `complete` settles it, as in `useChat`.
+  - The stream call moves into `run(message, requestId, extra?: { intent?: "search"; tripId?: string })`, which spreads `boxParams(requestId, extra)`. The id is always the value just given to `begin` or `resend`, passed as an argument: `turn()` is a signal and still holds the old id in that frame.
+  - A new submit takes `id = retryIds.idFor(retryKey(message))`, calls `tripTurn.begin(message, id)` and then `run(message, id)`, with the component's own `createRetryIds()`; a notice marks the key failed and a `complete` settles it, as in `useChat`.
   - `onEvent` feeds `tripTurn.onEvent`; when that returned true for the error, `onError` sets no `searchError`.
-  - The panel sits under the box. Search instead is `tripTurn.resend(newRequestId(), { searchedInstead: true })` then `run(text, { intent: "search" })`. A pick is `resend(newRequestId(), { pickedTripId })` then `run(text, { tripId })`. Try again is `resend(sameId)` then `run(text)`.
+  - The panel sits under the box. Each handler makes its id once and uses it twice.
+    - Search instead: `id = newRequestId()`, `resend(id, { searchedInstead: true, intent: "search", tripId: undefined })`, `run(text, id, { intent: "search" })`.
+    - A pick: `id = newRequestId()`, `resend(id, { pickedTripId, tripId: pickedTripId })`, `run(text, id, { tripId: pickedTripId })`.
+    - Try again: `t = tripTurn.current()`, `resend(t.requestId)`, `run(t.text, t.requestId, { intent: t.intent, tripId: t.tripId })`.
+  - **Accepted, owner-facing (record it in the pull request):** on the dashboard a "Search instead" search navigates to its results on `start`, like any search from that box. The "Searched instead" card and its keep-the-change line are therefore never seen there. Chat and discover keep the card on screen.
   - `onStart` navigates as before; a handled turn never calls it.
 - **Discover**
   - Swap `streamChatEvents` for `streamWithEditRecovery`, spread `boxParams(...)`, and pass each event to `tripTurn.onEvent` before the switch.
   - A `complete` with `tripTurnShown` only clears `isSearching` and the progress line.
   - An error the turn took sets no `searchError`.
   - Same panel, same three handlers.
-  - Discover has no test file and mounting it is out of scope: `boxParams` and the panel are tested here, and the page itself is checked in Task 11.
+  - Discover's stream call takes the same `(message, requestId, extra?)` shape as DeskHero's `run`.
+  - Discover has no test file and mounting it is out of scope: `boxParams` and the panel are tested here, and the page itself is checked in Task 11 Step 3. This departs from design 6.8, which asks for a discover test; record it in the pull request.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -943,6 +1012,12 @@ it("takes the edit limit as its own notice", () => {
 it("a replayed edit in the panel is applied through the same key", () => {
   box.begin("add a cafe", "r1"); box.onEvent(editEvent); box.resend("r1"); box.onEvent({ ...editEvent, eventId: "e9" });
   expect(applyTripEdit.mock.calls.map((c) => c[1].key)).toEqual(["r1", "r1"]);
+});
+it("resend keeps what the request was sent with unless told otherwise", () => {
+  box.begin("add a cafe", "r1"); box.onEvent(editEvent);
+  box.resend("r2", { searchedInstead: true, intent: "search" }); box.onEvent(transportError);
+  box.resend("r2");
+  expect(box.current()).toMatchObject({ requestId: "r2", intent: "search", tripId: undefined, notice: undefined });
 });
 // Review Focus 5
 it("a pick that fails re-opens the pick card", () => {
@@ -984,6 +1059,16 @@ it("a search still navigates on start", async () => { expect(navigate).toHaveBee
 it("Try again sends the same request id", async () => {
   // first stream drops before any event; click trip-notice-retry
   expect(request(1).requestId).toBe(request(0).requestId);
+});
+it("a pick goes out under its own new request id, with the trip", async () => {
+  // stream 1 answers with a pick card; click the first trip-pick-row
+  expect(request(1).tripId).toBe("t1");
+  expect(request(1).requestId).not.toBe(request(0).requestId);
+});
+it("Try again on a dropped Search instead is still a search", async () => {
+  // stream 1: an edit card; click trip-edit-search; stream 2 drops before any event; click trip-notice-retry
+  expect(request(2)).toMatchObject({ intent: ChatIntent.SEARCH, requestId: request(1).requestId });
+  expect(request(2).tripId).toBeFalsy();
 });
 ```
 
@@ -1185,7 +1270,7 @@ Do not start until `feat/live-day` is on `main`. This is the only task that may 
 - `?view=overview` already opens Overview there (`viewFromParam` in `src/lib/trips/live-day-host.ts`, tested in `src/routes/trips/[id].day.test.tsx` "goes where the link says"). No routing work is needed.
 
 **Files:**
-- Modify: `src/components/trip/TripStopRow.tsx`, `src/components/trip/TripOverview.tsx`, `src/lib/analytics.ts`, `src/lib/trips/apply-trip-edit.ts`, `src/lib/hooks/useChat.ts`, `size-budget.json` (only if needed)
+- Modify: `src/components/trip/TripStopRow.tsx`, `src/components/trip/TripOverview.tsx`, `src/lib/analytics.ts`, `src/lib/trips/apply-trip-edit.ts`, `src/lib/hooks/useChat.ts`, `src/components/features/Dashboard/DeskHero.tsx`, `src/routes/discover.tsx`, `size-budget.json` (only if needed)
 - Test: `src/components/trip/TripOverviewView.test.tsx`, `src/routes/trips/[id].day.test.tsx`, `src/lib/trips/apply-trip-edit.test.ts`
 
 **Interfaces:**
@@ -1198,7 +1283,7 @@ Do not start until `feat/live-day` is on `main`. This is the only task that may 
 - Highlights clear on the first edit: `createEffect(() => trip()?.version, (v) => …)` calls `clearEditHighlights` when `v` is defined and differs from the highlights' `version`. The 10-minute expiry is already in the store.
 - `capture` calls:
   - `trip_edit_applied` and `trip_edit_undone` in `apply-trip-edit.ts`, with `{ added, changed, unresolved }` counts and no text;
-  - `trip_edit_search_instead` and `trip_pick_chosen` in `useChat.ts`.
+  - `trip_edit_search_instead` and `trip_pick_chosen` in `useChat.ts`, and in the Search instead and pick handlers of DeskHero and discover, each with `{ surface: "chat" | "dashboard" | "discover" }`.
 
 - [ ] **Step 1: Rebase `feat/trip-edit-web` on `main` with live-day merged. Run `pnpm install`, `pnpm test`, `pnpm typecheck`.** Expected: pass. In particular the Task 4 test "apply writes the trip…" still passes against the version-guarded `rememberTrip`. Fix conflicts in this branch's own files only.
 - [ ] **Step 2: Write the failing tests**
@@ -1231,7 +1316,8 @@ it("reports an applied edit and its undo, with counts only", async () => {
 
 - [ ] **Step 3: Run them.** Expected: FAIL.
 - [ ] **Step 4: Add the four event names to `AnalyticsEvent`.**
-- [ ] **Step 5: Add the `capture` calls in `apply-trip-edit.ts` and `useChat.ts`.**
+- [ ] **Step 5: Add the `capture` calls in `apply-trip-edit.ts`.**
+- [ ] **Step 5b: Add the `capture` calls in `useChat.ts`, `DeskHero.tsx` and `discover.tsx`.**
 - [ ] **Step 6: Add `highlight` and `data-stop-id` to `TripStopRow`.**
 - [ ] **Step 7: Read the highlights in `TripOverview`: the prop, the scroll, the clear.**
 - [ ] **Step 8: Run the tests, then `pnpm test`, `pnpm typecheck`, `pnpm lint`.** Expected: pass.
