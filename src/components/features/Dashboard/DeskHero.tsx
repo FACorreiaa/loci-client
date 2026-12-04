@@ -99,7 +99,7 @@ export default function DeskHero() {
     setIsLoading(false);
     setStreamProgress("");
     const turn = tripTurn.current();
-    if (turn && tripTurnShown(turn) && currentMessage().trim() === turn.text) {
+    if (turn && tripTurnShown(turn) && !turn.notice && currentMessage().trim() === turn.text) {
       setCurrentMessage("");
     }
   };

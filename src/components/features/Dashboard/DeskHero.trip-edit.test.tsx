@@ -211,6 +211,13 @@ describe("the dashboard box and AI trip edits", () => {
     expect(streamChat).toHaveBeenCalledTimes(1);
   });
 
+  it("a turn that ends on a dropped notice keeps the words in the box", async () => {
+    script(() => stream());
+    await say("3 days in Lisbon");
+    expect(q("trip-notice-retry")).not.toBeNull();
+    expect(host.querySelector("textarea")!.value).toBe("3 days in Lisbon");
+  });
+
   it("an ordinary error keeps the words in the box", async () => {
     script(() => throwing(new ConnectError("bad request", Code.InvalidArgument)));
     await say("3 days in Lisbon");
