@@ -114,9 +114,9 @@ const proposalEv: EventInit = {
     },
   },
 };
-const completeEv = (eventId = "e-end"): EventInit => ({
+const completeEv = (eventId = "e-end", sessionId = ""): EventInit => ({
   eventId,
-  payload: { case: "complete", value: { sessionId: "" } },
+  payload: { case: "complete", value: { sessionId } },
 });
 
 /** A stream of these events; it ends without a terminal event if none is given. */
@@ -182,8 +182,11 @@ afterEach(() => {
 });
 
 describe("a trip edit in the chat thread", () => {
+  // A search turn on the same page writes both keys (the control below), so
+  // their absence here is the trip turn's doing. The session id is what a
+  // /chat follow-up's `complete` carries.
   it("a trip_edit turn leaves one card, applies it, and saves no session", async () => {
-    script(() => stream(editEv(), completeEv()));
+    script(() => stream(editEv(), completeEv("e-end", "s1")));
     mountChat();
     await flush();
     // The page's welcome line is not part of the turn.
@@ -215,11 +218,31 @@ describe("a trip edit in the chat thread", () => {
   });
 
   it("a turn that is only `complete` says it was handled", async () => {
-    script(() => stream(completeEv()));
-    mountChat({ embedded: true });
+    script(() => stream(completeEv("e-end", "s1")));
+    mountChat();
     await say("add a cafe to day 2");
     expect(chat.messages().at(-1)!.content).toBe("That's already been handled.");
     expect(chat.isLoading()).toBe(false);
+    expect(localStorage.getItem("localChatSessions")).toBeNull();
+  });
+
+  it("a search turn still ends as it always has, and saves its session", async () => {
+    script(() =>
+      stream(
+        {
+          eventId: "e0",
+          payload: { case: "start", value: { sessionId: "s1", cityName: "Lisbon" } },
+        },
+        completeEv("e-end", "s1"),
+      ),
+    );
+    mountChat();
+    await say("3 days in Lisbon");
+    const answer = chat.messages().at(-1)!;
+    expect(answer).toMatchObject({ type: "assistant", hasItinerary: true, showResults: true });
+    expect(answer.content).not.toBe("That's already been handled.");
+    expect(JSON.parse(localStorage.getItem("localChatSessions")!)[0]).toMatchObject({ id: "s1" });
+    expect(sessionStorage.getItem("completedStreamingSession")).not.toBeNull();
   });
 
   it("a stopped stream does not say it was handled", async () => {
