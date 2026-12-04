@@ -16,16 +16,20 @@ import { create } from "@bufbuild/protobuf";
 import { ConnectError, Code } from "@connectrpc/connect";
 import {
   ChatRequestSchema,
+  ChatIntent,
   ClientCapability,
   StreamEventType,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type {
   ActionProposal,
   StreamEvent as ProtoStreamEvent,
+  TripCandidate,
+  TripEditPayload,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { HotelComparisonReport } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/hotel_report_pb.js";
 
-export type { ActionProposal, HotelComparisonReport };
+export type { ActionProposal, HotelComparisonReport, TripCandidate, TripEditPayload };
+import { editQuotaReason, type EditQuotaReason } from "@/lib/quota-error";
 import { chatService } from "@/lib/api";
 import { refreshSession } from "@/lib/connect-transport";
 import { parseStreamError } from "@/lib/errors";
@@ -107,6 +111,10 @@ export type LociStreamEvent = { eventId?: string; stopIndex?: number } & (
    * turn: no `start`, no session and no itinerary come with it.
    */
   | { kind: "hotel_comparison"; report: HotelComparisonReport }
+  /** An edit the server applied to the trip, in the traveller's own words. */
+  | { kind: "trip_edit"; edit: TripEditPayload; message: string }
+  /** The message named no single trip: the traveller picks one. */
+  | { kind: "trip_pick"; candidates: TripCandidate[]; message: string }
   | { kind: "progress"; stage: string; percent?: number }
   | { kind: "route"; route: RouteInfo }
   /** One day's walks between stops, routed for the traveller's access needs. */
@@ -126,6 +134,8 @@ export type LociStreamEvent = { eventId?: string; stopIndex?: number } & (
       transport?: boolean;
       /** The transport's own message, for diagnostics. Not shown to people. */
       detail?: string;
+      /** Set when the denial was the daily cap on AI trip edits. */
+      quotaReason?: EditQuotaReason;
     }
   | {
       kind: "complete";
@@ -165,6 +175,13 @@ export interface ChatStreamParams {
    * results to show.
    */
   rendersHotelComparison?: boolean;
+  /**
+   * The surface can draw the edited-trip and trip-pick cards. Off by default:
+   * without it the server answers every message as a search.
+   */
+  rendersTripEdit?: boolean;
+  /** "search" forces this message to be a search, never a trip edit. */
+  intent?: "search";
 }
 
 const mapNavigation = (nav: ProtoStreamEvent["navigation"]): NavigationInfo | undefined =>
@@ -291,6 +308,10 @@ function mapPayload(ev: ProtoStreamEvent): LociStreamEvent | null {
       return { kind: "accessible_route", route: accessibleRouteFromProto(p.value) };
     case "actionProposal":
       return p.value.proposal ? { kind: "action_proposal", proposal: p.value.proposal } : null;
+    case "tripEdit":
+      return { kind: "trip_edit", edit: p.value, message: ev.message };
+    case "tripPick":
+      return { kind: "trip_pick", candidates: p.value.candidates, message: ev.message };
     case "hotelComparison":
       return p.value.report ? { kind: "hotel_comparison", report: p.value.report } : null;
     case "progress":
@@ -332,6 +353,9 @@ function mapPayload(ev: ProtoStreamEvent): LociStreamEvent | null {
 }
 
 /** What this client can render, sent on every stream (server: featuresHeader). */
+/** `internalCode` of the error for a send made while the last one still runs. */
+export const EDIT_IN_FLIGHT = "edit_in_flight";
+
 export const CLIENT_FEATURES = { "Loci-Features": "multi-city" } as const;
 
 export const buildRequest = (params: ChatStreamParams) =>
@@ -354,8 +378,36 @@ export const buildRequest = (params: ChatStreamParams) =>
     // Opt-in per surface: the server only sends `hotel_comparison` (and the
     // choose_stay action) to a request that lists it, and answers every other
     // request as it always has.
-    capabilities: params.rendersHotelComparison ? [ClientCapability.HOTEL_COMPARISON] : [],
+    capabilities: [
+      ...(params.rendersHotelComparison ? [ClientCapability.HOTEL_COMPARISON] : []),
+      ...(params.rendersTripEdit ? [ClientCapability.TRIP_EDIT] : []),
+    ],
+    intent: params.intent === "search" ? ChatIntent.SEARCH : undefined,
   });
+
+const SEARCH_EVENTS: ReadonlySet<LociStreamEvent["kind"]> = new Set([
+  "start",
+  "token",
+  "partial",
+  "city_data",
+  "itinerary",
+  "general_pois",
+  "hotels",
+  "restaurants",
+  "activities",
+  "gastronomy",
+  "hotel_comparison",
+  "route",
+  "accessible_route",
+]);
+
+/**
+ * An event only a search sends. "This turn is a search" means one of these
+ * arrived, never that a `start` did: a continued session may not send one.
+ */
+export function isSearchEvent(ev: LociStreamEvent): boolean {
+  return SEARCH_EVENTS.has(ev.kind);
+}
 
 /**
  * The canonical stream. Yields normalized events. Deduplicates by eventId (so a
@@ -373,6 +425,7 @@ export async function* streamChatEvents(
   signal?: AbortSignal,
 ): AsyncGenerator<LociStreamEvent> {
   const req = buildRequest(params);
+  const errOpts = { tripEdit: params.rendersTripEdit };
   // Tells the server this client renders multi-city streams (ROUTE and
   // stop_index); without it free text naming several cities stays one city.
   const makeStream = () => chatService.streamChat(req, { signal, headers: CLIENT_FEATURES });
@@ -431,20 +484,15 @@ export async function* streamChatEvents(
         reportMapperError(retryErr);
         const re = retryErr instanceof ConnectError ? retryErr : undefined;
         if (!signal?.aborted && isTransportFailure(retryErr)) {
-          yield { ...terminalError(re, retryErr), transport: true, retryable: true };
+          yield { ...terminalError(re, retryErr, errOpts), transport: true, retryable: true };
           return;
         }
-        yield {
-          kind: "error",
-          userMessage: parseStreamError(re?.rawMessage ?? String(retryErr)).userMessage,
-          internalCode: re ? Code[re.code] : "unknown",
-          retryable: false,
-        };
+        yield terminalError(re, retryErr, errOpts);
         return;
       }
     }
     reportMapperError(err);
-    const final = terminalError(connErr, err);
+    const final = terminalError(connErr, err, errOpts);
     // Our own abort is a stop, not a dropped connection.
     if (!signal?.aborted && isTransportFailure(err)) {
       yield { ...final, transport: true, retryable: true };
@@ -496,9 +544,25 @@ function reportMapperError(err: unknown): void {
 export function terminalError(
   connErr: ConnectError | undefined,
   err: unknown,
+  opts: { tripEdit?: boolean } = {},
 ): Extract<LociStreamEvent, { kind: "error" }> {
   const raw = connErr?.rawMessage ?? String(err);
   const internalCode = connErr ? Code[connErr.code] : "unknown";
+  // The edit cap's message is the server's own words, and retrying cannot help.
+  const quotaReason = editQuotaReason(connErr);
+  if (quotaReason) {
+    return { kind: "error", userMessage: raw.trim(), internalCode, retryable: false, quotaReason };
+  }
+  // A second send while the first still runs. Only a request that asked for
+  // trip edits can be told this: for any other, Aborted keeps its old meaning.
+  if (opts.tripEdit && connErr?.code === Code.Aborted) {
+    return {
+      kind: "error",
+      userMessage: raw.trim() || "Still working on your last message. Try again in a moment.",
+      internalCode: EDIT_IN_FLIGHT,
+      retryable: true,
+    };
+  }
   if (connErr?.code === Code.ResourceExhausted && !/quota|rate.?limit|429/i.test(raw)) {
     return { kind: "error", userMessage: raw.trim(), internalCode, retryable: false };
   }

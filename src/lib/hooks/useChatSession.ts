@@ -72,6 +72,11 @@ function toLegacyEvent(ev: LociStreamEvent): LegacyStreamEvent {
       // rendersHotelComparison), so the server never sends it. Here only to
       // keep the switch exhaustive.
       return { Type: "progress", Data: "" };
+    case "trip_edit":
+    case "trip_pick":
+      // Not reachable: this legacy chat never sets rendersTripEdit. Here only
+      // to keep the switch exhaustive.
+      return { Type: "progress", Data: ev.message };
     case "route":
       // A multi-city trip: the outline is the progress line.
       return { Type: "progress", Data: ev.route.outline };

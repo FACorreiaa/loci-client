@@ -16,7 +16,7 @@ import type {
   UnifiedChatResponse,
   AiCityResponse,
 } from "./api/types";
-import type { ChatStreamParams, LociStreamEvent } from "./streaming/chatStream";
+import { isSearchEvent, type ChatStreamParams, type LociStreamEvent } from "./streaming/chatStream";
 import {
   applyCityEvent,
   applyStopEvent,
@@ -71,6 +71,13 @@ interface Run {
   query: string;
   aborted: boolean;
   started: boolean;
+  /**
+   * This turn edited or asked about a trip rather than searching: no search
+   * event reached it. It leaves no completed session behind.
+   */
+  tripTurn: boolean;
+  /** A search event has reached this run. */
+  sawSearch: boolean;
   // The store entry's resume token and creation time, kept here as well: the
   // store's writes are staged, so reading them back from it within the event
   // that wrote them returns the previous event's values.
@@ -106,6 +113,8 @@ export class StreamingChatService {
       query: params.message,
       aborted: false,
       started: false,
+      tripTurn: false,
+      sawSearch: false,
       lastEventId: params.resumeToken ?? "",
       startedAt: Date.now(),
     };
@@ -238,6 +247,16 @@ export class StreamingChatService {
     }
     mgr.onEvent?.(event);
 
+    // A continued session may send no `start`, so a trip turn is known by what
+    // arrives: a trip event, or a proposal before any search event.
+    if (isSearchEvent(event)) run.sawSearch = true;
+    else if (
+      event.kind === "trip_edit" ||
+      event.kind === "trip_pick" ||
+      (event.kind === "action_proposal" && !run.sawSearch)
+    )
+      run.tripTurn = true;
+
     if (event.kind === "route") {
       mgr.session.route = event.route;
       mgr.session.stops = stopsFromRoute(event.route, mgr.session.stops);
@@ -365,6 +384,13 @@ export class StreamingChatService {
         mgr.onProgress(mgr.session);
         break;
 
+      case "trip_edit":
+      case "trip_pick":
+        // The payload reached the caller through onEvent above; the session
+        // carries none of it (a proto payload holds bigints).
+        mgr.onProgress(mgr.session);
+        break;
+
       case "error":
         mgr.session.error = event.userMessage;
         this.live(run, { phase: "error", error: event.userMessage });
@@ -420,6 +446,10 @@ export class StreamingChatService {
       }
     }
 
+    if (run.tripTurn) {
+      this.abandon(run);
+      return;
+    }
     this.finalize(run, { url: event.navigation?.url, loadFromSession: offStream });
 
     if (mgr.onRedirect && mgr.session.data) {
@@ -439,6 +469,10 @@ export class StreamingChatService {
     // and saved its partial data as a result.
     if (s.error) return;
     // Stream ended without an explicit complete event — finalize anyway.
+    if (run.tripTurn) {
+      this.abandon(run);
+      return;
+    }
     this.finalize(run);
   }
 

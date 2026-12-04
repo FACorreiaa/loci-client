@@ -5,6 +5,8 @@
 
 import { flush } from "solid-js";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vite-plus/test";
+import { create } from "@bufbuild/protobuf";
+import { TripEditPayloadSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { LociStreamEvent } from "./streaming/chatStream";
 
 // One controllable reader per test. Events are pushed in; the generator yields
@@ -27,8 +29,10 @@ const { getRunStatuses, getChatSession, getSessionList } = vi.hoisted(() => ({
 }));
 vi.mock("./api/llm", () => ({ getRunStatuses, getChatSession, getSessionList }));
 
-vi.mock("./streaming/chatStream", () => {
+vi.mock("./streaming/chatStream", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./streaming/chatStream")>();
   return {
+    ...actual,
     streamChatEvents: (params: Record<string, unknown>, signal?: AbortSignal) => {
       calls.push(params);
       const queue: LociStreamEvent[] = [];
@@ -73,6 +77,7 @@ import {
   readActiveSessions,
   removeRun,
 } from "./streaming/live-stream-store";
+import { loadCompletedSession } from "./streaming/completed-sessions";
 import { resumeAllLive, resumeLiveSession } from "./streaming/resume-live";
 import { COMPLETED_SESSION_KEY, readCompletedSession } from "./streaming/restore-session";
 import { reconnectPolicy, reconnectPolicyDefaults, settleEvent } from "./streaming/reconnect";
@@ -774,5 +779,34 @@ describe("streamingService — multi-city completion", () => {
   it("waits long enough for a multi-city run to finish", () => {
     // The server keeps a multi-city run going for up to nine minutes.
     expect(reconnectPolicyDefaults.pollTimeoutMs).toBeGreaterThanOrEqual(9 * 60 * 1000);
+  });
+});
+
+describe("a trip turn in a continued session", () => {
+  it("saves no completed session and unlists the run", async () => {
+    const session = createStreamingSession("itinerary");
+    session.sessionId = "s1";
+    const manager = {
+      session,
+      onStart: vi.fn(),
+      onProgress: vi.fn(),
+      onComplete: vi.fn(),
+      onError: vi.fn(),
+    };
+    streamingService.startStream({ message: "add a market", sessionId: "s1" }, manager);
+    const feed = currentFeed!;
+    feed.push({
+      kind: "trip_edit",
+      edit: create(TripEditPayloadSchema, { tripId: "t1" }),
+      message: "",
+      eventId: "e1",
+    });
+    feed.push({ kind: "complete", sessionId: "", eventId: "e2" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBeNull();
+    expect(loadCompletedSession("s1")).toBeNull();
+    expect(liveRuns.s1).toBeUndefined();
   });
 });
