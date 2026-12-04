@@ -22,7 +22,10 @@ const done = (conversationId = "conv-1") =>
 
 const input: AskInput = { screen: { screen: "home", entities: [] } };
 
-function setup(script: (params: AskParams, signal: AbortSignal) => AsyncIterable<AssistantEvent>) {
+function setup(
+  script: (params: AskParams, signal: AbortSignal) => AsyncIterable<AssistantEvent>,
+  hooks?: Parameters<typeof createAssistantSession>[2],
+) {
   const calls: AskParams[] = [];
   const api: AssistantApi = {
     ask(params, signal) {
@@ -33,7 +36,7 @@ function setup(script: (params: AskParams, signal: AbortSignal) => AsyncIterable
     dismiss: vi.fn(),
   };
   const speaker = { say: vi.fn(), stop: vi.fn() };
-  const session = createRoot(() => createAssistantSession(api, speaker));
+  const session = createRoot(() => createAssistantSession(api, speaker, hooks));
   return { session, speaker, calls };
 }
 
@@ -138,5 +141,25 @@ describe("createAssistantSession", () => {
     expect(session.turns()[0].reply).toBe("Thinking");
     expect(session.turns()[1].reply).toBe("Fast.");
     expect(session.asking()).toBe(false);
+  });
+
+  it("hands an applied edit to the hook once, outside the reducer", async () => {
+    const onTripEdit = vi.fn();
+    const edited = create(AssistantEventSchema, {
+      event: {
+        case: "tripEdited",
+        value: {
+          tripId: "t1",
+          priorVersion: 3n,
+          appliedVersion: 4n,
+          summary: "Added it.",
+        } as never,
+      },
+    });
+    const { session } = setup(() => play(edited, done()), { onTripEdit });
+    await session.ask("add it", false, input);
+    expect(onTripEdit).toHaveBeenCalledTimes(1);
+    expect(onTripEdit.mock.calls[0][0].key).toBe("t1:4");
+    expect(session.turns()[0].cards).toHaveLength(1);
   });
 });

@@ -1,6 +1,7 @@
 import { createSignal, Show, type Component } from "solid-js";
 import { PlaceActionKind } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import TripActionCard from "~/components/chat/TripActionCard";
+import { TripEditCard } from "~/components/chat/LazyTripCards";
 import HotelComparisonCard from "~/components/chat/LazyHotelComparisonCard";
 import type { StayAdded } from "~/lib/hotels/stay-from-report";
 import type { AssistantApi } from "~/lib/api/assistant";
@@ -11,6 +12,7 @@ import type { Card } from "~/lib/assistant/turns";
 import { queryClient } from "~/lib/query-client";
 
 export type TripCardData = Extract<Card, { kind: "trip" }>;
+export type TripEditCardData = Extract<Card, { kind: "trip-edit" }>;
 export type PlaceCardData = Extract<Card, { kind: "place" }>;
 export type HandoffCardData = Extract<Card, { kind: "handoff" }>;
 export type HotelReportCardData = Extract<Card, { kind: "hotel-report" }>;
@@ -208,3 +210,12 @@ export const AssistantHandoffCard: Component<{
     </div>
   </section>
 );
+
+/**
+ * An AI edit already applied to a trip, with Undo. Ask Loci has no search to
+ * fall back on, so there is no Search instead; Open trip closes the overlay.
+ */
+export const AssistantTripEditCard: Component<{
+  card: TripEditCardData;
+  onNavigate: () => void;
+}> = (props) => <TripEditCard view={props.card.view} onNavigate={props.onNavigate} />;
