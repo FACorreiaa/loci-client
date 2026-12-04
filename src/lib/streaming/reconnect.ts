@@ -243,6 +243,9 @@ export async function* streamWithEditRecovery(
   for (;;) {
     let wait: number | undefined;
     let failure: ErrorEvent | null = null;
+    // Aborted opens the same params again, a resume token included; only a
+    // re-send of a handled turn drops the token.
+    let next = params;
 
     for await (const ev of streamChatEvents(request, signal)) {
       if (signal?.aborted) return;
@@ -256,6 +259,7 @@ export async function* streamWithEditRecovery(
       if (ev.kind === "error" && ev.transport && tripTurn && !sawSearch) {
         wait = reconnectPolicy.backoffMs[resends++];
         failure = ev;
+        next = { ...params, resumeToken: undefined };
         if (wait !== undefined) reportTransportError(ev, params.sessionId ?? "", resends);
         break;
       }
@@ -269,7 +273,7 @@ export async function* streamWithEditRecovery(
     }
     await sleep(wait, signal);
     if (signal?.aborted) return;
-    request = { ...params, resumeToken: undefined };
+    request = next;
   }
 }
 

@@ -240,6 +240,21 @@ describe("streamWithReconnect over a trip-edit turn", () => {
     expect(calls[1]).toMatchObject({ sessionId: "s1", resumeToken: "e1" });
   });
 
+  it("keeps the resume token when it waits out Aborted on a resume", async () => {
+    script([inFlight()], [complete("e3")]);
+    await collect(
+      streamWithEditRecovery({
+        message: "m",
+        requestId: "r1",
+        sessionId: "s1",
+        resumeToken: "e2",
+        rendersTripEdit: true,
+      }),
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[1].resumeToken).toBe("e2");
+  });
+
   it("passes everything else through untouched", async () => {
     const events = [start("s1", "e1"), itinerary("e2"), complete("e3")];
     script(events);
