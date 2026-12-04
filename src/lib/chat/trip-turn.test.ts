@@ -1,6 +1,9 @@
 // The thread half of a trip turn: which errors become a notice, and how the
-// edit, pick and notice messages fold into the conversation.
-import { describe, expect, it, vi } from "vite-plus/test";
+// edit, pick and notice messages fold into the conversation. And the box half:
+// the one turn a search box's panel shows.
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+
+const { applyTripEdit } = vi.hoisted(() => ({ applyTripEdit: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({ chatService: { streamChat: vi.fn() } }));
 vi.mock("@/lib/connect-transport", () => ({
@@ -8,20 +11,31 @@ vi.mock("@/lib/connect-transport", () => ({
   transport: {},
 }));
 vi.mock("~/lib/analytics", () => ({ capture: vi.fn() }));
+vi.mock("~/lib/trips/apply-trip-edit", () => ({ applyTripEdit }));
 
+import { flush } from "solid-js";
+import type { QueryClient } from "@tanstack/solid-query";
 import { create } from "@bufbuild/protobuf";
-import { TripEditPayloadSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
+import {
+  ActionProposalSchema,
+  TripEditPayloadSchema,
+} from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { EDIT_IN_FLIGHT, type LociStreamEvent } from "~/lib/streaming/chatStream";
 import type { ChatMessage } from "~/lib/hooks/useChat";
 import {
   HANDLED_MESSAGE,
+  boxParams,
+  createTripTurn,
   foldTripMessages,
+  foldTripTurnEvent,
   noticeFor,
   startsSearch,
   tripEditMessageId,
   tripNoticeMessageId,
   tripPickMessageId,
+  tripTurnShown,
   type ThreadTurn,
+  type TripTurn,
 } from "./trip-turn";
 
 type ErrorEvent = Extract<LociStreamEvent, { kind: "error" }>;
@@ -174,5 +188,215 @@ describe("foldTripMessages", () => {
 
   it("has the line for a turn that was already handled", () => {
     expect(HANDLED_MESSAGE).toBe("That's already been handled.");
+  });
+});
+
+const proposalEvent: LociStreamEvent = {
+  kind: "action_proposal",
+  eventId: "e3",
+  proposal: create(ActionProposalSchema, { id: "p1", tripId: "t1", summary: "Set the dates." }),
+};
+const limitError: ErrorEvent = {
+  kind: "error",
+  quotaReason: "edit_daily_limit",
+  userMessage: "You've used today's 20 AI edits.",
+  internalCode: "ResourceExhausted",
+  retryable: false,
+};
+const notFoundError: ErrorEvent = {
+  kind: "error",
+  userMessage: "trip not found",
+  internalCode: "NotFound",
+  retryable: false,
+};
+const empty: TripTurn = {
+  requestId: "r1",
+  text: "add a cafe",
+  sawSearch: false,
+  done: false,
+  proposals: [],
+  searchedInstead: false,
+};
+const qc = {} as QueryClient;
+
+afterEach(() => applyTripEdit.mockReset());
+
+describe("boxParams", () => {
+  it("boxParams always lists the capability", () => {
+    expect(boxParams("r1")).toEqual({
+      requestId: "r1",
+      rendersTripEdit: true,
+      intent: undefined,
+      tripId: undefined,
+    });
+    expect(boxParams("r2", { intent: "search" }).intent).toBe("search");
+    expect(boxParams("r3", { tripId: "t1" }).tripId).toBe("t1");
+  });
+});
+
+describe("foldTripTurnEvent", () => {
+  it("folds an edit, then proposals, once each", () => {
+    let t = foldTripTurnEvent(empty, editEvent);
+    t = foldTripTurnEvent(t, proposalEvent);
+    expect(foldTripTurnEvent(foldTripTurnEvent(t, editEvent), proposalEvent)).toEqual(t);
+    expect(t.proposals).toHaveLength(1);
+    expect(t.edit!.key).toBe("r1");
+  });
+
+  it("returns the same turn when nothing changes", () => {
+    const t = foldTripTurnEvent(empty, proposalEvent);
+    expect(foldTripTurnEvent(t, proposalEvent)).toBe(t);
+    // A search event is no card, but it does mark the turn a search.
+    expect(foldTripTurnEvent(t, { kind: "token", text: "x" }).sawSearch).toBe(true);
+    const searching = { ...t, sawSearch: true };
+    expect(foldTripTurnEvent(searching, editEvent)).toBe(searching);
+    expect(foldTripTurnEvent(searching, { kind: "complete", sessionId: "" })).toBe(searching);
+  });
+
+  it("a replayed pick keeps the trip already picked", () => {
+    const t = foldTripTurnEvent(empty, pickEvent);
+    const picked = { ...t, pick: { ...t.pick!, pickedTripId: "t1" } };
+    expect(foldTripTurnEvent(picked, pickEvent).pick!.pickedTripId).toBe("t1");
+  });
+});
+
+describe("tripTurnShown", () => {
+  it("is an edit, a pick, a proposal, a notice, or done with no search event", () => {
+    expect(tripTurnShown(empty)).toBe(false);
+    expect(tripTurnShown(foldTripTurnEvent(empty, editEvent))).toBe(true);
+    expect(tripTurnShown(foldTripTurnEvent(empty, pickEvent))).toBe(true);
+    expect(tripTurnShown(foldTripTurnEvent(empty, proposalEvent))).toBe(true);
+    expect(tripTurnShown({ ...empty, notice: { kind: "dropped", message: "" } })).toBe(true);
+    expect(tripTurnShown({ ...empty, done: true })).toBe(true);
+    expect(tripTurnShown({ ...empty, done: true, sawSearch: true })).toBe(false);
+  });
+});
+
+describe("createTripTurn", () => {
+  it("leaves a search alone once it has started", () => {
+    const box = createTripTurn(qc);
+    box.begin("3 days in Lisbon", "r1");
+    box.onEvent({ kind: "start", sessionId: "s1", domain: "itinerary" });
+    expect(box.onEvent(transportError)).toBe(false);
+    box.onEvent({ kind: "complete", sessionId: "s1" });
+    flush();
+    expect(box.turn()).toBeNull();
+  });
+
+  it("is null until the turn draws something", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    flush();
+    expect(box.turn()).toBeNull();
+    expect(box.current()).toMatchObject({ requestId: "r1", text: "add a cafe" });
+    box.onEvent(editEvent);
+    flush();
+    expect(box.turn()!.edit!.key).toBe("r1");
+    box.begin("add a museum", "r2");
+    flush();
+    expect(box.turn()).toBeNull();
+  });
+
+  it("applies an edit as it arrives, with the view the panel draws", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent(editEvent);
+    expect(applyTripEdit).toHaveBeenCalledTimes(1);
+    expect(applyTripEdit.mock.calls[0][0]).toBe(qc);
+    expect(applyTripEdit.mock.calls[0][1]).toBe(box.current()!.edit);
+  });
+
+  it("takes the edit limit as its own notice", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    expect(box.onEvent(limitError)).toBe(true);
+    flush();
+    expect(box.turn()!.notice!.kind).toBe("edit_limit");
+  });
+
+  it("a drop after this request's card is answered: no notice, and nothing for the caller", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent(proposalEvent);
+    expect(box.onEvent(transportError)).toBe(true);
+    expect(box.current()!.notice).toBeUndefined();
+  });
+
+  it("a drop on Search instead, before any event, is a notice: the edit was the last request's", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent(editEvent);
+    box.resend("r2", { searchedInstead: true, intent: "search", tripId: undefined });
+    expect(box.onEvent(transportError)).toBe(true);
+    expect(box.current()!.notice).toEqual({ kind: "dropped", message: "" });
+  });
+
+  // Review Focus 4
+  it("a replayed edit in the panel is applied through the same key", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent(editEvent);
+    box.resend("r1");
+    box.onEvent({ ...editEvent, eventId: "e9" });
+    expect(applyTripEdit.mock.calls.map((c) => c[1].key)).toEqual(["r1", "r1"]);
+  });
+
+  it("resend keeps what the request was sent with unless told otherwise", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent(editEvent);
+    box.resend("r2", { searchedInstead: true, intent: "search" });
+    box.onEvent(transportError);
+    box.resend("r2");
+    expect(box.current()).toMatchObject({
+      requestId: "r2",
+      intent: "search",
+      tripId: undefined,
+      notice: undefined,
+      searchedInstead: true,
+      sawSearch: false,
+      done: false,
+    });
+  });
+
+  it("a pick goes out with its trip, and the pick card shows it", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe to my trip", "r1");
+    box.onEvent(pickEvent);
+    box.resend("r2", { pickedTripId: "t1", tripId: "t1" });
+    flush();
+    expect(box.turn()).toMatchObject({ requestId: "r2", tripId: "t1" });
+    expect(box.turn()!.pick!.pickedTripId).toBe("t1");
+  });
+
+  // Review Focus 5
+  it("a pick that fails re-opens the pick card", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe to my trip", "r1");
+    box.onEvent(pickEvent);
+    box.resend("r2", { pickedTripId: "t1" });
+    expect(box.onEvent(notFoundError)).toBe(false);
+    flush();
+    expect(box.turn()!.pick!.pickedTripId).toBeUndefined();
+  });
+
+  it("a turn with only `complete` is shown, as handled", () => {
+    const box = createTripTurn(qc);
+    box.begin("add a cafe", "r1");
+    box.onEvent({ kind: "complete", sessionId: "" });
+    flush();
+    expect(box.turn()).toMatchObject({ done: true, sawSearch: false });
+  });
+
+  it("an event with no turn begun is not the box's", () => {
+    const box = createTripTurn(qc);
+    expect(box.onEvent(limitError)).toBe(false);
+    box.begin("add a cafe", "r1");
+    box.onEvent(editEvent);
+    box.reset();
+    flush();
+    expect(box.turn()).toBeNull();
+    expect(box.current()).toBeNull();
+    expect(box.onEvent(limitError)).toBe(false);
   });
 });
