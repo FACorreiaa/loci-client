@@ -43,6 +43,7 @@ import {
   foldTripMessages,
   noticeFor,
   startsSearch,
+  withoutNotice,
   type ThreadTurn,
 } from "~/lib/chat/trip-turn";
 import { createRetryIds, retryKey } from "~/lib/streaming/retry-id";
@@ -117,6 +118,8 @@ interface Turn extends ThreadTurn {
   /** An edit or pick card was drawn. */
   tripCards: boolean;
   noticed: boolean;
+  /** An event other than an error has reached this send: its request is answered. */
+  heard: boolean;
   /**
    * The connection dropped after an edit, pick or proposal card: the turn did
    * answer, and ends as a complete would.
@@ -313,6 +316,12 @@ export function useChat(
   const onStreamEvent = (event: LociStreamEvent, t: Turn) => {
     dispatchMuse(event);
     if (startsSearch(event)) t.sawSearch = true;
+    // The same words typed again reuse a failed send's id: once that request
+    // is answered, the notice the failure left (and its Try again) goes.
+    if (event.kind !== "error" && !t.heard) {
+      t.heard = true;
+      setMessages((prev) => withoutNotice(prev, t.requestId));
+    }
     if (event.kind === "complete") {
       t.sawComplete = true;
       if (t.key) {
@@ -431,6 +440,7 @@ export function useChat(
       sawComplete: false,
       tripCards: false,
       noticed: false,
+      heard: false,
       answered: false,
       proposed: 0,
       reported: false,

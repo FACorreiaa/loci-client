@@ -75,6 +75,16 @@ const requestOf = (turn: ThreadTurn) => ({
 });
 
 /**
+ * The thread without the notice an earlier send of this request left; the
+ * same array when there is none. Once the request is answered (a card, a
+ * search, a `complete`), that notice and its Try again are spent.
+ */
+export function withoutNotice(messages: ChatMessage[], requestId: string): ChatMessage[] {
+  const id = tripNoticeMessageId(requestId);
+  return messages.some((m) => m.id === id) ? messages.filter((m) => m.id !== id) : messages;
+}
+
+/**
  * The card goes before the turn's placeholder; one already there (a replay)
  * is replaced in place and keeps "Searched instead".
  */

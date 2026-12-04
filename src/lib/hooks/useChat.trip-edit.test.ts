@@ -568,6 +568,55 @@ describe("notices", () => {
     expect(request(2).requestId).not.toBe(request(0).requestId);
   });
 
+  it("the same words answered on a re-send take the notice, and its Try again, away", async () => {
+    script(
+      () => stream(),
+      () => stream(editEv(), completeEv()),
+    );
+    mountChat({ embedded: true, tripId: () => "t1" });
+    await say("add a cafe to day 2");
+    const noticeId = tripNoticeMessageId(request(0).requestId!);
+    expect(byId(noticeId)).toBeDefined();
+    await say("add a cafe to day 2");
+    expect(request(1).requestId).toBe(request(0).requestId);
+    expect(types()).toEqual(["user", "user", "trip-edit"]);
+    chat.retry(noticeId);
+    await flush();
+    expect(streamChat).toHaveBeenCalledTimes(2);
+  });
+
+  it("a re-send that is only `complete` takes the notice away too", async () => {
+    script(
+      () => stream(),
+      () => stream(completeEv()),
+    );
+    mountChat({ embedded: true, tripId: () => "t1" });
+    await say("add a cafe to day 2");
+    const noticeId = tripNoticeMessageId(request(0).requestId!);
+    await say("add a cafe to day 2");
+    expect(types()).toEqual(["user", "user", "assistant"]);
+    expect(chat.messages().at(-1)!.content).toBe("That's already been handled.");
+    chat.retry(noticeId);
+    await flush();
+    expect(streamChat).toHaveBeenCalledTimes(2);
+  });
+
+  it("a re-send that turns out a search takes the notice away as it starts", async () => {
+    const second = held({ eventId: "e1", payload: { case: "progress", value: { stage: "x" } } });
+    script(() => stream(), second.answer);
+    mountChat({ embedded: true });
+    await say("3 days in Lisbon");
+    const noticeId = tripNoticeMessageId(request(0).requestId!);
+    await say("3 days in Lisbon");
+    expect(chat.isLoading()).toBe(true);
+    expect(types()).not.toContain("notice");
+    second.release();
+    await flush();
+    chat.retry(noticeId);
+    await flush();
+    expect(streamChat).toHaveBeenCalledTimes(2);
+  });
+
   it("Try again on a dropped Search instead is still a search, with no trip", async () => {
     script(
       () => stream(editEv(), completeEv()),
