@@ -20,11 +20,14 @@ export interface BoundTripActionCardProps {
 const BoundTripActionCard: Component<BoundTripActionCardProps> = (props) => {
   const qc = useQueryClient();
   const trip = useTrip(() => props.proposal.tripId);
+  // The offline copy useTrip shows first may be older than the server's trip:
+  // applying against it would only come back as a version conflict.
+  const baseVersion = () => (trip.isPlaceholderData ? undefined : trip.data?.version);
   return (
     <div data-testid="bound-trip-action">
       <TripActionCard
         proposal={props.proposal}
-        baseVersion={trip.data?.version}
+        baseVersion={baseVersion()}
         suggestion={!!trip.data?.owner}
         onConflict={(id) => void qc.invalidateQueries({ queryKey: tripKeys.detail(id) })}
         onApplied={props.onApplied}

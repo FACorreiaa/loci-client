@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 // GetTrip answers once the test lets it, so the card can be seen before the trip loads.
-const wire = vi.hoisted(() => ({ gate: Promise.withResolvers<void>(), calls: [] as string[] }));
+// `cached` is the trip's offline copy, which useTrip serves as placeholder data.
+const wire = vi.hoisted(() => ({
+  gate: Promise.withResolvers<void>(),
+  calls: [] as string[],
+  cached: undefined as undefined | { id: string; version: bigint },
+}));
 vi.mock("@/lib/api", () => ({ chatService: {} }));
 vi.mock("~/lib/connect-transport", () => ({
   transport: {
@@ -19,6 +24,13 @@ vi.mock("~/lib/connect-transport", () => ({
       };
     },
   },
+}));
+vi.mock("~/lib/trip-offline-cache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/trip-offline-cache")>()),
+  getCachedTrip: (id: string) =>
+    wire.cached?.id === id
+      ? { ...wire.cached, title: "Lisbon", days: [], stays: [], flights: [] }
+      : undefined,
 }));
 
 import { create } from "@bufbuild/protobuf";
@@ -40,6 +52,34 @@ const proposal = create(ActionProposalSchema, {
 });
 
 let dispose: (() => void) | undefined;
+let host: HTMLElement;
+let api: TripActionApi;
+const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const mount = () => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  dispose = render(
+    () => (
+      <QueryClientProvider client={qc}>
+        <BoundTripActionCard
+          proposal={proposal}
+          onApplied={vi.fn()}
+          onDismissed={vi.fn()}
+          api={api}
+        />
+      </QueryClientProvider>
+    ),
+    host,
+  );
+};
+
+beforeEach(() => {
+  wire.gate = Promise.withResolvers<void>();
+  wire.calls = [];
+  wire.cached = undefined;
+  api = { apply: vi.fn(async () => ({})), dismiss: vi.fn(async () => {}) };
+});
 afterEach(() => {
   dispose?.();
   document.body.innerHTML = "";
@@ -47,24 +87,7 @@ afterEach(() => {
 
 describe("BoundTripActionCard", () => {
   it("is disabled until its trip has loaded, then applies against that version", async () => {
-    const api: TripActionApi = { apply: vi.fn(async () => ({})), dismiss: vi.fn(async () => {}) };
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    dispose = render(
-      () => (
-        <QueryClientProvider client={qc}>
-          <BoundTripActionCard
-            proposal={proposal}
-            onApplied={vi.fn()}
-            onDismissed={vi.fn()}
-            api={api}
-          />
-        </QueryClientProvider>
-      ),
-      host,
-    );
-    const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    mount();
     await flush();
     expect(q("bound-trip-action")).not.toBeNull();
     expect(wire.calls).toContain("GetTrip");
@@ -75,6 +98,19 @@ describe("BoundTripActionCard", () => {
     const confirm = q("trip-action-confirm") as HTMLButtonElement;
     expect(confirm.disabled).toBe(false);
     confirm.click();
+    await flush();
+    expect(api.apply).toHaveBeenCalledWith("p1", undefined, 7n);
+  });
+
+  it("does not apply against the trip's offline copy while GetTrip is out", async () => {
+    wire.cached = { id: "t1", version: 6n };
+    mount();
+    await flush();
+    expect((q("trip-action-confirm") as HTMLButtonElement).disabled).toBe(true);
+
+    wire.gate.resolve();
+    await flush();
+    q("trip-action-confirm")!.click();
     await flush();
     expect(api.apply).toHaveBeenCalledWith("p1", undefined, 7n);
   });
