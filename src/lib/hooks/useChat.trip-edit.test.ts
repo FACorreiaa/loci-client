@@ -224,6 +224,7 @@ describe("a trip edit in the chat thread", () => {
     expect(chat.messages().at(-1)!.content).toBe("That's already been handled.");
     expect(chat.isLoading()).toBe(false);
     expect(localStorage.getItem("localChatSessions")).toBeNull();
+    expect(sessionStorage.getItem("completedStreamingSession")).toBeNull();
   });
 
   it("a search turn still ends as it always has, and saves its session", async () => {

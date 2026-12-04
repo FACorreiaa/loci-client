@@ -83,7 +83,7 @@ import {
   readActiveSessions,
   removeRun,
 } from "./streaming/live-stream-store";
-import { loadCompletedSession } from "./streaming/completed-sessions";
+import { loadCompletedSession, saveCompletedSession } from "./streaming/completed-sessions";
 import { resumeAllLive, resumeLiveSession } from "./streaming/resume-live";
 import { COMPLETED_SESSION_KEY, readCompletedSession } from "./streaming/restore-session";
 import { reconnectPolicy, reconnectPolicyDefaults, settleEvent } from "./streaming/reconnect";
@@ -815,6 +815,75 @@ describe("a trip turn in a continued session", () => {
     expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBeNull();
     expect(loadCompletedSession("s1")).toBeNull();
     expect(liveRuns.s1).toBeUndefined();
+  });
+});
+
+// The conversation "s1" already has a saved result.
+const seed = { sessionId: "s1", data: { general_city_data: { city: "Funchal" } } };
+const seedSaved = () => {
+  saveCompletedSession("s1", seed);
+  sessionStorage.setItem(COMPLETED_SESSION_KEY, JSON.stringify(seed));
+};
+/** A follow-up in conversation "s1". */
+const continued = (params: Partial<Parameters<typeof streamingService.startStream>[0]>) => {
+  const session = createStreamingSession("itinerary");
+  session.sessionId = "s1";
+  const manager = { ...mk(), session };
+  streamingService.startStream({ message: "add a market", sessionId: "s1", ...params }, manager);
+  return { manager, feed: currentFeed! };
+};
+
+describe("a trip-edit capable turn with no search", () => {
+  it("ends on only `complete` without overwriting the conversation's saved result", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e1" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+    expect(liveRuns.s1).toBeUndefined();
+  });
+
+  it("ends the same way when the stream stops without `complete`", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.end();
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+  });
+
+  it("a continued search that opens with progress is still finalized and saved", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.push({ kind: "progress", stage: "planning", eventId: "e1" });
+    feed.push({
+      kind: "complete",
+      sessionId: "s1",
+      result: itineraryEvent().cityResponse,
+      eventId: "e2",
+    });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).not.toBe(JSON.stringify(seed));
+  });
+
+  it("a request without the capability keeps today's path: only `complete` is finalized", async () => {
+    seedSaved();
+    const { manager, feed } = continued({});
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e1" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toEqual(seed);
   });
 });
 

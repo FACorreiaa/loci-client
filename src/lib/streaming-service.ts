@@ -16,14 +16,14 @@ import type {
   UnifiedChatResponse,
   AiCityResponse,
 } from "./api/types";
-import { isSearchEvent, type ChatStreamParams, type LociStreamEvent } from "./streaming/chatStream";
+import type { ChatStreamParams, LociStreamEvent } from "./streaming/chatStream";
 import {
   applyCityEvent,
   applyStopEvent,
   finishStops,
   stopsFromRoute,
 } from "./streaming/multi-city";
-import { streamWithReconnect } from "./streaming/reconnect";
+import { startsSearch, streamWithReconnect } from "./streaming/reconnect";
 import {
   clearActiveSession,
   persistActiveSession,
@@ -76,8 +76,10 @@ interface Run {
    * event reached it. It leaves no completed session behind.
    */
   tripTurn: boolean;
-  /** A search event has reached this run. */
+  /** An event other than a trip event or the end has reached this run (startsSearch). */
   sawSearch: boolean;
+  /** The request asked for trip edits: a turn of it that never searched saves nothing. */
+  tripEditCapable: boolean;
   // The store entry's resume token and creation time, kept here as well: the
   // store's writes are staged, so reading them back from it within the event
   // that wrote them returns the previous event's values.
@@ -117,6 +119,7 @@ export class StreamingChatService {
       // A resume token exists only for a search run, and its replay may
       // begin after every search event (a hotel comparison's tail).
       sawSearch: Boolean(params.resumeToken),
+      tripEditCapable: Boolean(params.rendersTripEdit),
       lastEventId: params.resumeToken ?? "",
       startedAt: Date.now(),
     };
@@ -252,7 +255,7 @@ export class StreamingChatService {
 
     // A continued session may send no `start`, so a trip turn is known by what
     // arrives: a trip event, or a proposal before any search event.
-    if (isSearchEvent(event)) run.sawSearch = true;
+    if (startsSearch(event)) run.sawSearch = true;
     else if (
       event.kind === "trip_edit" ||
       event.kind === "trip_pick" ||
@@ -449,7 +452,12 @@ export class StreamingChatService {
       }
     }
 
-    if (run.tripTurn) {
+    // A capable turn that never searched and brought no result was handled
+    // without one (a replay ending in only `complete`): finalizing it would
+    // save an empty result over the conversation's own.
+    const handled =
+      run.tripEditCapable && !run.sawSearch && !(event.result && responseHasContent(event.result));
+    if (run.tripTurn || handled) {
       this.abandon(run);
       return;
     }
@@ -472,7 +480,7 @@ export class StreamingChatService {
     // and saved its partial data as a result.
     if (s.error) return;
     // Stream ended without an explicit complete event — finalize anyway.
-    if (run.tripTurn) {
+    if (run.tripTurn || (run.tripEditCapable && !run.sawSearch)) {
       this.abandon(run);
       return;
     }

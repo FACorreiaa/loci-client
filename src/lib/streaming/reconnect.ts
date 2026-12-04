@@ -212,6 +212,14 @@ export const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
   ev.kind === "trip_edit" || ev.kind === "trip_pick" || ev.kind === "action_proposal";
 
 /**
+ * Whether this event means the turn is a search: anything but a trip event
+ * or the turn's end. The one rule the stream service, this file's callers
+ * and the chat thread all judge a trip-edit capable turn by.
+ */
+export const startsSearch = (ev: LociStreamEvent): boolean =>
+  !isTripTurnEvent(ev) && ev.kind !== "complete" && ev.kind !== "error";
+
+/**
  * streamChatEvents for a surface that renders trip edits, with the two
  * recoveries only such a turn has. Everything else passes through untouched.
  *

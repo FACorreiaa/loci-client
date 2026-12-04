@@ -7,7 +7,7 @@
 import type { TripNoticeData } from "~/components/chat/TripNotice";
 import type { ChatMessage } from "~/lib/hooks/useChat";
 import { EDIT_IN_FLIGHT, type LociStreamEvent } from "~/lib/streaming/chatStream";
-import { isTripTurnEvent } from "~/lib/streaming/reconnect";
+import { startsSearch } from "~/lib/streaming/reconnect";
 import { toTripEditView } from "~/lib/trips/trip-edit";
 
 /** What a turn with only `complete` (no card, no results) says. */
@@ -34,10 +34,9 @@ export interface ThreadTurn {
  * Whether this event means the turn is a search. A handled trip turn sends
  * only trip events and then `complete`; anything else (a continued session's
  * search opens with `progress`, not `start`) is a search under way. The same
- * rule reconnect.ts resumes by.
+ * rule reconnect.ts resumes by, and the stream service saves by.
  */
-export const startsSearch = (ev: LociStreamEvent): boolean =>
-  !isTripTurnEvent(ev) && ev.kind !== "complete" && ev.kind !== "error";
+export { startsSearch };
 
 /** The notice an error ends a turn with, or undefined for an ordinary error. */
 export function noticeFor(ev: LociStreamEvent, sawSearch: boolean): TripNoticeData | undefined {
