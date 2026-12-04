@@ -24,11 +24,14 @@
 //   trip-edit capable, no resume     → passed through: never resumed, never
 //   token, only trip events so far     polled. A resume skips edit routing and
 //                                      can charge a search
-//   EDIT_IN_FLIGHT, or a drop after  → streamWithEditRecovery: the same
-//   a handled trip turn                request again, same id, no resume
-//                                      token, after `editRetryMs` (Aborted) or
-//                                      `backoffMs` (drop); the server replays
-//                                      a handled turn at no charge
+//   EDIT_IN_FLIGHT (Aborted)         → streamWithEditRecovery: the same
+//                                      request again, same id, after
+//                                      `editRetryMs`; a resume token it
+//                                      carried is kept
+//   a drop after a handled trip turn → streamWithEditRecovery: the same
+//                                      request again, same id, no resume
+//                                      token, after `backoffMs`; the server
+//                                      replays a handled turn at no charge
 
 import { getRunStatuses, type RunInfo } from "../api/llm";
 import { capture } from "../analytics";

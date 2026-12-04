@@ -200,16 +200,19 @@ describe("streamWithReconnect over a trip-edit turn", () => {
   });
 
   it("re-sends a handled turn whose re-send drops before any event", async () => {
+    // The server replays a handled turn under new event ids.
     script(
       [tripEdit("e1"), transportError()],
       [transportError()],
-      [tripEdit("e1"), complete("e2")],
+      [tripEdit("e7"), complete("e8")],
     );
     const out = await collect(
       streamWithReconnect({ message: "add a cafe", requestId: "r1", rendersTripEdit: true }),
     );
     expect(calls).toHaveLength(3);
     expect(calls.every((c) => c.resumeToken === undefined)).toBe(true);
+    // The replayed trip_edit is yielded again; consumers fold it by request id.
+    expect(out.filter((e) => e.kind === "trip_edit").map((e) => e.eventId)).toEqual(["e1", "e7"]);
     expect(out.at(-1)).toMatchObject({ kind: "complete" });
   });
 
