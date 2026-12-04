@@ -100,6 +100,11 @@ describe("toTripEditView", () => {
     ).toMatchObject({ state: "applied", summary: "Added one stop.", added: [] });
   });
 
+  it("failed: judged by the payload, not by the message the server sends with it", () => {
+    const v = toTripEditView(payload({}), EDIT_FAILED_MESSAGE, "r1");
+    expect(v).toMatchObject({ state: "failed", canUndo: false, summary: EDIT_FAILED_MESSAGE });
+  });
+
   it("falls back to the message when the payload has no summary", () => {
     const v = toTripEditView(payload({ priorVersion: 3n, appliedVersion: 4n }), "Done.", "r1");
     expect(v.summary).toBe("Done.");

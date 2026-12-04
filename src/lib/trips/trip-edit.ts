@@ -37,10 +37,10 @@ export interface TripEditView {
 
 export const EDIT_FAILED_MESSAGE = "I couldn't work that change out. Nothing was changed.";
 
-function stateOf(edit: TripEditPayload, summary: string): TripEditState {
+function stateOf(edit: TripEditPayload): TripEditState {
   if (edit.priorVersion !== edit.appliedVersion) return "applied";
   if (edit.unresolved.length > 0) return "not_found";
-  return summary ? "unchanged" : "failed";
+  return edit.summary ? "unchanged" : "failed";
 }
 
 function stopsOf(ids: string[], trip: Trip | undefined): EditedStop[] {
@@ -54,7 +54,7 @@ function stopsOf(ids: string[], trip: Trip | undefined): EditedStop[] {
 
 export function toTripEditView(edit: TripEditPayload, message: string, key: string): TripEditView {
   const trip = edit.trip && !edit.awaitsOwner ? mapTrip(edit.trip) : undefined;
-  const state = stateOf(edit, edit.summary || message);
+  const state = stateOf(edit);
   const summary = edit.summary || message || (state === "failed" ? EDIT_FAILED_MESSAGE : "");
   return {
     key,
