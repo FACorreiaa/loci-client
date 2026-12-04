@@ -6,7 +6,10 @@
 import { flush } from "solid-js";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vite-plus/test";
 import { create } from "@bufbuild/protobuf";
-import { TripEditPayloadSchema } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
+import {
+  ActionProposalSchema,
+  TripEditPayloadSchema,
+} from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { LociStreamEvent } from "./streaming/chatStream";
 
 // One controllable reader per test. Events are pushed in; the generator yields
@@ -21,6 +24,8 @@ type Feed = {
 let currentFeed: Feed | null = null;
 // Every request the service opened, in order: a reconnect is a second call.
 let calls: Array<Record<string, unknown>> = [];
+// The signal each of those requests was opened with, in the same order.
+let signals: AbortSignal[] = [];
 
 const { getRunStatuses, getChatSession, getSessionList } = vi.hoisted(() => ({
   getRunStatuses: vi.fn(),
@@ -35,6 +40,7 @@ vi.mock("./streaming/chatStream", async (importOriginal) => {
     ...actual,
     streamChatEvents: (params: Record<string, unknown>, signal?: AbortSignal) => {
       calls.push(params);
+      if (signal) signals.push(signal);
       const queue: LociStreamEvent[] = [];
       let done = false;
       let wake: (() => void) | null = null;
@@ -131,6 +137,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   currentFeed = null;
   calls = [];
+  signals = [];
   getRunStatuses.mockReset();
   getChatSession.mockReset();
   getSessionList.mockReset();
@@ -808,5 +815,49 @@ describe("a trip turn in a continued session", () => {
     expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBeNull();
     expect(loadCompletedSession("s1")).toBeNull();
     expect(liveRuns.s1).toBeUndefined();
+  });
+});
+
+describe("a request id reused by a retry", () => {
+  it("a retry that reuses a request id is still stoppable after the first reader returns", async () => {
+    streamingService.startStream({ message: "add a cafe", requestId: "r1" }, mk());
+    const first = currentFeed!;
+    first.push({
+      kind: "error",
+      userMessage: "Something went wrong.",
+      internalCode: "Unknown",
+      retryable: true,
+    });
+    first.end();
+    // Try again, before the first reader has returned.
+    streamingService.startStream({ message: "add a cafe", requestId: "r1" }, mk());
+    await tick();
+    await tick();
+    streamingService.stop("r1");
+    expect(signals[1].aborted).toBe(true);
+  });
+});
+
+describe("a resumed search", () => {
+  it("is finalized, not taken for a trip turn, when its replay tail starts with a proposal", async () => {
+    const session = createStreamingSession("itinerary");
+    session.sessionId = "s1";
+    const manager = { ...mk(), session };
+    streamingService.startStream(
+      { message: "Itinerary in Funchal", sessionId: "s1", resumeToken: "e2" },
+      manager,
+    );
+    const feed = currentFeed!;
+    feed.push({
+      kind: "action_proposal",
+      proposal: create(ActionProposalSchema, {}),
+      eventId: "e3",
+    });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e4" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toBeNull();
   });
 });

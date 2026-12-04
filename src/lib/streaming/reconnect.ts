@@ -21,11 +21,21 @@
 //                                      RUNNING at the deadline an `error`
 //   transport error, no session yet  → passed through: nothing to resume
 //   our own abort                    → ends quietly
+//   trip-edit capable, no resume     → passed through: never resumed, never
+//   token, no search event yet         polled. A resume skips edit routing and
+//                                      can charge a search
+//   EDIT_IN_FLIGHT, or a drop after  → streamWithEditRecovery: the same
+//   a handled trip turn                request again, same id, no resume
+//                                      token, after `editRetryMs` (Aborted) or
+//                                      `backoffMs` (drop); the server replays
+//                                      a handled turn at no charge
 
 import { getRunStatuses, type RunInfo } from "../api/llm";
 import { capture } from "../analytics";
 import { logger } from "../logger";
 import {
+  EDIT_IN_FLIGHT,
+  isSearchEvent,
   streamChatEvents,
   type ChatStreamParams,
   type LociStreamEvent,
@@ -39,6 +49,12 @@ type ErrorEvent = Extract<LociStreamEvent, { kind: "error" }>;
 export const reconnectPolicyDefaults = Object.freeze({
   /** Wait before each resume attempt; its length is the number of attempts. */
   backoffMs: [1000, 2000, 4000],
+  /**
+   * Wait before each re-send of a trip-edit turn the server says is still
+   * running ("Still working on your last message"); its length is the number
+   * of re-sends before that error is shown.
+   */
+  editRetryMs: [2000, 4000, 8000],
   pollIntervalMs: 5000,
   /**
    * The run store's staleness window (runs.StaleAfter, 10 min): a multi-city
@@ -51,10 +67,12 @@ export const reconnectPolicyDefaults = Object.freeze({
 
 export const reconnectPolicy: {
   backoffMs: number[];
+  editRetryMs: number[];
   pollIntervalMs: number;
   pollTimeoutMs: number;
 } = {
   backoffMs: [...reconnectPolicyDefaults.backoffMs],
+  editRetryMs: [...reconnectPolicyDefaults.editRetryMs],
   pollIntervalMs: reconnectPolicyDefaults.pollIntervalMs,
   pollTimeoutMs: reconnectPolicyDefaults.pollTimeoutMs,
 };
@@ -186,6 +204,75 @@ export function settleEvent(sessionId: string, outcome: SettleOutcome): LociStre
   }
 }
 
+/** An event that answers a trip-edit turn rather than a search. */
+const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
+  ev.kind === "trip_edit" || ev.kind === "trip_pick" || ev.kind === "action_proposal";
+
+/**
+ * streamChatEvents for a surface that renders trip edits, with the two
+ * recoveries only such a turn has. Everything else passes through untouched.
+ *
+ * - The server answered EDIT_IN_FLIGHT (this request id is still running):
+ *   wait `editRetryMs[n]` and send the same request again; once those waits
+ *   are used up, yield the error.
+ * - The connection dropped after the turn was answered as a trip edit (a
+ *   `trip_edit`, `trip_pick` or `action_proposal` before any search event):
+ *   wait `backoffMs[n]` and send the same request again with no resume token,
+ *   which the server replays at no charge. Out of tries, yield the error.
+ *   Replayed events are yielded again; consumers fold them by request id.
+ *
+ * Neither applies to a request without `rendersTripEdit`, nor the re-send to
+ * a resume: a resume token exists only for a search, and sending that search
+ * again without one would start it over and charge it.
+ */
+export async function* streamWithEditRecovery(
+  params: ChatStreamParams,
+  signal?: AbortSignal,
+): AsyncGenerator<LociStreamEvent> {
+  if (!params.rendersTripEdit) {
+    yield* streamChatEvents(params, signal);
+    return;
+  }
+  // Across re-sends: each one replays the same turn, so none of these resets.
+  let inFlightTries = 0;
+  let resends = 0;
+  let tripTurn = false;
+  let sawSearch = Boolean(params.resumeToken);
+  let request = params;
+
+  for (;;) {
+    let wait: number | undefined;
+    let failure: ErrorEvent | null = null;
+
+    for await (const ev of streamChatEvents(request, signal)) {
+      if (signal?.aborted) return;
+      if (ev.kind === "error" && ev.internalCode === EDIT_IN_FLIGHT) {
+        wait = reconnectPolicy.editRetryMs[inFlightTries++];
+        failure = ev;
+        break;
+      }
+      if (isSearchEvent(ev)) sawSearch = true;
+      else if (isTripTurnEvent(ev)) tripTurn = true;
+      if (ev.kind === "error" && ev.transport && tripTurn && !sawSearch) {
+        wait = reconnectPolicy.backoffMs[resends++];
+        failure = ev;
+        if (wait !== undefined) reportTransportError(ev, params.sessionId ?? "", resends);
+        break;
+      }
+      yield ev;
+    }
+
+    if (signal?.aborted || !failure) return;
+    if (wait === undefined) {
+      yield failure;
+      return;
+    }
+    await sleep(wait, signal);
+    if (signal?.aborted) return;
+    request = { ...params, resumeToken: undefined };
+  }
+}
+
 /**
  * streamChatEvents, resumed across dropped connections. See the file header
  * for the policy. Callers consume it exactly as they would streamChatEvents.
@@ -200,13 +287,17 @@ export async function* streamWithReconnect(
   let request = params;
   // Across reopenings too: a replay must never double-emit.
   const seen = new Set<string>();
+  // A trip-edit capable turn that has shown no search is never resumed: the
+  // resume would skip edit routing and could charge a search.
+  const editTurn = Boolean(params.rendersTripEdit && !params.resumeToken);
+  let yieldedSearch = false;
 
   for (;;) {
     let failure: ErrorEvent | null = null;
     let lost = false;
     let progressed = false;
 
-    for await (const ev of streamChatEvents(request, signal)) {
+    for await (const ev of streamWithEditRecovery(request, signal)) {
       if (signal?.aborted) return;
       if (ev.eventId) {
         if (seen.has(ev.eventId)) continue;
@@ -229,6 +320,7 @@ export async function* streamWithReconnect(
         if (ev.sessionId) sessionId = ev.sessionId;
       }
       progressed = true;
+      if (isSearchEvent(ev)) yieldedSearch = true;
       yield ev;
     }
 
@@ -239,6 +331,12 @@ export async function* streamWithReconnect(
     if (failure) {
       if (progressed) attempt = 0; // a resume that delivered was a success
       reportTransportError(failure, sessionId, attempt + 1);
+      // A drop before any event, or what streamWithEditRecovery gave up with
+      // after its re-sends: either way, not a search to resume or poll.
+      if (editTurn && !yieldedSearch) {
+        yield failure;
+        return;
+      }
       if (!shouldResume(failure, sessionId, signal?.aborted ?? false)) {
         yield failure;
         return;

@@ -114,7 +114,9 @@ export class StreamingChatService {
       aborted: false,
       started: false,
       tripTurn: false,
-      sawSearch: false,
+      // A resume token exists only for a search run, and its replay may
+      // begin after every search event (a hotel comparison's tail).
+      sawSearch: Boolean(params.resumeToken),
       lastEventId: params.resumeToken ?? "",
       startedAt: Date.now(),
     };
@@ -197,7 +199,8 @@ export class StreamingChatService {
       this.live(run, { phase: "error", error: String(error) });
       if (run.sessionId) clearActiveSession(run.sessionId);
     } finally {
-      this.runs.delete(run.requestId);
+      // A retry that reuses this request id may already be listed under it.
+      if (this.runs.get(run.requestId) === run) this.runs.delete(run.requestId);
     }
   }
 
