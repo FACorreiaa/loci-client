@@ -12,6 +12,7 @@ import {
   boxParams,
   createBoxTripHandlers,
   createTripTurn,
+  tripTurnShown,
   type BoxExtra,
 } from "~/lib/chat/trip-turn";
 import { TripTurnPanel } from "~/components/chat/LazyTripCards";
@@ -88,6 +89,21 @@ export default function DeskHero() {
   // Plain, not the isLoading signal: a second tap in the same frame must see the first.
   let sending = false;
 
+  /**
+   * A request has ended. When its turn shows in the panel, the box lets go of
+   * the words: the turn is answered there, and Enter again would spend a
+   * second edit under a new id. Words typed since it was sent are kept.
+   */
+  const settle = () => {
+    sending = false;
+    setIsLoading(false);
+    setStreamProgress("");
+    const turn = tripTurn.current();
+    if (turn && tripTurnShown(turn) && currentMessage().trim() === turn.text) {
+      setCurrentMessage("");
+    }
+  };
+
   /** One request: the typed message, or the turn's message sent again. */
   const run = (message: string, requestId: string, extra?: BoxExtra) => {
     sending = true;
@@ -155,15 +171,9 @@ export default function DeskHero() {
             }
             sessionStorage.setItem("currentStreamingSession", JSON.stringify(updatedSession));
           },
-          onComplete: () => {
-            sending = false;
-            setIsLoading(false);
-            setStreamProgress("");
-          },
+          onComplete: settle,
           onError: (error) => {
-            sending = false;
-            setIsLoading(false);
-            setStreamProgress("");
+            settle();
             if (errorTaken) return;
             console.error("Streaming error:", error);
             setSearchError(

@@ -201,6 +201,46 @@ describe("the dashboard box and AI trip edits", () => {
     expect(applyTripEdit.mock.calls[0][1]).toMatchObject({ key: sentRequest().requestId });
   });
 
+  it("a handled turn empties the box, so Enter again spends nothing", async () => {
+    script(() => stream(editEv, completeEv));
+    await say("add a cafe to day 2 of my Lisbon trip");
+    const box = host.querySelector("textarea")!;
+    expect(box.value).toBe("");
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await flush();
+    expect(streamChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("an ordinary error keeps the words in the box", async () => {
+    script(() => throwing(new ConnectError("bad request", Code.InvalidArgument)));
+    await say("3 days in Lisbon");
+    expect(alert()).not.toBeNull();
+    expect(q("trip-turn-panel")).toBeNull();
+    expect(host.querySelector("textarea")!.value).toBe("3 days in Lisbon");
+  });
+
+  it("words typed while a handled turn runs are kept", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    script(() =>
+      (async function* () {
+        yield create(StreamEventSchema, editEv);
+        await gate;
+        yield create(StreamEventSchema, completeEv);
+      })(),
+    );
+    await say("add a cafe to day 2");
+    const box = host.querySelector("textarea")!;
+    box.value = "and a museum on day 3";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    flushWrites();
+    release();
+    await flush();
+    expect(box.value).toBe("and a museum on day 3");
+  });
+
   it("a search still navigates on start", async () => {
     script(() => stream(startEv, completeEv));
     await say("3 days in Lisbon");
