@@ -487,7 +487,16 @@ export async function* streamChatEvents(
           yield { ...terminalError(re, retryErr, errOpts), transport: true, retryable: true };
           return;
         }
-        yield terminalError(re, retryErr, errOpts);
+        // Only a request that asked for trip edits can carry the edit errors;
+        // every other keeps the error this path has always built.
+        yield params.rendersTripEdit
+          ? terminalError(re, retryErr, errOpts)
+          : {
+              kind: "error",
+              userMessage: parseStreamError(re?.rawMessage ?? String(retryErr)).userMessage,
+              internalCode: re ? Code[re.code] : "unknown",
+              retryable: false,
+            };
         return;
       }
     }

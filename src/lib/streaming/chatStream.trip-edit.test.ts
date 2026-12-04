@@ -18,7 +18,16 @@ import {
   StreamEventSchema,
   TripEditPayloadSchema,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
-import { buildRequest, isSearchEvent, mapProtoEvent, terminalError } from "./chatStream";
+import { parseStreamError } from "@/lib/errors";
+import { chatService } from "@/lib/api";
+import { refreshSession } from "@/lib/connect-transport";
+import {
+  buildRequest,
+  isSearchEvent,
+  mapProtoEvent,
+  streamChatEvents,
+  terminalError,
+} from "./chatStream";
 
 describe("trip edit on the chat stream", () => {
   it("lists TRIP_EDIT only for a surface that draws the card", () => {
@@ -93,5 +102,48 @@ describe("trip edit on the chat stream", () => {
     expect(
       isSearchEvent({ kind: "action_proposal", proposal: create(ActionProposalSchema, {}) }),
     ).toBe(false);
+  });
+
+  describe("after the one-shot refresh and reopen fails", () => {
+    const text = "You've used today's 20 AI edits. Edit the trip by hand, or try again tomorrow.";
+    const run = async (rendersTripEdit?: boolean) => {
+      vi.mocked(refreshSession).mockResolvedValueOnce(true);
+      vi.mocked(chatService.streamChat)
+        .mockImplementationOnce(() => {
+          throw new ConnectError("expired", Code.Unauthenticated);
+        })
+        .mockImplementationOnce(() => {
+          throw new ConnectError(
+            text,
+            Code.ResourceExhausted,
+            new Headers({ "x-loci-quota-reason": "edit_daily_limit" }),
+          );
+        });
+      const out = [];
+      for await (const e of streamChatEvents({ message: "m", rendersTripEdit })) out.push(e);
+      return out;
+    };
+
+    it("keeps the edit cap's reason for a request that asked for trip edits", async () => {
+      expect(await run(true)).toEqual([
+        expect.objectContaining({
+          kind: "error",
+          quotaReason: "edit_daily_limit",
+          retryable: false,
+          userMessage: text,
+        }),
+      ]);
+    });
+
+    it("builds the error it always built for a request that did not", async () => {
+      expect(await run()).toEqual([
+        {
+          kind: "error",
+          userMessage: parseStreamError(text).userMessage,
+          internalCode: "ResourceExhausted",
+          retryable: false,
+        },
+      ]);
+    });
   });
 });
