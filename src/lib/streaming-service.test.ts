@@ -887,6 +887,28 @@ describe("a trip-edit capable turn with no search", () => {
   });
 });
 
+// Task 2 M1, pinned: a proposal before any search event makes a trip turn
+// whatever the capability, so it is abandoned. Finalizing it, as before,
+// saved its empty result over the conversation's own.
+describe("a request without the capability whose turn opens with a proposal", () => {
+  it("is abandoned: no completed-session write, and onComplete fires once", async () => {
+    seedSaved();
+    const { manager, feed } = continued({});
+    feed.push({
+      kind: "action_proposal",
+      proposal: create(ActionProposalSchema, {}),
+      eventId: "e1",
+    });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e2" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+    expect(liveRuns.s1).toBeUndefined();
+  });
+});
+
 describe("a request id reused by a retry", () => {
   it("a retry that reuses a request id is still stoppable after the first reader returns", async () => {
     streamingService.startStream({ message: "add a cafe", requestId: "r1" }, mk());
