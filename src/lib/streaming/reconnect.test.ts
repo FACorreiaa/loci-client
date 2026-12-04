@@ -79,6 +79,11 @@ const itinerary = (eventId: string): LociStreamEvent => ({
   },
   eventId,
 });
+const progress = (eventId: string): LociStreamEvent => ({
+  kind: "progress",
+  stage: "thinking",
+  eventId,
+});
 const transportError = (): LociStreamEvent => ({
   kind: "error",
   userMessage: "Connection lost",
@@ -253,6 +258,21 @@ describe("streamWithReconnect over a trip-edit turn", () => {
     );
     expect(calls).toHaveLength(2);
     expect(calls[1].resumeToken).toBe("e2");
+  });
+
+  it("resumes a continued-session search that has sent only progress", async () => {
+    // A continued session's search sends progress first and never a `start`.
+    script([progress("e1"), progress("e2"), transportError()], [complete("e3")]);
+    await collect(
+      streamWithReconnect({
+        message: "m",
+        requestId: "r1",
+        sessionId: "s1",
+        rendersTripEdit: true,
+      }),
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({ sessionId: "s1", resumeToken: "e2" });
   });
 
   it("passes everything else through untouched", async () => {

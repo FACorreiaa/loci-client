@@ -22,7 +22,7 @@
 //   transport error, no session yet  → passed through: nothing to resume
 //   our own abort                    → ends quietly
 //   trip-edit capable, no resume     → passed through: never resumed, never
-//   token, no search event yet         polled. A resume skips edit routing and
+//   token, only trip events so far     polled. A resume skips edit routing and
 //                                      can charge a search
 //   EDIT_IN_FLIGHT, or a drop after  → streamWithEditRecovery: the same
 //   a handled trip turn                request again, same id, no resume
@@ -35,7 +35,6 @@ import { capture } from "../analytics";
 import { logger } from "../logger";
 import {
   EDIT_IN_FLIGHT,
-  isSearchEvent,
   streamChatEvents,
   type ChatStreamParams,
   type LociStreamEvent,
@@ -204,7 +203,11 @@ export function settleEvent(sessionId: string, outcome: SettleOutcome): LociStre
   }
 }
 
-/** An event that answers a trip-edit turn rather than a search. */
+/**
+ * An event a handled trip turn sends. Such a turn sends nothing else before
+ * `complete`; any other event (a continued session's search opens with
+ * `progress`, not `start`) means a search has started.
+ */
 const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
   ev.kind === "trip_edit" || ev.kind === "trip_pick" || ev.kind === "action_proposal";
 
@@ -215,8 +218,8 @@ const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
  * - The server answered EDIT_IN_FLIGHT (this request id is still running):
  *   wait `editRetryMs[n]` and send the same request again; once those waits
  *   are used up, yield the error.
- * - The connection dropped after the turn was answered as a trip edit (a
- *   `trip_edit`, `trip_pick` or `action_proposal` before any search event):
+ * - The connection dropped after the turn was answered as a trip edit (every
+ *   event so far a `trip_edit`, `trip_pick` or `action_proposal`):
  *   wait `backoffMs[n]` and send the same request again with no resume token,
  *   which the server replays at no charge. Out of tries, yield the error.
  *   Replayed events are yielded again; consumers fold them by request id.
@@ -237,7 +240,7 @@ export async function* streamWithEditRecovery(
   let inFlightTries = 0;
   let resends = 0;
   let tripTurn = false;
-  let sawSearch = Boolean(params.resumeToken);
+  let searchStarted = Boolean(params.resumeToken);
   let request = params;
 
   for (;;) {
@@ -254,9 +257,9 @@ export async function* streamWithEditRecovery(
         failure = ev;
         break;
       }
-      if (isSearchEvent(ev)) sawSearch = true;
-      else if (isTripTurnEvent(ev)) tripTurn = true;
-      if (ev.kind === "error" && ev.transport && tripTurn && !sawSearch) {
+      if (isTripTurnEvent(ev)) tripTurn = true;
+      else if (ev.kind !== "error") searchStarted = true;
+      if (ev.kind === "error" && ev.transport && tripTurn && !searchStarted) {
         wait = reconnectPolicy.backoffMs[resends++];
         failure = ev;
         next = { ...params, resumeToken: undefined };
@@ -291,10 +294,10 @@ export async function* streamWithReconnect(
   let request = params;
   // Across reopenings too: a replay must never double-emit.
   const seen = new Set<string>();
-  // A trip-edit capable turn that has shown no search is never resumed: the
-  // resume would skip edit routing and could charge a search.
+  // A trip-edit capable turn that has shown only trip events is never
+  // resumed: the resume would skip edit routing and could charge a search.
   const editTurn = Boolean(params.rendersTripEdit && !params.resumeToken);
-  let yieldedSearch = false;
+  let searchStarted = false;
 
   for (;;) {
     let failure: ErrorEvent | null = null;
@@ -324,7 +327,7 @@ export async function* streamWithReconnect(
         if (ev.sessionId) sessionId = ev.sessionId;
       }
       progressed = true;
-      if (isSearchEvent(ev)) yieldedSearch = true;
+      if (!isTripTurnEvent(ev)) searchStarted = true;
       yield ev;
     }
 
@@ -337,7 +340,7 @@ export async function* streamWithReconnect(
       reportTransportError(failure, sessionId, attempt + 1);
       // A drop before any event, or what streamWithEditRecovery gave up with
       // after its re-sends: either way, not a search to resume or poll.
-      if (editTurn && !yieldedSearch) {
+      if (editTurn && !searchStarted) {
         yield failure;
         return;
       }
