@@ -766,7 +766,7 @@ useChat() returns also searchInstead(messageId: string): void; pickTrip(messageI
 - **TripChat:** the same three cards, drawn through `card`.
   - `useChat` gets `onTripEdited: (trip) => { if (trip.id === props.trip.id) props.onTripChanged?.(trip, "trip_edit") }`. That reaches `/itinerary`'s `tripView.adopt` on apply and on Undo, without editing that page.
   - A proposal for another trip uses `BoundTripActionCard`.
-  - Leave `emptyStateSubtitle` as it is; its "Nothing changes until you confirm." is flagged to the owner.
+  - Change `emptyStateSubtitle` (TripChat.tsx:85) to exactly "Say what to add, move or drop." (owner, 2026-12-04). The old second sentence becomes untrue once auto-apply is on, and "Changes apply right away" would be untrue while the server flags are still off. Add an assertion for the new string to the TripChat test in this task.
 
 - [ ] **Step 1: Update `useChat.capability.test.ts`:** both chat expectations become `[ClientCapability.HOTEL_COMPARISON, ClientCapability.TRIP_EDIT]`. The plain stream-service test stays `[]`.
 
