@@ -502,8 +502,9 @@ export default function DiscoverPage() {
   };
 
   // The panel's three. Each makes its id once and uses it twice: turn() is a
-  // signal, and still holds the old id in this frame. None of them runs while
-  // a request is in flight.
+  // signal, and still holds the old id in this frame. Each waits for the
+  // request in flight to end; best-effort, since a run another search aborted
+  // clears abortController in its finally even while the newer one runs.
   /** The message again as a search, with no trip and a new id. The edit stays applied. */
   const searchInstead = () => {
     const t = tripTurn.current();

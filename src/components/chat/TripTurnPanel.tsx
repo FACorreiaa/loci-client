@@ -2,12 +2,7 @@ import { For, Show, createEffect, createSignal, type Component } from "solid-js"
 import { useQueryClient } from "@tanstack/solid-query";
 import { rememberTrip } from "~/lib/api/trips";
 import { HANDLED_MESSAGE, type TripTurn } from "~/lib/chat/trip-turn";
-// Static here: the panel is itself loaded only through LazyTripCards, so the
-// cards stay out of the routes that mount it, and load with it in one go.
-import BoundTripActionCard from "./BoundTripActionCard";
-import TripEditCard from "./TripEditCard";
-import TripNotice from "./TripNotice";
-import TripPickCard from "./TripPickCard";
+import { BoundTripActionCard, TripEditCard, TripNotice, TripPickCard } from "./LazyTripCards";
 
 export interface TripTurnPanelProps {
   turn: TripTurn;

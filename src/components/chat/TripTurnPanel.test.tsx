@@ -12,9 +12,14 @@ vi.mock("@tanstack/solid-query", async (original) => ({
   ...(await original<typeof import("@tanstack/solid-query")>()),
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
-// The bound card reads its trip through a query; that is its own test's business.
-vi.mock("./BoundTripActionCard", () => ({
-  default: (props: any) => (
+// The real cards, without their lazy wrappers, so a test reads the panel at
+// once. The bound card reads its trip through a query; that is its own test's
+// business.
+vi.mock("./LazyTripCards", async () => ({
+  TripEditCard: (await import("./TripEditCard")).default,
+  TripPickCard: (await import("./TripPickCard")).default,
+  TripNotice: (await import("./TripNotice")).default,
+  BoundTripActionCard: (props: any) => (
     <div data-testid="bound-trip-action">
       <button type="button" data-testid="dismiss" onClick={() => props.onDismissed()} />
     </div>
