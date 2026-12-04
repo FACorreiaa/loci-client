@@ -287,6 +287,44 @@ describe("TripActionCard recovery", () => {
     expect(onConflict).toHaveBeenCalledWith("t1");
   });
 
+  it("a conflict is known by its code, whatever its words", async () => {
+    const onConflict = vi.fn();
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      onConflict,
+      api: api({
+        apply: vi.fn(async () => {
+          throw new ConnectError("the trip changed meanwhile", Code.FailedPrecondition);
+        }),
+      }),
+    });
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(onConflict).toHaveBeenCalledWith("t1");
+  });
+
+  it("a NotFound is not a conflict, even when it mentions a version", async () => {
+    const onConflict = vi.fn();
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      onConflict,
+      api: api({
+        apply: vi.fn(async () => {
+          throw new ConnectError("no such trip version", Code.NotFound);
+        }),
+      }),
+    });
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(onConflict).not.toHaveBeenCalled();
+  });
+
   it("waits for the trip before anything can be applied", () => {
     const host = mount({
       proposal: hotels,

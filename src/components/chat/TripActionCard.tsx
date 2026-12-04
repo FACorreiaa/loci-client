@@ -3,8 +3,7 @@ import type {
   ActionProposal,
   ConversationMessage,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
-import { mapTrip, type Trip } from "~/lib/api/trips";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { isTripConflict, mapTrip, type Trip } from "~/lib/api/trips";
 import {
   isReplanLimit,
   tripActionApi,
@@ -94,13 +93,8 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
       setAtLimit(isReplanLimit(err));
       // A stale trip: have the page refetch it, so the next card (or this
       // one, asked again) applies against the current version.
-      if (
-        err instanceof ConnectError &&
-        err.code === Code.FailedPrecondition &&
-        err.rawMessage.includes("version")
-      ) {
-        props.onConflict?.(props.proposal.tripId);
-      }
+      // Known by its code, never by its words.
+      if (isTripConflict(err)) props.onConflict?.(props.proposal.tripId);
       setBusy(false);
     }
   };
