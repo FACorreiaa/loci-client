@@ -434,6 +434,22 @@ describe("notices", () => {
     expect(chat.isLoading()).toBe(false);
   });
 
+  it("a drop after proposal cards alone shows no notice and no error", async () => {
+    // Proposals answered the turn, then the connection dropped; every re-send drops too.
+    script(
+      () => stream(proposalEv),
+      () => stream(),
+    );
+    mountChat({ embedded: true, tripId: () => "t1" });
+    await say("set the dates to 12 to 17 November");
+    expect(streamChat.mock.calls.length).toBeGreaterThan(1);
+    expect(types()).toEqual(["user", "assistant", "trip-action"]);
+    expect(chat.messages()[1].content).toBe(
+      "Here's what I can change on your trip — confirm the ones you want.",
+    );
+    expect(chat.isLoading()).toBe(false);
+  });
+
   it("a search that drops after progress gets the ordinary error, not a notice", async () => {
     script(() => stream({ eventId: "e1", payload: { case: "progress", value: { stage: "x" } } }));
     mountChat({ embedded: true });

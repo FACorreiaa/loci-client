@@ -115,7 +115,10 @@ interface Turn extends ThreadTurn {
   /** An edit or pick card was drawn. */
   tripCards: boolean;
   noticed: boolean;
-  /** The connection dropped after a card: the turn did answer, and ends as a complete would. */
+  /**
+   * The connection dropped after an edit, pick or proposal card: the turn did
+   * answer, and ends as a complete would.
+   */
   answered: boolean;
   proposed: number;
   reported: boolean;
@@ -340,8 +343,9 @@ export function useChat(
       return;
     }
     if (event.kind !== "error") return;
-    // The edit answered before the connection dropped: nothing to try again.
-    if (event.transport && t.tripCards) {
+    // An edit, pick or proposal card answered before the connection dropped:
+    // nothing to try again.
+    if (event.transport && (t.tripCards || t.proposed > 0)) {
       t.answered = true;
       return;
     }
