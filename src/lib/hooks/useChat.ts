@@ -486,23 +486,29 @@ export function useChat(
   /**
    * The card's message again as a search, with no trip and a new id. The
    * edit it answered stays applied. Once per card, however often it is tapped.
+   * False when nothing was sent: a turn is still sending, or the card is spent.
    */
-  const searchInstead = (messageId: string) => {
-    if (sending || searchedInstead.has(messageId)) return;
+  const searchInstead = (messageId: string): boolean => {
+    if (sending || searchedInstead.has(messageId)) return false;
     const text = findMessage(messageId)?.requestText;
-    if (!text) return;
+    if (!text) return false;
     searchedInstead.add(messageId);
     patchMessage(messageId, { searchedInstead: true });
     void send(text, { intent: "search", tripId: null });
+    return true;
   };
 
-  /** The pick card's message again, about the trip picked, with a new id. */
-  const pickTrip = (messageId: string, tripId: string) => {
-    if (sending) return;
+  /**
+   * The pick card's message again, about the trip picked, with a new id.
+   * False when nothing was sent: a turn is still sending, or a trip is picked.
+   */
+  const pickTrip = (messageId: string, tripId: string): boolean => {
+    if (sending) return false;
     const m = findMessage(messageId);
-    if (!m?.tripPick || m.tripPick.pickedTripId || !m.requestText) return;
+    if (!m?.tripPick || m.tripPick.pickedTripId || !m.requestText) return false;
     setPicked(messageId, tripId);
     void send(m.requestText, { tripId, pickId: messageId });
+    return true;
   };
 
   /** The notice goes, and exactly the request that failed is sent again: same id. */

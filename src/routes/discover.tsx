@@ -49,9 +49,14 @@ import DictationButton, {
 } from "~/components/ui/DictationButton";
 import RegisterBanner from "~/components/ui/RegisterBanner";
 import { streamWithEditRecovery } from "~/lib/streaming/reconnect";
-import { newRequestId } from "~/lib/streaming-service";
-import { createRetryIds, retryKey } from "~/lib/streaming/retry-id";
-import { boxParams, createTripTurn, tripTurnShown } from "~/lib/chat/trip-turn";
+import { createRetryIds } from "~/lib/streaming/retry-id";
+import {
+  boxParams,
+  createBoxTripHandlers,
+  createTripTurn,
+  tripTurnShown,
+  type BoxExtra,
+} from "~/lib/chat/trip-turn";
 import { TripTurnPanel } from "~/components/chat/LazyTripCards";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { Button } from "~/ui/button";
@@ -186,8 +191,6 @@ export default function DiscoverPage() {
   // id of a send that got a notice, so the server replays an edit instead of
   // making it twice.
   const retryIds = createRetryIds();
-  /** The retry key of the request in flight, when `retryIds` gave its id. */
-  let keyed: { requestId: string; key: string } | undefined;
   /** The words of the trip turn's message, without the filter suffix: a city name falls back to them. */
   let sentQuery = "";
 
@@ -270,25 +273,21 @@ export default function DiscoverPage() {
     }
 
     sentQuery = query;
-    const key = retryKey(message);
-    const id = retryIds.idFor(key);
-    keyed = { requestId: id, key };
-    tripTurn.begin(message, id);
-    await runSearch(message, id);
+    await box.submit(message);
   };
 
   /**
    * One request: the typed message (filter suffix included), or the trip
    * turn's message sent again by the panel.
    */
-  const runSearch = async (
-    message: string,
-    requestId: string,
-    extra?: { intent?: "search"; tripId?: string },
-  ) => {
+  const runSearch = async (message: string, requestId: string, extra?: BoxExtra) => {
     const query = sentQuery;
     const cacheKey = cacheKeyFor(message);
-    const key = keyed?.requestId === requestId ? keyed.key : undefined;
+    // Only a typed search fills the cache. A panel button's request (always
+    // sent with `extra`) is not what those words ask for: a forced search
+    // cached under them would answer the same words typed again, and they
+    // would never reach the server as an edit.
+    const cacheable = !extra;
 
     if (abortController) {
       abortController.abort();
@@ -327,9 +326,7 @@ export default function DiscoverPage() {
         controller.signal,
       )) {
         // The trip turn's events draw the panel; true means it answered this error.
-        const took = tripTurn.onEvent(event);
-        if (event.kind === "error" && key && tripTurn.current()?.notice) retryIds.failed(key);
-        if (event.kind === "complete" && key) retryIds.settled(key);
+        const took = box.onEvent(event, requestId);
         switch (event.kind) {
           case "route":
             // Several cities: the outline is the progress line, and each
@@ -361,7 +358,7 @@ export default function DiscoverPage() {
               break;
             }
             setSearchResults(list);
-            localResultCache.set(cacheKey, list);
+            if (cacheable) localResultCache.set(cacheKey, list);
             setProgressMessage("Found places you might like");
             break;
           }
@@ -501,33 +498,16 @@ export default function DiscoverPage() {
     }
   };
 
-  // The panel's three. Each makes its id once and uses it twice: turn() is a
-  // signal, and still holds the old id in this frame. Each waits for the
-  // request in flight to end; best-effort, since a run another search aborted
-  // clears abortController in its finally even while the newer one runs.
-  /** The message again as a search, with no trip and a new id. The edit stays applied. */
-  const searchInstead = () => {
-    const t = tripTurn.current();
-    if (!t || abortController) return;
-    const id = newRequestId();
-    tripTurn.resend(id, { searchedInstead: true, intent: "search", tripId: undefined });
-    void runSearch(t.text, id, { intent: "search" });
-  };
-  /** The message again, about the trip picked, with a new id. */
-  const pickTrip = (tripId: string) => {
-    const t = tripTurn.current();
-    if (!t || abortController) return;
-    const id = newRequestId();
-    tripTurn.resend(id, { pickedTripId: tripId, tripId });
-    void runSearch(t.text, id, { tripId });
-  };
-  /** Exactly the request that failed, again: same id, same intent and trip. */
-  const retrySearch = () => {
-    const t = tripTurn.current();
-    if (!t || abortController) return;
-    tripTurn.resend(t.requestId);
-    void runSearch(t.text, t.requestId, { intent: t.intent, tripId: t.tripId });
-  };
+  // The typed search, the panel's three buttons, and the retry ids. A button
+  // waits for the request in flight to end; best-effort, since a run another
+  // search aborted clears abortController in its finally even while the newer
+  // one runs.
+  const box = createBoxTripHandlers({
+    tripTurn,
+    retryIds,
+    run: runSearch,
+    busy: () => abortController !== null,
+  });
 
   const handleCategoryClick = (category: string, name: string) => {
     setSearchQuery(name);
@@ -768,9 +748,9 @@ export default function DiscoverPage() {
                   {(turn) => (
                     <TripTurnPanel
                       turn={turn()}
-                      onSearchInstead={searchInstead}
-                      onPick={pickTrip}
-                      onRetry={retrySearch}
+                      onSearchInstead={box.searchInstead}
+                      onPick={box.pick}
+                      onRetry={box.retry}
                     />
                   )}
                 </Show>

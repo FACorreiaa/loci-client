@@ -6,10 +6,10 @@ import { BoundTripActionCard, TripEditCard, TripNotice, TripPickCard } from "./L
 
 export interface TripTurnPanelProps {
   turn: TripTurn;
-  /** Send the message again as a search, with no trip. */
-  onSearchInstead: () => void;
-  /** Send the message again about the trip picked. */
-  onPick: (tripId: string) => void;
+  /** Send the message again as a search, with no trip. False when the box could not take it yet. */
+  onSearchInstead: () => boolean;
+  /** Send the message again about the trip picked. False when the box could not take it yet. */
+  onPick: (tripId: string) => boolean;
   /** Send the request that failed again, with the same id. */
   onRetry: () => void;
 }
@@ -32,7 +32,8 @@ const TripTurnPanel: Component<TripTurnPanelProps> = (props) => {
   const drop = (id: string) => setGone((prev) => new Set(prev).add(id));
 
   // Plain, not signals: a second tap in the same frame must see the first.
-  // Each opens again when the box clears what it was set for.
+  // Each is set only when the box takes the tap (a refused one leaves the
+  // buttons usable), and opens again when the box clears what it was set for.
   let searched = false;
   createEffect(
     () => props.turn.searchedInstead,
@@ -41,9 +42,9 @@ const TripTurnPanel: Component<TripTurnPanelProps> = (props) => {
     },
   );
   const searchInstead = () => {
-    if (searched || props.turn.searchedInstead) return;
-    searched = true;
-    props.onSearchInstead();
+    if (searched || props.turn.searchedInstead) return false;
+    searched = props.onSearchInstead();
+    return searched;
   };
 
   let picked = false;
@@ -54,9 +55,9 @@ const TripTurnPanel: Component<TripTurnPanelProps> = (props) => {
     },
   );
   const pick = (tripId: string) => {
-    if (picked || props.turn.pick?.pickedTripId) return;
-    picked = true;
-    props.onPick(tripId);
+    if (picked || props.turn.pick?.pickedTripId) return false;
+    picked = props.onPick(tripId);
+    return picked;
   };
 
   const nothingElse = () =>

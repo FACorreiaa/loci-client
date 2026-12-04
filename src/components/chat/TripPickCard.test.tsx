@@ -41,7 +41,11 @@ const mount = (over: Partial<TripPickCardProps> = {}) => {
 const text = () => host!.textContent ?? "";
 const rows = () => [...host!.querySelectorAll<HTMLButtonElement>('[data-testid="trip-pick-row"]')];
 
-beforeEach(() => mount());
+beforeEach(() => {
+  // The host takes the pick.
+  onPick.mockReturnValue(true);
+  mount();
+});
 afterEach(() => {
   dispose?.();
   dispose = undefined;
@@ -70,6 +74,15 @@ describe("TripPickCard", () => {
     expect(onPick).toHaveBeenCalledWith("t1");
   });
 
+  it("a pick the host refuses leaves the rows usable", () => {
+    // The host has a request open: it takes nothing yet.
+    onPick.mockReturnValueOnce(false);
+    rows()[0].click();
+    rows()[1].click();
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onPick).toHaveBeenLastCalledWith("t2");
+  });
+
   it("shows what was picked", () => {
     mount({ pickedTripId: "t1" });
     expect(text()).toContain("You picked Lisbon.");
@@ -88,6 +101,7 @@ describe("TripPickCard", () => {
           onPick: (id: string) => {
             onPick(id);
             setPicked(id);
+            return true;
           },
           get pickedTripId() {
             return picked();

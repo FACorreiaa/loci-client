@@ -20,6 +20,8 @@ import {
   type TripCandidate,
 } from "~/lib/streaming/chatStream";
 import { isTripTurnEvent, startsSearch } from "~/lib/streaming/reconnect";
+import { newRequestId } from "~/lib/streaming-service";
+import { retryKey, type createRetryIds } from "~/lib/streaming/retry-id";
 import { applyTripEdit } from "~/lib/trips/apply-trip-edit";
 import { toTripEditView, type TripEditView } from "~/lib/trips/trip-edit";
 
@@ -198,10 +200,16 @@ export function tripTurnShown(turn: TripTurn): boolean {
   );
 }
 
+/** What a request from a search box is sent with beyond its words and id. */
+export interface BoxExtra {
+  intent?: "search";
+  tripId?: string;
+}
+
 /** What every request from a search box carries, so the server may answer it as a trip edit. */
 export function boxParams(
   requestId: string,
-  extra?: { intent?: "search"; tripId?: string },
+  extra?: BoxExtra,
 ): Pick<ChatStreamParams, "requestId" | "rendersTripEdit" | "intent" | "tripId"> {
   return { requestId, rendersTripEdit: true, intent: extra?.intent, tripId: extra?.tripId };
 }
@@ -305,6 +313,88 @@ export function createTripTurn(qc: QueryClient): {
     reset() {
       answered = false;
       write(null);
+    },
+  };
+}
+
+/** A search box's trip turn, as createTripTurn makes it. */
+export type BoxTripTurn = ReturnType<typeof createTripTurn>;
+
+/**
+ * What a search box sends, and the panel's three buttons, for the dashboard
+ * and /discover alike. `run` sends one request; a typed message goes out with
+ * no extra, a panel button always with one. Each button makes its id once and
+ * passes it to both the turn and `run`: turn() is a signal, and still holds
+ * the old id in this frame. A button returns false, and sends nothing, while
+ * the box is `busy` or has no turn: the panel then leaves it usable.
+ */
+export function createBoxTripHandlers<R>(o: {
+  tripTurn: BoxTripTurn;
+  /** The box's own, never shared: see retry-id.ts. */
+  retryIds: ReturnType<typeof createRetryIds>;
+  run: (message: string, requestId: string, extra?: BoxExtra) => R;
+  /** A request of the box's is open (its stream, a re-send's wait included). */
+  busy: () => boolean;
+}): {
+  /** A typed message: a new turn, under the id `retryIds` gives its words. */
+  submit: (message: string) => R;
+  /** Every event of the request `requestId`; true when the turn answered it (see createTripTurn). */
+  onEvent: (ev: LociStreamEvent, requestId: string) => boolean;
+  // The panel's buttons, handed to it as they are.
+  /** The message again as a search, with no trip and a new id. The edit stays applied. */
+  searchInstead: () => boolean;
+  /** The message again, about the trip picked, with a new id. */
+  pick: (tripId: string) => boolean;
+  /** Exactly the request that failed, again: same id, same intent and trip. */
+  retry: () => boolean;
+} {
+  const { tripTurn, retryIds, run } = o;
+  // The retry key of the typed message's request. A panel button's request
+  // has none: its id is not the typed words'.
+  let keyed: { requestId: string; key: string } | undefined;
+  /** The turn, when a button may send now. */
+  const ready = () => (o.busy() ? null : tripTurn.current());
+
+  return {
+    submit: (message) => {
+      const key = retryKey(message);
+      const id = retryIds.idFor(key);
+      keyed = { requestId: id, key };
+      tripTurn.begin(message, id);
+      return run(message, id);
+    },
+    onEvent: (ev, requestId) => {
+      const took = tripTurn.onEvent(ev);
+      const key = keyed?.requestId === requestId ? keyed.key : undefined;
+      if (key) {
+        // A notice's Try again, or the same words typed again, reuse the id.
+        if (ev.kind === "error" && tripTurn.current()?.notice) retryIds.failed(key);
+        if (ev.kind === "complete") retryIds.settled(key);
+      }
+      return took;
+    },
+    searchInstead: () => {
+      const t = ready();
+      if (!t) return false;
+      const id = newRequestId();
+      tripTurn.resend(id, { searchedInstead: true, intent: "search", tripId: undefined });
+      void run(t.text, id, { intent: "search" });
+      return true;
+    },
+    pick: (tripId) => {
+      const t = ready();
+      if (!t) return false;
+      const id = newRequestId();
+      tripTurn.resend(id, { pickedTripId: tripId, tripId });
+      void run(t.text, id, { tripId });
+      return true;
+    },
+    retry: () => {
+      const t = ready();
+      if (!t) return false;
+      tripTurn.resend(t.requestId);
+      void run(t.text, t.requestId, { intent: t.intent, tripId: t.tripId });
+      return true;
     },
   };
 }

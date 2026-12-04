@@ -10,7 +10,8 @@ export interface TripPickCardProps {
    * when that send fails, and the rows open again.
    */
   pickedTripId?: string;
-  onPick: (tripId: string) => void;
+  /** Send the pick. False when the host could not take it yet: the rows stay open. */
+  onPick: (tripId: string) => boolean;
 }
 
 const detail = (c: TripCandidate) =>
@@ -29,10 +30,10 @@ const TripPickCard: Component<TripPickCardProps> = (props) => {
     },
   );
 
+  // Latched only once the host takes the pick: a refused tap leaves the rows usable.
   const pick = (tripId: string) => {
     if (picked || props.pickedTripId) return;
-    picked = true;
-    props.onPick(tripId);
+    if (props.onPick(tripId)) picked = true;
   };
 
   const pickedTitle = () => {

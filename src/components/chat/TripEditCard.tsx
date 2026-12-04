@@ -14,8 +14,11 @@ export interface TripEditCardProps {
   view: TripEditView;
   /** The same message was sent again as a search; this card stays. */
   searchedInstead?: boolean;
-  /** Re-send the message as a search. Absent where there is no search (Ask Loci). */
-  onSearchInstead?: () => void;
+  /**
+   * Re-send the message as a search; false when the host could not take it
+   * yet. Absent where there is no search (Ask Loci).
+   */
+  onSearchInstead?: () => boolean;
   /** Open trip was clicked: the host is about to be left. */
   onNavigate?: () => void;
   /** Injected in tests. */

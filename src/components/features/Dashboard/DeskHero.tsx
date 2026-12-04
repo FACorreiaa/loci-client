@@ -7,9 +7,13 @@ import { Send, Loader2, Settings } from "~/ui/icons";
 import { detectDomain } from "~/lib/api/llm";
 import { startErrorMessage } from "~/lib/errors";
 import { createStreamingSession, getDomainRoute, streamingService } from "~/lib/chat-stream";
-import { newRequestId } from "~/lib/streaming-service";
-import { createRetryIds, retryKey } from "~/lib/streaming/retry-id";
-import { boxParams, createTripTurn } from "~/lib/chat/trip-turn";
+import { createRetryIds } from "~/lib/streaming/retry-id";
+import {
+  boxParams,
+  createBoxTripHandlers,
+  createTripTurn,
+  type BoxExtra,
+} from "~/lib/chat/trip-turn";
 import { TripTurnPanel } from "~/components/chat/LazyTripCards";
 import type { StreamingSession, AiCityResponse } from "~/lib/api/types";
 import { useUserLocation } from "~/contexts/LocationContext";
@@ -81,22 +85,15 @@ export default function DeskHero() {
   // a send that got a notice, so the server replays an edit instead of making
   // it twice.
   const retryIds = createRetryIds();
-  /** The retry key of the request in flight, when `retryIds` gave its id. */
-  let keyed: { requestId: string; key: string } | undefined;
   // Plain, not the isLoading signal: a second tap in the same frame must see the first.
   let sending = false;
 
   /** One request: the typed message, or the turn's message sent again. */
-  const run = (
-    message: string,
-    requestId: string,
-    extra?: { intent?: "search"; tripId?: string },
-  ) => {
+  const run = (message: string, requestId: string, extra?: BoxExtra) => {
     sending = true;
     setIsLoading(true);
     setSearchError("");
     setStreamProgress("Reading the request...");
-    const key = keyed?.requestId === requestId ? keyed.key : undefined;
     // The trip turn answered this request's error itself (a notice, or a drop
     // after its card): the box says nothing of its own.
     let errorTaken = false;
@@ -130,12 +127,8 @@ export default function DeskHero() {
         {
           session,
           onEvent: (event) => {
-            const took = tripTurn.onEvent(event);
-            if (event.kind === "error") {
-              errorTaken = took;
-              if (key && tripTurn.current()?.notice) retryIds.failed(key);
-            }
-            if (event.kind === "complete" && key) retryIds.settled(key);
+            const took = box.onEvent(event, requestId);
+            if (event.kind === "error") errorTaken = took;
           },
           onStart: (started) => {
             sending = false;
@@ -192,40 +185,13 @@ export default function DeskHero() {
     }
   };
 
+  // The typed message, the panel's three buttons, and the retry ids.
+  const box = createBoxTripHandlers({ tripTurn, retryIds, run, busy: () => sending });
+
   const sendMessage = (override?: string) => {
     const message = (override ?? currentMessage()).trim();
     if (!message || sending || isLoading() || dictating()) return;
-    const key = retryKey(message);
-    const id = retryIds.idFor(key);
-    keyed = { requestId: id, key };
-    tripTurn.begin(message, id);
-    run(message, id);
-  };
-
-  // The panel's three. Each makes its id once and uses it twice: turn() is a
-  // signal, and still holds the old id in this frame.
-  /** The message again as a search, with no trip and a new id. The edit stays applied. */
-  const searchInstead = () => {
-    const t = tripTurn.current();
-    if (!t || sending) return;
-    const id = newRequestId();
-    tripTurn.resend(id, { searchedInstead: true, intent: "search", tripId: undefined });
-    run(t.text, id, { intent: "search" });
-  };
-  /** The message again, about the trip picked, with a new id. */
-  const pickTrip = (tripId: string) => {
-    const t = tripTurn.current();
-    if (!t || sending) return;
-    const id = newRequestId();
-    tripTurn.resend(id, { pickedTripId: tripId, tripId });
-    run(t.text, id, { tripId });
-  };
-  /** Exactly the request that failed, again: same id, same intent and trip. */
-  const retry = () => {
-    const t = tripTurn.current();
-    if (!t || sending) return;
-    tripTurn.resend(t.requestId);
-    run(t.text, t.requestId, { intent: t.intent, tripId: t.tripId });
+    box.submit(message);
   };
 
   return (
@@ -332,9 +298,9 @@ export default function DeskHero() {
             {(turn) => (
               <TripTurnPanel
                 turn={turn()}
-                onSearchInstead={searchInstead}
-                onPick={pickTrip}
-                onRetry={retry}
+                onSearchInstead={box.searchInstead}
+                onPick={box.pick}
+                onRetry={box.retry}
               />
             )}
           </Show>

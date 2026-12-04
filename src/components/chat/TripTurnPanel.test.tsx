@@ -104,6 +104,9 @@ beforeEach(() => {
   onSearchInstead.mockReset();
   onPick.mockReset();
   onRetry.mockReset();
+  // The host takes each tap.
+  onSearchInstead.mockReturnValue(true);
+  onPick.mockReturnValue(true);
 });
 afterEach(() => {
   dispose?.();
@@ -120,6 +123,28 @@ describe("TripTurnPanel", () => {
     q("trip-edit-search")!.click();
     q("trip-edit-search")?.click();
     expect(onSearchInstead).toHaveBeenCalledTimes(1);
+  });
+
+  it("a Search instead the host refuses can be tapped again", () => {
+    mount({ turn: { ...editTurn, notice: { kind: "edit_limit", message: "" } } });
+    // The host still has a request open (a re-send's wait, say).
+    onSearchInstead.mockReturnValueOnce(false);
+    q("trip-edit-search")!.click();
+    q("trip-notice-search")!.click();
+    expect(onSearchInstead).toHaveBeenCalledTimes(2);
+    q("trip-edit-search")?.click();
+    expect(onSearchInstead).toHaveBeenCalledTimes(2);
+  });
+
+  it("a pick the host refuses can be made again", () => {
+    mount({ turn: pickTurn });
+    onPick.mockReturnValueOnce(false);
+    rows()[0].click();
+    rows()[1].click();
+    expect(onPick).toHaveBeenCalledTimes(2);
+    expect(onPick).toHaveBeenLastCalledWith("t2");
+    rows()[0].click();
+    expect(onPick).toHaveBeenCalledTimes(2);
   });
 
   it("Search instead on the edit card and on the notice is one search", () => {

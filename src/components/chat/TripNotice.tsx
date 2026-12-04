@@ -14,8 +14,11 @@ export interface TripNoticeProps {
   notice: TripNoticeData;
   /** The same message was sent again as a search. */
   searchedInstead?: boolean;
-  /** Re-send the message as a search. Absent where there is no search (Ask Loci). */
-  onSearchInstead?: () => void;
+  /**
+   * Re-send the message as a search; false when the host could not take it
+   * yet. Absent where there is no search (Ask Loci).
+   */
+  onSearchInstead?: () => boolean;
   /** Re-send the same request. */
   onRetry?: () => void;
 }

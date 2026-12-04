@@ -21,10 +21,12 @@ import {
   TripEditPayloadSchema,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { EDIT_IN_FLIGHT, type LociStreamEvent } from "~/lib/streaming/chatStream";
+import { createRetryIds } from "~/lib/streaming/retry-id";
 import type { ChatMessage } from "~/lib/hooks/useChat";
 import {
   HANDLED_MESSAGE,
   boxParams,
+  createBoxTripHandlers,
   createTripTurn,
   foldTripMessages,
   foldTripTurnEvent,
@@ -398,5 +400,109 @@ describe("createTripTurn", () => {
     expect(box.turn()).toBeNull();
     expect(box.current()).toBeNull();
     expect(box.onEvent(limitError)).toBe(false);
+  });
+});
+
+const setup = (busy = () => false) => {
+  const tripTurn = createTripTurn(qc);
+  const run = vi.fn();
+  const box = createBoxTripHandlers({ tripTurn, retryIds: createRetryIds(), run, busy });
+  return { tripTurn, run, box };
+};
+/** The request id of `run`'s call `i`. */
+const sentId = (run: ReturnType<typeof vi.fn>, i: number) => run.mock.calls[i][1] as string;
+
+describe("createBoxTripHandlers", () => {
+  it("a typed message begins the turn under its id and is sent with no extra", () => {
+    const { tripTurn, run, box } = setup();
+    box.submit("add a cafe");
+    expect(run).toHaveBeenCalledWith("add a cafe", sentId(run, 0));
+    expect(run.mock.calls[0]).toHaveLength(2);
+    expect(tripTurn.current()).toMatchObject({ requestId: sentId(run, 0), text: "add a cafe" });
+  });
+
+  it("Search instead: a new id, a forced search with no trip, the edit kept", () => {
+    const { tripTurn, run, box } = setup();
+    box.submit("add a cafe");
+    box.onEvent(editEvent, sentId(run, 0));
+    expect(box.searchInstead()).toBe(true);
+    expect(sentId(run, 1)).not.toBe(sentId(run, 0));
+    expect(run.mock.calls[1]).toEqual(["add a cafe", sentId(run, 1), { intent: "search" }]);
+    expect(tripTurn.current()).toMatchObject({
+      requestId: sentId(run, 1),
+      searchedInstead: true,
+      intent: "search",
+      tripId: undefined,
+    });
+    expect(tripTurn.current()!.edit).toBeDefined();
+  });
+
+  it("a pick: a new id, about the trip picked", () => {
+    const { tripTurn, run, box } = setup();
+    box.submit("add a cafe to my trip");
+    box.onEvent(pickEvent, sentId(run, 0));
+    expect(box.pick("t1")).toBe(true);
+    expect(sentId(run, 1)).not.toBe(sentId(run, 0));
+    expect(run.mock.calls[1]).toEqual(["add a cafe to my trip", sentId(run, 1), { tripId: "t1" }]);
+    expect(tripTurn.current()).toMatchObject({ tripId: "t1", pick: { pickedTripId: "t1" } });
+  });
+
+  it("Try again: the same id, with what the failed request was sent with", () => {
+    const { run, box } = setup();
+    box.submit("add a cafe");
+    box.onEvent(editEvent, sentId(run, 0));
+    box.searchInstead();
+    box.onEvent(transportError, sentId(run, 1));
+    expect(box.retry()).toBe(true);
+    expect(run.mock.calls[2]).toEqual([
+      "add a cafe",
+      sentId(run, 1),
+      { intent: "search", tripId: undefined },
+    ]);
+  });
+
+  it("refuses every tap while the box has a request open, and sends nothing", () => {
+    let busy = false;
+    const { run, box } = setup(() => busy);
+    box.submit("add a cafe to my trip");
+    box.onEvent(pickEvent, sentId(run, 0));
+    busy = true;
+    expect(box.searchInstead()).toBe(false);
+    expect(box.pick("t1")).toBe(false);
+    expect(box.retry()).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+    busy = false;
+    expect(box.pick("t1")).toBe(true);
+  });
+
+  it("refuses every tap with no turn", () => {
+    const { run, box } = setup();
+    expect(box.searchInstead()).toBe(false);
+    expect(box.pick("t1")).toBe(false);
+    expect(box.retry()).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("a notice keeps the typed message's id for the same words; `complete` lets it go", () => {
+    const { run, box } = setup();
+    box.submit("add a cafe");
+    expect(box.onEvent(transportError, sentId(run, 0))).toBe(true);
+    box.submit("add a cafe");
+    expect(sentId(run, 1)).toBe(sentId(run, 0));
+    box.onEvent({ kind: "complete", sessionId: "" }, sentId(run, 1));
+    box.submit("add a cafe");
+    expect(sentId(run, 2)).not.toBe(sentId(run, 0));
+  });
+
+  it("a panel request's notice does not hand its id to the typed words", () => {
+    const { run, box } = setup();
+    box.submit("add a cafe");
+    box.onEvent(editEvent, sentId(run, 0));
+    box.onEvent({ kind: "complete", sessionId: "" }, sentId(run, 0));
+    box.searchInstead();
+    box.onEvent(transportError, sentId(run, 1));
+    box.submit("add a cafe");
+    expect(sentId(run, 2)).not.toBe(sentId(run, 0));
+    expect(sentId(run, 2)).not.toBe(sentId(run, 1));
   });
 });

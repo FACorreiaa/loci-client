@@ -272,6 +272,57 @@ describe("a trip edit in the chat thread", () => {
   });
 });
 
+/** A stream that sends these events, then waits for `release()` before it ends on `complete`. */
+const held = (...events: EventInit[]) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const answer = () =>
+    (async function* () {
+      for (const e of events) yield ev(e);
+      await gate;
+      yield ev(completeEv());
+    })();
+  return { answer, release: () => release() };
+};
+
+describe("a tap while a turn is sending", () => {
+  it("Search instead is refused while the turn is sending, and taken once it ends", async () => {
+    const first = held(editEv());
+    script(first.answer, () => stream(completeEv()));
+    mountChat({ embedded: true, tripId: () => "t1" });
+    await say("add a cafe to my Lisbon trip");
+    const cardId = tripEditMessageId(request(0).requestId!);
+    expect(byId(cardId)).toBeDefined();
+    expect(chat.searchInstead(cardId)).toBe(false);
+    expect(byId(cardId).searchedInstead).toBeFalsy();
+    first.release();
+    await flush();
+    expect(chat.searchInstead(cardId)).toBe(true);
+    await flush();
+    expect(streamChat).toHaveBeenCalledTimes(2);
+    expect(request(1)).toMatchObject({ intent: ChatIntent.SEARCH });
+    // Taken once: the card is spent.
+    expect(chat.searchInstead(cardId)).toBe(false);
+  });
+
+  it("a pick is refused while the turn is sending, and taken once it ends", async () => {
+    const first = held(pickEv);
+    script(first.answer, () => stream(editEv(), completeEv()));
+    mountChat({ embedded: true });
+    await say("add a cafe to my trip");
+    const pickId = tripPickMessageId(request(0).requestId!);
+    expect(chat.pickTrip(pickId, "t1")).toBe(false);
+    expect(byId(pickId).tripPick!.pickedTripId).toBeUndefined();
+    first.release();
+    await flush();
+    expect(chat.pickTrip(pickId, "t1")).toBe(true);
+    await flush();
+    expect(request(1)).toMatchObject({ tripId: "t1" });
+  });
+});
+
 describe("Search instead", () => {
   // Review Focus 2
   it("Search instead sends one forced search, however often it is tapped", async () => {
