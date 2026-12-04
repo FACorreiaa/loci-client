@@ -10,6 +10,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { TripDraft as ProtoTripDraft } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { chatService } from "@/lib/api";
+import { editQuotaReason } from "~/lib/quota-error";
 
 /** Components take this so tests can fake it. */
 export interface TripActionApi {
@@ -33,8 +34,15 @@ export const tripActionApi: TripActionApi = {
   },
 };
 
+export const REPLAN_LIMIT_FALLBACK = "You've used today's AI re-plans. Try again tomorrow.";
+
+/** The server refused a re-plan over the daily cap; the card stays and can be confirmed later. */
+export const isReplanLimit = (err: unknown): boolean =>
+  editQuotaReason(err) === "replan_daily_limit";
+
 /** What the card says when a change can't be made. */
 export const tripActionErrorMessage = (err: unknown): string => {
+  if (isReplanLimit(err)) return (err as ConnectError).rawMessage || REPLAN_LIMIT_FALLBACK;
   if (err instanceof ConnectError) {
     switch (err.code) {
       case Code.FailedPrecondition:

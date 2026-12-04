@@ -5,7 +5,12 @@ import type {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { mapTrip, type Trip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { tripActionApi, tripActionErrorMessage, type TripActionApi } from "~/lib/api/trip-actions";
+import {
+  isReplanLimit,
+  tripActionApi,
+  tripActionErrorMessage,
+  type TripActionApi,
+} from "~/lib/api/trip-actions";
 import { ProactiveCaption } from "./ProactiveCaption";
 import { trackFlightClicked } from "~/lib/flights/analytics";
 
@@ -38,11 +43,19 @@ const pill =
 const TripActionCard: Component<TripActionCardProps> = (props) => {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
+  // The re-plan cap: the card stays, and also points at Pro.
+  const [atLimit, setAtLimit] = createSignal(false);
   const api = () => props.api ?? tripActionApi;
   const kind = () => props.proposal.action?.kind.case;
   // Hotels found by a search, or the ones a comparison report looked at:
   // either way the options are stays and the traveller picks one.
   const pickOne = () => kind() === "searchHotels" || kind() === "chooseStay";
+  const replacePlan = () => kind() === "replacePlan";
+  const summary = () => {
+    const action = props.proposal.action?.kind;
+    if (props.proposal.summary || action?.case !== "replacePlan") return props.proposal.summary;
+    return `Replace your plan with this: ${action.value.dayCount} days, ${action.value.stopCount} stops.`;
+  };
   // Links come from the server, but only https ones ever become an href.
   const flightLinks = () => {
     const choice = props.proposal.options[0]?.choice;
@@ -72,11 +85,13 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
     if (busy() || baseVersion === undefined) return;
     setBusy(true);
     setError(null);
+    setAtLimit(false);
     try {
       const res = await api().apply(props.proposal.id, optionIndex, baseVersion);
       props.onApplied(res.trip ? mapTrip(res.trip) : undefined, res.confirmation);
     } catch (err) {
       setError(tripActionErrorMessage(err));
+      setAtLimit(isReplanLimit(err));
       // A stale trip: have the page refetch it, so the next card (or this
       // one, asked again) applies against the current version.
       if (
@@ -109,7 +124,13 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
           aria-label="Proposed trip change"
           class="rounded-2xl bg-[var(--muse-agent-bubble)] px-4 py-3 text-[var(--muse-text)]"
         >
-          <p class="text-[15px] font-semibold leading-snug">{props.proposal.summary}</p>
+          <p class="text-[15px] font-semibold leading-snug">{summary()}</p>
+
+          <Show when={replacePlan()}>
+            <p class="mt-1 text-[13px] text-[var(--muse-text-secondary)]">
+              You can get your current plan back from History.
+            </p>
+          </Show>
 
           <Show when={props.suggestion}>
             <p class="mt-1 text-[13px] text-[var(--muse-text-secondary)]">
@@ -181,6 +202,16 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
             </p>
           </Show>
 
+          <Show when={atLimit()}>
+            <a
+              href="/pricing"
+              data-testid="trip-action-plans"
+              class="text-sm underline underline-offset-2"
+            >
+              See Pro plans
+            </a>
+          </Show>
+
           <div class="mt-3 flex flex-wrap gap-2">
             <Show when={!props.suggestion && canConfirm()}>
               <button
@@ -196,7 +227,9 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
                     ? "Updating…"
                     : kind() === "searchFlights"
                       ? "Save to trip"
-                      : "Confirm"}
+                      : replacePlan()
+                        ? "Replace plan"
+                        : "Confirm"}
               </button>
             </Show>
             <button
@@ -206,7 +239,7 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
               onClick={dismiss}
               class={`${pill} bg-[var(--muse-pill)] font-medium text-[var(--muse-text)]`}
             >
-              {props.suggestion ? "Take back" : "Not now"}
+              {props.suggestion ? "Take back" : replacePlan() ? "Keep my plan" : "Not now"}
             </button>
           </div>
         </section>
