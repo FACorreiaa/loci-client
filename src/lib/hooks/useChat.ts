@@ -104,6 +104,8 @@ export interface ChatMessage {
   requestIntent?: "search";
   /** The trip sent, or null for none. */
   requestTripId?: string | null;
+  /** The pick card the request was made from. */
+  requestPickId?: string;
 }
 
 /** One send's state, kept in plain fields: its events and its end read them in the same frame. */
@@ -122,8 +124,6 @@ interface Turn extends ThreadTurn {
   answered: boolean;
   proposed: number;
   reported: boolean;
-  /** The pick card this send was made from. */
-  pickId?: string;
 }
 
 interface SendOptions {
@@ -521,6 +521,8 @@ export function useChat(
       requestId: m.requestId,
       intent: m.requestIntent,
       tripId: m.requestTripId ?? null,
+      // A pick that dropped: an ordinary error now re-opens the pick card.
+      pickId: m.requestPickId,
     });
   };
 

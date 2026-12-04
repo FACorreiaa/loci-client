@@ -43,6 +43,8 @@ export interface ThreadTurn {
   intent?: "search";
   /** The trip sent, or null for none. */
   tripId?: string | null;
+  /** The pick card this send was made from: an ordinary error re-opens its rows. */
+  pickId?: string;
 }
 
 /**
@@ -69,6 +71,7 @@ const requestOf = (turn: ThreadTurn) => ({
   requestText: turn.text,
   requestIntent: turn.intent,
   requestTripId: turn.tripId,
+  requestPickId: turn.pickId,
 });
 
 /**

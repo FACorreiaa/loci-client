@@ -505,6 +505,30 @@ describe("a pick", () => {
 });
 
 describe("notices", () => {
+  // Review Focus 5, after a drop
+  it("a pick that drops, then Try again on a trip that is gone, re-opens the pick card", async () => {
+    script(
+      () => stream(pickEv, completeEv()),
+      () => stream(),
+      () => throwing(new ConnectError("trip not found", Code.NotFound)),
+    );
+    mountChat({ embedded: true });
+    await say("add a cafe to my trip");
+    const pickId = tripPickMessageId(request(0).requestId!);
+    const pick = () => byId(pickId);
+    chat.pickTrip(pickId, "t1");
+    await flush();
+    const noticeId = tripNoticeMessageId(request(1).requestId!);
+    expect(byId(noticeId).notice).toMatchObject({ kind: "dropped" });
+    // The notice's Try again re-sends this pick: the card stays picked.
+    expect(pick().tripPick!.pickedTripId).toBe("t1");
+    chat.retry(noticeId);
+    await flush();
+    expect(request(2)).toMatchObject({ requestId: request(1).requestId, tripId: "t1" });
+    expect(pick().tripPick!.pickedTripId).toBeUndefined();
+    expect(types().filter((t) => t === "error")).toHaveLength(1);
+  });
+
   it("the edit limit is one notice, not an error", async () => {
     script(() =>
       throwing(
