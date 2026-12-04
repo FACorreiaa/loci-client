@@ -60,36 +60,38 @@ The design implies these and gives them no test. Each has a test in the task nam
 
 ## File Structure
 
-| File | Responsibility | Task |
-|---|---|---|
-| `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | Proto pin | 1 |
-| `src/lib/streaming/chatStream.ts` | Params, the two events, intent, error mapping | 2 |
-| `src/lib/quota-error.ts` | `EditQuotaReason` and its reader | 2 |
-| `src/lib/hooks/useChatSession.ts`, `src/lib/streaming-service.ts` | New cases; a trip turn saves no completed session | 2 |
-| `src/lib/trips/trip-edit.ts` (new) | Payload to view, pure | 3 |
-| `src/lib/trips/edit-highlights.ts` (new) | In-memory highlights per trip | 3 |
-| `src/lib/trips/apply-trip-edit.ts` (new) | Cache write, toast, Undo state | 4 |
-| `src/lib/api/trip-actions.ts` | Re-plan limit message | 5 |
-| `src/components/chat/TripEditCard.tsx`, `TripPickCard.tsx`, `TripNotice.tsx`, `BoundTripActionCard.tsx` (new) | The cards | 5 |
-| `src/components/chat/LazyTripCards.tsx` (new) | Lazy wrappers, as `LazyHotelComparisonCard.tsx` does | 5 |
-| `src/components/chat/TripActionCard.tsx` | `replace_plan` branch, limit line | 5 |
-| `src/lib/streaming/reconnect.ts`, `src/lib/streaming/retry-id.ts` (new) | Re-send, Aborted retry, retry ids | 6 |
-| `src/lib/chat/trip-turn.ts` (new) | Notice rule, thread fold, box turn | 7, 8 |
-| `src/lib/hooks/useChat.ts`, `src/routes/chat/index.tsx`, `src/components/features/Chat/TripChat.tsx` | Chat and trip chat | 7 |
-| `src/components/chat/TripTurnPanel.tsx` (new), `src/components/features/Dashboard/DeskHero.tsx`, `src/routes/discover.tsx` | Box panels | 8 |
-| `src/lib/api/assistant.ts`, `src/lib/assistant/turns.ts`, `session.ts`, `src/components/assistant/AssistantCards.tsx`, `AssistantOverlay.tsx` | Ask Loci | 9 |
-| `src/lib/api/recents.ts`, `src/lib/recents/types.ts`, `activity-link.ts`, `src/components/features/Recents/ActivityRow.tsx`, `ActivityTypeChips.tsx`, `src/routes/recents/index.tsx` | Recents | 10 |
-| Task 13 only: `src/components/trip/TripOverview.tsx`, `TripStopRow.tsx`, `src/lib/analytics.ts`, `size-budget.json` | Highlights, events, budget | 13 |
+| File                                                                                                                                                                                 | Responsibility                                       | Task |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ---- |
+| `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`                                                                                                                              | Proto pin                                            | 1    |
+| `src/lib/streaming/chatStream.ts`                                                                                                                                                    | Params, the two events, intent, error mapping        | 2    |
+| `src/lib/quota-error.ts`                                                                                                                                                             | `EditQuotaReason` and its reader                     | 2    |
+| `src/lib/hooks/useChatSession.ts`, `src/lib/streaming-service.ts`                                                                                                                    | New cases; a trip turn saves no completed session    | 2    |
+| `src/lib/trips/trip-edit.ts` (new)                                                                                                                                                   | Payload to view, pure                                | 3    |
+| `src/lib/trips/edit-highlights.ts` (new)                                                                                                                                             | In-memory highlights per trip                        | 3    |
+| `src/lib/trips/apply-trip-edit.ts` (new)                                                                                                                                             | Cache write, toast, Undo state                       | 4    |
+| `src/lib/api/trip-actions.ts`                                                                                                                                                        | Re-plan limit message                                | 5    |
+| `src/components/chat/TripEditCard.tsx`, `TripPickCard.tsx`, `TripNotice.tsx`, `BoundTripActionCard.tsx` (new)                                                                        | The cards                                            | 5    |
+| `src/components/chat/LazyTripCards.tsx` (new)                                                                                                                                        | Lazy wrappers, as `LazyHotelComparisonCard.tsx` does | 5    |
+| `src/components/chat/TripActionCard.tsx`                                                                                                                                             | `replace_plan` branch, limit line                    | 5    |
+| `src/lib/streaming/reconnect.ts`, `src/lib/streaming/retry-id.ts` (new)                                                                                                              | Re-send, Aborted retry, retry ids                    | 6    |
+| `src/lib/chat/trip-turn.ts` (new)                                                                                                                                                    | Notice rule, thread fold, box turn                   | 7, 8 |
+| `src/lib/hooks/useChat.ts`, `src/routes/chat/index.tsx`, `src/components/features/Chat/TripChat.tsx`                                                                                 | Chat and trip chat                                   | 7    |
+| `src/components/chat/TripTurnPanel.tsx` (new), `src/components/features/Dashboard/DeskHero.tsx`, `src/routes/discover.tsx`                                                           | Box panels                                           | 8    |
+| `src/lib/api/assistant.ts`, `src/lib/assistant/turns.ts`, `session.ts`, `src/components/assistant/AssistantCards.tsx`, `AssistantOverlay.tsx`                                        | Ask Loci                                             | 9    |
+| `src/lib/api/recents.ts`, `src/lib/recents/types.ts`, `activity-link.ts`, `src/components/features/Recents/ActivityRow.tsx`, `ActivityTypeChips.tsx`, `src/routes/recents/index.tsx` | Recents                                              | 10   |
+| Task 13 only: `src/components/trip/TripOverview.tsx`, `TripStopRow.tsx`, `src/lib/analytics.ts`, `size-budget.json`                                                                  | Highlights, events, budget                           | 13   |
 
 ---
 
 ### Task 1: Proto bump
 
 **Files:**
+
 - Modify: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` (only if the tool changes it)
 - Test: `src/lib/streaming/chatStream.proto.test.ts` (new)
 
 **Interfaces:**
+
 - Produces: the proto symbols every later task imports: `ClientCapability.TRIP_EDIT`, `ChatIntent`, `TripEditPayload(Schema)`, `TripCandidate`, `UnresolvedPlace`, `ReplacePlanAction` (chat); `AssistantCapability` and the `tripEdited` event case (assistant); `includeTripEdits` and `Interaction.tripId` (recents).
 
 - [ ] **Step 1: Run `pnpm install`.** Expected: `node_modules/@buf/loci_loci-proto.bufbuild_es/package.json` reads version `2.17.0-20261202090525-59eb00ae0c2b.1`.
@@ -103,8 +105,12 @@ it("is the v5.60.0 build", () => {
   expect(StreamEventType.TRIP_EDIT).toBe(18);
   expect(StreamEventType.TRIP_PICK).toBe(19);
   expect(AssistantCapability.TRIP_EDIT).toBe(1);
-  expect(create(GetInteractionHistoryRequestSchema, { includeTripEdits: true }).includeTripEdits).toBe(true);
-  expect(create(TripEditPayloadSchema, { priorVersion: 3n, appliedVersion: 4n }).appliedVersion).toBe(4n);
+  expect(
+    create(GetInteractionHistoryRequestSchema, { includeTripEdits: true }).includeTripEdits,
+  ).toBe(true);
+  expect(
+    create(TripEditPayloadSchema, { priorVersion: 3n, appliedVersion: 4n }).appliedVersion,
+  ).toBe(4n);
 });
 ```
 
@@ -127,12 +133,14 @@ git commit -m "chore(proto): take v5.60.0 for trip edits"
 ### Task 2: Wire
 
 **Files:**
+
 - Modify: `src/lib/streaming/chatStream.ts` (params :145-168, union :53-143, `mapPayload` :194-331, `buildRequest` :337-358, `terminalError` :496-512)
 - Modify: `src/lib/quota-error.ts`, `src/lib/hooks/useChatSession.ts` (`toLegacyEvent`), `src/lib/streaming-service.ts` (`project`, `handleComplete`, `handleStreamComplete`)
 - Test: `src/lib/streaming/chatStream.trip-edit.test.ts` (new; model it on `chatStream.hotel.test.ts`), `src/lib/streaming-service.test.ts`
 - Modify (mocks only): `src/lib/streaming-service.test.ts` (:30), `src/lib/hooks/useChatRPC.test.ts` (:27), `src/lib/hooks/useStreamedRpc.test.ts` (:17)
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -141,12 +149,19 @@ export type EditQuotaReason = "edit_daily_limit" | "replan_daily_limit";
 export function editQuotaReason(err: unknown): EditQuotaReason | undefined; // from ConnectError.metadata, QUOTA_REASON_HEADER
 
 // src/lib/streaming/chatStream.ts
-export type { TripEditPayload, TripCandidate };            // re-exported proto types
+export type { TripEditPayload, TripCandidate }; // re-exported proto types
 export const EDIT_IN_FLIGHT = "edit_in_flight";
 /** An event only a search sends: start, token, partial, city_data, itinerary, general_pois, hotels, restaurants, activities, gastronomy, hotel_comparison, route, accessible_route. */
 export function isSearchEvent(ev: LociStreamEvent): boolean;
-export function terminalError(connErr: ConnectError | undefined, err: unknown, opts?: { tripEdit?: boolean }): Extract<LociStreamEvent, { kind: "error" }>;
-interface ChatStreamParams { rendersTripEdit?: boolean; intent?: "search" /* plus the existing fields */ }
+export function terminalError(
+  connErr: ConnectError | undefined,
+  err: unknown,
+  opts?: { tripEdit?: boolean },
+): Extract<LociStreamEvent, { kind: "error" }>;
+interface ChatStreamParams {
+  rendersTripEdit?: boolean;
+  intent?: "search" /* plus the existing fields */;
+}
 type LociStreamEvent =
   | { kind: "trip_edit"; edit: TripEditPayload; message: string }
   | { kind: "trip_pick"; candidates: TripCandidate[]; message: string }
@@ -159,39 +174,71 @@ type LociStreamEvent =
 
 ```ts
 it("lists TRIP_EDIT only for a surface that draws the card", () => {
-  expect(buildRequest({ message: "m", rendersTripEdit: true }).capabilities).toEqual([ClientCapability.TRIP_EDIT]);
-  expect(buildRequest({ message: "m", rendersHotelComparison: true, rendersTripEdit: true }).capabilities)
-    .toEqual([ClientCapability.HOTEL_COMPARISON, ClientCapability.TRIP_EDIT]);
+  expect(buildRequest({ message: "m", rendersTripEdit: true }).capabilities).toEqual([
+    ClientCapability.TRIP_EDIT,
+  ]);
+  expect(
+    buildRequest({ message: "m", rendersHotelComparison: true, rendersTripEdit: true })
+      .capabilities,
+  ).toEqual([ClientCapability.HOTEL_COMPARISON, ClientCapability.TRIP_EDIT]);
 });
 it("sends intent only for a forced search", () => {
   expect(buildRequest({ message: "m", intent: "search" }).intent).toBe(ChatIntent.SEARCH);
   expect(buildRequest({ message: "m" }).intent).toBe(ChatIntent.UNSPECIFIED);
 });
 it("maps trip_edit and trip_pick and keeps the event message", () => {
-  const edit = create(StreamEventSchema, { message: "Added Time Out Market to day 1.",
-    payload: { case: "tripEdit", value: { tripId: "t1", priorVersion: 3n, appliedVersion: 4n } } });
-  expect(mapProtoEvent(edit)).toMatchObject({ kind: "trip_edit", message: "Added Time Out Market to day 1." });
-  const pick = create(StreamEventSchema, { message: "Which trip do you mean?",
-    payload: { case: "tripPick", value: { candidates: [{ tripId: "t1", title: "Lisbon" }] } } });
-  expect(mapProtoEvent(pick)).toMatchObject({ kind: "trip_pick", message: "Which trip do you mean?" });
+  const edit = create(StreamEventSchema, {
+    message: "Added Time Out Market to day 1.",
+    payload: { case: "tripEdit", value: { tripId: "t1", priorVersion: 3n, appliedVersion: 4n } },
+  });
+  expect(mapProtoEvent(edit)).toMatchObject({
+    kind: "trip_edit",
+    message: "Added Time Out Market to day 1.",
+  });
+  const pick = create(StreamEventSchema, {
+    message: "Which trip do you mean?",
+    payload: { case: "tripPick", value: { candidates: [{ tripId: "t1", title: "Lisbon" }] } },
+  });
+  expect(mapProtoEvent(pick)).toMatchObject({
+    kind: "trip_pick",
+    message: "Which trip do you mean?",
+  });
 });
 it("carries the edit cap's reason and the server's own words", () => {
   const text = "You've used today's 20 AI edits. Edit the trip by hand, or try again tomorrow.";
-  const err = new ConnectError(text, Code.ResourceExhausted, new Headers({ "x-loci-quota-reason": "edit_daily_limit" }));
-  expect(terminalError(err, err)).toMatchObject({ quotaReason: "edit_daily_limit", userMessage: text, retryable: false });
+  const err = new ConnectError(
+    text,
+    Code.ResourceExhausted,
+    new Headers({ "x-loci-quota-reason": "edit_daily_limit" }),
+  );
+  expect(terminalError(err, err)).toMatchObject({
+    quotaReason: "edit_daily_limit",
+    userMessage: text,
+    retryable: false,
+  });
 });
 it("names a second send while the first is running, for a capable request only", () => {
-  const err = new ConnectError("Still working on your last message. Try again in a moment.", Code.Aborted);
-  expect(terminalError(err, err, { tripEdit: true })).toMatchObject({ internalCode: "edit_in_flight", retryable: true,
-    userMessage: "Still working on your last message. Try again in a moment." });
+  const err = new ConnectError(
+    "Still working on your last message. Try again in a moment.",
+    Code.Aborted,
+  );
+  expect(terminalError(err, err, { tripEdit: true })).toMatchObject({
+    internalCode: "edit_in_flight",
+    retryable: true,
+    userMessage: "Still working on your last message. Try again in a moment.",
+  });
   expect(terminalError(err, err).internalCode).toBe("Aborted");
 });
 it("knows a search event from a trip event", () => {
   expect(isSearchEvent({ kind: "start", sessionId: "s1", domain: "itinerary" })).toBe(true);
   expect(isSearchEvent({ kind: "progress", stage: "x" })).toBe(false);
   expect(isSearchEvent({ kind: "complete", sessionId: "" })).toBe(false);
-  expect(isSearchEvent({ kind: "trip_edit", edit: create(TripEditPayloadSchema, {}), message: "" })).toBe(false);
-  expect(isSearchEvent({ kind: "action_proposal", proposal: create(ActionProposalSchema, {}) })).toBe(false);
+  expect(
+    isSearchEvent({ kind: "trip_edit", edit: create(TripEditPayloadSchema, {}), message: "" }),
+  ).toBe(false);
+  expect(
+    isSearchEvent({ kind: "action_proposal", proposal: create(ActionProposalSchema, {}) }),
+  ).toBe(false);
 });
 ```
 
@@ -199,9 +246,15 @@ In `src/lib/streaming-service.test.ts`, with the file's `start()`/`feed` harness
 
 ```ts
 it("a trip turn in a continued session saves no completed session and unlists the run", async () => {
-  feed.push({ kind: "trip_edit", edit: create(TripEditPayloadSchema, { tripId: "t1" }), message: "", eventId: "e1" });
+  feed.push({
+    kind: "trip_edit",
+    edit: create(TripEditPayloadSchema, { tripId: "t1" }),
+    message: "",
+    eventId: "e1",
+  });
   feed.push({ kind: "complete", sessionId: "", eventId: "e2" });
-  await tick(); await tick();
+  await tick();
+  await tick();
   expect(manager.onComplete).toHaveBeenCalledTimes(1);
   expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBeNull();
   expect(loadCompletedSession("s1")).toBeNull();
@@ -243,33 +296,60 @@ git commit -m "feat(stream): map trip_edit, trip_pick and the edit errors"
 ### Task 3: Model and highlights store
 
 **Files:**
+
 - Create: `src/lib/trips/trip-edit.ts`, `src/lib/trips/edit-highlights.ts`
 - Test: `src/lib/trips/trip-edit.test.ts`, `src/lib/trips/edit-highlights.test.ts`
 
 **Interfaces:**
+
 - Consumes: `TripEditPayload` (Task 2); `mapTrip`, `Trip` from `~/lib/api/trips`.
 - Produces:
 
 ```ts
 // trip-edit.ts (pure)
 export type TripEditState = "applied" | "unchanged" | "not_found" | "failed";
-export interface EditedStop { id: string; name: string; dayNumber: number }
-export interface UnresolvedLine { query: string; cityName: string; dayNumber: number }   // not the proto's UnresolvedPlace
+export interface EditedStop {
+  id: string;
+  name: string;
+  dayNumber: number;
+}
+export interface UnresolvedLine {
+  query: string;
+  cityName: string;
+  dayNumber: number;
+} // not the proto's UnresolvedPlace
 export interface TripEditView {
-  key: string; tripId: string; tripTitle?: string; state: TripEditState; summary: string;
-  added: EditedStop[]; changed: EditedStop[]; unresolved: UnresolvedLine[];
-  awaitsOwner: boolean; priorVersion: bigint; appliedVersion: bigint; canUndo: boolean; trip?: Trip;
+  key: string;
+  tripId: string;
+  tripTitle?: string;
+  state: TripEditState;
+  summary: string;
+  added: EditedStop[];
+  changed: EditedStop[];
+  unresolved: UnresolvedLine[];
+  awaitsOwner: boolean;
+  priorVersion: bigint;
+  appliedVersion: bigint;
+  canUndo: boolean;
+  trip?: Trip;
 }
 export const EDIT_FAILED_MESSAGE = "I couldn't work that change out. Nothing was changed.";
 export function toTripEditView(edit: TripEditPayload, message: string, key: string): TripEditView;
-export function unresolvedLine(u: UnresolvedLine): string;   // `"Query" in City, day 2`
-export function stopLine(s: EditedStop): string;              // `Name · Day 2`
+export function unresolvedLine(u: UnresolvedLine): string; // `"Query" in City, day 2`
+export function stopLine(s: EditedStop): string; // `Name · Day 2`
 
 // edit-highlights.ts
 export const HIGHLIGHT_TTL_MS = 600_000;
-export interface EditHighlights { added: Set<string>; changed: Set<string>; version: bigint }
-export function setEditHighlights(tripId: string, h: { added: string[]; changed: string[]; version: bigint }): void;
-export function editHighlights(tripId: string): EditHighlights | undefined;   // reactive read
+export interface EditHighlights {
+  added: Set<string>;
+  changed: Set<string>;
+  version: bigint;
+}
+export function setEditHighlights(
+  tripId: string,
+  h: { added: string[]; changed: string[]; version: bigint },
+): void;
+export function editHighlights(tripId: string): EditHighlights | undefined; // reactive read
 export function clearEditHighlights(tripId: string): void;
 ```
 
@@ -281,53 +361,105 @@ export function clearEditHighlights(tripId: string): void;
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-const lisbon = { id: "t1", title: "Lisbon · 3 days", version: 4n, days: [
-  { id: "d1", dayNumber: 1, stops: [{ id: "s1", name: "Time Out Market" }] },
-  { id: "d2", dayNumber: 2, stops: [{ id: "s2", name: "LX Factory" }] } ] };
-const payload = (v: Partial<MessageInitShape<typeof TripEditPayloadSchema>>) => create(TripEditPayloadSchema, { tripId: "t1", ...v });
+const lisbon = {
+  id: "t1",
+  title: "Lisbon · 3 days",
+  version: 4n,
+  days: [
+    { id: "d1", dayNumber: 1, stops: [{ id: "s1", name: "Time Out Market" }] },
+    { id: "d2", dayNumber: 2, stops: [{ id: "s2", name: "LX Factory" }] },
+  ],
+};
+const payload = (v: Partial<MessageInitShape<typeof TripEditPayloadSchema>>) =>
+  create(TripEditPayloadSchema, { tripId: "t1", ...v });
 
 it("failed: versions equal, no summary, nothing unresolved", () => {
   const v = toTripEditView(payload({}), "", "r1");
-  expect(v).toMatchObject({ state: "failed", canUndo: false, key: "r1", summary: EDIT_FAILED_MESSAGE });
+  expect(v).toMatchObject({
+    state: "failed",
+    canUndo: false,
+    key: "r1",
+    summary: EDIT_FAILED_MESSAGE,
+  });
 });
 it("not_found: versions equal with places not found", () => {
-  const v = toTripEditView(payload({ priorVersion: 3n, appliedVersion: 3n,
-    unresolved: [{ query: "Pasteis de Belem", cityName: "Lisbon", dayNumber: 2 }] }), "", "r1");
+  const v = toTripEditView(
+    payload({
+      priorVersion: 3n,
+      appliedVersion: 3n,
+      unresolved: [{ query: "Pasteis de Belem", cityName: "Lisbon", dayNumber: 2 }],
+    }),
+    "",
+    "r1",
+  );
   expect(v.state).toBe("not_found");
   expect(unresolvedLine(v.unresolved[0])).toBe('"Pasteis de Belem" in Lisbon, day 2');
   expect(unresolvedLine({ query: "X", cityName: "", dayNumber: 0 })).toBe('"X"');
 });
 it("unchanged: versions equal with a summary only", () => {
-  expect(toTripEditView(payload({ priorVersion: 3n, appliedVersion: 3n, summary: "Time Out Market is already on the trip." }), "", "r1").state).toBe("unchanged");
+  expect(
+    toTripEditView(
+      payload({
+        priorVersion: 3n,
+        appliedVersion: 3n,
+        summary: "Time Out Market is already on the trip.",
+      }),
+      "",
+      "r1",
+    ).state,
+  ).toBe("unchanged");
 });
 it("applied: names and days come from the trip", () => {
-  const v = toTripEditView(payload({ trip: lisbon, priorVersion: 3n, appliedVersion: 4n,
-    addedStopIds: ["s1", "gone"], changedStopIds: ["s2"], summary: "Added Time Out Market to day 1." }), "", "r1");
+  const v = toTripEditView(
+    payload({
+      trip: lisbon,
+      priorVersion: 3n,
+      appliedVersion: 4n,
+      addedStopIds: ["s1", "gone"],
+      changedStopIds: ["s2"],
+      summary: "Added Time Out Market to day 1.",
+    }),
+    "",
+    "r1",
+  );
   expect(v).toMatchObject({ state: "applied", canUndo: true, tripTitle: "Lisbon · 3 days" });
   expect(v.added).toEqual([{ id: "s1", name: "Time Out Market", dayNumber: 1 }]);
   expect(stopLine(v.changed[0])).toBe("LX Factory · Day 2");
 });
 it("a co-planner's edit is never undoable and has no trip", () => {
-  const v = toTripEditView(payload({ awaitsOwner: true, priorVersion: 3n, appliedVersion: 4n, summary: "Sent." }), "", "r1");
+  const v = toTripEditView(
+    payload({ awaitsOwner: true, priorVersion: 3n, appliedVersion: 4n, summary: "Sent." }),
+    "",
+    "r1",
+  );
   expect(v).toMatchObject({ canUndo: false, trip: undefined, summary: "Sent." });
 });
 it("applied with no trip still has the summary", () => {
-  expect(toTripEditView(payload({ priorVersion: 3n, appliedVersion: 4n, summary: "Added one stop." }), "", "r1"))
-    .toMatchObject({ state: "applied", summary: "Added one stop.", added: [] });
+  expect(
+    toTripEditView(
+      payload({ priorVersion: 3n, appliedVersion: 4n, summary: "Added one stop." }),
+      "",
+      "r1",
+    ),
+  ).toMatchObject({ state: "applied", summary: "Added one stop.", added: [] });
 });
 ```
 
 Highlights (fake timers). Store writes land on the next flush, so every write is followed by `flush()` from `solid-js` before the assert, as `toast-store.test.ts` does:
 
 ```ts
-setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n }); flush();
+setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n });
+flush();
 expect(editHighlights("t1")?.added.has("s1")).toBe(true);
 expect(editHighlights("t2")).toBeUndefined();
-vi.advanceTimersByTime(HIGHLIGHT_TTL_MS); flush();
+vi.advanceTimersByTime(HIGHLIGHT_TTL_MS);
+flush();
 expect(editHighlights("t1")).toBeUndefined();
-setEditHighlights("t1", { added: ["s1"], changed: [], version: 4n }); flush();
+setEditHighlights("t1", { added: ["s1"], changed: [], version: 4n });
+flush();
 expect(editHighlights("t1")?.added.has("s1")).toBe(true);
-clearEditHighlights("t1"); flush();
+clearEditHighlights("t1");
+flush();
 expect(editHighlights("t1")).toBeUndefined();
 ```
 
@@ -342,21 +474,27 @@ expect(editHighlights("t1")).toBeUndefined();
 ### Task 4: Apply and Undo
 
 **Files:**
+
 - Create: `src/lib/trips/apply-trip-edit.ts`
 - Test: `src/lib/trips/apply-trip-edit.test.ts` (set up as `delete-with-undo.test.ts` does)
 
 **Interfaces:**
+
 - Consumes: `TripEditView`, `setEditHighlights`, `clearEditHighlights` (Task 3); `rememberTrip`, `tripKeys`, `tripTracking.restoreVersion`, `isTripConflict` from `~/lib/api/trips`; `showToast` from `~/lib/toast-store`.
 - Produces:
 
 ```ts
 export type UndoStatus = "idle" | "undoing" | "undone" | "stale" | "failed";
-export interface UndoDeps { restoreVersion: (i: { tripId: string; version: bigint; baseVersion: bigint }) => Promise<Trip> }
-export interface ApplyHooks { onTrip?: (trip: Trip) => void }   // the trip as written to the cache, on apply and on undo
+export interface UndoDeps {
+  restoreVersion: (i: { tripId: string; version: bigint; baseVersion: bigint }) => Promise<Trip>;
+}
+export interface ApplyHooks {
+  onTrip?: (trip: Trip) => void;
+} // the trip as written to the cache, on apply and on undo
 export const TRIP_EDIT_UNDO_TTL_MS = 8000;
 export function applyTripEdit(qc: QueryClient, view: TripEditView, hooks?: ApplyHooks): void;
 export function undoTripEdit(qc: QueryClient, view: TripEditView, deps?: UndoDeps): Promise<void>;
-export function undoStatus(view: TripEditView): UndoStatus;      // reactive, keyed by view.key
+export function undoStatus(view: TripEditView): UndoStatus; // reactive, keyed by view.key
 ```
 
 - State is a module-level plain `Map` keyed by `view.key`, holding the status and the hooks given at apply time. The `Map` is the source of truth for "applied once" and for Undo's guard, because a store read in the same frame as its write returns the old value. Each status change is mirrored into a `createStore` that only `undoStatus` reads.
@@ -380,15 +518,21 @@ export function undoStatus(view: TripEditView): UndoStatus;      // reactive, ke
 
 ```ts
 it("apply writes the trip, marks versions stale, sets highlights and offers Undo", () => {
-  applyTripEdit(qc, applied, { onTrip }); flush();
+  applyTripEdit(qc, applied, { onTrip });
+  flush();
   expect(qc.getQueryData<Trip>(tripKeys.detail("t1"))!.version >= 4n).toBe(true);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: tripKeys.versions("t1") });
   expect(editHighlights("t1")?.added.has("s1")).toBe(true);
-  expect(toasts.find((t) => t.id === "trip-edit-r1")).toMatchObject({ title: "Trip updated", ttlMs: 8000, action: { label: "Undo" } });
+  expect(toasts.find((t) => t.id === "trip-edit-r1")).toMatchObject({
+    title: "Trip updated",
+    ttlMs: 8000,
+    action: { label: "Undo" },
+  });
   expect(onTrip).toHaveBeenCalledTimes(1);
 });
 it("a view that changed nothing does none of that", () => {
-  applyTripEdit(qc, { ...applied, state: "unchanged", canUndo: false }); flush();
+  applyTripEdit(qc, { ...applied, state: "unchanged", canUndo: false });
+  flush();
   expect(toasts).toHaveLength(0);
   expect(editHighlights("t1")).toBeUndefined();
 });
@@ -403,11 +547,13 @@ it("undo restores the prior version against the applied one", async () => {
 });
 it("a trip that moved on is stale; any other error can be tried again", async () => {
   deps.restoreVersion.mockRejectedValueOnce(new ConnectError("conflict", Code.FailedPrecondition));
-  applyTripEdit(qc, applied); await undoTripEdit(qc, applied, deps);
+  applyTripEdit(qc, applied);
+  await undoTripEdit(qc, applied, deps);
   expect(undoStatus(applied)).toBe("stale");
   // a second view, key "r2":
   deps.restoreVersion.mockRejectedValueOnce(new Error("offline"));
-  applyTripEdit(qc, other); await undoTripEdit(qc, other, deps);
+  applyTripEdit(qc, other);
+  await undoTripEdit(qc, other, deps);
   expect(undoStatus(other)).toBe("failed");
 });
 it("the toast's Undo flips the card's status", async () => {
@@ -416,7 +562,11 @@ it("the toast's Undo flips the card's status", async () => {
   expect(undoStatus(applied)).toBe("undone");
 });
 it("a hook that throws does not turn a good Undo into a failed one", async () => {
-  applyTripEdit(qc, applied, { onTrip: () => { throw new Error("page is gone"); } });
+  applyTripEdit(qc, applied, {
+    onTrip: () => {
+      throw new Error("page is gone");
+    },
+  });
   await undoTripEdit(qc, applied, deps);
   expect(undoStatus(applied)).toBe("undone");
 });
@@ -424,15 +574,19 @@ it("a hook that throws does not turn a good Undo into a failed one", async () =>
 it("Undo from the card and from the toast restores once", async () => {
   applyTripEdit(qc, applied);
   await Promise.all([undoTripEdit(qc, applied, deps), undoTripEdit(qc, applied, deps)]);
-  await undoTripEdit(qc, applied, deps); flush();
+  await undoTripEdit(qc, applied, deps);
+  flush();
   expect(deps.restoreVersion).toHaveBeenCalledTimes(1);
   expect(undoStatus(applied)).toBe("undone");
 });
 // Review Focus 4
 it("a replay after Undo raises no toast, sets no highlights and stays undone", async () => {
-  applyTripEdit(qc, applied); await undoTripEdit(qc, applied, deps);
-  dismissToast("trip-edit-r1"); flush();
-  applyTripEdit(qc, applied); flush();
+  applyTripEdit(qc, applied);
+  await undoTripEdit(qc, applied, deps);
+  dismissToast("trip-edit-r1");
+  flush();
+  applyTripEdit(qc, applied);
+  flush();
   expect(toasts).toHaveLength(0);
   expect(editHighlights("t1")).toBeUndefined();
   expect(undoStatus(applied)).toBe("undone");
@@ -451,11 +605,13 @@ The toast test needs the default `deps`: mock `tripTracking.restoreVersion` for 
 ### Task 5: Cards
 
 **Files:**
+
 - Create: `src/components/chat/TripEditCard.tsx`, `TripPickCard.tsx`, `TripNotice.tsx`, `BoundTripActionCard.tsx`, `LazyTripCards.tsx`
 - Modify: `src/components/chat/TripActionCard.tsx`, `src/lib/api/trip-actions.ts`
 - Test: `src/components/chat/TripEditCard.test.tsx`, `TripPickCard.test.tsx`, `TripNotice.test.tsx`, `BoundTripActionCard.test.tsx` (new); `TripActionCard.test.ts`
 
 **Interfaces:**
+
 - Consumes: `TripEditView`, `stopLine`, `unresolvedLine` (Task 3); `undoTripEdit`, `undoStatus` (Task 4); `editQuotaReason` (Task 2); `useTrip` from `~/lib/api/trips`; `queryClient` from `~/lib/query-client`.
 - Produces:
 
@@ -503,20 +659,25 @@ Copy and buttons come from design section 2. Decisions the design leaves open:
 // TripEditCard.test.tsx
 it("applied: title, trip title, lists, three buttons", () => {
   mount({ view: applied, onSearchInstead });
-  expect(text()).toContain("Trip updated"); expect(text()).toContain("Lisbon · 3 days");
+  expect(text()).toContain("Trip updated");
+  expect(text()).toContain("Lisbon · 3 days");
   expect(text()).toContain("Time Out Market · Day 1");
   expect(q("trip-edit-open")!.getAttribute("href")).toBe("/trips/t1?view=overview");
-  expect(q("trip-edit-undo")).not.toBeNull(); expect(q("trip-edit-search")).not.toBeNull();
+  expect(q("trip-edit-undo")).not.toBeNull();
+  expect(q("trip-edit-search")).not.toBeNull();
 });
 it("applied with places not found says they were not added", () => {
-  expect(text()).toContain("These weren't added. Check the spelling, or add them on the trip page.");
+  expect(text()).toContain(
+    "These weren't added. Check the spelling, or add them on the trip page.",
+  );
 });
 it("not found: its title, the list, and no Undo", () => {
   mount({ view: notFound, onSearchInstead });
   expect(text()).toContain("Couldn't find those places");
   expect(text()).toContain('"Pasteis de Belem" in Lisbon, day 2');
   expect(text()).toContain("Nothing was changed.");
-  expect(q("trip-edit-undo")).toBeNull(); expect(q("trip-edit-open")).not.toBeNull();
+  expect(q("trip-edit-undo")).toBeNull();
+  expect(q("trip-edit-open")).not.toBeNull();
 });
 it("nothing to change: its title and the summary", () => {
   mount({ view: unchanged, onSearchInstead });
@@ -528,34 +689,46 @@ it("failed: the message and Search instead only", () => {
   mount({ view: failed, onSearchInstead });
   expect(text()).toContain("I couldn't work that change out. Nothing was changed.");
   expect(q("trip-edit-search")).not.toBeNull();
-  expect(q("trip-edit-open")).toBeNull(); expect(q("trip-edit-undo")).toBeNull();
+  expect(q("trip-edit-open")).toBeNull();
+  expect(q("trip-edit-undo")).toBeNull();
 });
 it("a co-planner sees the suggestion line and no Undo", () => {
   mount({ view: { ...applied, awaitsOwner: true, canUndo: false } });
-  expect(text()).toContain("You're a co-planner on this trip, so your changes go to the owner as suggestions.");
+  expect(text()).toContain(
+    "You're a co-planner on this trip, so your changes go to the owner as suggestions.",
+  );
   expect(q("trip-edit-undo")).toBeNull();
 });
 // The next four mock ~/lib/trips/apply-trip-edit; `status` is a signal the mocked undoStatus reads.
 it("Undo: Undoing…, then Undone with Open trip only", async () => {
   mount({ view: applied, onSearchInstead });
-  setStatus("undoing"); flush(); expect(text()).toContain("Undoing…");
-  setStatus("undone"); flush();
+  setStatus("undoing");
+  flush();
+  expect(text()).toContain("Undoing…");
+  setStatus("undone");
+  flush();
   expect(text()).toContain("Undone. Your trip is back to how it was.");
-  expect(q("trip-edit-undo")).toBeNull(); expect(q("trip-edit-search")).toBeNull();
+  expect(q("trip-edit-undo")).toBeNull();
+  expect(q("trip-edit-search")).toBeNull();
   expect(q("trip-edit-open")).not.toBeNull();
 });
 it("a stale Undo points at History", () => {
-  setStatus("stale"); flush();
-  expect(text()).toContain("This trip has changed since, so Undo can't put it back. Open History on the trip to restore an earlier version.");
+  setStatus("stale");
+  flush();
+  expect(text()).toContain(
+    "This trip has changed since, so Undo can't put it back. Open History on the trip to restore an earlier version.",
+  );
   expect(q("trip-edit-undo")).toBeNull();
 });
 it("a failed Undo can be tried again", () => {
-  setStatus("failed"); flush();
+  setStatus("failed");
+  flush();
   expect(text()).toContain("Couldn't undo. Try again.");
   expect(q("trip-edit-undo")).not.toBeNull();
 });
 it("the Undo button calls undo with the view", () => {
-  mount({ view: applied, undo }); q("trip-edit-undo")!.click();
+  mount({ view: applied, undo });
+  q("trip-edit-undo")!.click();
   expect(undo).toHaveBeenCalledWith(applied);
 });
 it("searched instead replaces the button and says the trip keeps the change", () => {
@@ -566,37 +739,63 @@ it("searched instead replaces the button and says the trip keeps the change", ()
   expect(q("trip-edit-undo")).not.toBeNull();
 });
 it("does not tell a co-planner, or a stale card, to Undo", () => {
-  mount({ view: { ...applied, awaitsOwner: true, canUndo: false }, searchedInstead: true, onSearchInstead });
+  mount({
+    view: { ...applied, awaitsOwner: true, canUndo: false },
+    searchedInstead: true,
+    onSearchInstead,
+  });
   expect(text()).not.toContain("Your trip keeps this change.");
-  mount({ view: applied, searchedInstead: true, onSearchInstead }); setStatus("stale"); flush();
+  mount({ view: applied, searchedInstead: true, onSearchInstead });
+  setStatus("stale");
+  flush();
   expect(text()).not.toContain("Your trip keeps this change.");
 });
 it("Open trip tells the host it is leaving", () => {
-  mount({ view: applied, onNavigate }); q("trip-edit-open")!.click(); flush();
+  mount({ view: applied, onNavigate });
+  q("trip-edit-open")!.click();
+  flush();
   expect(onNavigate).toHaveBeenCalledTimes(1);
 });
-it("no Search instead without a handler (Ask Loci)", () => { mount({ view: applied }); expect(q("trip-edit-search")).toBeNull(); });
+it("no Search instead without a handler (Ask Loci)", () => {
+  mount({ view: applied });
+  expect(q("trip-edit-search")).toBeNull();
+});
 
 // TripPickCard.test.tsx
-it("rows read city, days and Saved or Draft", () => { expect(text()).toContain("Lisbon · 3 days · Saved"); expect(text()).toContain("Porto · 1 day · Draft"); });
-it("a pick is sent once and disables the rows", () => {
-  rows()[0].click(); rows()[0].click();
-  expect(onPick).toHaveBeenCalledTimes(1); expect(onPick).toHaveBeenCalledWith("t1");
+it("rows read city, days and Saved or Draft", () => {
+  expect(text()).toContain("Lisbon · 3 days · Saved");
+  expect(text()).toContain("Porto · 1 day · Draft");
 });
-it("shows what was picked", () => { mount({ pickedTripId: "t1" }); expect(text()).toContain("You picked Lisbon."); expect(rows().every((r) => r.disabled)).toBe(true); });
-it("falls back to the title when the server sent none", () => { mount({ title: "" }); expect(text()).toContain("Which trip do you mean?"); });
+it("a pick is sent once and disables the rows", () => {
+  rows()[0].click();
+  rows()[0].click();
+  expect(onPick).toHaveBeenCalledTimes(1);
+  expect(onPick).toHaveBeenCalledWith("t1");
+});
+it("shows what was picked", () => {
+  mount({ pickedTripId: "t1" });
+  expect(text()).toContain("You picked Lisbon.");
+  expect(rows().every((r) => r.disabled)).toBe(true);
+});
+it("falls back to the title when the server sent none", () => {
+  mount({ title: "" });
+  expect(text()).toContain("Which trip do you mean?");
+});
 
 // TripNotice.test.tsx
 it("the edit limit always offers Pro plans", () => {
   mount({ notice: { kind: "edit_limit", message: "" }, onSearchInstead });
-  expect(text()).toContain("You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.");
+  expect(text()).toContain(
+    "You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.",
+  );
   expect(q("trip-notice-plans")!.getAttribute("href")).toBe("/pricing");
   expect(q("trip-notice-search")).not.toBeNull();
 });
 it("in flight and dropped offer Try again", () => {
   mount({ notice: { kind: "dropped", message: "" }, onRetry });
   expect(text()).toContain("The connection dropped before Loci answered. Try again.");
-  q("trip-notice-retry")!.click(); expect(onRetry).toHaveBeenCalledTimes(1);
+  q("trip-notice-retry")!.click();
+  expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
 // TripActionCard.test.ts
@@ -613,7 +812,9 @@ it("any other error keeps its own words and shows no Pro plans link", async () =
 });
 it("the re-plan limit stays on the card with Pro plans and Confirm enabled", async () => {
   // api.apply rejects ResourceExhausted with header replan_daily_limit and the server's message
-  expect(q("trip-action-error")!.textContent).toContain("You've used today's 3 AI re-plans. Try again tomorrow.");
+  expect(q("trip-action-error")!.textContent).toContain(
+    "You've used today's 3 AI re-plans. Try again tomorrow.",
+  );
   expect(q("trip-action-plans")!.getAttribute("href")).toBe("/pricing");
   expect((q("trip-action-confirm") as HTMLButtonElement).disabled).toBe(false);
 });
@@ -643,11 +844,13 @@ it("is disabled until its trip has loaded, then applies against that version", a
 ### Task 6: Reconnect and retry ids
 
 **Files:**
+
 - Modify: `src/lib/streaming/reconnect.ts`, `src/lib/streaming-service.ts` (`consume`)
 - Create: `src/lib/streaming/retry-id.ts`
 - Test: `src/lib/streaming/reconnect.test.ts`, `src/lib/streaming/retry-id.test.ts` (new); `src/lib/streaming-service.test.ts`
 
 **Interfaces:**
+
 - Consumes: `EDIT_IN_FLIGHT`, `rendersTripEdit` (Task 2).
 - Produces:
 
@@ -672,11 +875,20 @@ export const retryKey = (text: string, tripId?: string): string;   // `${tripId 
 - [ ] **Step 1: Write the failing tests** (`reconnect.test.ts` mocks `./chatStream`'s `streamChatEvents` with scripted generators, records each call's params in `calls`, mocks `../api/llm`'s `getRunStatuses`, and sets `backoffMs` and `editRetryMs` to zeros)
 
 ```ts
-it("pins the Aborted retry at 2, 4 and 8 seconds", () => { expect(reconnectPolicyDefaults.editRetryMs).toEqual([2000, 4000, 8000]); });
+it("pins the Aborted retry at 2, 4 and 8 seconds", () => {
+  expect(reconnectPolicyDefaults.editRetryMs).toEqual([2000, 4000, 8000]);
+});
 // Review Focus 1
 it("re-sends, never resumes, after a drop that follows a trip_edit in a continued session", async () => {
   script([tripEdit("e1"), transportError()], [tripEdit("e9"), complete("e10")]);
-  const out = await collect(streamWithReconnect({ message: "add a cafe", requestId: "r1", sessionId: "s1", rendersTripEdit: true }));
+  const out = await collect(
+    streamWithReconnect({
+      message: "add a cafe",
+      requestId: "r1",
+      sessionId: "s1",
+      rendersTripEdit: true,
+    }),
+  );
   expect(calls).toHaveLength(2);
   expect(calls[1]).toMatchObject({ requestId: "r1", sessionId: "s1" });
   expect(calls[1].resumeToken).toBeUndefined();
@@ -685,19 +897,25 @@ it("re-sends, never resumes, after a drop that follows a trip_edit in a continue
 });
 it("still resumes a search that has started", async () => {
   script([start("s1", "e1"), itinerary("e2"), transportError()], [complete("e3")]);
-  await collect(streamWithReconnect({ message: "3 days in Lisbon", requestId: "r1", rendersTripEdit: true }));
+  await collect(
+    streamWithReconnect({ message: "3 days in Lisbon", requestId: "r1", rendersTripEdit: true }),
+  );
   expect(calls[1]).toMatchObject({ sessionId: "s1", resumeToken: "e2" });
 });
 it("retries Aborted three times, then surfaces it", async () => {
   script([inFlight()], [inFlight()], [inFlight()], [inFlight()]);
-  const out = await collect(streamWithReconnect({ message: "m", requestId: "r1", rendersTripEdit: true }));
+  const out = await collect(
+    streamWithReconnect({ message: "m", requestId: "r1", rendersTripEdit: true }),
+  );
   expect(calls).toHaveLength(4);
   expect(calls.every((c) => c.requestId === "r1")).toBe(true);
   expect(out.at(-1)).toMatchObject({ kind: "error", internalCode: "edit_in_flight" });
 });
 it("passes a drop before any event through and sends nothing again, also in a continued session", async () => {
   script([transportError()]);
-  const out = await collect(streamWithReconnect({ message: "m", requestId: "r1", sessionId: "s1", rendersTripEdit: true }));
+  const out = await collect(
+    streamWithReconnect({ message: "m", requestId: "r1", sessionId: "s1", rendersTripEdit: true }),
+  );
   expect(calls).toHaveLength(1);
   expect(getRunStatuses).not.toHaveBeenCalled();
   expect(out).toEqual([expect.objectContaining({ kind: "error", transport: true })]);
@@ -705,15 +923,27 @@ it("passes a drop before any event through and sends nothing again, also in a co
 
 // Review Focus 1
 it("never resumes or polls once the re-sends of an edit turn are used up", async () => {
-  script([tripEdit("e1"), transportError()], [tripEdit("e2"), transportError()], [tripEdit("e3"), transportError()], [tripEdit("e4"), transportError()]);
-  const out = await collect(streamWithReconnect({ message: "add a cafe", requestId: "r1", sessionId: "s1", rendersTripEdit: true }));
+  script(
+    [tripEdit("e1"), transportError()],
+    [tripEdit("e2"), transportError()],
+    [tripEdit("e3"), transportError()],
+    [tripEdit("e4"), transportError()],
+  );
+  const out = await collect(
+    streamWithReconnect({
+      message: "add a cafe",
+      requestId: "r1",
+      sessionId: "s1",
+      rendersTripEdit: true,
+    }),
+  );
   expect(calls).toHaveLength(4);
   expect(calls.every((c) => c.resumeToken === undefined)).toBe(true);
   expect(getRunStatuses).not.toHaveBeenCalled();
   expect(out.at(-1)).toMatchObject({ kind: "error", transport: true });
 });
 it("does not retry Aborted for a request without the capability", async () => {
-  script([aborted()]);   // the error as terminalError maps it with no capability: internalCode "Aborted"
+  script([aborted()]); // the error as terminalError maps it with no capability: internalCode "Aborted"
   await collect(streamWithReconnect({ message: "m", requestId: "r1" }));
   expect(calls).toHaveLength(1);
 });
@@ -721,20 +951,26 @@ it("does not retry Aborted for a request without the capability", async () => {
 // retry-id.test.ts (fake timers)
 const ids = createRetryIds(1000);
 const a = ids.idFor("add a cafe");
-expect(ids.idFor("add a cafe")).not.toBe(a);            // never failed: a new message gets a new id
-const b = ids.idFor("add a cafe"); ids.failed("add a cafe");
-expect(ids.idFor("add a cafe")).toBe(b);                // Try again reuses it
-ids.settled("add a cafe"); expect(ids.idFor("add a cafe")).not.toBe(b);
-const c = ids.idFor("x"); ids.failed("x"); vi.advanceTimersByTime(1001);
+expect(ids.idFor("add a cafe")).not.toBe(a); // never failed: a new message gets a new id
+const b = ids.idFor("add a cafe");
+ids.failed("add a cafe");
+expect(ids.idFor("add a cafe")).toBe(b); // Try again reuses it
+ids.settled("add a cafe");
+expect(ids.idFor("add a cafe")).not.toBe(b);
+const c = ids.idFor("x");
+ids.failed("x");
+vi.advanceTimersByTime(1001);
 expect(ids.idFor("x")).not.toBe(c);
-const d = ids.idFor(retryKey("add a cafe", "t1")); ids.failed(retryKey("add a cafe", "t1"));
-expect(ids.idFor(retryKey("add a cafe", "t2"))).not.toBe(d);   // the same words about another trip
+const d = ids.idFor(retryKey("add a cafe", "t1"));
+ids.failed(retryKey("add a cafe", "t1"));
+expect(ids.idFor(retryKey("add a cafe", "t2"))).not.toBe(d); // the same words about another trip
 expect(ids.idFor(retryKey(" add a cafe ", "t1"))).toBe(d);
 
 // streaming-service.test.ts
 it("a retry that reuses a request id is still stoppable after the first reader returns", async () => {
   // start run A with requestId "r1" and end it on an error; start run B with "r1" in the same tick
-  await tick(); await tick();
+  await tick();
+  await tick();
   streamingService.stop("r1");
   expect(signals[1].aborted).toBe(true);
 });
@@ -753,11 +989,13 @@ it("a retry that reuses a request id is still stoppable after the first reader r
 ### Task 7: Chat and trip chat
 
 **Files:**
+
 - Create: `src/lib/chat/trip-turn.ts` (the thread half; Task 8 adds the box half)
 - Modify: `src/lib/hooks/useChat.ts`, `src/routes/chat/index.tsx` (:261-336), `src/components/features/Chat/TripChat.tsx`
 - Test: `src/lib/chat/trip-turn.test.ts`, `src/lib/hooks/useChat.trip-edit.test.ts`, `src/components/features/Chat/TripChat.trip-edit.test.tsx` (new); `src/lib/hooks/useChat.capability.test.ts`
 
 **Interfaces:**
+
 - Consumes: Tasks 2 to 6.
 - Produces:
 
@@ -820,8 +1058,18 @@ useChat() returns also searchInstead(messageId: string): void; pickTrip(messageI
 ```ts
 // trip-turn.test.ts
 it("classifies the three notices", () => {
-  expect(noticeFor({ kind: "error", quotaReason: "edit_daily_limit", userMessage: "cap", internalCode: "ResourceExhausted", retryable: false }, false))
-    .toEqual({ kind: "edit_limit", message: "cap" });
+  expect(
+    noticeFor(
+      {
+        kind: "error",
+        quotaReason: "edit_daily_limit",
+        userMessage: "cap",
+        internalCode: "ResourceExhausted",
+        retryable: false,
+      },
+      false,
+    ),
+  ).toEqual({ kind: "edit_limit", message: "cap" });
   expect(noticeFor(inFlight, false)?.kind).toBe("in_flight");
   expect(noticeFor(transportError, false)?.kind).toBe("dropped");
   expect(noticeFor(transportError, true)).toBeUndefined();
@@ -829,7 +1077,11 @@ it("classifies the three notices", () => {
 it("folding the same trip_edit twice keeps one card, before the placeholder", () => {
   const once = foldTripMessages([user, placeholder], editEvent, turn);
   expect(once.map((m) => m.id)).toEqual([user.id, "trip-edit-r1", placeholder.id]);
-  expect(foldTripMessages(once, { ...editEvent, eventId: "e9" }, turn).filter((m) => m.type === "trip-edit")).toHaveLength(1);
+  expect(
+    foldTripMessages(once, { ...editEvent, eventId: "e9" }, turn).filter(
+      (m) => m.type === "trip-edit",
+    ),
+  ).toHaveLength(1);
 });
 
 // useChat.trip-edit.test.ts
@@ -839,23 +1091,33 @@ it("a trip_edit turn leaves one card, applies it, and saves no session", async (
   expect(localStorage.getItem("localChatSessions")).toBeNull();
   expect(sessionStorage.getItem("completedStreamingSession")).toBeNull();
 });
-it("a replay with new event ids does not add a second card", async () => { expect(types().filter((t) => t === "trip-edit")).toHaveLength(1); });
+it("a replay with new event ids does not add a second card", async () => {
+  expect(types().filter((t) => t === "trip-edit")).toHaveLength(1);
+});
 it("a mixed turn reads: edit card, the proposals line, the proposal cards", async () => {
   expect(types()).toEqual(["user", "trip-edit", "assistant", "trip-action"]);
-  expect(chat.messages()[2].content).toBe("Here's what I can change on your trip — confirm the ones you want.");
+  expect(chat.messages()[2].content).toBe(
+    "Here's what I can change on your trip — confirm the ones you want.",
+  );
 });
 // Review Focus 2
 it("Search instead sends one forced search, however often it is tapped", async () => {
-  chat.searchInstead(cardId); chat.searchInstead(cardId); await flush();
+  chat.searchInstead(cardId);
+  chat.searchInstead(cardId);
+  await flush();
   expect(streamChat).toHaveBeenCalledTimes(2);
-  expect(request(1)).toMatchObject({ intent: ChatIntent.SEARCH, message: "add a cafe to my Lisbon trip" });
+  expect(request(1)).toMatchObject({
+    intent: ChatIntent.SEARCH,
+    message: "add a cafe to my Lisbon trip",
+  });
   expect(request(1).tripId).toBeFalsy();
   expect(request(1).requestId).not.toBe(request(0).requestId);
   expect(card().searchedInstead).toBe(true);
   expect(types().filter((t) => t === "user")).toHaveLength(1);
 });
 it("a pick re-sends the message with the trip and a new id", async () => {
-  chat.pickTrip(pickId, "t1"); await flush();
+  chat.pickTrip(pickId, "t1");
+  await flush();
   expect(request(1)).toMatchObject({ tripId: "t1", message: request(0).message });
   expect(request(1).requestId).not.toBe(request(0).requestId);
   expect(pick().tripPick!.pickedTripId).toBe("t1");
@@ -863,7 +1125,8 @@ it("a pick re-sends the message with the trip and a new id", async () => {
 // Review Focus 5
 it("a pick on a trip that is gone shows one error and re-opens the card", async () => {
   // the second stream throws new ConnectError("trip not found", Code.NotFound)
-  chat.pickTrip(pickId, "t1"); await flush();
+  chat.pickTrip(pickId, "t1");
+  await flush();
   expect(pick().tripPick!.pickedTripId).toBeUndefined();
   expect(types().filter((t) => t === "error")).toHaveLength(1);
 });
@@ -872,7 +1135,9 @@ it("the edit limit is one notice, not an error", async () => {
   expect(chat.messages()[1].notice).toMatchObject({ kind: "edit_limit" });
 });
 it("Try again reuses the request id, however often it is tapped; other words get a new one", async () => {
-  chat.retry(noticeId); chat.retry(noticeId); await flush();
+  chat.retry(noticeId);
+  chat.retry(noticeId);
+  await flush();
   expect(streamChat).toHaveBeenCalledTimes(2);
   expect(request(1).requestId).toBe(request(0).requestId);
   expect(types().filter((t) => t === "notice")).toHaveLength(0);
@@ -889,7 +1154,8 @@ it("a drop after the edit card shows no notice and no error", async () => {
   expect(types()).toEqual(["user", "trip-edit"]);
 });
 it("the hook goes quiet once the chat is disposed", async () => {
-  dispose!(); applyTripEdit.mock.calls[0][2].onTrip({ id: "t1" } as Trip);
+  dispose!();
+  applyTripEdit.mock.calls[0][2].onTrip({ id: "t1" } as Trip);
   expect(onTripEdited).not.toHaveBeenCalled();
 });
 it("a turn that is only `complete` says it was handled", async () => {
@@ -902,11 +1168,17 @@ it("a stopped stream does not say it was handled", async () => {
 
 // TripChat.trip-edit.test.tsx (mocks ~/lib/hooks/useChat and captures its opts)
 it("hands the page its own trip's edit, and no other trip's", () => {
-  opts.onTripEdited({ id: "page-trip" } as Trip); opts.onTripEdited({ id: "other" } as Trip);
+  opts.onTripEdited({ id: "page-trip" } as Trip);
+  opts.onTripEdited({ id: "other" } as Trip);
   expect(onTripChanged).toHaveBeenCalledTimes(1);
-  expect(onTripChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "page-trip" }), "trip_edit");
+  expect(onTripChanged).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "page-trip" }),
+    "trip_edit",
+  );
 });
-it("draws a proposal for another trip with the bound card", () => { expect(q("bound-trip-action")).not.toBeNull(); });
+it("draws a proposal for another trip with the bound card", () => {
+  expect(q("bound-trip-action")).not.toBeNull();
+});
 it("promises nothing about confirming", () => {
   // ~/components/ui/ChatInterface is mocked and its props captured
   expect(chatInterfaceProps.emptyStateSubtitle).toBe("Say what to add, move or drop.");
@@ -927,11 +1199,13 @@ it("promises nothing about confirming", () => {
 ### Task 8: Dashboard and discover panels
 
 **Files:**
+
 - Modify: `src/lib/chat/trip-turn.ts`, `src/components/features/Dashboard/DeskHero.tsx` (:80-150), `src/routes/discover.tsx` (:250-425), `src/components/chat/LazyTripCards.tsx`
 - Create: `src/components/chat/TripTurnPanel.tsx`
 - Test: `src/lib/chat/trip-turn.test.ts`, `src/components/chat/TripTurnPanel.test.tsx`, `src/components/features/Dashboard/DeskHero.trip-edit.test.tsx` (new)
 
 **Interfaces:**
+
 - Consumes: Tasks 2 to 7; `streamWithEditRecovery` (Task 6).
 - Produces:
 
@@ -990,51 +1264,82 @@ TripTurnPanel(props: { turn: TripTurn; onSearchInstead: () => void; onPick: (tri
 ```ts
 // trip-turn.test.ts
 it("boxParams always lists the capability", () => {
-  expect(boxParams("r1")).toEqual({ requestId: "r1", rendersTripEdit: true, intent: undefined, tripId: undefined });
+  expect(boxParams("r1")).toEqual({
+    requestId: "r1",
+    rendersTripEdit: true,
+    intent: undefined,
+    tripId: undefined,
+  });
   expect(boxParams("r2", { intent: "search" }).intent).toBe("search");
 });
 it("folds an edit, then proposals, once each", () => {
-  let t = foldTripTurnEvent(empty, editEvent); t = foldTripTurnEvent(t, proposalEvent);
+  let t = foldTripTurnEvent(empty, editEvent);
+  t = foldTripTurnEvent(t, proposalEvent);
   expect(foldTripTurnEvent(foldTripTurnEvent(t, editEvent), proposalEvent)).toEqual(t);
-  expect(t.proposals).toHaveLength(1); expect(t.edit!.key).toBe("r1");
+  expect(t.proposals).toHaveLength(1);
+  expect(t.edit!.key).toBe("r1");
 });
 it("leaves a search alone once it has started", () => {
-  const box = createTripTurn(qc); box.begin("3 days in Lisbon", "r1");
-  box.onEvent({ kind: "start", sessionId: "s1", domain: "itinerary" }); box.onEvent(transportError);
-  flush(); expect(box.turn()).toBeNull();
+  const box = createTripTurn(qc);
+  box.begin("3 days in Lisbon", "r1");
+  box.onEvent({ kind: "start", sessionId: "s1", domain: "itinerary" });
+  box.onEvent(transportError);
+  flush();
+  expect(box.turn()).toBeNull();
 });
 it("takes the edit limit as its own notice", () => {
   box.begin("add a cafe", "r1");
-  expect(box.onEvent(limitError)).toBe(true); flush();
+  expect(box.onEvent(limitError)).toBe(true);
+  flush();
   expect(box.turn()!.notice!.kind).toBe("edit_limit");
 });
 // Review Focus 4
 it("a replayed edit in the panel is applied through the same key", () => {
-  box.begin("add a cafe", "r1"); box.onEvent(editEvent); box.resend("r1"); box.onEvent({ ...editEvent, eventId: "e9" });
+  box.begin("add a cafe", "r1");
+  box.onEvent(editEvent);
+  box.resend("r1");
+  box.onEvent({ ...editEvent, eventId: "e9" });
   expect(applyTripEdit.mock.calls.map((c) => c[1].key)).toEqual(["r1", "r1"]);
 });
 it("resend keeps what the request was sent with unless told otherwise", () => {
-  box.begin("add a cafe", "r1"); box.onEvent(editEvent);
-  box.resend("r2", { searchedInstead: true, intent: "search" }); box.onEvent(transportError);
+  box.begin("add a cafe", "r1");
+  box.onEvent(editEvent);
+  box.resend("r2", { searchedInstead: true, intent: "search" });
+  box.onEvent(transportError);
   box.resend("r2");
-  expect(box.current()).toMatchObject({ requestId: "r2", intent: "search", tripId: undefined, notice: undefined });
+  expect(box.current()).toMatchObject({
+    requestId: "r2",
+    intent: "search",
+    tripId: undefined,
+    notice: undefined,
+  });
 });
 // Review Focus 5
 it("a pick that fails re-opens the pick card", () => {
-  box.begin("add a cafe to my trip", "r1"); box.onEvent(pickEvent); box.resend("r2", { pickedTripId: "t1" });
-  expect(box.onEvent(notFoundError)).toBe(false); flush();
+  box.begin("add a cafe to my trip", "r1");
+  box.onEvent(pickEvent);
+  box.resend("r2", { pickedTripId: "t1" });
+  expect(box.onEvent(notFoundError)).toBe(false);
+  flush();
   expect(box.turn()!.pick!.pickedTripId).toBeUndefined();
 });
 
 // TripTurnPanel.test.tsx
 // Review Focus 2
-it("Search instead fires once", () => { q("trip-edit-search")!.click(); q("trip-edit-search")?.click(); expect(onSearchInstead).toHaveBeenCalledTimes(1); });
+it("Search instead fires once", () => {
+  q("trip-edit-search")!.click();
+  q("trip-edit-search")?.click();
+  expect(onSearchInstead).toHaveBeenCalledTimes(1);
+});
 it("draws the pick card and passes the pick on", () => {
-  mount({ turn: pickTurn }); rows()[0].click();
-  expect(text()).toContain("Which trip do you mean?"); expect(onPick).toHaveBeenCalledWith("t1");
+  mount({ turn: pickTurn });
+  rows()[0].click();
+  expect(text()).toContain("Which trip do you mean?");
+  expect(onPick).toHaveBeenCalledWith("t1");
 });
 it("draws the notice and passes Try again on", () => {
-  mount({ turn: droppedTurn }); q("trip-notice-retry")!.click();
+  mount({ turn: droppedTurn });
+  q("trip-notice-retry")!.click();
   expect(text()).toContain("The connection dropped before Loci answered. Try again.");
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
@@ -1044,7 +1349,9 @@ it("says when a turn was already handled", () => {
 });
 it("puts proposals under their line, after the edit card", () => {
   mount({ turn: mixedTurn });
-  expect(text().indexOf("Trip updated")).toBeLessThan(text().indexOf("Here's what I can change on your trip"));
+  expect(text().indexOf("Trip updated")).toBeLessThan(
+    text().indexOf("Here's what I can change on your trip"),
+  );
   expect(q("bound-trip-action")).not.toBeNull();
 });
 
@@ -1055,7 +1362,9 @@ it("a handled turn shows the panel and does not navigate", async () => {
   expect(q("trip-turn-panel")).not.toBeNull();
   expect(navigate).not.toHaveBeenCalled();
 });
-it("a search still navigates on start", async () => { expect(navigate).toHaveBeenCalledTimes(1); });
+it("a search still navigates on start", async () => {
+  expect(navigate).toHaveBeenCalledTimes(1);
+});
 it("Try again sends the same request id", async () => {
   // first stream drops before any event; click trip-notice-retry
   expect(request(1).requestId).toBe(request(0).requestId);
@@ -1086,10 +1395,12 @@ it("Try again on a dropped Search instead is still a search", async () => {
 ### Task 9: Ask Loci
 
 **Files:**
+
 - Modify: `src/lib/api/assistant.ts` (:40-60), `src/lib/assistant/turns.ts`, `src/lib/assistant/session.ts`, `src/components/assistant/AssistantCards.tsx`, `src/components/assistant/AssistantOverlay.tsx` (:257-310)
 - Test: `src/lib/assistant/turns.test.ts`, `src/lib/assistant/session.test.ts`, `src/components/assistant/AssistantOverlay.test.ts`; `src/lib/api/assistant.test.ts` (new)
 
 **Interfaces:**
+
 - Consumes: `toTripEditView` (Task 3), `applyTripEdit` (Task 4), `TripEditCard` via `LazyTripCards` (Task 5).
 - Produces:
 
@@ -1113,13 +1424,29 @@ AssistantTripEditCard(props: { card: Extract<Card, { kind: "trip-edit" }>; onNav
 
 ```ts
 // assistant.test.ts
-it("says it can draw trip edits", () => { expect(askRequest(params).capabilities).toEqual([AssistantCapability.TRIP_EDIT]); });
+it("says it can draw trip edits", () => {
+  expect(askRequest(params).capabilities).toEqual([AssistantCapability.TRIP_EDIT]);
+});
 // turns.test.ts
 it("turns trip_edited into one card keyed by trip and version", () => {
-  const ev = create(AssistantEventSchema, { event: { case: "tripEdited", value: { tripId: "t1", priorVersion: 3n, appliedVersion: 4n, summary: "Added LX Factory to day 2." } } });
+  const ev = create(AssistantEventSchema, {
+    event: {
+      case: "tripEdited",
+      value: {
+        tripId: "t1",
+        priorVersion: 3n,
+        appliedVersion: 4n,
+        summary: "Added LX Factory to day 2.",
+      },
+    },
+  });
   const t = applyEvent(applyEvent(newTurn(1, "add LX Factory"), ev), ev);
   expect(t.cards).toHaveLength(1);
-  expect(t.cards[0]).toMatchObject({ kind: "trip-edit", id: "trip-edit-t1:4", view: { key: "t1:4", state: "applied" } });
+  expect(t.cards[0]).toMatchObject({
+    kind: "trip-edit",
+    id: "trip-edit-t1:4",
+    view: { key: "t1:4", state: "applied" },
+  });
 });
 // session.test.ts
 it("hands an applied edit to the hook once, outside the reducer", async () => {
@@ -1128,7 +1455,9 @@ it("hands an applied edit to the hook once, outside the reducer", async () => {
 });
 // AssistantOverlay.test.ts
 it("draws the edit card with Undo and no Search instead", async () => {
-  expect(q("trip-edit")).not.toBeNull(); expect(q("trip-edit-undo")).not.toBeNull(); expect(q("trip-edit-search")).toBeNull();
+  expect(q("trip-edit")).not.toBeNull();
+  expect(q("trip-edit-undo")).not.toBeNull();
+  expect(q("trip-edit-search")).toBeNull();
 });
 it("a re-plan limit on confirm stays on the card", async () => {
   // api.confirm rejects ResourceExhausted with header replan_daily_limit
@@ -1152,10 +1481,12 @@ it("a re-plan limit on confirm stays on the card", async () => {
 ### Task 10: Recents
 
 **Files:**
+
 - Modify: `src/lib/api/recents.ts` (:195-262), `src/lib/recents/types.ts`, `src/lib/recents/activity-link.ts`, `src/components/features/Recents/ActivityRow.tsx`, `ActivityTypeChips.tsx`, `src/routes/recents/index.tsx` (:15-23)
 - Test: `src/lib/api/recents.test.ts`, `src/lib/recents/activity-link.test.ts`; `src/components/features/Recents/ActivityTypeChips.test.ts` (new)
 
 **Interfaces:**
+
 - Produces:
 
 ```ts
@@ -1173,10 +1504,16 @@ export const matchesActivityType = (entry: ActivityEntry, filterId: string): boo
 - [ ] **Step 1: Write the failing tests**
 
 ```ts
-it("asks for trip edits", async () => { expect(client.getInteractionHistory.mock.calls[0][0].includeTripEdits).toBe(true); });
+it("asks for trip edits", async () => {
+  expect(client.getInteractionHistory.mock.calls[0][0].includeTripEdits).toBe(true);
+});
 it("maps a trip edit row", async () => {
   // interaction: { id: "i1", entityId: "t1", entityType: "trip_edit", tripId: "t1", description: "Edited Lisbon · 3 days", metadata: { kind: "trip_edit" } }
-  expect(entries[0]).toMatchObject({ kind: "trip_edit", tripId: "t1", label: "Edited Lisbon · 3 days" });
+  expect(entries[0]).toMatchObject({
+    kind: "trip_edit",
+    tripId: "t1",
+    label: "Edited Lisbon · 3 days",
+  });
 });
 it("opens the trip", () => {
   expect(activityHref({ ...entry, kind: "trip_edit", tripId: "t1" })).toBe("/trips/t1");
@@ -1227,10 +1564,12 @@ No code. Each step records its result in the pull request description.
 Cut this task without touching any other. Places not found stay plain text.
 
 **Files:**
+
 - Modify: `src/components/chat/TripEditCard.tsx`
 - Test: `src/components/chat/TripEditCard.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `tripEdits.add`, `tripKeys`, `isTripConflict`, `rememberTrip` from `~/lib/api/trips`.
 - Produces: `TripEditCard` gains `addStop?: typeof tripEdits.add` (tests).
 
@@ -1243,15 +1582,32 @@ Cut this task without touching any other. Places not found stay plain text.
 - [ ] **Step 2: Write the failing tests**
 
 ```ts
-it("offers Add anyway to the owner when the trip is cached", () => { expect(chips()).toHaveLength(1); });
-it("offers nothing to a co-planner or without the cached trip", () => { expect(chips()).toHaveLength(0); });
+it("offers Add anyway to the owner when the trip is cached", () => {
+  expect(chips()).toHaveLength(1);
+});
+it("offers nothing to a co-planner or without the cached trip", () => {
+  expect(chips()).toHaveLength(0);
+});
 it("adds a name-only stop to the named day at the cached version", async () => {
-  chips()[0].click(); await flush();
-  expect(addStop).toHaveBeenCalledWith(expect.objectContaining({ tripId: "t1", dayId: "d2", baseVersion: 4n, stop: expect.objectContaining({ name: "Pasteis de Belem", poiId: "" }) }));
+  chips()[0].click();
+  await flush();
+  expect(addStop).toHaveBeenCalledWith(
+    expect.objectContaining({
+      tripId: "t1",
+      dayId: "d2",
+      baseVersion: 4n,
+      stop: expect.objectContaining({ name: "Pasteis de Belem", poiId: "" }),
+    }),
+  );
   expect(text()).toContain("Added");
 });
-it("asks for a day when none was named", () => { chips()[0].click(); expect(q("trip-edit-day-select")).not.toBeNull(); });
-it("a conflict says the trip changed", async () => { expect(text()).toContain("This trip changed. Try again."); });
+it("asks for a day when none was named", () => {
+  chips()[0].click();
+  expect(q("trip-edit-day-select")).not.toBeNull();
+});
+it("a conflict says the trip changed", async () => {
+  expect(text()).toContain("This trip changed. Try again.");
+});
 ```
 
 - [ ] **Step 3: Run them.** Expected: FAIL.
@@ -1270,10 +1626,12 @@ Do not start until `feat/live-day` is on `main`. This is the only task that may 
 - `?view=overview` already opens Overview there (`viewFromParam` in `src/lib/trips/live-day-host.ts`, tested in `src/routes/trips/[id].day.test.tsx` "goes where the link says"). No routing work is needed.
 
 **Files:**
+
 - Modify: `src/components/trip/TripStopRow.tsx`, `src/components/trip/TripOverview.tsx`, `src/lib/analytics.ts`, `src/lib/trips/apply-trip-edit.ts`, `src/lib/hooks/useChat.ts`, `src/components/features/Dashboard/DeskHero.tsx`, `src/routes/discover.tsx`, `size-budget.json` (only if needed)
 - Test: `src/components/trip/TripOverviewView.test.tsx`, `src/routes/trips/[id].day.test.tsx`, `src/lib/trips/apply-trip-edit.test.ts`
 
 **Interfaces:**
+
 - Consumes: `editHighlights`, `clearEditHighlights` (Task 3).
 - Produces: `TripStopRowProps.highlight?: "added" | "changed"`; analytics events `trip_edit_applied`, `trip_edit_undone`, `trip_edit_search_instead`, `trip_pick_chosen`.
 
@@ -1291,12 +1649,14 @@ Do not start until `feat/live-day` is on `main`. This is the only task that may 
 ```ts
 // TripOverviewView.test.tsx
 it("rings the stops an edit added or changed", async () => {
-  setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n });   // the trip is at version 4n
+  setEditHighlights("t1", { added: ["s1"], changed: ["s2"], version: 4n }); // the trip is at version 4n
   expect(row("s1").dataset.highlight).toBe("added");
   expect(row("s2").dataset.highlight).toBe("changed");
   expect(row("s3").dataset.highlight).toBeUndefined();
 });
-it("scrolls the first highlighted stop into view once", async () => { expect(scrollIntoView).toHaveBeenCalledTimes(1); });
+it("scrolls the first highlighted stop into view once", async () => {
+  expect(scrollIntoView).toHaveBeenCalledTimes(1);
+});
 it("drops the rings once the trip is edited again", async () => {
   // the trip query now answers version 5n
   expect(editHighlights("t1")).toBeUndefined();
@@ -1309,7 +1669,11 @@ it("opens a card's link on Overview with the rings on", async () => {
 });
 // apply-trip-edit.test.ts
 it("reports an applied edit and its undo, with counts only", async () => {
-  expect(capture).toHaveBeenCalledWith("trip_edit_applied", { added: 1, changed: 1, unresolved: 0 });
+  expect(capture).toHaveBeenCalledWith("trip_edit_applied", {
+    added: 1,
+    changed: 1,
+    unresolved: 0,
+  });
   expect(capture).toHaveBeenCalledWith("trip_edit_undone", expect.any(Object));
 });
 ```
