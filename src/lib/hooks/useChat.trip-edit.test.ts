@@ -246,6 +246,99 @@ describe("a trip edit in the chat thread", () => {
     expect(sessionStorage.getItem("completedStreamingSession")).not.toBeNull();
   });
 
+  it("a trip turn of proposals alone still gets the proposals line", async () => {
+    script(() => stream(proposalEv, completeEv("e-end", "s1")));
+    mountChat();
+    await flush();
+    chat.newChat();
+    await say("set the dates to 12 to 17 November");
+    expect(types()).toEqual(["assistant", "user", "assistant", "trip-action"]);
+    expect(chat.messages()[2]).toMatchObject({
+      content: "Here's what I can change on your trip — confirm the ones you want.",
+      showResults: false,
+    });
+    expect(localStorage.getItem("localChatSessions")).toBeNull();
+    expect(sessionStorage.getItem("completedStreamingSession")).toBeNull();
+  });
+
+  // A session follow-up may carry a replace_plan card on its search.
+  it("a continued search with results and a replace_plan card ends as a search", async () => {
+    const replacePlanEv: EventInit = {
+      eventId: "e3",
+      payload: {
+        case: "actionProposal",
+        value: {
+          proposal: {
+            id: "p8",
+            tripId: "t1",
+            action: { kind: { case: "replacePlan", value: { dayCount: 3, stopCount: 12 } } },
+          },
+        },
+      },
+    };
+    script(
+      () =>
+        stream(
+          {
+            eventId: "e0",
+            payload: { case: "start", value: { sessionId: "s1", cityName: "Lisbon" } },
+          },
+          completeEv("e-end", "s1"),
+        ),
+      () =>
+        stream(
+          { eventId: "e1", payload: { case: "progress", value: { stage: "x" } } },
+          {
+            eventId: "e2",
+            payload: { case: "generalPois", value: { pois: [{ id: "p1", name: "Alfama" }] } },
+          },
+          replacePlanEv,
+          completeEv("e-end2", "s1"),
+        ),
+    );
+    mountChat();
+    await say("3 days in Lisbon");
+    localStorage.clear();
+    sessionStorage.clear();
+    await say("make it more relaxed");
+    expect(request(1).sessionId).toBe("s1");
+    expect(types().slice(-2)).toEqual(["assistant", "trip-action"]);
+    const answer = chat.messages().at(-2)!;
+    expect(answer).toMatchObject({ type: "assistant", hasItinerary: true, showResults: true });
+    expect(answer.content).not.toBe(
+      "Here's what I can change on your trip — confirm the ones you want.",
+    );
+    expect(answer.streamingData?.points_of_interest).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem("localChatSessions")!)[0]).toMatchObject({ id: "s1" });
+    expect(sessionStorage.getItem("completedStreamingSession")).not.toBeNull();
+  });
+
+  it("a hotel report with a proposal of its own keeps the proposals ending", async () => {
+    script(() =>
+      stream(
+        {
+          eventId: "e1",
+          payload: {
+            case: "hotelComparison",
+            value: { report: { id: "r1", verdict: "Verdi 254.", stayProposalId: "p-stay" } },
+          },
+        },
+        proposalEv,
+        completeEv("e-end", "s1"),
+      ),
+    );
+    mountChat();
+    await flush();
+    chat.newChat();
+    await say("compare these two hotels");
+    expect(types()).toEqual(["assistant", "user", "assistant", "hotel-report", "trip-action"]);
+    expect(chat.messages()[2]).toMatchObject({
+      content: "Here's what I can change on your trip — confirm the ones you want.",
+      showResults: false,
+    });
+    expect(localStorage.getItem("localChatSessions")).toBeNull();
+  });
+
   it("a stopped stream does not say it was handled", async () => {
     script((signal) => hanging(signal));
     mountChat({ embedded: true });

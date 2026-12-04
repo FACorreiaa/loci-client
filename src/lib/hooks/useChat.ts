@@ -770,11 +770,12 @@ export function useChat(
       if (pid) void queryClient.invalidateQueries({ queryKey: ["chatSessions", pid] });
       return;
     }
-    // A turn that proposed changes has cards, not results: no local
-    // "itinerary" session entry (it has no city), but the server's session
-    // list still refreshes. After an edit card, this line sits between it
-    // and the proposals.
-    if (t.proposed > 0) {
+    // A turn that proposed changes and brought no result has cards, not
+    // results: no local "itinerary" session entry (it has no city), but the
+    // server's session list still refreshes. After an edit card, this line
+    // sits between it and the proposals. A search that also proposed (a
+    // follow-up's replace_plan) ends as a search below; its cards follow.
+    if (t.proposed > 0 && !responseHasContent(completed.data)) {
       if (completed.sessionId) setSessionId(completed.sessionId);
       patchMessage(streamId, {
         content: "Here's what I can change on your trip — confirm the ones you want.",
