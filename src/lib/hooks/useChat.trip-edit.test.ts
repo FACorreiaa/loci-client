@@ -695,6 +695,10 @@ describe("leaving a turn that is still running", () => {
     await say("3 days in Lisbon");
     expect(chat.isLoading()).toBe(true);
     chat.loadSession(porto);
+    await flush();
+    // Nothing runs now: the header is not left "thinking".
+    expect(chat.muse().phase).not.toBe("working");
+    expect(chat.isLoading()).toBe(false);
     await say("and a museum");
     expect(streamChat).toHaveBeenCalledTimes(2);
     // The old run is stopped, and nothing it still sends reaches this chat.

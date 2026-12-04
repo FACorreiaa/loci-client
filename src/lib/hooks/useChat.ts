@@ -853,7 +853,7 @@ export function useChat(
     setStreamProgress("");
     setStreamingMessageId(null);
     setStreamingSession(null);
-    dispatchMuse({ kind: "settle" });
+    dispatchMuse({ kind: "leave" });
     // By request id: no id would stop every run, the background ones too.
     streamingService.stop(t.requestId);
   };
