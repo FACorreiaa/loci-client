@@ -1,6 +1,7 @@
 import { createSignal } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AssistantApi, AskParams } from "../api/assistant";
+import { logger } from "../logger";
 import { SentenceChunker } from "./sentences";
 import type { TripEditView } from "../trips/trip-edit";
 import { applyEvent, newTurn, tripEditViewOf, type Card, type Turn } from "./turns";
@@ -59,8 +60,14 @@ export function createAssistantSession(
         update(id, (t) => applyEvent(t, event));
         // After the update and outside the reducer: applying an edit writes the
         // query cache and raises a toast, which a reducer must not do.
-        if (event.event.case === "tripEdited")
-          hooks?.onTripEdit?.(tripEditViewOf(event.event.value));
+        if (event.event.case === "tripEdited") {
+          try {
+            hooks?.onTripEdit?.(tripEditViewOf(event.event.value));
+          } catch (err) {
+            // A failed cache write must not end the turn as a dropped connection.
+            logger.warn("trip edit hook failed", { err });
+          }
+        }
       }
       speak(chunker.flush());
       // A stream that ends without a Done lost its connection part way.

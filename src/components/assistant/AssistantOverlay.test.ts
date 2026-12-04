@@ -5,6 +5,10 @@ import { flush as settle } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("@/lib/api", () => ({ chatService: {} }));
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
+vi.mock("~/lib/trips/apply-trip-edit", async (orig) => ({
+  ...(await orig<typeof import("~/lib/trips/apply-trip-edit")>()),
+  applyTripEdit: vi.fn(),
+}));
 import { createComponent } from "solid-js";
 import { render } from "@solidjs/web";
 import { create } from "@bufbuild/protobuf";
@@ -16,6 +20,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AssistantApi, AskParams } from "~/lib/api/assistant";
+import { applyTripEdit } from "~/lib/trips/apply-trip-edit";
 import AssistantOverlay, { type AssistantOverlayProps } from "./AssistantOverlay";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -239,6 +244,15 @@ describe("AssistantOverlay", () => {
     await vi.waitFor(() => expect(byTest("trip-edit")).not.toBeNull());
     expect(byTest("trip-edit-undo")).not.toBeNull();
     expect(byTest("trip-edit-search")).toBeNull();
+  });
+
+  it("applies a streamed edit to the cache once", async () => {
+    vi.mocked(applyTripEdit).mockClear();
+    mount([edited, done()]);
+    typeAndSend("add LX Factory");
+    await flush();
+    expect(applyTripEdit).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(applyTripEdit).mock.calls[0][1].key).toBe("t1:4");
   });
 
   it("a re-plan limit on confirm stays on the card", async () => {
