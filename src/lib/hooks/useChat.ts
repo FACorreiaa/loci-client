@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { detectDomain, useGetChatSessionsQuery } from "~/lib/api/llm";
 import { stripPromptWrapper } from "~/lib/api/prompt-wrapper";
 import { createStreamingSession, streamingService } from "~/lib/chat-stream";
-import { newRequestId } from "~/lib/streaming-service";
+import { newRequestId, responseHasContent } from "~/lib/streaming-service";
 import type { TravelProfile } from "~/components/chat";
 import { useUserLocation } from "~/contexts/LocationContext";
 import { useDefaultSearchProfile, useSearchProfiles } from "~/lib/api/profiles";
@@ -32,19 +32,42 @@ import type {
   ActionProposal,
   HotelComparisonReport,
   LociStreamEvent,
+  TripCandidate,
 } from "~/lib/streaming/chatStream";
 import { rememberTrip, tripKeys, type Trip } from "~/lib/api/trips";
 import { foldHotelEvent, isFoldedProposal } from "~/lib/chat/hotel-report-messages";
 import type { StayAdded } from "~/lib/hotels/stay-from-report";
+import type { TripNoticeData } from "~/components/chat/TripNotice";
+import {
+  HANDLED_MESSAGE,
+  foldTripMessages,
+  noticeFor,
+  startsSearch,
+  type ThreadTurn,
+} from "~/lib/chat/trip-turn";
+import { createRetryIds, retryKey } from "~/lib/streaming/retry-id";
+import { applyTripEdit } from "~/lib/trips/apply-trip-edit";
+import { toTripEditView, type TripEditView } from "~/lib/trips/trip-edit";
 
 export interface ChatMessage {
   id: string;
   /**
    * "watch-proposal" renders a standing-task card instead of a bubble;
    * "trip-action" a change the planner proposes to the chat's trip;
-   * "hotel-report" a comparison of hotel links the traveller pasted.
+   * "hotel-report" a comparison of hotel links the traveller pasted;
+   * "trip-edit" an AI edit the server applied to a trip; "trip-pick" the
+   * trips a message could mean; "notice" a trip turn that got no answer.
    */
-  type: "user" | "assistant" | "error" | "watch-proposal" | "trip-action" | "hotel-report";
+  type:
+    | "user"
+    | "assistant"
+    | "error"
+    | "watch-proposal"
+    | "trip-action"
+    | "hotel-report"
+    | "trip-edit"
+    | "trip-pick"
+    | "notice";
   content: string;
   timestamp: Date;
   hasItinerary?: boolean;
@@ -66,6 +89,49 @@ export interface ChatMessage {
   stayProposal?: ActionProposal;
   /** Set once one of the report's hotels is a trip's stay. */
   stayAdded?: StayAdded;
+  /** Set on "trip-edit" messages. Carries bigints: never stored. */
+  tripEdit?: TripEditView;
+  /** Set on "trip-pick" messages; `pickedTripId` once a trip is picked and sent. */
+  tripPick?: { title: string; candidates: TripCandidate[]; pickedTripId?: string };
+  /** Set on "notice" messages. */
+  notice?: TripNoticeData;
+  /** The message was sent again as a search from this card or notice. */
+  searchedInstead?: boolean;
+  // What the turn's request was sent with, on its trip-edit, trip-pick and
+  // notice messages: what Search instead, a pick and Try again re-send.
+  requestId?: string;
+  requestText?: string;
+  requestIntent?: "search";
+  /** The trip sent, or null for none. */
+  requestTripId?: string | null;
+}
+
+/** One send's state, kept in plain fields: its events and its end read them in the same frame. */
+interface Turn extends ThreadTurn {
+  beforeId: string;
+  /** The retry key, when `retryIds` gave the id (a typed message, and its Try again). */
+  key?: string;
+  sawComplete: boolean;
+  /** An edit or pick card was drawn. */
+  tripCards: boolean;
+  noticed: boolean;
+  /** The connection dropped after a card: the turn did answer, and ends as a complete would. */
+  answered: boolean;
+  proposed: number;
+  reported: boolean;
+  /** The pick card this send was made from. */
+  pickId?: string;
+}
+
+interface SendOptions {
+  intent?: "search";
+  /** null sends no trip; undefined sends the chat's own. */
+  tripId?: string | null;
+  /** A new id when absent. */
+  requestId?: string;
+  /** A typed message: its bubble goes in the thread and the composer empties. */
+  userBubble?: boolean;
+  pickId?: string;
 }
 
 const MAX_LOCAL_SESSIONS = 10;
@@ -111,6 +177,11 @@ export function useChat(
      * this chat reads and writes neither.
      */
     embedded?: boolean;
+    /**
+     * An AI edit was applied to a trip, or undone: the trip as it now is.
+     * Not called once this chat is gone, though a toast's Undo can still run.
+     */
+    onTripEdited?: (trip: Trip) => void;
   } = {},
 ) {
   const queryClient = useQueryClient();
@@ -233,19 +304,51 @@ export function useChat(
   // A hotel comparison is its turn's whole answer: the report is one message,
   // and the choose_stay proposal that follows rides on it instead of becoming
   // a second card (lib/chat/hotel-report-messages.ts).
-  let proposedThisTurn = 0;
-  let reportedThisTurn = false;
-  const onStreamEvent = (event: LociStreamEvent) => {
+  //
+  // An AI trip edit or a trip pick is a card of its own, keyed by the turn's
+  // request id (lib/chat/trip-turn.ts); the edit is applied as it arrives.
+  const onStreamEvent = (event: LociStreamEvent, t: Turn) => {
     dispatchMuse(event);
-    if (event.kind !== "action_proposal" && event.kind !== "hotel_comparison") return;
-    // Folded inside the update, so it works on the thread with every earlier
-    // write of this frame applied, not on a `messages()` that lags them.
-    setMessages((prev) => {
-      const next = foldHotelEvent(prev, event);
-      if (event.kind === "hotel_comparison") reportedThisTurn = true;
-      else if (!isFoldedProposal(next, event.proposal.id)) proposedThisTurn++;
-      return next;
-    });
+    if (startsSearch(event)) t.sawSearch = true;
+    if (event.kind === "complete") {
+      t.sawComplete = true;
+      if (t.key) {
+        retryIds.settled(t.key);
+        retryKeys.delete(t.requestId);
+      }
+    }
+    if (event.kind === "action_proposal" || event.kind === "hotel_comparison") {
+      // Folded inside the update, so it works on the thread with every earlier
+      // write of this frame applied, not on a `messages()` that lags them.
+      setMessages((prev) => {
+        const next = foldHotelEvent(prev, event);
+        if (event.kind === "hotel_comparison") t.reported = true;
+        else if (!isFoldedProposal(next, event.proposal.id)) t.proposed++;
+        return next;
+      });
+      return;
+    }
+    if (event.kind === "trip_edit" || event.kind === "trip_pick") {
+      t.tripCards = true;
+      // Applied before its card is drawn: the card's Undo reads what apply set up.
+      if (event.kind === "trip_edit") {
+        applyTripEdit(queryClient, toTripEditView(event.edit, event.message, t.requestId), {
+          onTrip,
+        });
+      }
+      setMessages((prev) => foldTripMessages(prev, event, t));
+      return;
+    }
+    if (event.kind !== "error") return;
+    // The edit answered before the connection dropped: nothing to try again.
+    if (event.transport && t.tripCards) {
+      t.answered = true;
+      return;
+    }
+    if (!noticeFor(event, t.sawSearch)) return;
+    t.noticed = true;
+    if (t.key) retryIds.failed(t.key);
+    setMessages((prev) => foldTripMessages(prev, event, t));
   };
 
   /** One of a report's hotels is now a trip's stay: the card's buttons are done. */
@@ -275,21 +378,60 @@ export function useChat(
   const dismissTripAction = (messageId: string) =>
     setMessages((prev) => prev.filter((m) => m.id !== messageId));
 
-  const sendMessage = async () => {
-    if (!currentMessage().trim() || isLoading()) return;
-    proposedThisTurn = 0;
-    reportedThisTurn = false;
+  // Plain, not the isLoading signal: a second tap in the same frame must see
+  // the first. Set when a request goes out, cleared when its turn ends.
+  let sending = false;
+  // This chat's own: "Try again" and the same words typed again reuse the id
+  // of a send that failed, so the server replays an edit instead of making it twice.
+  const retryIds = createRetryIds();
+  /** The retry key of each id `retryIds` gave. */
+  const retryKeys = new Map<string, string>();
+  /** Cards and notices already sent again as a search. */
+  const searchedInstead = new Set<string>();
+  let turnSeq = 0;
 
-    const messageContent = currentMessage().trim();
-    appendMessage({
-      id: `msg-${Date.now()}`,
-      type: "user",
-      content: messageContent,
-      timestamp: new Date(),
-    });
+  // A toast's Undo can outlive this chat; the page it would tell is gone by then.
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+  });
+  const onTrip = (trip: Trip) => {
+    if (!disposed) opts.onTripEdited?.(trip);
+  };
+
+  const send = async (text: string, o: SendOptions = {}) => {
+    if (sending) return;
+    sending = true;
+    const requestId = o.requestId ?? newRequestId();
+    const tripId = o.tripId === null ? null : (o.tripId ?? opts.tripId?.() ?? null);
+
+    if (o.userBubble) {
+      appendMessage({
+        id: `msg-${Date.now()}`,
+        type: "user",
+        content: text,
+        timestamp: new Date(),
+      });
+    }
 
     // Push a streaming placeholder the stream patches live (text + results).
-    const streamId = `msg-${Date.now()}-response`;
+    const streamId = `msg-${Date.now()}-${++turnSeq}-response`;
+    const t: Turn = {
+      requestId,
+      text,
+      sawSearch: false,
+      beforeId: streamId,
+      intent: o.intent,
+      tripId,
+      key: retryKeys.get(requestId),
+      sawComplete: false,
+      tripCards: false,
+      noticed: false,
+      answered: false,
+      proposed: 0,
+      reported: false,
+      pickId: o.pickId,
+    };
     setStreamingMessageId(streamId);
     appendMessage({
       id: streamId,
@@ -299,26 +441,77 @@ export function useChat(
       streaming: true,
     });
 
-    setCurrentMessage("");
+    if (o.userBubble) setCurrentMessage("");
     setIsLoading(true);
     setStreamProgress("Analyzing your request...");
     dispatchMuse({ kind: "send" });
-    offerStandingTask(messageContent);
+    if (o.userBubble) offerStandingTask(text);
 
     try {
       const currentSessionId = sessionId();
       if (currentSessionId) {
-        await continueExistingSession(currentSessionId, messageContent, streamId);
+        await continueExistingSession(currentSessionId, t);
       } else {
-        await startNewSession(messageContent, streamId);
+        await startNewSession(t);
       }
     } catch (error) {
       logger.error("Error sending message:", error);
-      finishWithError(
-        streamId,
-        "Sorry, there was an error processing your request. Please try again.",
-      );
+      finishWithError(t, "Sorry, there was an error processing your request. Please try again.");
     }
+  };
+
+  const sendMessage = async () => {
+    const text = currentMessage().trim();
+    if (!text || sending) return;
+    const key = retryKey(text, opts.tripId?.());
+    const requestId = retryIds.idFor(key);
+    retryKeys.set(requestId, key);
+    await send(text, { requestId, userBubble: true });
+  };
+
+  const findMessage = (id: string) => messages().find((m) => m.id === id);
+  const setPicked = (messageId: string, tripId: string | undefined) =>
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId && m.tripPick
+          ? { ...m, tripPick: { ...m.tripPick, pickedTripId: tripId } }
+          : m,
+      ),
+    );
+
+  /**
+   * The card's message again as a search, with no trip and a new id. The
+   * edit it answered stays applied. Once per card, however often it is tapped.
+   */
+  const searchInstead = (messageId: string) => {
+    if (sending || searchedInstead.has(messageId)) return;
+    const text = findMessage(messageId)?.requestText;
+    if (!text) return;
+    searchedInstead.add(messageId);
+    patchMessage(messageId, { searchedInstead: true });
+    void send(text, { intent: "search", tripId: null });
+  };
+
+  /** The pick card's message again, about the trip picked, with a new id. */
+  const pickTrip = (messageId: string, tripId: string) => {
+    if (sending) return;
+    const m = findMessage(messageId);
+    if (!m?.tripPick || m.tripPick.pickedTripId || !m.requestText) return;
+    setPicked(messageId, tripId);
+    void send(m.requestText, { tripId, pickId: messageId });
+  };
+
+  /** The notice goes, and exactly the request that failed is sent again: same id. */
+  const retry = (messageId: string) => {
+    if (sending) return;
+    const m = findMessage(messageId);
+    if (!m?.notice || !m.requestId || !m.requestText) return;
+    setMessages((prev) => prev.filter((x) => x.id !== messageId));
+    void send(m.requestText, {
+      requestId: m.requestId,
+      intent: m.requestIntent,
+      tripId: m.requestTripId ?? null,
+    });
   };
 
   /**
@@ -360,17 +553,25 @@ export function useChat(
   const dismissStandingTask = (proposalMessageId: string) =>
     setMessages((prev) => prev.filter((m) => m.id !== proposalMessageId));
 
-  const finishWithError = (streamId: string, content: string) => {
+  /** The turn failed. One that got a notice shows only the notice. */
+  const finishWithError = (t: Turn, content: string) => {
+    sending = false;
     dispatchMuse({ kind: "error" });
     setIsLoading(false);
     setStreamProgress("");
     setStreamingMessageId(null);
-    patchMessage(streamId, {
+    if (t.noticed) {
+      setMessages((prev) => prev.filter((m) => m.id !== t.beforeId));
+      return;
+    }
+    patchMessage(t.beforeId, {
       type: "error",
       content,
       streaming: false,
       streamingData: undefined,
     });
+    // The trip picked may be gone: the pick card's rows open again.
+    if (t.pickId) setPicked(t.pickId, undefined);
   };
 
   const persistLocalSession = (completed: any) => {
@@ -402,42 +603,45 @@ export function useChat(
     }
   };
 
-  const startNewSession = async (messageContent: string, streamId: string) => {
-    const domain = detectDomain(messageContent);
+  const startNewSession = async (t: Turn) => {
+    const domain = detectDomain(t.text);
     const session = createStreamingSession(domain);
-    session.query = messageContent;
+    session.query = t.text;
     setStreamingSession(session);
     keepStreaming("currentStreamingSession", session);
 
     const profile = activeProfileId();
     if (!profile) throw new Error("No search profile found");
 
-    activeRequestId = newRequestId();
+    activeRequestId = t.requestId;
     streamingService.startStream(
       {
-        message: messageContent,
-        requestId: activeRequestId,
+        message: t.text,
+        requestId: t.requestId,
         profileId: profile,
         userLocation: requestLocation(),
-        tripId: opts.tripId?.(),
+        tripId: t.tripId ?? undefined,
         rendersHotelComparison: true,
+        rendersTripEdit: true,
+        intent: t.intent,
       },
       {
         session,
         hostPath: chatHostPath(),
-        onEvent: onStreamEvent,
+        onEvent: (event) => onStreamEvent(event, t),
         onProgress: (updated) => {
           setStreamingSession({ ...updated });
           setStreamProgress(progressLabel(updated));
           // Live: surface partial results in the streaming message as they arrive.
-          patchMessage(streamId, { streamingData: updated.data });
+          patchMessage(t.beforeId, { streamingData: updated.data });
           keepStreaming("currentStreamingSession", updated);
         },
-        onComplete: (completed) => finalizeStream(completed, streamId),
+        onComplete: (completed) => finalizeStream(completed, t),
         onError: (error) => {
-          logger.error("Streaming error:", error);
+          if (t.answered) return finalizeStream(session, t);
+          if (!t.noticed) logger.error("Streaming error:", error);
           finishWithError(
-            streamId,
+            t,
             startErrorMessage(error, `Sorry, there was an error processing your request: ${error}`),
           );
         },
@@ -445,13 +649,9 @@ export function useChat(
     );
   };
 
-  const continueExistingSession = async (
-    existingSessionId: string,
-    messageContent: string,
-    streamId: string,
-  ) => {
+  const continueExistingSession = async (existingSessionId: string, t: Turn) => {
     setStreamProgress("Continuing conversation...");
-    const domain = detectDomain(messageContent);
+    const domain = detectDomain(t.text);
     const profile = activeProfileId();
     if (!profile) throw new Error("No search profile found");
 
@@ -459,7 +659,7 @@ export function useChat(
       streamingSession()?.city || streamingSession()?.data?.general_city_data?.city || "";
 
     const session = createStreamingSession(domain);
-    session.query = messageContent;
+    session.query = t.text;
     session.sessionId = existingSessionId;
     session.city = currentCity;
     setStreamingSession(session);
@@ -468,22 +668,24 @@ export function useChat(
     // resumes the existing session instead of minting a new one. An expired
     // session surfaces as an error event (onError), which clears sessionId so the
     // next send starts fresh.
-    activeRequestId = newRequestId();
+    activeRequestId = t.requestId;
     streamingService.startStream(
       {
-        message: messageContent,
-        requestId: activeRequestId,
+        message: t.text,
+        requestId: t.requestId,
         profileId: profile,
         sessionId: existingSessionId,
         cityName: currentCity,
         userLocation: requestLocation(),
-        tripId: opts.tripId?.(),
+        tripId: t.tripId ?? undefined,
         rendersHotelComparison: true,
+        rendersTripEdit: true,
+        intent: t.intent,
       },
       {
         session,
         hostPath: chatHostPath(),
-        onEvent: onStreamEvent,
+        onEvent: (event) => onStreamEvent(event, t),
         onProgress: (updated) => {
           setStreamingSession({ ...updated });
           setStreamProgress(
@@ -491,15 +693,16 @@ export function useChat(
               ? `Processing updates for ${updated.data.general_city_data.city}...`
               : "Processing your follow-up request...",
           );
-          patchMessage(streamId, { streamingData: updated.data });
+          patchMessage(t.beforeId, { streamingData: updated.data });
           keepStreaming("currentStreamingSession", updated);
         },
-        onComplete: (completed) => finalizeStream(completed, streamId),
+        onComplete: (completed) => finalizeStream(completed, t),
         onError: (error) => {
-          logger.error("ContinueChat streaming error:", error);
+          if (t.answered) return finalizeStream(session, t);
+          if (!t.noticed) logger.error("ContinueChat streaming error:", error);
           if (error.includes("not found") || error.includes("expired")) setSessionId(null);
           finishWithError(
-            streamId,
+            t,
             startErrorMessage(
               error,
               `Sorry, there was an error: ${error}. Try sending your message again.`,
@@ -511,18 +714,46 @@ export function useChat(
   };
 
   /** Finalize the streaming placeholder into a completed assistant message. */
-  const finalizeStream = (completed: any, streamId: string) => {
+  const finalizeStream = (completed: any, t: Turn) => {
     // Also covers a stopped stream or one that ended without a complete frame.
+    sending = false;
     dispatchMuse({ kind: "complete" });
     setStreamingSession(completed);
     setIsLoading(false);
     setStreamProgress("");
     setStreamingMessageId(null);
+    const streamId = t.beforeId;
+    // A trip turn's answer is its edit or pick card. It saves no session of
+    // its own: no local entry, no completed streaming session.
+    if (t.tripCards && t.proposed === 0) {
+      if (completed.sessionId) setSessionId(completed.sessionId);
+      setMessages((prev) => prev.filter((m) => m.id !== streamId));
+      return;
+    }
+    // Only `complete`: the server had already done what was asked.
+    if (
+      t.sawComplete &&
+      !t.sawSearch &&
+      !t.tripCards &&
+      !t.reported &&
+      !t.noticed &&
+      t.proposed === 0 &&
+      !responseHasContent(completed.data)
+    ) {
+      if (completed.sessionId) setSessionId(completed.sessionId);
+      patchMessage(streamId, {
+        content: HANDLED_MESSAGE,
+        hasItinerary: false,
+        showResults: false,
+        streaming: false,
+      });
+      return;
+    }
     // A hotel comparison is already in the thread as its own card. The turn
     // has no results to list, so it gets no "here's your itinerary" line and
     // no empty results block; its placeholder simply goes. The session is
     // kept, so a follow-up continues the same conversation.
-    if (reportedThisTurn && proposedThisTurn === 0) {
+    if (t.reported && t.proposed === 0) {
       if (completed.sessionId) setSessionId(completed.sessionId);
       setMessages((prev) => prev.filter((m) => m.id !== streamId));
       const pid = activeProfileId();
@@ -531,8 +762,9 @@ export function useChat(
     }
     // A turn that proposed changes has cards, not results: no local
     // "itinerary" session entry (it has no city), but the server's session
-    // list still refreshes.
-    if (proposedThisTurn > 0) {
+    // list still refreshes. After an edit card, this line sits between it
+    // and the proposals.
+    if (t.proposed > 0) {
       if (completed.sessionId) setSessionId(completed.sessionId);
       patchMessage(streamId, {
         content: "Here's what I can change on your trip — confirm the ones you want.",
@@ -775,6 +1007,10 @@ export function useChat(
     toggleResultExpansion,
     saveMessage,
     shareMessage,
+    // AI trip edits
+    searchInstead,
+    pickTrip,
+    retry,
     // standing tasks
     watchSessionId,
     confirmStandingTask,

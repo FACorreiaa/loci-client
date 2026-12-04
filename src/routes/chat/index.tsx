@@ -1,4 +1,13 @@
-import { For, Show, createSignal, createEffect, createMemo, onFlush } from "solid-js";
+import {
+  For,
+  Match,
+  Show,
+  Switch,
+  createSignal,
+  createEffect,
+  createMemo,
+  onFlush,
+} from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { Loader2, MapPin } from "~/ui/icons";
@@ -13,6 +22,12 @@ import {
 } from "~/components/chat";
 import ChatMessage from "~/components/chat/ChatMessage";
 import TripActionCard from "~/components/chat/TripActionCard";
+import {
+  BoundTripActionCard,
+  TripEditCard,
+  TripNotice,
+  TripPickCard,
+} from "~/components/chat/LazyTripCards";
 import HotelComparisonCard from "~/components/chat/LazyHotelComparisonCard";
 import { useChat } from "~/lib/hooks/useChat";
 import { getChatSessionSummary } from "~/lib/api/llm";
@@ -260,77 +275,117 @@ export default function ChatPage() {
             </Show>
             <For each={chat.messages()}>
               {(message) => (
-                <Show
-                  when={message.type === "hotel-report" && message.hotelReport}
+                <Switch
                   fallback={
-                    <Show
-                      when={message.type === "trip-action" && message.tripAction}
-                      fallback={
-                        <Show
-                          when={message.type === "watch-proposal" && message.watchProposal}
-                          fallback={
-                            <ChatMessage
-                              message={message}
-                              expanded={chat.expandedResults().has(message.id)}
-                              onToggle={chat.toggleResultExpansion}
-                              onItemClick={handleItemClick}
-                              onSave={chat.saveMessage}
-                              onShare={chat.shareMessage}
-                            />
-                          }
-                        >
-                          {(proposal) => (
-                            <WatchProposalCard
-                              proposal={proposal()}
-                              sessionId={chat.watchSessionId()}
-                              onCreated={(confirmation) =>
-                                chat.confirmStandingTask(message.id, confirmation)
-                              }
-                              onDismiss={() => chat.dismissStandingTask(message.id)}
-                            />
-                          )}
-                        </Show>
-                      }
-                    >
-                      {(proposal) => (
-                        <TripActionCard
-                          proposal={proposal()}
-                          baseVersion={tripQuery.data?.version}
-                          suggestion={!!tripQuery.data?.owner}
-                          onConflict={(id) =>
-                            queryClient.invalidateQueries({ queryKey: tripKeys.detail(id) })
-                          }
-                          onApplied={(trip, confirmation) =>
-                            chat.applyTripAction(message.id, trip, confirmation)
-                          }
-                          onDismissed={() => chat.dismissTripAction(message.id)}
-                        />
-                      )}
-                    </Show>
+                    <ChatMessage
+                      message={message}
+                      expanded={chat.expandedResults().has(message.id)}
+                      onToggle={chat.toggleResultExpansion}
+                      onItemClick={handleItemClick}
+                      onSave={chat.saveMessage}
+                      onShare={chat.shareMessage}
+                    />
                   }
                 >
-                  {(report) => (
-                    <HotelComparisonCard
-                      report={report()}
-                      source="chat"
-                      proposal={message.stayProposal}
-                      // Only the trip this chat is about is held here; for any
-                      // other the card reads the trip itself before applying.
-                      tripVersion={
-                        tripQuery.data && tripQuery.data.id === message.stayProposal?.tripId
-                          ? tripQuery.data.version
-                          : undefined
-                      }
-                      added={message.stayAdded}
-                      onAdded={(added, trip) => chat.settleHotelReport(message.id, added, trip)}
-                      onConflict={(id) =>
-                        queryClient.invalidateQueries({ queryKey: tripKeys.detail(id) })
-                      }
-                      // Into the composer, not sent: the report stays on screen.
-                      onPlanTrip={(query) => chat.setCurrentMessage(query)}
-                    />
-                  )}
-                </Show>
+                  <Match when={message.type === "hotel-report" && message.hotelReport}>
+                    {(report) => (
+                      <HotelComparisonCard
+                        report={report()}
+                        source="chat"
+                        proposal={message.stayProposal}
+                        // Only the trip this chat is about is held here; for any
+                        // other the card reads the trip itself before applying.
+                        tripVersion={
+                          tripQuery.data && tripQuery.data.id === message.stayProposal?.tripId
+                            ? tripQuery.data.version
+                            : undefined
+                        }
+                        added={message.stayAdded}
+                        onAdded={(added, trip) => chat.settleHotelReport(message.id, added, trip)}
+                        onConflict={(id) =>
+                          queryClient.invalidateQueries({ queryKey: tripKeys.detail(id) })
+                        }
+                        // Into the composer, not sent: the report stays on screen.
+                        onPlanTrip={(query) => chat.setCurrentMessage(query)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={message.type === "trip-edit" && message.tripEdit}>
+                    {(view) => (
+                      <TripEditCard
+                        view={view()}
+                        searchedInstead={message.searchedInstead}
+                        onSearchInstead={() => chat.searchInstead(message.id)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={message.type === "trip-pick" && message.tripPick}>
+                    {(pick) => (
+                      <TripPickCard
+                        title={pick().title}
+                        candidates={pick().candidates}
+                        pickedTripId={pick().pickedTripId}
+                        onPick={(id) => chat.pickTrip(message.id, id)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={message.type === "notice" && message.notice}>
+                    {(notice) => (
+                      <TripNotice
+                        notice={notice()}
+                        searchedInstead={message.searchedInstead}
+                        onSearchInstead={() => chat.searchInstead(message.id)}
+                        onRetry={() => chat.retry(message.id)}
+                      />
+                    )}
+                  </Match>
+                  <Match
+                    when={
+                      message.type === "trip-action" &&
+                      message.tripAction?.tripId !== tripQuery.data?.id &&
+                      message.tripAction
+                    }
+                  >
+                    {(proposal) => (
+                      // A proposal for a trip this chat does not hold reads that trip itself.
+                      <BoundTripActionCard
+                        proposal={proposal()}
+                        onApplied={(trip, confirmation) =>
+                          chat.applyTripAction(message.id, trip, confirmation)
+                        }
+                        onDismissed={() => chat.dismissTripAction(message.id)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={message.type === "trip-action" && message.tripAction}>
+                    {(proposal) => (
+                      <TripActionCard
+                        proposal={proposal()}
+                        baseVersion={tripQuery.data?.version}
+                        suggestion={!!tripQuery.data?.owner}
+                        onConflict={(id) =>
+                          queryClient.invalidateQueries({ queryKey: tripKeys.detail(id) })
+                        }
+                        onApplied={(trip, confirmation) =>
+                          chat.applyTripAction(message.id, trip, confirmation)
+                        }
+                        onDismissed={() => chat.dismissTripAction(message.id)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={message.type === "watch-proposal" && message.watchProposal}>
+                    {(proposal) => (
+                      <WatchProposalCard
+                        proposal={proposal()}
+                        sessionId={chat.watchSessionId()}
+                        onCreated={(confirmation) =>
+                          chat.confirmStandingTask(message.id, confirmation)
+                        }
+                        onDismiss={() => chat.dismissStandingTask(message.id)}
+                      />
+                    )}
+                  </Match>
+                </Switch>
               )}
             </For>
 

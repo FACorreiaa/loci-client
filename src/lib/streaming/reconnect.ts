@@ -208,7 +208,7 @@ export function settleEvent(sessionId: string, outcome: SettleOutcome): LociStre
  * `complete`; any other event (a continued session's search opens with
  * `progress`, not `start`) means a search has started.
  */
-const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
+export const isTripTurnEvent = (ev: LociStreamEvent): boolean =>
   ev.kind === "trip_edit" || ev.kind === "trip_pick" || ev.kind === "action_proposal";
 
 /**
