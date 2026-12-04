@@ -10,18 +10,10 @@ import type { ActivityEntry } from "~/lib/recents/types";
 import ActivityFeed from "~/components/features/Recents/ActivityFeed";
 import ActivityTypeChips, {
   ACTIVITY_TYPE_OPTIONS,
+  matchesActivityType,
 } from "~/components/features/Recents/ActivityTypeChips";
 import CitiesView from "~/components/features/Recents/CitiesView";
 import type { JSX } from "@solidjs/web";
-
-const matchesType = (entry: ActivityEntry, filterId: string) => {
-  if (filterId === "all") return true;
-  const option = ACTIVITY_TYPE_OPTIONS.find((o) => o.id === filterId);
-  if (!option) return true;
-  if (option.kind && entry.kind !== option.kind) return false;
-  if (option.detail && entry.detail !== option.detail) return false;
-  return true;
-};
 
 /**
  * /recents — what you did, newest first.
@@ -65,7 +57,7 @@ export default function RecentsPage() {
     const filterId = typeFilter();
     const query = searchQuery().trim().toLowerCase();
     return allEntries().filter((entry) => {
-      if (!matchesType(entry, filterId)) return false;
+      if (!matchesActivityType(entry, filterId)) return false;
       if (!query) return true;
       return (
         entry.label.toLowerCase().includes(query) || entry.cityName.toLowerCase().includes(query)
@@ -77,7 +69,7 @@ export default function RecentsPage() {
     const out: Record<string, number> = {};
     for (const option of ACTIVITY_TYPE_OPTIONS) {
       if (option.id === "all") continue;
-      out[option.id] = allEntries().filter((e) => matchesType(e, option.id)).length;
+      out[option.id] = allEntries().filter((e) => matchesActivityType(e, option.id)).length;
     }
     return out;
   });

@@ -75,4 +75,13 @@ describe("activityHref", () => {
       "/favorites",
     );
   });
+
+  it("opens the trip for a trip edit", () => {
+    expect(activityHref(entry({ kind: "trip_edit", detail: "trip_edit", tripId: "t1" }))).toBe(
+      "/trips/t1",
+    );
+    expect(activityHref(entry({ kind: "trip_edit", detail: "trip_edit", tripId: undefined }))).toBe(
+      "/recents",
+    );
+  });
 });

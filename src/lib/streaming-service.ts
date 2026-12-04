@@ -23,7 +23,7 @@ import {
   finishStops,
   stopsFromRoute,
 } from "./streaming/multi-city";
-import { streamWithReconnect } from "./streaming/reconnect";
+import { startsSearch, streamWithReconnect } from "./streaming/reconnect";
 import {
   clearActiveSession,
   persistActiveSession,
@@ -71,6 +71,15 @@ interface Run {
   query: string;
   aborted: boolean;
   started: boolean;
+  /**
+   * This turn edited or asked about a trip rather than searching: no search
+   * event reached it. It leaves no completed session behind.
+   */
+  tripTurn: boolean;
+  /** An event other than a trip event or the end has reached this run (startsSearch). */
+  sawSearch: boolean;
+  /** The request asked for trip edits: a turn of it that never searched saves nothing. */
+  tripEditCapable: boolean;
   // The store entry's resume token and creation time, kept here as well: the
   // store's writes are staged, so reading them back from it within the event
   // that wrote them returns the previous event's values.
@@ -106,6 +115,11 @@ export class StreamingChatService {
       query: params.message,
       aborted: false,
       started: false,
+      tripTurn: false,
+      // A resume token exists only for a search run, and its replay may
+      // begin after every search event (a hotel comparison's tail).
+      sawSearch: Boolean(params.resumeToken),
+      tripEditCapable: Boolean(params.rendersTripEdit),
       lastEventId: params.resumeToken ?? "",
       startedAt: Date.now(),
     };
@@ -188,7 +202,8 @@ export class StreamingChatService {
       this.live(run, { phase: "error", error: String(error) });
       if (run.sessionId) clearActiveSession(run.sessionId);
     } finally {
-      this.runs.delete(run.requestId);
+      // A retry that reuses this request id may already be listed under it.
+      if (this.runs.get(run.requestId) === run) this.runs.delete(run.requestId);
     }
   }
 
@@ -237,6 +252,16 @@ export class StreamingChatService {
       this.live(run, { lastEventId: event.eventId });
     }
     mgr.onEvent?.(event);
+
+    // A continued session may send no `start`, so a trip turn is known by what
+    // arrives: a trip event, or a proposal before any search event.
+    if (startsSearch(event)) run.sawSearch = true;
+    else if (
+      event.kind === "trip_edit" ||
+      event.kind === "trip_pick" ||
+      (event.kind === "action_proposal" && !run.sawSearch)
+    )
+      run.tripTurn = true;
 
     if (event.kind === "route") {
       mgr.session.route = event.route;
@@ -365,6 +390,13 @@ export class StreamingChatService {
         mgr.onProgress(mgr.session);
         break;
 
+      case "trip_edit":
+      case "trip_pick":
+        // The payload reached the caller through onEvent above; the session
+        // carries none of it (a proto payload holds bigints).
+        mgr.onProgress(mgr.session);
+        break;
+
       case "error":
         mgr.session.error = event.userMessage;
         this.live(run, { phase: "error", error: event.userMessage });
@@ -420,6 +452,15 @@ export class StreamingChatService {
       }
     }
 
+    // A capable turn that never searched and brought no result was handled
+    // without one (a replay ending in only `complete`): finalizing it would
+    // save an empty result over the conversation's own.
+    const handled =
+      run.tripEditCapable && !run.sawSearch && !(event.result && responseHasContent(event.result));
+    if (run.tripTurn || handled) {
+      this.abandon(run);
+      return;
+    }
     this.finalize(run, { url: event.navigation?.url, loadFromSession: offStream });
 
     if (mgr.onRedirect && mgr.session.data) {
@@ -439,6 +480,10 @@ export class StreamingChatService {
     // and saved its partial data as a result.
     if (s.error) return;
     // Stream ended without an explicit complete event — finalize anyway.
+    if (run.tripTurn || (run.tripEditCapable && !run.sawSearch)) {
+      this.abandon(run);
+      return;
+    }
     this.finalize(run);
   }
 

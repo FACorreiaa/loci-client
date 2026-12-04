@@ -5,7 +5,7 @@
  * table it came from. `kind` says which, and `detail` narrows it — the domain a
  * prompt was routed as, or the content type of a favourite.
  */
-export type ActivityKind = "prompt" | "saved_itinerary" | "favourite";
+export type ActivityKind = "prompt" | "saved_itinerary" | "favourite" | "trip_edit";
 
 export interface ActivityEntry {
   id: string;
@@ -20,6 +20,8 @@ export interface ActivityEntry {
    * itinerary, the item id for a favourite.
    */
   refId: string;
+  /** The edited trip, for a trip_edit row. */
+  tripId?: string;
   /** ISO 8601, UTC. */
   occurredAt: string;
 }

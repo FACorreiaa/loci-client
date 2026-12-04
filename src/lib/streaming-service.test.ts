@@ -5,6 +5,11 @@
 
 import { flush } from "solid-js";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vite-plus/test";
+import { create } from "@bufbuild/protobuf";
+import {
+  ActionProposalSchema,
+  TripEditPayloadSchema,
+} from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { LociStreamEvent } from "./streaming/chatStream";
 
 // One controllable reader per test. Events are pushed in; the generator yields
@@ -19,6 +24,8 @@ type Feed = {
 let currentFeed: Feed | null = null;
 // Every request the service opened, in order: a reconnect is a second call.
 let calls: Array<Record<string, unknown>> = [];
+// The signal each of those requests was opened with, in the same order.
+let signals: AbortSignal[] = [];
 
 const { getRunStatuses, getChatSession, getSessionList } = vi.hoisted(() => ({
   getRunStatuses: vi.fn(),
@@ -27,10 +34,13 @@ const { getRunStatuses, getChatSession, getSessionList } = vi.hoisted(() => ({
 }));
 vi.mock("./api/llm", () => ({ getRunStatuses, getChatSession, getSessionList }));
 
-vi.mock("./streaming/chatStream", () => {
+vi.mock("./streaming/chatStream", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./streaming/chatStream")>();
   return {
+    ...actual,
     streamChatEvents: (params: Record<string, unknown>, signal?: AbortSignal) => {
       calls.push(params);
+      if (signal) signals.push(signal);
       const queue: LociStreamEvent[] = [];
       let done = false;
       let wake: (() => void) | null = null;
@@ -73,6 +83,7 @@ import {
   readActiveSessions,
   removeRun,
 } from "./streaming/live-stream-store";
+import { loadCompletedSession, saveCompletedSession } from "./streaming/completed-sessions";
 import { resumeAllLive, resumeLiveSession } from "./streaming/resume-live";
 import { COMPLETED_SESSION_KEY, readCompletedSession } from "./streaming/restore-session";
 import { reconnectPolicy, reconnectPolicyDefaults, settleEvent } from "./streaming/reconnect";
@@ -126,6 +137,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   currentFeed = null;
   calls = [];
+  signals = [];
   getRunStatuses.mockReset();
   getChatSession.mockReset();
   getSessionList.mockReset();
@@ -774,5 +786,169 @@ describe("streamingService — multi-city completion", () => {
   it("waits long enough for a multi-city run to finish", () => {
     // The server keeps a multi-city run going for up to nine minutes.
     expect(reconnectPolicyDefaults.pollTimeoutMs).toBeGreaterThanOrEqual(9 * 60 * 1000);
+  });
+});
+
+describe("a trip turn in a continued session", () => {
+  it("saves no completed session and unlists the run", async () => {
+    const session = createStreamingSession("itinerary");
+    session.sessionId = "s1";
+    const manager = {
+      session,
+      onStart: vi.fn(),
+      onProgress: vi.fn(),
+      onComplete: vi.fn(),
+      onError: vi.fn(),
+    };
+    streamingService.startStream({ message: "add a market", sessionId: "s1" }, manager);
+    const feed = currentFeed!;
+    feed.push({
+      kind: "trip_edit",
+      edit: create(TripEditPayloadSchema, { tripId: "t1" }),
+      message: "",
+      eventId: "e1",
+    });
+    feed.push({ kind: "complete", sessionId: "", eventId: "e2" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBeNull();
+    expect(loadCompletedSession("s1")).toBeNull();
+    expect(liveRuns.s1).toBeUndefined();
+  });
+});
+
+// The conversation "s1" already has a saved result.
+const seed = { sessionId: "s1", data: { general_city_data: { city: "Funchal" } } };
+const seedSaved = () => {
+  saveCompletedSession("s1", seed);
+  sessionStorage.setItem(COMPLETED_SESSION_KEY, JSON.stringify(seed));
+};
+/** A follow-up in conversation "s1". */
+const continued = (params: Partial<Parameters<typeof streamingService.startStream>[0]>) => {
+  const session = createStreamingSession("itinerary");
+  session.sessionId = "s1";
+  const manager = { ...mk(), session };
+  streamingService.startStream({ message: "add a market", sessionId: "s1", ...params }, manager);
+  return { manager, feed: currentFeed! };
+};
+
+describe("a trip-edit capable turn with no search", () => {
+  it("ends on only `complete` without overwriting the conversation's saved result", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e1" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+    expect(liveRuns.s1).toBeUndefined();
+  });
+
+  it("ends the same way when the stream stops without `complete`", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.end();
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+  });
+
+  it("a continued search that opens with progress is still finalized and saved", async () => {
+    seedSaved();
+    const { manager, feed } = continued({ rendersTripEdit: true });
+    feed.push({ kind: "progress", stage: "planning", eventId: "e1" });
+    feed.push({
+      kind: "complete",
+      sessionId: "s1",
+      result: itineraryEvent().cityResponse,
+      eventId: "e2",
+    });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).not.toBe(JSON.stringify(seed));
+  });
+
+  it("a request without the capability keeps today's path: only `complete` is finalized", async () => {
+    seedSaved();
+    const { manager, feed } = continued({});
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e1" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toEqual(seed);
+  });
+});
+
+// Task 2 M1, pinned: a proposal before any search event makes a trip turn
+// whatever the capability, so it is abandoned. Finalizing it, as before,
+// saved its empty result over the conversation's own.
+describe("a request without the capability whose turn opens with a proposal", () => {
+  it("is abandoned: no completed-session write, and onComplete fires once", async () => {
+    seedSaved();
+    const { manager, feed } = continued({});
+    feed.push({
+      kind: "action_proposal",
+      proposal: create(ActionProposalSchema, {}),
+      eventId: "e1",
+    });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e2" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(loadCompletedSession("s1")).toEqual(seed);
+    expect(sessionStorage.getItem(COMPLETED_SESSION_KEY)).toBe(JSON.stringify(seed));
+    expect(liveRuns.s1).toBeUndefined();
+  });
+});
+
+describe("a request id reused by a retry", () => {
+  it("a retry that reuses a request id is still stoppable after the first reader returns", async () => {
+    streamingService.startStream({ message: "add a cafe", requestId: "r1" }, mk());
+    const first = currentFeed!;
+    first.push({
+      kind: "error",
+      userMessage: "Something went wrong.",
+      internalCode: "Unknown",
+      retryable: true,
+    });
+    first.end();
+    // Try again, before the first reader has returned.
+    streamingService.startStream({ message: "add a cafe", requestId: "r1" }, mk());
+    await tick();
+    await tick();
+    streamingService.stop("r1");
+    expect(signals[1].aborted).toBe(true);
+  });
+});
+
+describe("a resumed search", () => {
+  it("is finalized, not taken for a trip turn, when its replay tail starts with a proposal", async () => {
+    const session = createStreamingSession("itinerary");
+    session.sessionId = "s1";
+    const manager = { ...mk(), session };
+    streamingService.startStream(
+      { message: "Itinerary in Funchal", sessionId: "s1", resumeToken: "e2" },
+      manager,
+    );
+    const feed = currentFeed!;
+    feed.push({
+      kind: "action_proposal",
+      proposal: create(ActionProposalSchema, {}),
+      eventId: "e3",
+    });
+    feed.push({ kind: "complete", sessionId: "s1", eventId: "e4" });
+    await tick();
+    await tick();
+    expect(manager.onComplete).toHaveBeenCalledTimes(1);
+    expect(liveRuns.s1?.phase).toBe("complete");
+    expect(loadCompletedSession("s1")).not.toBeNull();
   });
 });

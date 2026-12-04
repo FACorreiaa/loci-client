@@ -24,7 +24,8 @@ const { getRunStatuses, getSessionList } = vi.hoisted(() => ({
 }));
 vi.mock("../api/llm", () => ({ getRunStatuses, getSessionList }));
 
-vi.mock("../streaming/chatStream", () => ({
+vi.mock("../streaming/chatStream", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../streaming/chatStream")>()),
   streamChatEvents: (params: Record<string, unknown>, signal?: AbortSignal) => {
     calls.push(params);
     return scripts.length

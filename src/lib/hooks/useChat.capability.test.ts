@@ -89,7 +89,10 @@ describe("who asks for hotel comparison reports", () => {
     await chat.sendMessage();
     await flush();
     expect(streamChat).toHaveBeenCalledTimes(1);
-    expect(sentRequest().capabilities).toEqual([ClientCapability.HOTEL_COMPARISON]);
+    expect(sentRequest().capabilities).toEqual([
+      ClientCapability.HOTEL_COMPARISON,
+      ClientCapability.TRIP_EDIT,
+    ]);
   });
 
   it("so does one from the trip chat (useChat bound to a trip, embedded)", async () => {
@@ -100,7 +103,10 @@ describe("who asks for hotel comparison reports", () => {
     await chat.sendMessage();
     await flush();
     expect(sentRequest().tripId).toBe("trip-1");
-    expect(sentRequest().capabilities).toEqual([ClientCapability.HOTEL_COMPARISON]);
+    expect(sentRequest().capabilities).toEqual([
+      ClientCapability.HOTEL_COMPARISON,
+      ClientCapability.TRIP_EDIT,
+    ]);
   });
 
   it("a plain stream-service call, as the dashboard search makes, does not", async () => {

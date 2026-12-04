@@ -14,7 +14,8 @@ let feed: Feed | null = null;
 let calls: Array<Record<string, unknown>> = [];
 
 vi.mock("../api/llm", () => ({ getRunStatuses: vi.fn(), getSessionList: vi.fn() }));
-vi.mock("../streaming/chatStream", () => ({
+vi.mock("../streaming/chatStream", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../streaming/chatStream")>()),
   streamChatEvents: (params: Record<string, unknown>, signal?: AbortSignal) => {
     calls.push(params);
     const queue: LociStreamEvent[] = [];

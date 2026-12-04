@@ -17,6 +17,8 @@ import { assistantApi, type AssistantApi } from "~/lib/api/assistant";
 import { contextFromPath } from "~/lib/assistant/context";
 import type { OpenedBy } from "~/lib/assistant/open-state";
 import { createAssistantSession } from "~/lib/assistant/session";
+import { applyTripEdit } from "~/lib/trips/apply-trip-edit";
+import { queryClient } from "~/lib/query-client";
 import { closingNote } from "~/lib/assistant/turns";
 import { dictationUnavailable } from "~/components/ui/DictationButton";
 import { useDictation } from "~/lib/hooks/useDictation";
@@ -25,6 +27,7 @@ import {
   AssistantHandoffCard,
   AssistantHotelReportCard,
   AssistantPlaceCard,
+  AssistantTripEditCard,
   AssistantTripCard,
 } from "./AssistantCards";
 
@@ -65,7 +68,9 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
   // both are read once on purpose (hence `untrack`).
   const api = untrack(() => props.api) ?? assistantApi;
   const speech = untrack(() => props.speech) ?? useSpeech();
-  const session = createAssistantSession(api, speech);
+  const session = createAssistantSession(api, speech, {
+    onTripEdit: (v) => applyTripEdit(queryClient, v),
+  });
   const [draft, setDraft] = createSignal("");
 
   const send = (text: string, voice: boolean) => {
@@ -271,6 +276,11 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
                             api={api}
                             onSettled={(n) => session.settleCard(turn.id, card.id, n)}
                           />
+                        )}
+                      </Match>
+                      <Match when={card.kind === "trip-edit" && card}>
+                        {(edit) => (
+                          <AssistantTripEditCard card={edit()} onNavigate={props.onClose} />
                         )}
                       </Match>
                       <Match when={card.kind === "place" && card}>

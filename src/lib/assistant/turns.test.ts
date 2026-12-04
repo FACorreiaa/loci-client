@@ -15,6 +15,25 @@ const done = (reason: DoneReason, degraded = false) =>
   ev({ case: "done", value: { reason, degraded, conversationId: "c" } as never });
 
 describe("applyEvent", () => {
+  it("turns trip_edited into one card keyed by trip and version", () => {
+    const edited = ev({
+      case: "tripEdited",
+      value: {
+        tripId: "t1",
+        priorVersion: 3n,
+        appliedVersion: 4n,
+        summary: "Added LX Factory to day 2.",
+      } as never,
+    });
+    const t = applyEvent(applyEvent(newTurn(1, "add LX Factory"), edited), edited);
+    expect(t.cards).toHaveLength(1);
+    expect(t.cards[0]).toMatchObject({
+      kind: "trip-edit",
+      id: "trip-edit-t1:4",
+      view: { key: "t1:4", state: "applied", trip: undefined },
+    });
+  });
+
   it("builds the answer from its pieces", () => {
     expect(play(text("Hel"), text("lo")).reply).toBe("Hello");
   });
