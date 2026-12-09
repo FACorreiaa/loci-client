@@ -8,7 +8,9 @@ import {
   type AssistantEvent,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import type { AssistantApi, AskParams } from "../api/assistant";
+import type { TripEditView } from "../trips/trip-edit";
 import { createAssistantSession, type AskInput } from "./session";
+import type { Turn } from "./turns";
 
 const text = (t: string) =>
   create(AssistantEventSchema, { event: { case: "textDelta", value: { text: t } as never } });
@@ -22,7 +24,10 @@ const done = (conversationId = "conv-1") =>
 
 const input: AskInput = { screen: { screen: "home", entities: [] } };
 
-function setup(script: (params: AskParams, signal: AbortSignal) => AsyncIterable<AssistantEvent>) {
+function setup(
+  script: (params: AskParams, signal: AbortSignal) => AsyncIterable<AssistantEvent>,
+  hooks?: Parameters<typeof createAssistantSession>[2],
+) {
   const calls: AskParams[] = [];
   const api: AssistantApi = {
     ask(params, signal) {
@@ -33,7 +38,7 @@ function setup(script: (params: AskParams, signal: AbortSignal) => AsyncIterable
     dismiss: vi.fn(),
   };
   const speaker = { say: vi.fn(), stop: vi.fn() };
-  const session = createRoot(() => createAssistantSession(api, speaker));
+  const session = createRoot(() => createAssistantSession(api, speaker, hooks));
   return { session, speaker, calls };
 }
 
@@ -44,6 +49,14 @@ async function* play(...events: AssistantEvent[]) {
 const handoff = (query: string) =>
   create(AssistantEventSchema, {
     event: { case: "handoff", value: { query, city: "" } as never },
+  });
+
+const edited = (appliedVersion: bigint) =>
+  create(AssistantEventSchema, {
+    event: {
+      case: "tripEdited",
+      value: { tripId: "t1", priorVersion: 3n, appliedVersion, summary: "Added it." } as never,
+    },
   });
 
 describe("createAssistantSession", () => {
@@ -138,5 +151,36 @@ describe("createAssistantSession", () => {
     expect(session.turns()[0].reply).toBe("Thinking");
     expect(session.turns()[1].reply).toBe("Fast.");
     expect(session.asking()).toBe(false);
+  });
+
+  it("hands each applied edit to the hook after its card is in the turn", async () => {
+    const seen: { key: string; cardIds: string[] }[] = [];
+    const read: { turns: () => Turn[] } = { turns: () => [] };
+    const onTripEdit = vi.fn((view: TripEditView) => {
+      // Solid holds a write until flush: if `update` had not been queued before
+      // the hook ran, the card would still be missing after it.
+      flush();
+      seen.push({ cardIds: read.turns()[0].cards.map((c) => c.id), key: view.key });
+    });
+    const { session } = setup(() => play(edited(4n), edited(5n), done()), { onTripEdit });
+    read.turns = session.turns;
+    await session.ask("add it", false, input);
+    expect(onTripEdit).toHaveBeenCalledTimes(2);
+    expect(onTripEdit.mock.calls.map((c) => c[0].key)).toEqual(["t1:4", "t1:5"]);
+    expect(seen[0].cardIds).toContain("trip-edit-t1:4");
+    expect(seen[1].cardIds).toContain("trip-edit-t1:5");
+  });
+
+  it("a hook that throws leaves the card and lets the stream run to its end", async () => {
+    const onTripEdit = vi.fn(() => {
+      throw new Error("cache write failed");
+    });
+    const { session } = setup(() => play(edited(4n), text("Done."), done()), { onTripEdit });
+    await session.ask("add it", false, input);
+    const turn = session.turns()[0];
+    expect(turn.cards).toHaveLength(1);
+    expect(turn.reply).toBe("Done.");
+    expect(turn.done).toBe(true);
+    expect(turn.failure).toBeUndefined();
   });
 });

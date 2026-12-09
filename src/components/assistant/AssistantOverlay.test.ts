@@ -5,6 +5,10 @@ import { flush as settle } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("@/lib/api", () => ({ chatService: {} }));
 vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
+vi.mock("~/lib/trips/apply-trip-edit", async (orig) => ({
+  ...(await orig<typeof import("~/lib/trips/apply-trip-edit")>()),
+  applyTripEdit: vi.fn(),
+}));
 import { createComponent } from "solid-js";
 import { render } from "@solidjs/web";
 import { create } from "@bufbuild/protobuf";
@@ -16,6 +20,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AssistantApi, AskParams } from "~/lib/api/assistant";
+import { applyTripEdit } from "~/lib/trips/apply-trip-edit";
 import AssistantOverlay, { type AssistantOverlayProps } from "./AssistantOverlay";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -44,6 +49,15 @@ const place = event({
       },
     },
     awaitsOwner: false,
+  } as never,
+});
+const edited = event({
+  case: "tripEdited",
+  value: {
+    tripId: "t1",
+    priorVersion: 3n,
+    appliedVersion: 4n,
+    summary: "Added LX Factory to day 2.",
   } as never,
 });
 const handoff = event({
@@ -221,5 +235,55 @@ describe("AssistantOverlay", () => {
     dispose?.();
     dispose = undefined;
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("draws the edit card with Undo and no Search instead", async () => {
+    mount([edited, done()]);
+    typeAndSend("add LX Factory");
+    // The card is its own lazy chunk.
+    await vi.waitFor(() => expect(byTest("trip-edit")).not.toBeNull());
+    expect(byTest("trip-edit-undo")).not.toBeNull();
+    expect(byTest("trip-edit-search")).toBeNull();
+  });
+
+  it("applies a streamed edit to the cache once", async () => {
+    vi.mocked(applyTripEdit).mockClear();
+    mount([edited, done()]);
+    typeAndSend("add LX Factory");
+    await flush();
+    expect(applyTripEdit).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(applyTripEdit).mock.calls[0][1].key).toBe("t1:4");
+  });
+
+  it("a re-plan limit on confirm stays on the card", async () => {
+    const regen = event({
+      case: "proposal",
+      value: {
+        kind: {
+          case: "trip",
+          value: {
+            id: "p6",
+            tripId: "t1",
+            summary: "Re-plan day 2 around the museums.",
+            action: { kind: { case: "regenerateDays", value: {} } },
+          },
+        },
+        awaitsOwner: false,
+      } as never,
+    });
+    const { api } = mount([regen, done()]);
+    api.confirm = vi.fn(async () => {
+      throw new ConnectError(
+        "You've used today's 3 AI re-plans. Try again tomorrow.",
+        Code.ResourceExhausted,
+        new Headers({ "x-loci-quota-reason": "replan_daily_limit" }),
+      );
+    });
+    typeAndSend("re-plan day 2");
+    await flush();
+    byTest("trip-action-confirm")!.click();
+    await flush();
+    expect(byTest("trip-action-plans")).not.toBeNull();
+    expect(byTest("trip-action-error")!.textContent).toContain("AI re-plans");
   });
 });

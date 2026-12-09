@@ -1,5 +1,6 @@
 import { createSignal, For, Show, onCleanup, createEffect, onSettled } from "solid-js";
 import { useNavigate, useSearchParams } from "@solidjs/router";
+import { useQueryClient } from "@tanstack/solid-query";
 import { StopBuilder } from "~/components/features/MultiCity/StopBuilder";
 import { formatStopsParam } from "~/components/features/MultiCity/multi-city-view";
 import type { RouteInfo } from "~/lib/streaming/chatStream";
@@ -47,7 +48,16 @@ import DictationButton, {
   type DictationStatus,
 } from "~/components/ui/DictationButton";
 import RegisterBanner from "~/components/ui/RegisterBanner";
-import { streamChatEvents } from "~/lib/streaming/chatStream";
+import { streamWithEditRecovery } from "~/lib/streaming/reconnect";
+import { createRetryIds } from "~/lib/streaming/retry-id";
+import {
+  boxParams,
+  createBoxTripHandlers,
+  createTripTurn,
+  tripTurnShown,
+  type BoxExtra,
+} from "~/lib/chat/trip-turn";
+import { TripTurnPanel } from "~/components/chat/LazyTripCards";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { Button } from "~/ui/button";
 import { useSelection, type SelectionItem } from "~/lib/hooks/useSelection";
@@ -174,6 +184,16 @@ export default function DiscoverPage() {
 
   let abortController: AbortController | null = null;
 
+  // A message the server answers as a trip edit is drawn in a panel under the
+  // box; every other is a search, as it always was.
+  const tripTurn = createTripTurn(useQueryClient());
+  // This page's own: Try again, and the same words searched again, reuse the
+  // id of a send that got a notice, so the server replays an edit instead of
+  // making it twice.
+  const retryIds = createRetryIds();
+  /** The words of the trip turn's message, without the filter suffix: a city name falls back to them. */
+  let sentQuery = "";
+
   // Fetch discover page data (RPC)
   const discoverData = useDiscoverPageData(() => isAuthenticated());
 
@@ -227,6 +247,10 @@ export default function DiscoverPage() {
     setSearchResults((current) => current.filter((item) => item.id !== poi.id));
   };
 
+  /** What a search's results are kept under on this page. */
+  const cacheKeyFor = (message: string) =>
+    `${streamDomain()}:${message.toLowerCase()}:${searchLocation().trim().toLowerCase()}`;
+
   // `queryOverride` is for a caller that has just set the search box: that
   // write is not readable from searchQuery() until the flush.
   const handleSearch = async (e?: Event, queryOverride?: string) => {
@@ -235,9 +259,11 @@ export default function DiscoverPage() {
     if (!query || dictating()) return;
     const filterSuffix = advancedFilterPromptSuffix(advancedFilters(), isPro());
     const message = `${query}${filterSuffix}`;
-    const cacheKey = `${streamDomain()}:${message.toLowerCase()}:${searchLocation().trim().toLowerCase()}`;
+    const cacheKey = cacheKeyFor(message);
 
     if (localResultCache.has(cacheKey)) {
+      // A search this page already ran: no request, so no trip turn either.
+      tripTurn.reset();
       setSearchResults(localResultCache.get(cacheKey) || []);
       setGastronomies(localGastronomyCache.get(cacheKey) || []);
       setSearchError(null);
@@ -245,6 +271,23 @@ export default function DiscoverPage() {
       setIsSearching(false);
       return;
     }
+
+    sentQuery = query;
+    await box.submit(message);
+  };
+
+  /**
+   * One request: the typed message (filter suffix included), or the trip
+   * turn's message sent again by the panel.
+   */
+  const runSearch = async (message: string, requestId: string, extra?: BoxExtra) => {
+    const query = sentQuery;
+    const cacheKey = cacheKeyFor(message);
+    // Only a typed search fills the cache. A panel button's request (always
+    // sent with `extra`) is not what those words ask for: a forced search
+    // cached under them would answer the same words typed again, and they
+    // would never reach the server as an edit.
+    const cacheable = !extra;
 
     if (abortController) {
       abortController.abort();
@@ -267,8 +310,10 @@ export default function DiscoverPage() {
 
     try {
       const loc = userLocation();
-      // Single canonical reader — typed events, no SSE/byte parsing.
-      for await (const event of streamChatEvents(
+      // Single canonical reader — typed events, no SSE/byte parsing. With the
+      // trip-edit recoveries: an edit still in flight, or a drop after a
+      // handled trip turn, sends the same request again.
+      for await (const event of streamWithEditRecovery(
         {
           profileId: "",
           cityName: searchLocation().trim() || undefined,
@@ -276,9 +321,12 @@ export default function DiscoverPage() {
           // Pass location when available so the server can serve the "nearby"
           // domain (it requires user coordinates).
           userLocation: loc ? { userLat: loc.latitude, userLon: loc.longitude } : undefined,
+          ...boxParams(requestId, extra),
         },
         controller.signal,
       )) {
+        // The trip turn's events draw the panel; true means it answered this error.
+        const took = box.onEvent(event, requestId);
         switch (event.kind) {
           case "route":
             // Several cities: the outline is the progress line, and each
@@ -310,7 +358,7 @@ export default function DiscoverPage() {
               break;
             }
             setSearchResults(list);
-            localResultCache.set(cacheKey, list);
+            if (cacheable) localResultCache.set(cacheKey, list);
             setProgressMessage("Found places you might like");
             break;
           }
@@ -338,6 +386,13 @@ export default function DiscoverPage() {
             break;
           }
           case "complete": {
+            // A handled trip turn: its answer is the panel, not a search to record.
+            const turn = tripTurn.current();
+            if (turn && !turn.sawSearch && tripTurnShown(turn)) {
+              setIsSearching(false);
+              setProgressMessage(null);
+              break;
+            }
             addGastronomy(event.result?.gastronomy, cacheKey);
             const mr = runRoute;
             if (mr) {
@@ -408,12 +463,15 @@ export default function DiscoverPage() {
             break;
           }
           case "error": {
-            const rawError = event.userMessage || "Something went wrong";
-            const friendlyError =
-              event.retryAfterMs || /quota|high traffic|resource_exhausted|429/i.test(rawError)
-                ? "Our AI travel guide is currently experiencing high traffic. Please try again in a few moments."
-                : rawError;
-            setSearchError(friendlyError);
+            // An error the trip turn took is its notice, or came after its card.
+            if (!took) {
+              const rawError = event.userMessage || "Something went wrong";
+              const friendlyError =
+                event.retryAfterMs || /quota|high traffic|resource_exhausted|429/i.test(rawError)
+                  ? "Our AI travel guide is currently experiencing high traffic. Please try again in a few moments."
+                  : rawError;
+              setSearchError(friendlyError);
+            }
             setIsSearching(false);
             setProgressMessage(null);
             break;
@@ -439,6 +497,17 @@ export default function DiscoverPage() {
       abortController = null;
     }
   };
+
+  // The typed search, the panel's three buttons, and the retry ids. A button
+  // waits for the request in flight to end; best-effort, since a run another
+  // search aborted clears abortController in its finally even while the newer
+  // one runs.
+  const box = createBoxTripHandlers({
+    tripTurn,
+    retryIds,
+    run: runSearch,
+    busy: () => abortController !== null,
+  });
 
   const handleCategoryClick = (category: string, name: string) => {
     setSearchQuery(name);
@@ -674,6 +743,16 @@ export default function DiscoverPage() {
                 </div>
                 <Show when={progressMessage()}>
                   <p class="mt-3 text-sm text-primary font-medium">{progressMessage()}</p>
+                </Show>
+                <Show when={tripTurn.turn()}>
+                  {(turn) => (
+                    <TripTurnPanel
+                      turn={turn()}
+                      onSearchInstead={box.searchInstead}
+                      onPick={box.pick}
+                      onRetry={box.retry}
+                    />
+                  )}
                 </Show>
                 <StopBuilder
                   onPlan={(stops, suggest) =>

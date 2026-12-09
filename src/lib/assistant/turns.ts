@@ -5,6 +5,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import type { ActionProposal } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { HotelComparisonReport } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/hotel_report_pb.js";
+import { toTripEditView, type TripEditView } from "../trips/trip-edit";
 import { isStayProposalFor } from "../chat/hotel-report-messages";
 import type { StayAdded } from "../hotels/stay-from-report";
 
@@ -22,6 +23,8 @@ export type Card =
       added?: StayAdded;
     }
   | { kind: "place"; id: string; place: PlaceAction }
+  /** An AI edit already applied to a trip; `id` is its trip and version. */
+  | { kind: "trip-edit"; id: string; view: TripEditView }
   | { kind: "handoff"; id: string; query: string; city?: string }
   /** What a card became once the person answered it. */
   | { kind: "note"; id: string; text: string };
@@ -52,6 +55,13 @@ export const newTurn = (id: number, you: string): Turn => ({
   done: false,
   degraded: false,
 });
+
+/** The edited-trip view for a `tripEdited` event, keyed by trip and version. */
+export function tripEditViewOf(
+  payload: Extract<AssistantEvent["event"], { case: "tripEdited" }>["value"],
+): TripEditView {
+  return toTripEditView(payload, "", `${payload.tripId}:${payload.appliedVersion}`);
+}
 
 /** The turn after one event. Pure, so a stream can be replayed in a test. */
 export function applyEvent(turn: Turn, event: AssistantEvent): Turn {
@@ -95,6 +105,13 @@ export function applyEvent(turn: Turn, event: AssistantEvent): Turn {
       const id = `hotel-report-${e.value.id}`;
       if (turn.cards.some((c) => c.id === id)) return turn;
       const card: Card = { kind: "hotel-report", id, report: e.value };
+      return { ...turn, cards: [...turn.cards, card], status: null };
+    }
+    case "tripEdited": {
+      const view = tripEditViewOf(e.value);
+      const id = `trip-edit-${view.key}`;
+      if (turn.cards.some((c) => c.id === id)) return turn;
+      const card: Card = { kind: "trip-edit", id, view };
       return { ...turn, cards: [...turn.cards, card], status: null };
     }
     case "handoff": {

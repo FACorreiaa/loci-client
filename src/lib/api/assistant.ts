@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import {
   AskAssistantRequestSchema,
+  AssistantCapability,
   AssistantService,
   ConfirmActionRequestSchema,
   DismissActionRequestSchema,
@@ -36,27 +37,29 @@ export interface AssistantApi {
   dismiss(proposalId: string): Promise<void>;
 }
 
+/** The question as sent; it says this client can draw an applied trip edit. */
+export const askRequest = (params: AskParams) =>
+  create(AskAssistantRequestSchema, {
+    conversationId: params.conversationId,
+    text: params.text,
+    inputMode: params.voice ? InputMode.VOICE : InputMode.TYPED,
+    capabilities: [AssistantCapability.TRIP_EDIT],
+    context: {
+      surface: Surface.WEB,
+      screen: params.screen.screen,
+      entities: params.screen.entities,
+      // No default location: a guessed one reads as a confident answer about
+      // the wrong city.
+      latitude: params.latitude,
+      longitude: params.longitude,
+      locale: navigator.language,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
+  });
+
 export const assistantApi: AssistantApi = {
   ask(params, signal) {
-    return client.askAssistant(
-      create(AskAssistantRequestSchema, {
-        conversationId: params.conversationId,
-        text: params.text,
-        inputMode: params.voice ? InputMode.VOICE : InputMode.TYPED,
-        context: {
-          surface: Surface.WEB,
-          screen: params.screen.screen,
-          entities: params.screen.entities,
-          // No default location: a guessed one reads as a confident answer about
-          // the wrong city.
-          latitude: params.latitude,
-          longitude: params.longitude,
-          locale: navigator.language,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        },
-      }),
-      { signal },
-    );
+    return client.askAssistant(askRequest(params), { signal });
   },
   async confirm(proposalId, optionIndex) {
     const res = await client.confirmAction(

@@ -287,6 +287,44 @@ describe("TripActionCard recovery", () => {
     expect(onConflict).toHaveBeenCalledWith("t1");
   });
 
+  it("a conflict is known by its code, whatever its words", async () => {
+    const onConflict = vi.fn();
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      onConflict,
+      api: api({
+        apply: vi.fn(async () => {
+          throw new ConnectError("the trip changed meanwhile", Code.FailedPrecondition);
+        }),
+      }),
+    });
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(onConflict).toHaveBeenCalledWith("t1");
+  });
+
+  it("a NotFound is not a conflict, even when it mentions a version", async () => {
+    const onConflict = vi.fn();
+    const host = mount({
+      proposal: dates,
+      baseVersion: 3n,
+      onApplied: vi.fn(),
+      onDismissed: vi.fn(),
+      onConflict,
+      api: api({
+        apply: vi.fn(async () => {
+          throw new ConnectError("no such trip version", Code.NotFound);
+        }),
+      }),
+    });
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(onConflict).not.toHaveBeenCalled();
+  });
+
   it("waits for the trip before anything can be applied", () => {
     const host = mount({
       proposal: hotels,
@@ -344,5 +382,84 @@ describe("TripActionCard recovery", () => {
     });
     expect(host.querySelectorAll("a")).toHaveLength(1);
     expect(host.querySelector("a")!.getAttribute("href")).toBe("https://g.example");
+  });
+});
+
+const replan = create(ActionProposalSchema, {
+  id: "p8",
+  tripId: "t1",
+  summary: "",
+  action: { kind: { case: "replacePlan", value: { dayCount: 3, stopCount: 12 } } },
+});
+const mountWith = (proposal: TripActionCardProps["proposal"], a: TripActionApi) =>
+  mount({ proposal, baseVersion: 3n, onApplied: vi.fn(), onDismissed: vi.fn(), api: a });
+
+describe("TripActionCard replace_plan and the re-plan limit", () => {
+  it("replace_plan: its own buttons and the count fallback", () => {
+    const host = mountWith(replan, api());
+    expect(host.textContent).toContain("Replace your plan with this: 3 days, 12 stops.");
+    expect(host.textContent).toContain("You can get your current plan back from History.");
+    expect(byId(host, "trip-action-confirm")!.textContent).toBe("Replace plan");
+    expect(byId(host, "trip-action-dismiss")!.textContent).toBe("Keep my plan");
+  });
+
+  it("replace_plan shows the server's summary when it sent one", () => {
+    const host = mountWith(
+      create(ActionProposalSchema, { ...replan, summary: "Replace your plan with the Porto one." }),
+      api(),
+    );
+    expect(host.textContent).toContain("Replace your plan with the Porto one.");
+    expect(host.textContent).not.toContain("3 days, 12 stops");
+  });
+
+  it("any other error keeps its own words and shows no Pro plans link", async () => {
+    const host = mountWith(
+      dates,
+      api({
+        apply: vi.fn(async () => {
+          throw new ConnectError("gone", Code.NotFound);
+        }),
+      }),
+    );
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(byId(host, "trip-action-error")!.textContent).toBe(
+      "This suggestion is no longer available.",
+    );
+    expect(byId(host, "trip-action-plans")).toBeNull();
+  });
+
+  it("the re-plan limit stays on the card with Pro plans and Confirm enabled", async () => {
+    const limit = new ConnectError(
+      "You've used today's 3 AI re-plans. Try again tomorrow.",
+      Code.ResourceExhausted,
+      new Headers({ "x-loci-quota-reason": "replan_daily_limit" }),
+    );
+    const onApplied = vi.fn();
+    const regen = create(ActionProposalSchema, {
+      id: "p6",
+      tripId: "t1",
+      summary: "Re-plan day 2 around the museums.",
+      action: { kind: { case: "regenerateDays", value: {} } },
+    });
+    const host = mount({
+      proposal: regen,
+      baseVersion: 3n,
+      onApplied,
+      onDismissed: vi.fn(),
+      api: api({
+        apply: vi.fn(async () => {
+          throw limit;
+        }),
+      }),
+    });
+    byId(host, "trip-action-confirm")!.click();
+    await flush();
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(byId(host, "trip-action-error")!.textContent).toContain(
+      "You've used today's 3 AI re-plans. Try again tomorrow.",
+    );
+    expect(byId(host, "trip-action-plans")!.getAttribute("href")).toBe("/pricing");
+    expect((byId(host, "trip-action-confirm") as HTMLButtonElement).disabled).toBe(false);
   });
 });

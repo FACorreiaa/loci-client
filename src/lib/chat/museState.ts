@@ -27,7 +27,9 @@ export type MuseUiEvent =
   | { kind: "send" }
   | { kind: "focus" }
   | { kind: "blur" }
-  | { kind: "settle" };
+  | { kind: "settle" }
+  /** The turn the header showed was left behind (another conversation opened): nothing runs now. */
+  | { kind: "leave" };
 
 export type MuseInput = (Pick<LociStreamEvent, "kind"> & { stage?: string }) | MuseUiEvent;
 
@@ -124,6 +126,9 @@ export function nextMuseState(state: MuseState, input: MuseInput): MuseState {
 
     case "settle":
       return state.phase === "celebrating" || state.phase === "failed" ? rest(state) : state;
+
+    case "leave":
+      return rest(state);
 
     case "focus": {
       const focused = { ...state, focused: true };

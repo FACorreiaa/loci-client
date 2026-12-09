@@ -34,6 +34,20 @@ export class QuotaExceededError extends Error {
   }
 }
 
+/** The server's reason for refusing an AI trip edit over its own daily cap. */
+export type EditQuotaReason = "edit_daily_limit" | "replan_daily_limit";
+
+/**
+ * The edit or re-plan daily cap, when `err` is that denial. These caps are not
+ * a QuotaErrorKind: their message is already written for people, and the card
+ * that shows it needs to know which cap it was.
+ */
+export function editQuotaReason(err: unknown): EditQuotaReason | undefined {
+  if (!(err instanceof ConnectError)) return undefined;
+  const reason = err.metadata.get(QUOTA_REASON_HEADER)?.trim().toLowerCase();
+  return reason === "edit_daily_limit" || reason === "replan_daily_limit" ? reason : undefined;
+}
+
 function kindFromReason(reason: string | null | undefined): QuotaErrorKind {
   if (!reason) return null;
   const normalized = reason.trim().toLowerCase();

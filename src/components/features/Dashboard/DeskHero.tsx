@@ -1,10 +1,21 @@
-// The question box: where a trip starts. Streams the prompt and hands off to the result route.
+// The question box: where a trip starts. Streams the prompt and hands off to the
+// result route; a message the server answers as a trip edit stays under the box.
 import { createEffect, createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
+import { useQueryClient } from "@tanstack/solid-query";
 import { Send, Loader2, Settings } from "~/ui/icons";
 import { detectDomain } from "~/lib/api/llm";
 import { startErrorMessage } from "~/lib/errors";
 import { createStreamingSession, getDomainRoute, streamingService } from "~/lib/chat-stream";
+import { createRetryIds } from "~/lib/streaming/retry-id";
+import {
+  boxParams,
+  createBoxTripHandlers,
+  createTripTurn,
+  tripTurnShown,
+  type BoxExtra,
+} from "~/lib/chat/trip-turn";
+import { TripTurnPanel } from "~/components/chat/LazyTripCards";
 import type { StreamingSession, AiCityResponse } from "~/lib/api/types";
 import { useUserLocation } from "~/contexts/LocationContext";
 import { useDefaultSearchProfile } from "~/lib/api/profiles";
@@ -68,13 +79,40 @@ export default function DeskHero() {
   const defaultProfileQuery = useDefaultSearchProfile();
   const profileId = () => defaultProfileQuery.data?.id;
 
-  const sendMessage = async (override?: string) => {
-    const message = (override ?? currentMessage()).trim();
-    if (!message || isLoading() || dictating()) return;
+  // A message the server answers as a trip edit stays under the box, in the
+  // panel; a search hands off to its result route on `start`, as it always has.
+  const tripTurn = createTripTurn(useQueryClient());
+  // This box's own: Try again, and the same words typed again, reuse the id of
+  // a send that got a notice, so the server replays an edit instead of making
+  // it twice.
+  const retryIds = createRetryIds();
+  // Plain, not the isLoading signal: a second tap in the same frame must see the first.
+  let sending = false;
 
+  /**
+   * A request has ended. When its turn shows in the panel, the box lets go of
+   * the words: the turn is answered there, and Enter again would spend a
+   * second edit under a new id. Words typed since it was sent are kept.
+   */
+  const settle = () => {
+    sending = false;
+    setIsLoading(false);
+    setStreamProgress("");
+    const turn = tripTurn.current();
+    if (turn && tripTurnShown(turn) && !turn.notice && currentMessage().trim() === turn.text) {
+      setCurrentMessage("");
+    }
+  };
+
+  /** One request: the typed message, or the turn's message sent again. */
+  const run = (message: string, requestId: string, extra?: BoxExtra) => {
+    sending = true;
     setIsLoading(true);
     setSearchError("");
     setStreamProgress("Reading the request...");
+    // The trip turn answered this request's error itself (a notice, or a drop
+    // after its card): the box says nothing of its own.
+    let errorTaken = false;
 
     try {
       sessionStorage.removeItem("currentStreamingSession");
@@ -100,10 +138,16 @@ export default function DeskHero() {
             userLat: userLatitude(),
             userLon: userLongitude(),
           },
+          ...boxParams(requestId, extra),
         },
         {
           session,
+          onEvent: (event) => {
+            const took = box.onEvent(event, requestId);
+            if (event.kind === "error") errorTaken = took;
+          },
           onStart: (started) => {
+            sending = false;
             setIsLoading(false);
             setStreamProgress("");
             setCurrentMessage("");
@@ -127,14 +171,11 @@ export default function DeskHero() {
             }
             sessionStorage.setItem("currentStreamingSession", JSON.stringify(updatedSession));
           },
-          onComplete: () => {
-            setIsLoading(false);
-            setStreamProgress("");
-          },
+          onComplete: settle,
           onError: (error) => {
+            settle();
+            if (errorTaken) return;
             console.error("Streaming error:", error);
-            setIsLoading(false);
-            setStreamProgress("");
             setSearchError(
               startErrorMessage(error, "That didn't go through. Try again in a moment."),
             );
@@ -143,6 +184,7 @@ export default function DeskHero() {
       );
     } catch (error) {
       console.error("Error sending message:", error);
+      sending = false;
       setIsLoading(false);
       setStreamProgress("");
       // Reached when the travel profile has not loaded (or there is none):
@@ -151,6 +193,15 @@ export default function DeskHero() {
         "Your travel profile hasn't loaded yet. Try again in a moment, or pick one above.",
       );
     }
+  };
+
+  // The typed message, the panel's three buttons, and the retry ids.
+  const box = createBoxTripHandlers({ tripTurn, retryIds, run, busy: () => sending });
+
+  const sendMessage = (override?: string) => {
+    const message = (override ?? currentMessage()).trim();
+    if (!message || sending || isLoading() || dictating()) return;
+    box.submit(message);
   };
 
   return (
@@ -209,7 +260,7 @@ export default function DeskHero() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
-                    void sendMessage();
+                    sendMessage();
                   }
                 }}
               />
@@ -252,6 +303,16 @@ export default function DeskHero() {
             <p role="alert" class="mt-3 text-sm text-hero-foreground/90">
               {searchError()}
             </p>
+          </Show>
+          <Show when={tripTurn.turn()}>
+            {(turn) => (
+              <TripTurnPanel
+                turn={turn()}
+                onSearchInstead={box.searchInstead}
+                onPick={box.pick}
+                onRetry={box.retry}
+              />
+            )}
           </Show>
         </div>
       </section>

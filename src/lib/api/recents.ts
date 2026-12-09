@@ -56,6 +56,7 @@ const getCurrentUserId = async (): Promise<string | null> => {
 };
 
 type RecentsClient = Pick<typeof recentsClient, "getRecentInteractions">;
+type ActivityClient = Pick<typeof recentsClient, "getInteractionHistory">;
 
 // Helper to extract clean message from "Unified Chat Stream - Domain: X, Message: Y" format
 const extractMessage = (description: string, cityName: string): string => {
@@ -194,17 +195,24 @@ export const useCityDetails = (name: MaybeAccessor<string>) => {
  * `sort_by` and `sort_order` are sent for the same reason: their `in` rules
  * reject the empty default.
  */
-async function fetchActivityHistory(limit: number, offset: number): Promise<ActivityPage> {
-  const userId = await getCurrentUserId();
+export async function fetchActivityHistory(
+  limit: number,
+  offset: number,
+  deps: { client?: ActivityClient; userId?: () => Promise<string | null> } = {},
+): Promise<ActivityPage> {
+  const client = deps.client ?? recentsClient;
+  const userId = await (deps.userId ?? getCurrentUserId)();
   if (!userId) return { entries: [], hasMore: false };
 
-  const response = await recentsClient.getInteractionHistory(
+  const response = await client.getInteractionHistory(
     create(GetInteractionHistoryRequestSchema, {
       userId,
       limit,
       offset,
       sortBy: "date",
       sortOrder: "desc",
+      // Auto-applied trip edits are opt-in: the server sends them only on request.
+      includeTripEdits: true,
     }),
   );
 
@@ -235,6 +243,7 @@ function mapActivityEntry(interaction: {
   entityType: string;
   description: string;
   cityName: string;
+  tripId?: string;
   metadata: Record<string, string>;
   createdAt?: { seconds: bigint } | undefined;
 }): ActivityEntry {
@@ -244,7 +253,13 @@ function mapActivityEntry(interaction: {
       ? interaction.metadata?.content_type || "poi"
       : kind === "saved_itinerary"
         ? "itinerary"
-        : interaction.entityType || "general";
+        : kind === "trip_edit"
+          ? "trip_edit"
+          : interaction.entityType || "general";
+  const tripId =
+    kind === "trip_edit"
+      ? interaction.tripId || interaction.metadata?.trip_id || interaction.entityId || undefined
+      : undefined;
 
   return {
     id: interaction.id || "",
@@ -255,6 +270,7 @@ function mapActivityEntry(interaction: {
     label: stripPromptWrapper(interaction.description || ""),
     cityName: interaction.cityName || "",
     refId: interaction.entityId || "",
+    ...(tripId ? { tripId } : {}),
     occurredAt: interaction.createdAt
       ? new Date(Number(interaction.createdAt.seconds) * 1000).toISOString()
       : new Date().toISOString(),

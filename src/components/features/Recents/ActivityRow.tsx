@@ -28,6 +28,7 @@ function descriptorFor(entry: ActivityEntry): {
 } {
   if (entry.kind === "saved_itinerary") return { icon: Bookmark, label: "Saved" };
   if (entry.kind === "favourite") return { icon: Star, label: "Favourite" };
+  if (entry.kind === "trip_edit") return { icon: Map, label: "Trip edit" };
 
   switch (entry.detail) {
     case "general":

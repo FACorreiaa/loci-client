@@ -1,8 +1,10 @@
 import { createSignal } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AssistantApi, AskParams } from "../api/assistant";
+import { logger } from "../logger";
 import { SentenceChunker } from "./sentences";
-import { applyEvent, newTurn, type Card, type Turn } from "./turns";
+import type { TripEditView } from "../trips/trip-edit";
+import { applyEvent, newTurn, tripEditViewOf, type Card, type Turn } from "./turns";
 
 /** What the session needs from speech, so a test can listen in. */
 export interface Speaker {
@@ -16,7 +18,11 @@ export type AskInput = Pick<AskParams, "screen" | "latitude" | "longitude">;
  * One open overlay's conversation. It owns its own stream, so nothing here can
  * disturb a search running in the planner.
  */
-export function createAssistantSession(api: AssistantApi, speaker: Speaker) {
+export function createAssistantSession(
+  api: AssistantApi,
+  speaker: Speaker,
+  hooks?: { onTripEdit?: (view: TripEditView) => void },
+) {
   const [turns, setTurns] = createSignal<Turn[]>([]);
   const [asking, setAsking] = createSignal(false);
   const [speakTyped, setSpeakTyped] = createSignal(false);
@@ -52,6 +58,16 @@ export function createAssistantSession(api: AssistantApi, speaker: Speaker) {
           conversationId = event.event.value.conversationId;
         }
         update(id, (t) => applyEvent(t, event));
+        // After the update and outside the reducer: applying an edit writes the
+        // query cache and raises a toast, which a reducer must not do.
+        if (event.event.case === "tripEdited") {
+          try {
+            hooks?.onTripEdit?.(tripEditViewOf(event.event.value));
+          } catch (err) {
+            // A failed cache write must not end the turn as a dropped connection.
+            logger.warn("trip edit hook failed", { err });
+          }
+        }
       }
       speak(chunker.flush());
       // A stream that ends without a Done lost its connection part way.

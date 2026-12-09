@@ -1,5 +1,6 @@
 import { For } from "solid-js";
 import { cn } from "~/lib/utils";
+import type { ActivityEntry, ActivityKind } from "~/lib/recents/types";
 
 /**
  * A chip is a (kind, detail) pair. Both axes matter and they are not the same
@@ -9,7 +10,7 @@ import { cn } from "~/lib/utils";
 export interface ActivityTypeOption {
   id: string;
   label: string;
-  kind?: "prompt" | "saved_itinerary" | "favourite";
+  kind?: ActivityKind;
   detail?: string;
 }
 
@@ -23,7 +24,17 @@ export const ACTIVITY_TYPE_OPTIONS: ActivityTypeOption[] = [
   { id: "nearby", label: "Nearby", kind: "prompt", detail: "nearby" },
   { id: "saved", label: "Saved", kind: "saved_itinerary" },
   { id: "favourite", label: "Favourites", kind: "favourite" },
+  { id: "trip_edit", label: "Trip edits", kind: "trip_edit" },
 ];
+
+export const matchesActivityType = (entry: ActivityEntry, filterId: string): boolean => {
+  if (filterId === "all") return true;
+  const option = ACTIVITY_TYPE_OPTIONS.find((o) => o.id === filterId);
+  if (!option) return true;
+  if (option.kind && entry.kind !== option.kind) return false;
+  if (option.detail && entry.detail !== option.detail) return false;
+  return true;
+};
 
 export interface ActivityTypeChipsProps {
   value: string;

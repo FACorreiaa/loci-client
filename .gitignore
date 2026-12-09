@@ -27,6 +27,8 @@ gitignore
 Thumbs.db
 .claude
 .wrangler
+# Written by scripts/beta-wrangler.mjs in the beta deploy
+wrangler.beta.json
 .dev.vars*
 
 # Temp

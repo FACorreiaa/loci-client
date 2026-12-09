@@ -142,6 +142,7 @@ const tokenRefreshInterceptor: Interceptor = (next) => async (req) => {
  * This transport is used by all Connect-Query hooks to make RPC calls.
  */
 export function createAuthenticatedTransport(): Transport {
+  // JSON on purpose: a v5.58 server ignores the new trip-edit capability and intent only because JSON drops unknown fields; the binary format would make it reject the request.
   return createConnectTransport({
     baseUrl: API_BASE_URL,
     // Interceptors run in order: auth first (adds token), then refresh (handles 401)

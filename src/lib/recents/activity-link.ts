@@ -37,6 +37,8 @@ export function activityHref(entry: ActivityEntry, profileId?: string): string {
         : "/bookmarks";
     case "favourite":
       return favouriteHref(entry);
+    case "trip_edit":
+      return entry.tripId ? `/trips/${encodeURIComponent(entry.tripId)}` : "/recents";
     default:
       return "/recents";
   }

@@ -137,6 +137,14 @@ describe("museState — composer", () => {
     expect(s).toMatchObject({ phase: "idle", status: "Ready" });
   });
 
+  it("leave ends any phase at rest: the turn it showed was left behind", () => {
+    const thinking = run([{ kind: "send" }, { kind: "progress", stage: "searching places" }]);
+    expect(nextMuseState(thinking, { kind: "leave" })).toMatchObject({
+      phase: "idle",
+      status: "Ready",
+    });
+  });
+
   it("settle outside celebrating/failed changes nothing", () => {
     const working = run([{ kind: "start" }]);
     expect(nextMuseState(working, { kind: "settle" })).toBe(working);
