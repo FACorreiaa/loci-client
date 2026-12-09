@@ -58,6 +58,8 @@ export interface ItineraryStop {
   /* --- set only when the list is a view of a saved trip (see trip-view) --- */
   /** The trip stop this row is: what an edit names. */
   tripStopId?: string;
+  /** Whether the traveller has been (done), passed it over (skipped), or neither yet. */
+  mark?: "open" | "done" | "skipped";
   /** The trip day this row is on. */
   tripDayId?: string;
   /** What a real map says about the stop's place, once the trip has it. */

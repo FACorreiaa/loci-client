@@ -1,0 +1,882 @@
+// @vitest-environment happy-dom
+//
+// The live day's panel, with the map left out: reordering by keyboard, ticks,
+// the start falling back, read-only, the arrival offer, and location staying
+// unasked until a tap.
+
+import { TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
+import { render } from "@solidjs/web";
+import { createSignal, flush } from "solid-js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { LocationProvider } from "~/contexts/LocationContext";
+import type { Trip, TripStop } from "@/lib/api/trips";
+import type { Fix } from "@/lib/liveday/arrival";
+import type { LocationState } from "@/lib/liveday/origin";
+import { saveStartPrefs } from "@/lib/liveday/origin";
+import LiveDay from "./LiveDay";
+import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
+
+// mapbox-gl needs WebGL; the panel does not need the map.
+vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
+// The real thing, except that a test can take the search panel's file away.
+const chunks = vi.hoisted(() => ({ noPicker: false }));
+vi.mock("~/components/LazyPart", async (orig) => {
+  const actual = await orig<typeof import("~/components/LazyPart")>();
+  return {
+    ...actual,
+    default: (p: Parameters<typeof actual.default>[0]) => (
+      <actual.default
+        {...p}
+        load={() =>
+          chunks.noPicker && String(p.load).includes("PlacePicker")
+            ? Promise.reject(new TypeError("Failed to fetch dynamically imported module: /x.js"))
+            : p.load()
+        }
+      />
+    ),
+  };
+});
+// The page's search panel, cut down to its two ways out.
+vi.mock("~/components/trip/PlacePicker", () => ({
+  default: (p: {
+    label: string;
+    onSelect: (poi: Record<string, unknown>) => void;
+    onAddUnknown?: (name: string) => void;
+  }) => (
+    <div data-testid="picker" data-label={p.label}>
+      <button
+        type="button"
+        onClick={() =>
+          p.onSelect({ id: "poi-9", name: "Park Güell", latitude: 41.4145, longitude: 2.1527 })
+        }
+      >
+        Choose
+      </button>
+      <button type="button" onClick={() => p.onAddUnknown?.("Tapas with Marta")}>
+        By name
+      </button>
+    </div>
+  ),
+}));
+
+const stop = (
+  id: string,
+  name: string,
+  lat: number,
+  lon: number,
+  orderIndex: number,
+): TripStop => ({
+  id,
+  poiId: `poi-${id}`,
+  orderIndex,
+  name,
+  notes: "",
+  latitude: lat,
+  longitude: lon,
+});
+
+const SAGRADA = { latitude: 41.4036, longitude: 2.1744 };
+
+const makeTrip = (): Trip => ({
+  id: "t1",
+  userId: "u1",
+  cityName: "Barcelona",
+  title: "Barcelona",
+  constraints: { pace: TripPace.MODERATE, interests: [] },
+  version: 1n,
+  createdAt: "",
+  updatedAt: "",
+  flights: [],
+  stays: [{ cityName: "Barcelona", name: "Hotel Eixample", latitude: 41.3916, longitude: 2.1652 }],
+  days: [
+    {
+      id: "d1",
+      dayNumber: 1,
+      stops: [
+        stop("a", "Sagrada Família", SAGRADA.latitude, SAGRADA.longitude, 0),
+        stop("b", "Casa Milà", 41.3953, 2.1619, 1),
+        stop("c", "La Boqueria", 41.3817, 2.1716, 2),
+      ],
+    },
+    { id: "d2", dayNumber: 2, stops: [] },
+  ],
+});
+
+const makeApi = () => {
+  const api = {
+    reorderStops: vi.fn(async (input: { orderedStopIds: string[] }) => {
+      const trip = makeTrip();
+      const byId = new Map(trip.days[0].stops.map((s) => [s.id, s]));
+      trip.days[0].stops = input.orderedStopIds.map((id, i) => ({
+        ...byId.get(id)!,
+        orderIndex: i,
+      }));
+      return { ...trip, version: 2n };
+    }),
+    moveStop: vi.fn(async () => makeTrip()),
+    fetchTrip: vi.fn(async () => makeTrip()),
+    markStop: vi.fn(async () => undefined),
+    removeStop: vi.fn(async (input: { stopId: string; baseVersion: bigint }) => {
+      const trip = makeTrip();
+      trip.days[0].stops = trip.days[0].stops.filter((s) => s.id !== input.stopId);
+      return { ...trip, version: input.baseVersion + 1n };
+    }),
+    addStop: vi.fn(async (input: { stop: { name: string } }) => {
+      const trip = makeTrip();
+      trip.days[0].stops.push(stop("n1", input.stop.name, 41.4145, 2.1527, 3));
+      return { ...trip, version: 3n };
+    }),
+    isConflict: (err: unknown) => err instanceof Error && err.message === "conflict",
+  };
+  return api satisfies LiveDayApi;
+};
+
+const makeLocation = (initial: LocationState = { status: "unavailable" }) => {
+  const [state, setState] = createSignal<LocationState>(initial);
+  const [fix, setFix] = createSignal<Fix | null>(null);
+  const watch = vi.fn((_opts?: { prompt?: boolean }) => () => {});
+  const location: LiveLocation = { state, fix, watch };
+  return {
+    location,
+    watch,
+    /** A new fix from the device. */
+    at: (latitude: number, longitude: number, accuracy = 8) => {
+      setFix({ latitude, longitude, accuracy });
+      setState({ status: "granted", position: { latitude, longitude } });
+      flush();
+    },
+  };
+};
+
+let host: HTMLDivElement;
+let dispose: (() => void) | undefined;
+let api: ReturnType<typeof makeApi>;
+
+const mount = (
+  opts: { access?: LiveDayAccess; location?: LiveLocation; trip?: Trip; online?: boolean } = {},
+) => {
+  const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
+  dispose = render(
+    () => (
+      <LiveDay
+        trip={trip()}
+        dayId="d1"
+        onDayChange={() => {}}
+        access={opts.access ?? "owner"}
+        api={api}
+        onTrip={setTrip}
+        onMarkSaved={(stopId, status) =>
+          setTrip((t) => ({
+            ...t,
+            days: t.days.map((d) => ({
+              ...d,
+              stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
+            })),
+          }))
+        }
+        online={opts.online ?? true}
+        location={opts.location ?? makeLocation().location}
+        // No street answers in tests: every leg is an estimate.
+        fetchLegs={() => Promise.reject(new Error("no network in tests"))}
+      />
+    ),
+    host,
+  );
+  flush();
+};
+
+const names = () =>
+  [...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-id"));
+const row = (id: string) => host.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+const click = (el: Element | null | undefined) => {
+  (el as HTMLElement).click();
+  flush();
+};
+/** Opens (or shuts) the one line the done and skipped stops fold into. */
+const fold = () => host.querySelector<HTMLElement>(".ld-fold");
+const button = (text: string) =>
+  [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+
+/** Selects a row and presses Remove twice: once to ask, once to confirm. */
+const removeRow = (id: string) => {
+  click(row(id).querySelector(".ld-name"));
+  const remove = () =>
+    [...row(id).querySelectorAll("button")].find((b) => b.textContent?.includes("Remove"));
+  click(remove());
+  click(remove());
+};
+
+/** A session whose token says who it is. */
+const signInAs = (userId: string) =>
+  localStorage.setItem("access_token", `x.${btoa(JSON.stringify({ user_id: userId }))}.y`);
+
+/** Opens "Add stop" and waits for the panel, which is fetched on demand. */
+const openPicker = async () => {
+  click(button("Add stop"));
+  await vi.waitFor(() => {
+    flush();
+    expect(host.querySelector('[data-testid="picker"]')).not.toBeNull();
+  });
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  api = makeApi();
+  host = document.createElement("div");
+  document.body.appendChild(host);
+});
+afterEach(() => {
+  dispose?.();
+  dispose = undefined;
+  host.remove();
+  vi.useRealTimers();
+});
+
+describe("LiveDay", () => {
+  it("lists the day's stops with the letters their pins carry", () => {
+    mount();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(
+      [...host.querySelectorAll("[data-stop-row] .ld-badge")].map((b) => b.textContent),
+    ).toEqual(["A", "B", "C"]);
+  });
+
+  it("moves a stop with the arrow keys, keeps focus on it, and saves once", async () => {
+    vi.useFakeTimers();
+    mount();
+    const grip = row("a").querySelector<HTMLElement>('[data-act="grip"]')!;
+    grip.focus();
+    grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    expect(names()).toEqual(["b", "a", "c"]);
+    expect(document.activeElement).toBe(row("a").querySelector('[data-act="grip"]'));
+    expect(host.querySelector("[aria-live]")?.textContent).toContain(
+      "Sagrada Família moved to stop 2 of 3",
+    );
+
+    row("a")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    expect(names()).toEqual(["b", "c", "a"]);
+    expect(api.reorderStops).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.reorderStops).toHaveBeenCalledTimes(1);
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({
+      dayId: "d1",
+      orderedStopIds: ["b", "c", "a"],
+      baseVersion: 1n,
+    });
+    flush();
+    expect(names()).toEqual(["b", "c", "a"]);
+  });
+
+  it("offers Up and Down buttons on the selected row", () => {
+    mount();
+    click(row("b").querySelector(".ld-name"));
+    click(row("b").querySelector('[data-act="up"]'));
+    expect(names()).toEqual(["b", "a", "c"]);
+    expect(row("b").querySelector<HTMLButtonElement>('[data-act="up"]')?.disabled).toBe(true);
+  });
+
+  it("moves a stop to another day without a drag, says so, and keeps the focus in the list", async () => {
+    vi.useFakeTimers();
+    mount();
+    click(row("a").querySelector(".ld-name"));
+    const toDay2 = row("a").querySelector<HTMLElement>('[data-act="to-day"]')!;
+    expect(toDay2.getAttribute("aria-label")).toBe("Move Sagrada Família to day 2");
+    toDay2.focus();
+    click(toDay2);
+    expect(names()).toEqual(["b", "c"]);
+    expect(document.activeElement).toBe(row("b").querySelector(".ld-name"));
+    expect(host.querySelector("[aria-live]")?.textContent).toContain(
+      "Sagrada Família moved to day 2",
+    );
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.moveStop).toHaveBeenCalledTimes(1);
+    expect(api.moveStop).toHaveBeenCalledWith(
+      expect.objectContaining({ stopId: "a", toDayId: "d2", toIndex: 0, baseVersion: 1n }),
+    );
+  });
+
+  it("puts the focus on the day's tab when its last stop is moved away", () => {
+    const trip = makeTrip();
+    trip.days[0].stops = trip.days[0].stops.slice(0, 1);
+    mount({ trip });
+    click(row("a").querySelector(".ld-name"));
+    click(row("a").querySelector('[data-act="to-day"]'));
+    expect(names()).toEqual([]);
+    expect(document.activeElement).toBe(host.querySelector('[data-day-id="d1"]'));
+  });
+
+  it("asks which day on a longer trip, and offers none on a trip of one day", () => {
+    const trip = makeTrip();
+    trip.days.push({ id: "d3", dayNumber: 3, stops: [] });
+    mount({ trip });
+    click(row("a").querySelector(".ld-name"));
+    const which = row("a").querySelector<HTMLElement>('[data-act="other-day"]')!;
+    expect(which.getAttribute("aria-expanded")).toBe("false");
+    expect(row("a").querySelector('[data-act="to-day"]')).toBeNull();
+    click(which);
+    expect(which.getAttribute("aria-expanded")).toBe("true");
+    expect([...row("a").querySelectorAll('[data-act="to-day"]')].map((b) => b.textContent)).toEqual(
+      ["To Day 2", "To Day 3"],
+    );
+    dispose?.();
+
+    const short = makeTrip();
+    short.days = short.days.slice(0, 1);
+    mount({ trip: short });
+    click(row("a").querySelector(".ld-name"));
+    expect(row("a").querySelector('[data-act="to-day"], [data-act="other-day"]')).toBeNull();
+  });
+
+  it("leaves a stop the server has not added yet where it is", async () => {
+    api.addStop.mockReturnValue(new Promise(() => {}) as never);
+    mount();
+    await openPicker();
+    click(button("Choose"));
+    const added = names().find((id) => !["a", "b", "c"].includes(id!))!;
+    expect(added).toBeTruthy();
+    click(row(added).querySelector(".ld-name"));
+    click(row(added).querySelector('[data-act="to-day"]'));
+    // The server does not know its id yet: nothing it could be asked to move.
+    expect(names()).toContain(added);
+    expect(api.moveStop).not.toHaveBeenCalled();
+  });
+
+  it("holds a stop in its day while offline", () => {
+    mount({ online: false });
+    click(row("a").querySelector(".ld-name"));
+    expect(row("a").querySelector<HTMLButtonElement>('[data-act="to-day"]')?.disabled).toBe(true);
+  });
+
+  it("ticks a stop at once and sends it", () => {
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    // It leaves the list for the folded line above the start.
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
+    click(fold());
+    expect(row("a").getAttribute("data-status")).toBe("done");
+    expect(api.markStop).toHaveBeenCalledWith({
+      tripId: "t1",
+      dayId: "d1",
+      stopId: "a",
+      status: "done",
+    });
+    // What comes next moves on to the next open stop.
+    expect(host.querySelector("header")?.textContent).toContain("Casa Milà");
+  });
+
+  it("sends a kept tick again by itself while the screen is open", async () => {
+    vi.useFakeTimers();
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect(host.textContent).toContain("1 tick kept on this device");
+    // The browser never said it was offline, so no "online" will come.
+    await vi.advanceTimersByTimeAsync(60_000);
+    flush();
+    expect(api.markStop).toHaveBeenCalledTimes(3);
+    expect(host.textContent).not.toContain("kept on this device");
+    expect(names()).toEqual(["b", "c"]);
+  });
+
+  it("keeps the ticks of two open tabs, whichever wrote last", async () => {
+    signInAs("ana");
+    api.markStop.mockRejectedValue(new TypeError("Failed to fetch"));
+    const waitsHere = () =>
+      vi.waitFor(() => {
+        flush();
+        expect(host.textContent).toContain("kept on this device");
+      });
+    // Both tabs are open before either ticks anything.
+    const here = host;
+    mount();
+    const closeFirst = dispose;
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    mount();
+    const there = host;
+    const closeSecond = dispose;
+
+    host = here;
+    click(row("a").querySelector(".ld-tick"));
+    await waitsHere();
+    host = there;
+    click(row("b").querySelector(".ld-tick"));
+    await waitsHere();
+    closeFirst?.();
+    closeSecond?.();
+    there.remove();
+
+    host = here;
+    mount();
+    expect(names()).toEqual(["c"]);
+  });
+
+  it("does not show or send a tick another account left on this device", async () => {
+    signInAs("ana");
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.textContent).toContain("1 tick kept on this device");
+    });
+    dispose?.();
+
+    signInAs("rui");
+    mount();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(api.markStop).toHaveBeenCalledTimes(1);
+    dispose?.();
+
+    signInAs("ana");
+    mount();
+    expect(names()).toEqual(["b", "c"]);
+    await vi.waitFor(() => expect(api.markStop).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps a tick shown after the server has taken it", async () => {
+    mount();
+    click(row("a").querySelector(".ld-tick"));
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
+  });
+
+  it("folds done and skipped stops into one line, opened on request and un-ticked from there", () => {
+    const trip = makeTrip();
+    trip.days[0].stops[0].mark = "done";
+    trip.days[0].stops[1].mark = "skipped";
+    mount({ trip });
+    expect(names()).toEqual(["c"]);
+    expect(fold()?.textContent).toContain("1 done, 1 skipped");
+    expect(fold()?.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector('[data-id="a"]')).toBeNull();
+
+    click(fold());
+    // Dimmed rows that keep the letter of their place in the day, with no handle.
+    expect(row("a").hasAttribute("data-folded")).toBe(true);
+    expect(row("a").querySelector(".ld-badge")?.textContent).toBe("A");
+    expect(row("a").querySelector(".ld-handle")).toBeNull();
+    expect(row("c").querySelector(".ld-badge")?.textContent).toBe("C");
+
+    click(row("a").querySelector(".ld-tick"));
+    expect(api.markStop).toHaveBeenLastCalledWith(
+      expect.objectContaining({ stopId: "a", status: "open" }),
+    );
+    expect(names()).toEqual(["a", "c"]);
+    expect(fold()?.textContent).toContain("1 skipped");
+  });
+
+  it("saves the whole day's order when an open stop moves past a folded one", async () => {
+    vi.useFakeTimers();
+    const trip = makeTrip();
+    trip.days[0].stops[1].mark = "done";
+    mount({ trip });
+    expect(names()).toEqual(["a", "c"]);
+    row("a")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    expect(names()).toEqual(["c", "a"]);
+    expect(host.querySelector("[aria-live]")?.textContent).toContain("moved to stop 2 of 2 left");
+    await vi.advanceTimersByTimeAsync(700);
+    // The done stop (b) stays before the open stop it preceded.
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({ orderedStopIds: ["b", "c", "a"] });
+  });
+
+  it("shows every stop, unfolded, once the day is done", () => {
+    const trip = makeTrip();
+    for (const s of trip.days[0].stops) s.mark = "done";
+    trip.days[0].stops[2].mark = "skipped";
+    mount({ trip });
+    expect(fold()).toBeNull();
+    expect(host.querySelector("header")?.textContent).toContain("Day done");
+    expect(
+      [...host.querySelectorAll("[data-folded]")].map((r) => r.getAttribute("data-id")),
+    ).toEqual(["a", "b", "c"]);
+    expect(host.querySelectorAll(".ld-handle").length).toBe(0);
+    // Still un-tickable.
+    click(row("a").querySelector(".ld-tick"));
+    expect(names()).toEqual(["a"]);
+  });
+
+  it("hides the travel modes and counts the stops once the day is done", () => {
+    const trip = makeTrip();
+    for (const s of trip.days[0].stops) s.mark = "done";
+    mount({ trip });
+    expect(host.querySelector("header")?.textContent).toContain("All 3 stops done");
+    expect(host.querySelector(".ld-modes")).toBeNull();
+    dispose?.();
+    dispose = undefined;
+    host.innerHTML = "";
+    trip.days[0].stops[2].mark = "skipped";
+    mount({ trip });
+    expect(host.querySelector("header")?.textContent).toContain("2 of 3 done, 1 skipped");
+  });
+
+  it("adds a found place to the open day: on the list at once, then saved", async () => {
+    mount();
+    await openPicker();
+    expect(host.querySelector('[data-testid="picker"]')?.getAttribute("data-label")).toBe(
+      "Add to Day 1",
+    );
+    vi.useFakeTimers();
+    click(button("Choose"));
+    // On screen before any call, and the panel is shut.
+    expect(names()).toEqual(["a", "b", "c", "new:1"]);
+    expect(row("new:1").textContent).toContain("Park Güell");
+    expect(host.querySelector('[data-testid="picker"]')).toBeNull();
+    expect(api.addStop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toEqual({
+      tripId: "t1",
+      dayId: "d1",
+      baseVersion: 1n,
+      stop: {
+        name: "Park Güell",
+        poiId: "poi-9",
+        latitude: 41.4145,
+        longitude: 2.1527,
+        address: undefined,
+      },
+    });
+    flush();
+    expect(names()).toEqual(["a", "b", "c", "n1"]);
+  });
+
+  it("adds a place Loci does not know by its name", async () => {
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("By name"));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({ stop: { name: "Tapas with Marta" } });
+  });
+
+  it("sends an add made while a reorder is unsaved after it, on the version it saved", async () => {
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    row("a")
+      .querySelector<HTMLElement>('[data-act="grip"]')!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    flush();
+    click(button("Choose"));
+    expect(names()).toEqual(["b", "a", "c", "new:1"]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.reorderStops).toHaveBeenCalledTimes(1);
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({
+      orderedStopIds: ["b", "a", "c"],
+      baseVersion: 1n,
+    });
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop).toHaveBeenCalledTimes(1);
+    // The reorder answered with version 2; the add goes out against that.
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({ baseVersion: 2n });
+  });
+
+  it("re-reads the trip and adds again when the add conflicts", async () => {
+    api.addStop.mockRejectedValueOnce(new Error("conflict"));
+    api.fetchTrip.mockResolvedValueOnce({ ...makeTrip(), version: 2n });
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("Choose"));
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.fetchTrip).toHaveBeenCalledTimes(1);
+    expect(api.addStop).toHaveBeenCalledTimes(2);
+    expect(api.addStop.mock.calls[1][0]).toMatchObject({ baseVersion: 2n });
+    flush();
+    expect(names()).toEqual(["a", "b", "c", "n1"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps the day when the search panel cannot be loaded, and tries again", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    chunks.noPicker = true;
+    mount();
+    click(button("Add stop"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.textContent).toContain("Couldn't load the search.");
+    });
+    expect(names()).toEqual(["a", "b", "c"]);
+    chunks.noPicker = false;
+    online.mockRestore();
+    click(button("Try again"));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[data-testid="picker"]')).not.toBeNull();
+    });
+  });
+
+  it("takes a stop that could not be added off the list and says so", async () => {
+    api.addStop.mockRejectedValueOnce(new Error("down"));
+    mount();
+    await openPicker();
+    vi.useFakeTimers();
+    click(button("Choose"));
+    await vi.advanceTimersByTimeAsync(700);
+    flush();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't add that stop",
+    );
+  });
+
+  it("takes a removed stop off the list at once and removes it after the wait", async () => {
+    vi.useFakeTimers();
+    mount();
+    removeRow("b");
+    expect(names()).toEqual(["a", "c"]);
+    expect(api.removeStop).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.removeStop).toHaveBeenCalledTimes(1);
+    expect(api.removeStop.mock.calls[0][0]).toMatchObject({ stopId: "b", baseVersion: 1n });
+    flush();
+    expect(names()).toEqual(["a", "c"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("re-reads the trip and removes again when its version was stale", async () => {
+    vi.useFakeTimers();
+    api.removeStop.mockRejectedValueOnce(new Error("conflict"));
+    api.fetchTrip.mockResolvedValueOnce({ ...makeTrip(), version: 7n });
+    mount();
+    removeRow("b");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.fetchTrip).toHaveBeenCalledTimes(1);
+    expect(api.removeStop).toHaveBeenCalledTimes(2);
+    expect(api.removeStop.mock.calls[1][0]).toMatchObject({ stopId: "b", baseVersion: 7n });
+    flush();
+    expect(names()).toEqual(["a", "c"]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("keeps the second of two quick removes", async () => {
+    vi.useFakeTimers();
+    mount();
+    removeRow("a");
+    removeRow("b");
+    expect(names()).toEqual(["c"]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.removeStop).toHaveBeenCalledTimes(2);
+    expect(api.removeStop.mock.calls[0][0]).toMatchObject({ stopId: "a", baseVersion: 1n });
+    // The first removal answered with version 2; the second goes out against that.
+    expect(api.removeStop.mock.calls[1][0]).toMatchObject({ stopId: "b", baseVersion: 2n });
+  });
+
+  it("puts a stop that could not be removed back and says so", async () => {
+    vi.useFakeTimers();
+    api.removeStop.mockRejectedValueOnce(new Error("down"));
+    mount();
+    removeRow("b");
+    await vi.advanceTimersByTimeAsync(700);
+    flush();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "We couldn't remove that stop",
+    );
+  });
+
+  it("holds Add stop still while offline", () => {
+    mount({ online: false });
+    expect(button("Add stop")?.disabled).toBe(true);
+  });
+
+  it("keeps the keyboard's focus in the list when a ticked row folds away", () => {
+    mount();
+    const tick = row("a").querySelector<HTMLElement>(".ld-tick")!;
+    tick.focus();
+    click(tick);
+    expect(document.activeElement).toBe(row("b").querySelector(".ld-tick"));
+  });
+
+  it("starts the timeline with where the route begins, joined to the next stop", async () => {
+    mount({ location: makeLocation({ status: "denied" }).location });
+    const start = host.querySelector(".ld-start");
+    expect(start?.textContent).toContain("Hotel Eixample");
+    // The start row sits right above the first open stop, whose leg comes from it.
+    expect(
+      start?.parentElement?.nextElementSibling
+        ?.querySelector("[data-stop-row]")
+        ?.getAttribute("data-id"),
+    ).toBe("a");
+    expect(row("a").querySelector(".ld-leg")?.textContent).toContain("Finding the way");
+    // The street answer never comes in tests: the estimate stands in for it.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flush();
+    expect(row("a").querySelector(".ld-leg")?.textContent).toMatch(/~\d+ min/);
+  });
+
+  it("skips a stop from its row, and brings it back", () => {
+    mount();
+    click(row("b").querySelector(".ld-name"));
+    click(button("Skip"));
+    expect(names()).toEqual(["a", "c"]);
+    expect(fold()?.textContent).toContain("1 skipped");
+    expect(api.markStop).toHaveBeenLastCalledWith(expect.objectContaining({ status: "skipped" }));
+    click(fold());
+    expect(row("b").getAttribute("data-status")).toBe("skipped");
+    // Still selected, so its actions are open under it.
+    click(button("Bring back"));
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(row("b").getAttribute("data-status")).toBe("open");
+  });
+
+  it("says why when the picked start could not be used", () => {
+    saveStartPrefs("t1", "d1", { choice: { kind: "my_location" } });
+    mount({ location: makeLocation({ status: "denied" }).location });
+    const note = host.querySelector('[role="status"][data-tone="warn"]');
+    expect(note?.textContent).toContain(
+      "Location is off for this site, so the route starts at Hotel Eixample.",
+    );
+  });
+
+  it("starts at the hotel without a word when no start was picked", () => {
+    mount({ location: makeLocation({ status: "denied" }).location });
+    expect(host.textContent).toContain("Hotel Eixample");
+    expect(host.textContent).not.toContain("Location is off");
+  });
+
+  it("is read only for someone who is not the owner", () => {
+    mount({ access: "read_only" });
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(host.querySelectorAll(".ld-handle, .ld-tick").length).toBe(0);
+    expect(host.textContent).toContain("Only the trip's owner can tick stops off");
+    click(row("a").querySelector(".ld-name"));
+    expect(button("Skip")).toBeUndefined();
+    expect(button("Add stop")).toBeUndefined();
+  });
+
+  it("asks a signed-out visitor to sign in, and changes nothing", () => {
+    mount({ access: "signed_out" });
+    expect(host.querySelector('a[href="/auth/signin"]')).not.toBeNull();
+    expect(host.querySelectorAll(".ld-handle, .ld-tick").length).toBe(0);
+  });
+
+  it("keeps ticks working offline and holds the order still", () => {
+    mount({ online: false });
+    expect(host.textContent).toContain("You're offline");
+    expect(row("a").querySelector<HTMLButtonElement>(".ld-handle")?.disabled).toBe(true);
+    click(row("a").querySelector(".ld-tick"));
+    expect(names()).toEqual(["b", "c"]);
+    expect(fold()?.textContent).toContain("1 done");
+  });
+
+  it("offers arrival after two accurate fixes at a stop, and only offers", () => {
+    const device = makeLocation();
+    mount({ location: device.location });
+    device.at(SAGRADA.latitude + 0.0001, SAGRADA.longitude);
+    expect(host.textContent).not.toContain("You're at");
+    device.at(SAGRADA.latitude + 0.00012, SAGRADA.longitude);
+    expect(host.textContent).toContain("You're at Sagrada Família. Done?");
+    // Nothing was marked by arriving.
+    expect(api.markStop).not.toHaveBeenCalled();
+    expect(row("a").getAttribute("data-status")).toBe("open");
+
+    click(button("Done"));
+    expect(api.markStop).toHaveBeenCalledWith(
+      expect.objectContaining({ stopId: "a", status: "done" }),
+    );
+    expect(host.textContent).not.toContain("You're at");
+  });
+
+  it("keeps the arrival offer away for that stop after Not yet", () => {
+    const device = makeLocation();
+    mount({ location: device.location });
+    device.at(SAGRADA.latitude, SAGRADA.longitude);
+    device.at(SAGRADA.latitude + 0.00005, SAGRADA.longitude);
+    click(button("Not yet"));
+    expect(host.textContent).not.toContain("You're at");
+    device.at(SAGRADA.latitude, SAGRADA.longitude);
+    device.at(SAGRADA.latitude + 0.00005, SAGRADA.longitude);
+    expect(host.textContent).not.toContain("You're at");
+    expect(api.markStop).not.toHaveBeenCalled();
+  });
+
+  it("makes no arrival offer to someone who cannot tick", () => {
+    const device = makeLocation();
+    mount({ access: "read_only", location: device.location });
+    device.at(SAGRADA.latitude, SAGRADA.longitude);
+    device.at(SAGRADA.latitude + 0.00005, SAGRADA.longitude);
+    expect(host.textContent).not.toContain("You're at");
+  });
+
+  it("holds a watch on load without asking, and asks only when My location is tapped", () => {
+    const device = makeLocation();
+    mount({ location: device.location });
+    expect(device.watch).toHaveBeenCalledTimes(1);
+    expect(device.watch.mock.calls[0][0]?.prompt).not.toBe(true);
+
+    click(host.querySelector('[aria-controls="ld-start-picker"]'));
+    click(button("My location"));
+    expect(device.watch).toHaveBeenLastCalledWith({ prompt: true });
+  });
+
+  it("never asks the browser for a position on load", async () => {
+    const geo = { getCurrentPosition: vi.fn(), watchPosition: vi.fn(() => 1), clearWatch: vi.fn() };
+    Object.defineProperty(navigator, "geolocation", { value: geo, configurable: true });
+    Object.defineProperty(navigator, "permissions", {
+      value: { query: () => Promise.resolve({ state: "prompt", onchange: null }) },
+      configurable: true,
+    });
+    dispose = render(
+      () => (
+        <LocationProvider>
+          <LiveDay
+            trip={makeTrip()}
+            dayId="d1"
+            onDayChange={() => {}}
+            access="owner"
+            api={api}
+            onTrip={() => {}}
+            onMarkSaved={() => {}}
+            online
+            fetchLegs={() => Promise.reject(new Error("no network in tests"))}
+          />
+        </LocationProvider>
+      ),
+      host,
+    );
+    flush();
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(geo.getCurrentPosition).not.toHaveBeenCalled();
+    expect(geo.watchPosition).not.toHaveBeenCalled();
+  });
+
+  it("draws a skeleton while the trip is on its way", () => {
+    dispose = render(
+      () => (
+        <LiveDay
+          loading
+          dayId="d1"
+          onDayChange={() => {}}
+          access="owner"
+          api={api}
+          onTrip={() => {}}
+          onMarkSaved={() => {}}
+        />
+      ),
+      host,
+    );
+    flush();
+    expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(names()).toEqual([]);
+  });
+});

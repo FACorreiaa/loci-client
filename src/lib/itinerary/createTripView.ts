@@ -19,6 +19,7 @@ import {
   fetchTrip,
   fetchTripForSession,
   isTripConflict,
+  newerTrip,
   tripEdits,
   tripKeys,
   tripTracking,
@@ -66,21 +67,24 @@ export function createTripView(opts: TripViewOptions) {
   let loadSeq = 0;
 
   const adopt = (next: Trip): Trip => {
-    const prev = trip();
+    const held = trip();
+    const prev = held?.id === next.id ? held : undefined;
+    // A trip's version only goes up: a lower one is an answer overtaken on
+    // its way here (a slow read landing after a save), and is not shown. The
+    // save may have been made on /trips/:id, so its copy counts as well.
+    const newest = newerTrip(qc.getQueryData<Trip>(tripKeys.detail(next.id)), next);
+    if (prev && newest.version < prev.version) return prev;
     // Edit responses carry the trip but not who is looking at it; that does
     // not change with an edit, so it is kept from the trip as it was read.
-    const merged: Trip =
-      prev && prev.id === next.id
-        ? {
-            ...next,
-            viewerRole: next.viewerRole ?? prev.viewerRole,
-            owner: next.owner ?? prev.owner,
-            members: next.members ?? prev.members,
-          }
-        : next;
+    const merged: Trip = {
+      ...newest,
+      viewerRole: newest.viewerRole ?? next.viewerRole ?? prev?.viewerRole,
+      owner: newest.owner ?? next.owner ?? prev?.owner,
+      members: newest.members ?? next.members ?? prev?.members,
+    };
     // The server keeps a draft on any edit: a changed savedAt means the lists
     // behind /trips and Saved are out of date.
-    if (prev && prev.id === merged.id && prev.savedAt !== merged.savedAt) {
+    if (prev && prev.savedAt !== merged.savedAt) {
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
     }
     setTrip(merged);
@@ -285,6 +289,35 @@ export function createTripView(opts: TripViewOptions) {
     },
     refetch: load,
     adopt,
+    /**
+     * One edit from a caller that queues and retries by itself (the live
+     * day's reorder queue). Unlike the edits below it waits for an edit in
+     * flight instead of being dropped, is handed the trip as it stands then
+     * (so it sends the version this view holds, whatever the caller last
+     * saw), and throws what the server said with no toast and no reload.
+     */
+    send: async (edit: (current: Trip) => Promise<Trip>): Promise<Trip> => {
+      for (let waited = 0; busy() && waited < 10_000; waited += 50) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const current = trip();
+      if (!current) throw new Error("There is no trip to edit");
+      setBusy(true);
+      try {
+        return adopt(await edit(current));
+      } finally {
+        setBusy(false);
+        flush();
+        void flushQueued();
+      }
+    },
+    /** Reads the trip again and answers with what this view then holds. */
+    fresh: async (): Promise<Trip> => {
+      await load();
+      const current = trip();
+      if (!current) throw new Error("The trip could not be read");
+      return current;
+    },
     /**
      * Keeps the trip (Save). Owner-only: resolves with the kept trip, or null
      * when there is no trip of the caller's to keep. Waits for an edit in

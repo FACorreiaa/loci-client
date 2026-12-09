@@ -31,7 +31,27 @@ export default defineConfig({
   test: {
     // Deliberately unset (vitest defaults to node); see the plugin note above.
     // Component tests opt into happy-dom with a `@vitest-environment` docblock.
-    setupFiles: ["./src/test/happy-dom-setup.ts"],
+    setupFiles: ["./src/test/happy-dom-setup.ts", "./src/test/no-network-setup.ts"],
+    // A developer's .env holds real keys. Tests get a fake Mapbox token in
+    // their place, and src/test/no-network-setup.ts fails any test that sees
+    // another one or reaches the network.
+    env: { VITE_MAPBOX_API_KEY: "pk.test-not-a-real-token" },
+    // happy-dom loads pages by itself, past the `fetch` the setup file
+    // replaces: a click on a link navigates, a <script src> fetches. None of
+    // that is wanted in a test.
+    environmentOptions: {
+      happyDOM: {
+        settings: {
+          disableJavaScriptFileLoading: true,
+          disableCSSFileLoading: true,
+          navigation: {
+            disableMainFrameNavigation: true,
+            disableChildFrameNavigation: true,
+            disableChildPageNavigation: true,
+          },
+        },
+      },
+    },
     exclude: ["**/node_modules/**", "**/.claude/**", "**/.output/**"],
     // CI runs `vitest run --changed <base>` on pull requests: only the tests
     // whose import graph a change touches. A file listed here reruns the whole

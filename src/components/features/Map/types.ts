@@ -10,6 +10,10 @@ export interface POI {
   day?: number;
   /** 1-based stop number within the itinerary; falls back to array order. */
   seq?: number;
+  /** What the pin says instead of its number (the live day's letters). */
+  label?: string;
+  /** The pin's colour instead of the day's. */
+  color?: string;
   priority?: number;
   rating?: number;
   timeToSpend?: string;
@@ -51,4 +55,47 @@ export interface MapComponentProps {
   showAlerts?: boolean;
   /** Draw the itinerary stops. Default true. */
   showStops?: boolean;
+
+  // ---- The live day. Every one is opt-in; left out, the map is as it was. ----
+
+  /**
+   * The route as real street lines, one per leg, drawn instead of nothing:
+   * the straight per-day lines still come from `pointsOfInterest[].day`.
+   */
+  routeLegs?: MapRouteLeg[];
+  /** Where the traveller is. Drawn as a dot; never moves the camera. */
+  userDot?: { latitude: number; longitude: number } | null;
+  /**
+   * Points the camera frames along with the pins, as [longitude, latitude]:
+   * somewhere that matters but is no pin (where the traveller is).
+   */
+  fitPoints?: [number, number][];
+  /** When this changes the camera frames the pins again, unless the user has steered. */
+  fitKey?: string;
+  /** What `selectedId` holds: a pin's name (the default, as every older caller passes) or its id. */
+  selectBy?: "name" | "id";
+  /** Merge nearby pins into clusters. Default true. */
+  cluster?: boolean;
+  /** Open a field-note popup on the selected pin. Default true. */
+  popups?: boolean;
+  /** Mapbox's zoom and locate buttons. Default true. */
+  controls?: boolean;
+  /**
+   * When the camera fits the pins again: on any change while the user has not
+   * steered ("data", the default), or only when the set of pins changes ("ids").
+   */
+  refitOn?: "data" | "ids";
+  /** Room to keep clear of the pins, e.g. under a sheet that covers the map. */
+  cameraPadding?: { top?: number; bottom?: number; left?: number; right?: number };
+  /** A tap on the map that hit no pin. */
+  onMapClick?: (at: { latitude: number; longitude: number }) => void;
+}
+
+export interface MapRouteLeg {
+  /** [longitude, latitude] pairs. */
+  coordinates: [number, number][];
+  /** An estimate or a leg to a doubted position. */
+  dashed: boolean;
+  /** Drawn lighter: a later leg, behind the one to walk now. */
+  faint?: boolean;
 }

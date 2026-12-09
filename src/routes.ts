@@ -8,6 +8,14 @@ const modules = import.meta.glob<{ default: Component }>([
   "!./routes/**/*.test.tsx",
 ]);
 
+// Pages for development only (the live day on fixture data). Outside
+// `./routes`, so a production build has no route, no chunk and no line in
+// the size budget for them; built in only with VITE_LIVE_DAY_PREVIEW=1.
+const devModules =
+  import.meta.env.DEV || import.meta.env.VITE_LIVE_DAY_PREVIEW === "1"
+    ? import.meta.glob<{ default: Component }>("./routes-dev/**/*.tsx")
+    : {};
+
 /**
  * Converts a file path under `./routes/` into a `@solidjs/router` path pattern:
  * - `./routes/index.tsx` -> `/`
@@ -17,7 +25,7 @@ const modules = import.meta.glob<{ default: Component }>([
  */
 function filePathToRoutePath(filePath: string): string {
   const rel = filePath
-    .replace(/^\.\/routes\//, "")
+    .replace(/^\.\/routes(-dev)?\//, "")
     .replace(/\.tsx$/, "")
     .replace(/(^|\/)index$/, "");
 
@@ -35,7 +43,7 @@ function filePathToRoutePath(filePath: string): string {
   return joined.startsWith("*") ? joined : `/${joined}`;
 }
 
-export const routes: RouteDefinition[] = Object.entries(modules)
+export const routes: RouteDefinition[] = Object.entries({ ...modules, ...devModules })
   // `[...500].tsx` is an error page rather than a URL route; `*404` handles unmatched paths.
   .filter(([filePath]) => !filePath.endsWith("/[...500].tsx"))
   .map(([filePath, loader]) => ({

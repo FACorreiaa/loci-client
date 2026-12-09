@@ -123,6 +123,7 @@ export function mergeTripIntoStops(trip: Trip, generated: ItineraryStop[]): Trip
         tripStopId: stop.id,
         tripDayId: day.id,
         check: stop.check,
+        mark: stop.mark,
         dayDate: day.date,
         latitude: stop.latitude,
         longitude: stop.longitude,

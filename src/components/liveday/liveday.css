@@ -1,0 +1,716 @@
+/* ============================================================
+   The live day: a map with the day's stops beside it (desktop)
+   or in a sheet over it (phone). Tokens only; the one strong
+   colour (primary, the signal coral) is spent on what comes next.
+
+   `data-layout` is set from the screen's own width, so the same
+   rules hold when a host gives it a narrow box on a wide page.
+   ============================================================ */
+
+.ld-root {
+  position: relative;
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.ld-map {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  grid-column: 2;
+  grid-row: 1;
+  background: hsl(var(--muted));
+}
+
+.ld-panel {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  grid-column: 1;
+  grid-row: 1;
+  border-right: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+}
+
+.ld-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ---- phone: full map, sheet at three heights ---- */
+
+.ld-root[data-layout="phone"] {
+  display: block;
+}
+.ld-root[data-layout="phone"] .ld-map {
+  position: absolute;
+  inset: 0;
+}
+.ld-root[data-layout="phone"] .ld-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--ld-sheet, 50%);
+  border-right: 0;
+  border-top: 1px solid hsl(var(--border));
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -10px 30px rgb(0 0 0 / 0.16);
+  transition: height var(--motion-slow) var(--ease-settle);
+}
+.ld-root[data-layout="phone"] .ld-panel[data-resizing] {
+  transition: none;
+}
+
+.ld-grabber {
+  display: none;
+}
+.ld-root[data-layout="phone"] .ld-grabber {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 18px 18px 0 0;
+  cursor: grab;
+  touch-action: none;
+}
+/* A short bar to look at, a 44 px one to grab: the rest reaches up over the map. */
+.ld-root[data-layout="phone"] .ld-grabber::after {
+  content: "";
+  position: absolute;
+  inset: -24px 0 0;
+}
+.ld-grabber::before {
+  content: "";
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: hsl(var(--muted-foreground) / 0.5);
+}
+
+/* ---- controls shared by the panel ---- */
+
+.ld-focus:focus-visible,
+.ld-grabber:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.ld-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.ld-tabs__days {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ld-tabs__days::-webkit-scrollbar {
+  display: none;
+}
+/* The host's other view: set apart from the days, at the end of their row. */
+.ld-tab--view {
+  flex: none;
+  min-width: 0;
+  margin-left: 4px;
+  padding: 0 10px;
+  border-left: 1px solid hsl(var(--border));
+  border-radius: 0;
+}
+/* Suggestions and comments waiting there. */
+.ld-tab__count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 0.6875rem;
+  line-height: 18px;
+  text-align: center;
+}
+.ld-tab {
+  position: relative;
+  flex: none;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 10px 10px 0 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    color var(--motion-fast) var(--ease-press),
+    background-color var(--motion-fast) var(--ease-press);
+}
+.ld-root[data-layout="phone"] .ld-tab__weekday {
+  display: none;
+}
+.ld-tab:hover {
+  color: hsl(var(--foreground));
+}
+.ld-tab[aria-selected="true"] {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+.ld-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: -1px;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: hsl(var(--foreground));
+}
+/* A stop is being dragged: the other days say they will take it. */
+.ld-root[data-dragging] .ld-tab[aria-selected="false"] {
+  outline: 1px dashed hsl(var(--muted-foreground) / 0.6);
+  outline-offset: -4px;
+}
+.ld-tab[data-drop-hover] {
+  background: hsl(var(--primary) / 0.14);
+  color: hsl(var(--foreground));
+  outline: 2px solid hsl(var(--primary)) !important;
+  outline-offset: -4px;
+}
+
+.ld-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: hsl(var(--muted) / 0.5);
+}
+.ld-mode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px;
+  border-radius: 10px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  line-height: 1.2;
+  transition:
+    color var(--motion-fast) var(--ease-press),
+    background-color var(--motion-fast) var(--ease-press);
+}
+.ld-mode:hover {
+  color: hsl(var(--foreground));
+}
+.ld-mode[aria-checked="true"] {
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 0 0 1px hsl(var(--border));
+}
+
+/* ---- the stop list ---- */
+
+.ld-list {
+  position: relative;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+
+.ld-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 2px;
+  padding: 0 8px 0 0;
+  background: hsl(var(--background));
+}
+.ld-row[data-plain] {
+  grid-template-columns: 12px 30px minmax(0, 1fr) auto;
+}
+.ld-row[data-selected] {
+  background: hsl(var(--muted) / 0.55);
+}
+
+.ld-list[data-dragging] .ld-row {
+  transition: transform var(--motion-base) var(--ease-settle);
+}
+.ld-list[data-dragging] .ld-row[data-dragging] {
+  z-index: 3;
+  border-radius: 12px;
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px hsl(var(--border)),
+    0 12px 28px rgb(0 0 0 / 0.2);
+  transition: none;
+}
+.ld-list[data-dragging] .ld-row[data-settling] {
+  transition: transform var(--motion-fast) var(--ease-settle);
+}
+/* The times between stops are about to change; they step back while a row is in the air. */
+.ld-list[data-dragging] .ld-leg {
+  opacity: 0;
+}
+
+.ld-leg {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 44px 30px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  min-height: 18px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+  transition: opacity var(--motion-fast) var(--ease-press);
+}
+.ld-row[data-plain] .ld-leg {
+  grid-template-columns: 12px 30px minmax(0, 1fr);
+}
+.ld-leg__line {
+  grid-column: 2;
+  justify-self: center;
+  width: 0;
+  height: 18px;
+  border-left: 2px solid hsl(var(--holo) / 0.7);
+}
+.ld-leg[data-dashed] .ld-leg__line {
+  border-left-style: dashed;
+}
+.ld-leg[data-off] .ld-leg__line {
+  border-left-color: hsl(var(--border));
+}
+
+/* ---- the top of the timeline: what is behind, then where the route starts ---- */
+
+.ld-fold,
+.ld-start {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  width: 100%;
+  padding: 0 8px 0 0;
+}
+.ld-fold[data-plain],
+.ld-start[data-plain] {
+  grid-template-columns: 12px 30px minmax(0, 1fr);
+}
+.ld-fold {
+  position: relative;
+  min-height: 40px;
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+}
+.ld-fold:hover {
+  color: hsl(var(--foreground));
+}
+.ld-fold__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+  border-radius: 999px;
+  background: hsl(var(--success));
+  color: hsl(var(--background));
+}
+.ld-fold__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.ld-row[data-folded] {
+  opacity: 0.7;
+}
+.ld-row[data-folded] .ld-name {
+  min-height: 44px;
+}
+.ld-start__dot {
+  width: 12px;
+  height: 12px;
+  justify-self: center;
+  border: 3px solid hsl(var(--holo));
+  border-radius: 999px;
+  background: hsl(var(--background));
+}
+.ld-start__name {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 4px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ld-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 48px;
+  border-radius: 10px;
+  color: hsl(var(--muted-foreground) / 0.8);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ld-handle:hover {
+  color: hsl(var(--foreground));
+}
+.ld-handle:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+.ld-row[data-dragging] /* ---- the top of the timeline: what is behind, then where the route starts ---- */
+
+.ld-fold,
+.ld-start {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 2px;
+  width: 100%;
+  padding: 0 8px 0 0;
+}
+.ld-fold[data-plain],
+.ld-start[data-plain] {
+  grid-template-columns: 12px 30px minmax(0, 1fr);
+}
+.ld-fold {
+  position: relative;
+  min-height: 40px;
+  color: hsl(var(--muted-foreground));
+  text-align: left;
+}
+.ld-fold:hover {
+  color: hsl(var(--foreground));
+}
+.ld-fold__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  justify-self: center;
+  border-radius: 999px;
+  background: hsl(var(--success));
+  color: hsl(var(--background));
+}
+.ld-fold__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.ld-row[data-folded] {
+  opacity: 0.7;
+}
+.ld-row[data-folded] .ld-name {
+  min-height: 44px;
+}
+.ld-start__dot {
+  width: 12px;
+  height: 12px;
+  justify-self: center;
+  border: 3px solid hsl(var(--holo));
+  border-radius: 999px;
+  background: hsl(var(--background));
+}
+.ld-start__name {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 4px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.ld-handle {
+  cursor: grabbing;
+}
+
+.ld-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+  border: 1.5px solid hsl(var(--foreground) / 0.75);
+  border-radius: 999px;
+  color: hsl(var(--foreground));
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.ld-badge[data-next] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.ld-badge[data-off] {
+  border-color: hsl(var(--border));
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+
+.ld-name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.ld-name__title {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ld-row[data-status="done"] .ld-name__title,
+.ld-row[data-status="skipped"] .ld-name__title {
+  color: hsl(var(--muted-foreground));
+  font-weight: 500;
+}
+.ld-row[data-status="skipped"] .ld-name__title {
+  text-decoration: line-through;
+}
+.ld-name__sub {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.ld-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: hsl(var(--muted-foreground));
+  transition:
+    color var(--motion-fast) var(--ease-press),
+    background-color var(--motion-fast) var(--ease-press);
+}
+.ld-icon-btn:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+.ld-icon-btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.ld-tick {
+  position: relative;
+}
+.ld-tick::before {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid hsl(var(--muted-foreground) / 0.7);
+  border-radius: 999px;
+}
+.ld-tick[aria-pressed="true"]::before {
+  border-color: hsl(var(--success));
+  background: hsl(var(--success));
+}
+.ld-tick[aria-pressed="true"] {
+  color: hsl(var(--background));
+}
+.ld-tick svg {
+  position: relative;
+}
+.ld-tick[aria-pressed="false"] svg {
+  opacity: 0;
+}
+.ld-tick[aria-pressed="false"]:hover svg {
+  opacity: 0.5;
+}
+
+.ld-extras {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 4px 8px 46px;
+}
+.ld-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition:
+    border-color var(--motion-fast) var(--ease-press),
+    background-color var(--motion-fast) var(--ease-press);
+}
+.ld-chip-btn:hover {
+  border-color: hsl(var(--foreground) / 0.4);
+}
+.ld-chip-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.ld-chip-btn[data-danger] {
+  color: hsl(var(--destructive));
+}
+.ld-chip-btn[data-strong] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-weight: 600;
+}
+
+/* ---- notes ---- */
+
+.ld-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.ld-note[data-tone="warn"] {
+  border-color: hsl(var(--lantern) / 0.55);
+  background: hsl(var(--lantern) / 0.1);
+}
+
+/* ---- what floats over the map ---- */
+
+.ld-float {
+  position: absolute;
+  z-index: 3;
+  right: 16px;
+  bottom: 24px;
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.ld-root[data-layout="phone"] .ld-float {
+  top: 12px;
+  right: 12px;
+  bottom: auto;
+  left: 12px;
+}
+.ld-float > * {
+  pointer-events: auto;
+}
+.ld-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
+  animation: ld-rise var(--motion-slow) var(--ease-enter);
+}
+@keyframes ld-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.ld-skeleton {
+  border-radius: 8px;
+  background: hsl(var(--muted));
+  animation: ld-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ld-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-root[data-layout="phone"] .ld-panel,
+  .ld-list[data-dragging] .ld-row,
+  .ld-list[data-dragging] .ld-row[data-settling],
+  .ld-leg,
+  .ld-tab,
+  .ld-mode,
+  .ld-icon-btn,
+  .ld-chip-btn {
+    transition: none;
+  }
+  .ld-card,
+  .ld-skeleton {
+    animation: none;
+  }
+}
+
+/* Rows drawn 40 px tall to fit a phone still take a 44 px touch. */
+.ld-tab::before,
+.ld-mode::after,
+.ld-fold::after,
+.ld-start__name::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
