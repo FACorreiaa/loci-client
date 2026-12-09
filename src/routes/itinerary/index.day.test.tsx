@@ -76,6 +76,10 @@ vi.mock("@/components/trip/TripDayView", async () => {
 vi.mock("@/components/layout/SplitView", () => ({ default: () => <div data-testid="page" /> }));
 vi.mock("@/components/features/Map/Map", () => ({ default: () => null }));
 vi.mock("@/components/features/Chat/FloatingChat", () => ({ FloatingChat: () => null }));
+vi.mock("@/lib/api/llm", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/llm")>()),
+  getChatSession: async () => null,
+}));
 vi.mock("@/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
 vi.mock("@/lib/api/localContext", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/localContext")>()),
