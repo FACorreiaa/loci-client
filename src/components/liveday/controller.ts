@@ -531,13 +531,18 @@ export function createLiveDay(p: LiveDayInput) {
   };
 
   /**
-   * Adds a stop to the end of the day on screen. It is saved in turn with
-   * the drops (one queue), so an add and a reorder never go out against the
-   * same version. Answers whether it was taken.
+   * Adds a stop to the day on screen: right after `afterStopId` when given,
+   * else at the end. It is saved in turn with the drops (one queue), so an
+   * add and a reorder never go out against the same version. Answers whether
+   * it was taken.
    */
-  const addStop = (stop: NewStop, method: "search" | "named" | "long_press"): boolean => {
+  const addStop = (
+    stop: NewStop,
+    method: "search" | "named" | "long_press" | "map_place",
+    afterStopId?: string,
+  ): boolean => {
     if (!untrack(canReorder) || !untrack(p.api).addStop) return false;
-    if (untrack(queue).add(untrack(p.dayId), stop) === undefined) return false;
+    if (untrack(queue).add(untrack(p.dayId), stop, afterStopId) === undefined) return false;
     p.track("itinerary_stop_edited", { action: "add", surface: "live_day", method });
     return true;
   };

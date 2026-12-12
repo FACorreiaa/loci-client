@@ -8,13 +8,15 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { Check, ChevronDown, ExternalLink, Plus, Route, WifiOff, X } from "~/ui/icons";
+import { Check, ChevronDown, ExternalLink, Plus, Route, Utensils, WifiOff, X } from "~/ui/icons";
 import LazyPart, { PartMissing } from "~/components/LazyPart";
 import { capture } from "~/lib/analytics";
 import { useUserLocationIfAny } from "~/contexts/LocationContext";
 import type { MapRouteLeg, POI } from "~/components/features/Map/types";
 import type { Trip } from "@/lib/api/trips";
+import { cheapestInsert, extraMinutes } from "@/lib/liveday/cheapest-insert";
 import { positionOf } from "@/lib/liveday/day-model";
+import { placesNear, type DayPlace } from "@/lib/liveday/day-places";
 import { directionsFetcher } from "@/lib/liveday/directions";
 import { doneSummary, foldSummary } from "@/lib/liveday/fold";
 import { currentOfflineUserId } from "@/lib/trip-offline-cache";
@@ -26,6 +28,7 @@ import BestOrderCard from "./BestOrderCard";
 import { createLiveDay } from "./controller";
 import DaySwitcher from "./DaySwitcher";
 import MapFrame from "./MapFrame";
+import PlaceCard from "./PlaceCard";
 import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
 import { locationFromContext } from "./location";
 import ModeTabs from "./ModeTabs";
@@ -60,6 +63,13 @@ const PIN_OFF = "#98A1A8";
 const PIN_START = "#3F6A93";
 const START_PIN_ID = "__start";
 const HOTEL_PIN_ID = "__hotel";
+/** The search's other places carry this before their own id. */
+const PLACE_PIN = "place:";
+const PIN_PLACE: Record<DayPlace["kind"], string> = {
+  food: "#B7791F",
+  sight: "#6B5B95",
+  hotel: PIN_START,
+};
 const HELD_PIN_ID = "__held";
 /** What a held point is called when the traveller gives it no name. */
 const HELD_NAME = "Pinned point";
@@ -156,6 +166,11 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   /** A point held on the map, waiting for its name. */
   const [heldAt, setHeldAt] = createSignal<Coord | undefined>();
   const [heldName, setHeldName] = createSignal("");
+  /** "Food & sights": the search's other places, drawn around the day. */
+  const [placesOn, setPlacesOn] = createSignal(false);
+  const [places, setPlaces] = createSignal<DayPlace[] | undefined>();
+  const [loadingPlaces, setLoadingPlaces] = createSignal(false);
+  const [pickedPlaceId, setPickedPlaceId] = createSignal<string | undefined>();
   /** Done and skipped stops are one line until the traveller opens it. */
   const [foldOpen, setFoldOpen] = createSignal(false);
 
@@ -283,6 +298,81 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const labels = createMemo(() => new Map(ctl.stops().map((s, i) => [s.id, pinLabel(i)])));
   const labelOf = (stopId: string) => labels().get(stopId);
 
+  // The other places worth drawing: near this day, and not on the trip yet.
+  const shownPlaces = createMemo((): DayPlace[] => {
+    const all = places();
+    const day = ctl.day();
+    if (!placesOn() || !all || !day) return [];
+    const onTrip = (props.trip?.days ?? []).flatMap((d) => d.stops.map((s) => s.name));
+    return placesNear(all, day, onTrip);
+  });
+  const pickedPlace = () => shownPlaces().find((p) => p.id === pickedPlaceId());
+  // Where a picked place would go, and what it would add to the walk.
+  const placeInsert = createMemo(() => {
+    const place = pickedPlace();
+    const day = ctl.day();
+    if (!place || !day) return undefined;
+    const stops = day.stops.map((s, i) => ({
+      id: s.id,
+      orderIndex: i,
+      latitude: s.position?.latitude,
+      longitude: s.position?.longitude,
+      mark: s.status,
+    }));
+    const at = cheapestInsert({ stops }, place.position);
+    return at && { ...at, afterName: day.stops.find((s) => s.id === at.afterStopId)?.name };
+  });
+
+  const togglePlaces = () => {
+    const on = !placesOn();
+    setPlacesOn(on);
+    capture("live_day_places_toggled", { on });
+    if (!on) setPickedPlaceId(undefined);
+    const load = props.loadPlaces;
+    // An empty answer is asked again next time: the answers may still be
+    // streaming in, or the last attempt found nothing to read.
+    if (!on || places()?.length || loadingPlaces() || !load) return;
+    setLoadingPlaces(true);
+    load()
+      .then((found) => {
+        setPlaces(found);
+        if (found.length === 0) setAnnounce("The search found no other places for this trip.");
+      })
+      .catch(() => {
+        setPlacesOn(false);
+        setAnnounce("We couldn't load the search's other places. Try again.");
+      })
+      .finally(() => setLoadingPlaces(false));
+  };
+
+  const addMapPlace = () => {
+    const place = pickedPlace();
+    if (!place) return;
+    const at = placeInsert();
+    const stop = {
+      name: place.name,
+      poiId: place.poiId,
+      latitude: place.position.latitude,
+      longitude: place.position.longitude,
+      address: place.address,
+    };
+    if (!ctl.addStop(stop, "map_place", at?.afterStopId)) return;
+    setPickedPlaceId(undefined);
+    setAnnounce(
+      at?.afterName
+        ? `${place.name} added to the day, after ${at.afterName}.`
+        : `${place.name} added to the end of the day.`,
+    );
+  };
+
+  const startAtPlace = () => {
+    const place = pickedPlace();
+    if (!place) return;
+    ctl.setChoice({ kind: "place", name: place.name, position: place.position });
+    setPickedPlaceId(undefined);
+    setAnnounce(`The day now starts at ${place.name}.`);
+  };
+
   const pins = createMemo((): POI[] => {
     const next = ctl.nextStopId();
     const out: POI[] = ctl.stops().flatMap((s) =>
@@ -314,6 +404,27 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         color: PIN_START,
       });
     }
+    // The search's other places go first, so they draw under the day's own
+    // pins; one made the start is drawn as the start.
+    const startAt = start && "position" in start ? start.position : undefined;
+    const under: POI[] = [];
+    for (const place of shownPlaces()) {
+      if (
+        startAt?.latitude === place.position.latitude &&
+        startAt.longitude === place.position.longitude
+      ) {
+        continue;
+      }
+      under.push({
+        id: PLACE_PIN + place.id,
+        name: place.name,
+        category: place.kind,
+        latitude: place.position.latitude,
+        longitude: place.position.longitude,
+        label: "•",
+        color: PIN_PLACE[place.kind],
+      });
+    }
     // A point held on the map, while it waits for its name.
     const held = heldAt();
     if (held) {
@@ -339,7 +450,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         color: PIN_START,
       });
     }
-    return out;
+    return [...under, ...out];
   });
 
   const routeLegs = createMemo((): MapRouteLeg[] => {
@@ -380,7 +491,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
 
   /** Somewhere to open the map on; nothing when the day gives no clue at all. */
   const center = createMemo((): [number, number] | undefined => {
-    const first = pins()[0];
+    const first = pins().find((p) => !p.id?.startsWith(PLACE_PIN));
     if (first) return [Number(first.longitude), Number(first.latitude)];
     const day = props.trip.days.find((d) => d.id === props.dayId);
     const city = day && positionOf({ latitude: day.cityLat, longitude: day.cityLon });
@@ -409,6 +520,11 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     root?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`) ?? undefined;
 
   const onMapSelect = (poi: POI) => {
+    if (poi.id.startsWith(PLACE_PIN)) {
+      setPickedPlaceId(poi.id.slice(PLACE_PIN.length));
+      if (phone() && snap() === "full") setSnap("half");
+      return;
+    }
     if (poi.id !== START_PIN_ID && poi.id !== HOTEL_PIN_ID && poi.id !== HELD_PIN_ID) {
       select(poi.id, "map");
     }
@@ -648,12 +764,28 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               <Show
                 when={heldAt() && ctl.canAdd()}
                 fallback={
-                  <Show when={ctl.arrived()}>
-                    {(stop) => (
-                      <ArrivalCard
-                        name={stop().name}
-                        onDone={() => ctl.mark(stop().id, "done", "arrival")}
-                        onNotYet={() => ctl.notYet(stop().id)}
+                  <Show
+                    when={pickedPlace()}
+                    fallback={
+                      <Show when={ctl.arrived()}>
+                        {(stop) => (
+                          <ArrivalCard
+                            name={stop().name}
+                            onDone={() => ctl.mark(stop().id, "done", "arrival")}
+                            onNotYet={() => ctl.notYet(stop().id)}
+                          />
+                        )}
+                      </Show>
+                    }
+                  >
+                    {(place) => (
+                      <PlaceCard
+                        place={place()}
+                        extra={placeInsert() && extraMinutes(placeInsert()!.seconds)}
+                        afterName={placeInsert()?.afterName}
+                        onAdd={ctl.canAdd() && online() ? addMapPlace : undefined}
+                        onStartHere={place().kind === "hotel" ? startAtPlace : undefined}
+                        onClose={() => setPickedPlaceId(undefined)}
                       />
                     )}
                   </Show>
@@ -1028,6 +1160,19 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               >
                 <Route class="h-4 w-4" aria-hidden="true" />
                 {ctl.asking() ? "Finding a shorter order…" : "Best order"}
+              </button>
+            </Show>
+            <Show when={props.loadPlaces && ctl.day()}>
+              <button
+                type="button"
+                class="ld-chip-btn ld-focus"
+                data-testid="ld-places"
+                aria-pressed={aria(placesOn())}
+                aria-busy={aria(loadingPlaces())}
+                onClick={togglePlaces}
+              >
+                <Utensils class="h-4 w-4" aria-hidden="true" />
+                {loadingPlaces() ? "Finding places…" : "Food & sights"}
               </button>
             </Show>
             <Show when={ctl.handoff()}>

@@ -13,6 +13,7 @@ import type { Trip, TripStop } from "@/lib/api/trips";
 import type { Fix } from "@/lib/liveday/arrival";
 import type { LocationState } from "@/lib/liveday/origin";
 import { saveStartPrefs } from "@/lib/liveday/origin";
+import type { DayPlace } from "@/lib/liveday/day-places";
 import LiveDay from "./LiveDay";
 import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
@@ -20,7 +21,11 @@ import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 // hands it is kept, so a test can play the map's part (a held finger).
 const mapProps = vi.hoisted(() => ({
   current: undefined as
-    | { onMapHold?: (at: { latitude: number; longitude: number }) => void }
+    | {
+        onMapHold?: (at: { latitude: number; longitude: number }) => void;
+        onSelect?: (poi: { id: string; name: string; latitude: number; longitude: number }) => void;
+        pointsOfInterest?: { id: string; name: string; color?: string }[];
+      }
     | undefined,
 }));
 vi.mock("~/components/features/Map/Map", () => ({
@@ -184,6 +189,7 @@ const mount = (
     trip?: Trip;
     online?: boolean;
     orderTools?: boolean;
+    loadPlaces?: () => Promise<DayPlace[]>;
   } = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
@@ -207,6 +213,7 @@ const mount = (
         }
         online={opts.online ?? true}
         orderTools={opts.orderTools}
+        loadPlaces={opts.loadPlaces}
         location={opts.location ?? makeLocation().location}
         // No street answers in tests: every leg is an estimate.
         fetchLegs={() => Promise.reject(new Error("no network in tests"))}
@@ -1029,5 +1036,149 @@ describe("LiveDay: lock, Best order, a held point", () => {
     mount({ online: false });
     await hold();
     expect(host.querySelector('[data-testid="ld-held-card"]')).toBeNull();
+  });
+});
+
+// Between Casa Milà and La Boqueria, a hotel up the hill, and one too far away.
+const CAFE: DayPlace = {
+  id: "r1",
+  poiId: "r1",
+  name: "Café Zurich",
+  kind: "food",
+  position: { latitude: 41.3885, longitude: 2.1667 },
+};
+const FUSTER: DayPlace = {
+  id: "h1",
+  name: "Hotel Casa Fuster",
+  kind: "hotel",
+  position: { latitude: 41.398, longitude: 2.157 },
+};
+const GIRONA: DayPlace = {
+  id: "far",
+  name: "Girona",
+  kind: "sight",
+  position: { latitude: 41.98, longitude: 2.82 },
+};
+const placePins = () =>
+  (mapProps.current?.pointsOfInterest ?? []).filter((p) => p.id.startsWith("place:"));
+const pickPlace = (place: DayPlace) => {
+  mapProps.current!.onSelect!({ id: `place:${place.id}`, name: place.name, ...place.position });
+  flush();
+};
+const placesToggle = () => host.querySelector<HTMLElement>('[data-testid="ld-places"]');
+const showPlaces = async () => {
+  await vi.waitFor(() => expect(mapProps.current).toBeDefined());
+  click(placesToggle());
+  await vi.waitFor(() => {
+    flush();
+    expect(placePins().length).toBeGreaterThan(0);
+  });
+};
+
+describe("LiveDay: the search's other places on the map", () => {
+  it("offers no toggle when the host has no places to give", () => {
+    mount();
+    expect(placesToggle()).toBeNull();
+  });
+
+  it("draws the places near the day once turned on, asking for them once", async () => {
+    const loadPlaces = vi.fn(async () => [CAFE, FUSTER, GIRONA]);
+    mount({ loadPlaces });
+    expect(placesToggle()?.getAttribute("aria-pressed")).toBe("false");
+    await showPlaces();
+    expect(placePins().map((p) => p.name)).toEqual(["Café Zurich", "Hotel Casa Fuster"]);
+    expect(placesToggle()?.getAttribute("aria-pressed")).toBe("true");
+    click(placesToggle());
+    expect(placePins()).toEqual([]);
+    click(placesToggle());
+    expect(placePins()).toHaveLength(2);
+    expect(loadPlaces).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves out a place already on the day", async () => {
+    mount({ loadPlaces: async () => [CAFE, { ...CAFE, id: "dup", name: "Casa Milà" }] });
+    await showPlaces();
+    expect(placePins().map((p) => p.name)).toEqual(["Café Zurich"]);
+  });
+
+  it("adds a picked place where it costs the walk least, and says so", async () => {
+    mount({ loadPlaces: async () => [CAFE] });
+    await showPlaces();
+    pickPlace(CAFE);
+    const card = host.querySelector('[data-testid="ld-place-card"]');
+    expect(card?.textContent).toContain("Café Zurich");
+    expect(card?.querySelector('[data-testid="ld-place-extra"]')?.textContent).toMatch(
+      /^Adds ~\d+ min walk, after Casa Milà\.$/,
+    );
+    expect(card?.querySelector('[data-testid="ld-place-start"]')).toBeNull();
+    vi.useFakeTimers();
+    click(host.querySelector('[data-testid="ld-place-add"]'));
+    expect(host.querySelector('[data-testid="ld-place-card"]')).toBeNull();
+    expect(names()).toEqual(["a", "b", "new:1", "c"]);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({
+      afterStopId: "b",
+      stop: { name: "Café Zurich", poiId: "r1", latitude: 41.3885, longitude: 2.1667 },
+    });
+  });
+
+  it("makes a picked hotel where the day starts", async () => {
+    mount({ loadPlaces: async () => [FUSTER] });
+    await showPlaces();
+    pickPlace(FUSTER);
+    click(host.querySelector('[data-testid="ld-place-start"]'));
+    expect(host.querySelector('[data-testid="ld-place-card"]')).toBeNull();
+    expect(host.querySelector(".ld-start__name")?.textContent).toContain("Hotel Casa Fuster");
+    // Drawn once, as the start.
+    expect(placePins()).toEqual([]);
+  });
+
+  it("shows a read-only day the place, but no add", async () => {
+    mount({ access: "read_only", loadPlaces: async () => [CAFE] });
+    await showPlaces();
+    pickPlace(CAFE);
+    expect(host.querySelector('[data-testid="ld-place-card"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="ld-place-add"]')).toBeNull();
+  });
+
+  it("asks again after finding nothing, since the search may still be arriving", async () => {
+    const loadPlaces = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([CAFE]);
+    mount({ loadPlaces });
+    await vi.waitFor(() => expect(mapProps.current).toBeDefined());
+    click(placesToggle());
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
+        "found no other places",
+      );
+    });
+    click(placesToggle());
+    await showPlaces();
+    expect(placePins().map((p) => p.name)).toEqual(["Café Zurich"]);
+    expect(loadPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it("never puts a place after a stop that is done", async () => {
+    const trip = makeTrip();
+    trip.days[0].stops[1] = { ...trip.days[0].stops[1], mark: "done" };
+    mount({ trip, loadPlaces: async () => [CAFE] });
+    await showPlaces();
+    pickPlace(CAFE);
+    const extra = host.querySelector('[data-testid="ld-place-extra"]')?.textContent ?? "";
+    expect(extra).toMatch(/^Adds ~\d+ min walk, after /);
+    expect(extra).not.toContain("Casa Milà");
+  });
+
+  it("turns itself off and says so when the places cannot be loaded", async () => {
+    mount({ loadPlaces: () => Promise.reject(new Error("offline")) });
+    await vi.waitFor(() => expect(mapProps.current).toBeDefined());
+    click(placesToggle());
+    await vi.waitFor(() => {
+      flush();
+      expect(placesToggle()?.getAttribute("aria-pressed")).toBe("false");
+    });
+    expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
+      "couldn't load the search's other places",
+    );
   });
 });

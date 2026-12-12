@@ -731,6 +731,15 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
    * version the view holds, so a reorder and an Overview edit cannot be sent
    * against different versions.
    */
+  // What the search found besides the plan, every city's, for the day map.
+  const loadSearchPlaces = () =>
+    import("~/lib/liveday/day-places").then(({ placesFromCityResponse }) => {
+      const seen = new Set<string>();
+      return [store.data, ...store.stops.map((st) => st.data)]
+        .flatMap((d) => placesFromCityResponse(d))
+        .filter((p) => !seen.has(p.id) && Boolean(seen.add(p.id)));
+    });
+
   const dayApi: LiveDayApi = {
     reorderStops: (input) =>
       tripView.send((t) => tripEdits.reorder({ ...input, baseVersion: t.version })),
@@ -746,6 +755,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           dayId: input.dayId,
           stop: { id: "", orderIndex: 0, notes: "", poiId: "", ...input.stop },
           baseVersion: t.version,
+          afterStopId: input.afterStopId,
         }),
       ),
     fetchTrip: () => tripView.fresh(),
@@ -1787,6 +1797,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
             }
             api={dayApi}
             orderTools={stopOrderSupport() === "new"}
+            // What the search found besides the plan: every city's, as loaded.
+            loadPlaces={loadSearchPlaces}
             // The trip view has already taken the saved trip (see `send`).
             onTrip={() => {}}
             onMarkSaved={(stopId, status) => {

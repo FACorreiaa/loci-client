@@ -21,9 +21,11 @@ export interface Insertion {
   seconds: number;
 }
 
-type DayStops = { stops: readonly TripStop[] };
+/** What a stop needs to be weighed: a trip's stop, or the day screen's. */
+type InsertStop = Pick<TripStop, "id" | "orderIndex" | "latitude" | "longitude" | "mark">;
+type DayStops = { stops: readonly InsertStop[] };
 
-const onRoute = (s: TripStop) => s.mark !== "done" && s.mark !== "skipped";
+const onRoute = (s: InsertStop) => s.mark !== "done" && s.mark !== "skipped";
 
 /**
  * The cheapest place for `place` on `day`, or nothing when the place has no

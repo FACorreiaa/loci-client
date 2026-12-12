@@ -59,6 +59,8 @@ export interface AddInput {
   dayId: string;
   stop: NewStop;
   baseVersion: bigint;
+  /** Right after this stop of the day; unset appends. */
+  afterStopId?: string;
 }
 
 export interface RemoveInput {
@@ -131,11 +133,12 @@ export interface ReorderQueue<T extends QueueTrip> {
   /** The traveller moved a stop to another day (or another place by index). */
   moveToDay(stopId: string, toDayId: string, toIndex: number): void;
   /**
-   * The traveller added a stop to the end of a day. It is in the shown order
-   * at once under the id this answers with, and is saved in turn with the
-   * drops, so the two can never be sent against the same version.
+   * The traveller added a stop to a day: right after `afterStopId` when that
+   * stop is on the day, else at the end. It is in the shown order at once
+   * under the id this answers with, and is saved in turn with the drops, so
+   * the two can never be sent against the same version.
    */
-  add(dayId: string, stop: NewStop): string | undefined;
+  add(dayId: string, stop: NewStop, afterStopId?: string): string | undefined;
   /**
    * The traveller removed a stop. It leaves the shown order at once and is
    * removed in turn with the other changes, each on the version the one
@@ -169,7 +172,7 @@ export const SAVE_DELAY_MS = 600;
 type Op =
   | { kind: "reorder"; dayId: string; ids: string[] }
   | { kind: "move"; stopId: string; toDayId: string; toIndex: number }
-  | { kind: "add"; dayId: string; tempId: string; stop: NewStop }
+  | { kind: "add"; dayId: string; tempId: string; stop: NewStop; afterStopId?: string }
   | { kind: "remove"; stopId: string }
   | { kind: "lock"; stopId: string; locked: boolean };
 
@@ -234,9 +237,16 @@ function withOp(orders: DayOrders, op: Op): DayOrders {
   }
   if (!(op.dayId in orders)) return orders;
   if (op.kind === "add") {
-    return orders[op.dayId].includes(op.tempId)
-      ? orders
-      : { ...orders, [op.dayId]: [...orders[op.dayId], op.tempId] };
+    const day = orders[op.dayId];
+    if (day.includes(op.tempId)) return orders;
+    const after = op.afterStopId === undefined ? -1 : day.indexOf(op.afterStopId);
+    return {
+      ...orders,
+      [op.dayId]:
+        after < 0
+          ? [...day, op.tempId]
+          : [...day.slice(0, after + 1), op.tempId, ...day.slice(after + 1)],
+    };
   }
   return { ...orders, [op.dayId]: reapplyOrder(op.ids, orders[op.dayId]) };
 }
@@ -246,6 +256,7 @@ const GONE = new Error("The change no longer applies to the trip");
 /** The same change with a stand-in id swapped for the stop's real one. */
 function renamed(op: Op, from: string, to: string): Op {
   if (op.kind === "reorder") return { ...op, ids: op.ids.map((id) => (id === from ? to : id)) };
+  if (op.kind === "add" && op.afterStopId === from) return { ...op, afterStopId: to };
   if ((op.kind === "move" || op.kind === "remove" || op.kind === "lock") && op.stopId === from) {
     return { ...op, stopId: to };
   }
@@ -316,11 +327,14 @@ export function createReorderQueue<T extends QueueTrip>(
     if (!(op.dayId in orders)) return Promise.reject(GONE);
     if (op.kind === "add") {
       if (!deps.add) return Promise.reject(GONE);
+      // The stop it was to follow may have gone meanwhile: then the end.
+      const after = op.afterStopId;
       return deps.add({
         tripId: server.id,
         dayId: op.dayId,
         stop: op.stop,
         baseVersion: server.version,
+        afterStopId: after !== undefined && orders[op.dayId].includes(after) ? after : undefined,
       });
     }
     const ids = reapplyOrder(op.ids, orders[op.dayId]);
@@ -443,10 +457,10 @@ export function createReorderQueue<T extends QueueTrip>(
     order: (dayId) => shown()[dayId] ?? [],
     drop: (dayId, orderedStopIds) => enqueue({ kind: "reorder", dayId, ids: [...orderedStopIds] }),
     moveToDay: (stopId, toDayId, toIndex) => enqueue({ kind: "move", stopId, toDayId, toIndex }),
-    add: (dayId, stop) => {
+    add: (dayId, stop, afterStopId) => {
       if (!deps.add || !(dayId in ordersOf(server))) return undefined;
       const tempId = `new:${++added}`;
-      enqueue({ kind: "add", dayId, tempId, stop });
+      enqueue({ kind: "add", dayId, tempId, stop, afterStopId });
       return tempId;
     },
     remove: (stopId) => {

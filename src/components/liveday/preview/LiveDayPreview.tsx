@@ -1,8 +1,10 @@
 import { createSignal, For, Loading, untrack } from "solid-js";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
-import type { Trip } from "@/lib/api/trips";
+import type { Trip, TripStop } from "@/lib/api/trips";
+import type { AddInput } from "@/lib/liveday/reorder-queue";
 import { distanceKm } from "@/lib/itinerary/geo";
+import type { DayPlace } from "@/lib/liveday/day-places";
 import type { OrderAnswer, OrderRequest } from "@/lib/liveday/stop-order";
 import type { LiveDayAccess, LiveDayApi } from "../types";
 import { barcelonaTrip, PREVIEW_DAY_ID, searchPreviewPlaces } from "./fixture";
@@ -97,6 +99,53 @@ function seed(state: string | undefined): Trip {
   return trip;
 }
 
+/** As the server does: right after `afterStopId` when it is on the day, else at the end. */
+const withAdded = (stops: TripStop[], input: AddInput, version: bigint): TripStop[] => {
+  const sorted = [...stops].sort((a, b) => a.orderIndex - b.orderIndex);
+  const after = input.afterStopId ? sorted.findIndex((s) => s.id === input.afterStopId) : -1;
+  const added: TripStop = {
+    id: `added-${version}`,
+    poiId: input.stop.poiId ?? "",
+    orderIndex: 0,
+    notes: "",
+    ...input.stop,
+  };
+  const at = after < 0 ? sorted.length : after + 1;
+  return [...sorted.slice(0, at), added, ...sorted.slice(at)].map((s, i) => ({
+    ...s,
+    orderIndex: i,
+  }));
+};
+
+/** What the preview's search "found" besides the plan. */
+const PREVIEW_PLACES: DayPlace[] = [
+  {
+    id: "r1",
+    name: "Café Zurich",
+    kind: "food",
+    position: { latitude: 41.3858, longitude: 2.1699 },
+  },
+  { id: "r2", name: "Bar Mut", kind: "food", position: { latitude: 41.3965, longitude: 2.1606 } },
+  {
+    id: "s1",
+    name: "Palau Güell",
+    kind: "sight",
+    position: { latitude: 41.3789, longitude: 2.1741 },
+  },
+  {
+    id: "s2",
+    name: "Casa Batlló",
+    kind: "sight",
+    position: { latitude: 41.3916, longitude: 2.1649 },
+  },
+  {
+    id: "h1",
+    name: "Hotel Casa Fuster",
+    kind: "hotel",
+    position: { latitude: 41.398, longitude: 2.157 },
+  },
+];
+
 export default function LiveDayPreview() {
   const [params] = useSearchParams();
   // The address only seeds the page: read it once, on purpose.
@@ -167,21 +216,7 @@ export default function LiveDayPreview() {
           ...t,
           version: t.version + 1n,
           days: t.days.map((d) =>
-            d.id === input.dayId
-              ? {
-                  ...d,
-                  stops: [
-                    ...d.stops,
-                    {
-                      id: `added-${t.version}`,
-                      poiId: input.stop.poiId ?? "",
-                      orderIndex: d.stops.length,
-                      notes: "",
-                      ...input.stop,
-                    },
-                  ],
-                }
-              : d,
+            d.id === input.dayId ? { ...d, stops: withAdded(d.stops, input, t.version) } : d,
           ),
         }),
         input.baseVersion,
@@ -282,6 +317,9 @@ export default function LiveDayPreview() {
             access={access()}
             api={api}
             orderTools={!seedOf.oldServer}
+            loadPlaces={() =>
+              new Promise<DayPlace[]>((resolve) => setTimeout(() => resolve(PREVIEW_PLACES), 400))
+            }
             online={offline() ? false : undefined}
             onTrip={(t) => setTrip(t)}
             onMarkSaved={(stopId, status) =>

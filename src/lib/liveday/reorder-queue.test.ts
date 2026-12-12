@@ -454,6 +454,37 @@ describe("createReorderQueue", () => {
     expect(h.queue.busy()).toBe(false);
   });
 
+  it("shows and saves an added stop right after the stop it is to follow", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    const tempId = h.queue.add("d1", { name: "Café" }, "a")!;
+    expect(h.queue.order("d1")).toEqual(["a", tempId, "b", "c"]);
+    await h.tick();
+    expect((h.calls[0].input as AddInput).afterStopId).toBe("a");
+    await h.calls[0].answer(trip(4, { d1: ["a", "s9", "b", "c"] }));
+    expect(h.queue.order("d1")).toEqual(["a", "s9", "b", "c"]);
+  });
+
+  it("adds at the end when the stop it was to follow is gone", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.remove("a");
+    const tempId = h.queue.add("d1", { name: "Café" }, "a")!;
+    expect(h.queue.order("d1")).toEqual(["b", tempId]);
+    await h.tick();
+    await h.calls[0].answer(trip(4, { d1: ["b"] }));
+    expect(h.calls[1].kind).toBe("add");
+    expect((h.calls[1].input as AddInput).afterStopId).toBeUndefined();
+  });
+
+  it("follows a stop still being added, under its real id once saved", async () => {
+    const h = setup(trip(3, { d1: ["a"] }));
+    const first = h.queue.add("d1", { name: "Café" })!;
+    const second = h.queue.add("d1", { name: "Bar" }, first)!;
+    expect(h.queue.order("d1")).toEqual(["a", first, second]);
+    await h.tick();
+    await h.calls[0].answer(trip(4, { d1: ["a", "s9"] }));
+    expect((h.calls[1].input as AddInput).afterStopId).toBe("s9");
+  });
+
   it("sends an add made during a pending reorder after it, on the version the reorder saved", async () => {
     const h = setup(trip(3, { d1: ["a", "b", "c"] }));
     h.queue.drop("d1", ["c", "a", "b"]);
