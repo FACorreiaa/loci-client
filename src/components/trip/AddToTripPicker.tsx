@@ -2,8 +2,10 @@
 // so a place card carries only the button, not the trips API.
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { useQueryClient } from "@tanstack/solid-query";
-import { fetchTrip, tripKeys, useAddStop, useTrips } from "~/lib/api/trips";
+import { fetchTrip, tripKeys, useAddStop, useTrips, type TripDay } from "~/lib/api/trips";
 import type { POI } from "~/lib/api/types";
+import { cheapestInsert, extraMinutes } from "~/lib/liveday/cheapest-insert";
+import { positionOf } from "~/lib/liveday/estimate";
 
 const byNewest = (a: string | undefined, b: string | undefined) =>
   (b ? Date.parse(b) : 0) - (a ? Date.parse(a) : 0);
@@ -40,12 +42,32 @@ export default function AddToTripPicker(props: {
   // The first trip, until one is picked.
   const [tripID, setTripID] = createSignal<string>((prev) => prev || (trips()[0]?.id ?? ""));
   const selectedTrip = () => trips().find((trip) => trip.id === tripID());
-  // The picked day, or the trip's first once the pick is not one of its days.
+  // Where the place would go on a day, and what it would add to the walk.
+  // From the list's copy: only for the labels, the add reads the trip fresh.
+  const costOf = (day: TripDay) => cheapestInsert(day, props.poi);
+  // The picked day, or a default once the pick is not one of the trip's days:
+  // the first, or on a trip across cities the day the place costs least, so a
+  // Lisbon place is not offered a Porto day first.
   const [dayID, setDayID] = createSignal<string>((prev = "") => {
     const trip = selectedTrip();
     if (!trip || trip.days.some((day) => day.id === prev)) return prev;
+    if ((trip.cities?.length ?? 0) > 1) {
+      let best: { id: string; seconds: number } | undefined;
+      for (const day of trip.days) {
+        const cost = costOf(day);
+        if (cost && (!best || cost.seconds < best.seconds))
+          best = { id: day.id, seconds: cost.seconds };
+      }
+      if (best) return best.id;
+    }
     return trip.days[0]?.id ?? "";
   });
+  const dayLabel = (day: TripDay) => {
+    const cost = costOf(day);
+    return cost
+      ? `Day ${day.dayNumber} · adds ${extraMinutes(cost.seconds)} walk`
+      : `Day ${day.dayNumber}`;
+  };
 
   const add = async () => {
     const listed = selectedTrip();
@@ -70,12 +92,20 @@ export default function AddToTripPicker(props: {
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
       return;
     }
+    // Worked out on the fresh copy: the list's may name a stop since removed.
+    const at = cheapestInsert(day, props.poi);
+    const after = at && day.stops.find((s) => s.id === at.afterStopId);
+    const position = positionOf(props.poi);
     try {
       await addStop.mutate({
         tripId: trip.id,
         dayId: day.id,
         baseVersion: trip.version,
+        afterStopId: after?.id,
         stop: {
+          // Its own position too, so the pin and the estimate hold even when
+          // the server's place store does not know this place.
+          ...position,
           id: crypto.randomUUID(),
           poiId: props.poi.id,
           orderIndex: day.stops.length,
@@ -88,7 +118,11 @@ export default function AddToTripPicker(props: {
       // The list carries each trip's days, stops and version; keep it in
       // step so the next add (or the /trips page) is not a version behind.
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
-      props.onAdded(`Added to Day ${day.dayNumber}`);
+      props.onAdded(
+        after
+          ? `Added to Day ${day.dayNumber}, after ${after.name}`
+          : `Added to Day ${day.dayNumber}`,
+      );
     } catch {
       setError("We couldn't add this place. Refresh the trip and try again.");
     }
@@ -130,7 +164,7 @@ export default function AddToTripPicker(props: {
                 onChange={(event) => setDayID(event.currentTarget.value)}
               >
                 <For each={selectedTrip()?.days ?? []}>
-                  {(day) => <option value={day.id}>Day {day.dayNumber}</option>}
+                  {(day) => <option value={day.id}>{dayLabel(day)}</option>}
                 </For>
               </select>
             </label>

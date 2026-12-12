@@ -836,13 +836,21 @@ export const useSetConstraint = () =>
 
 export const useAddStop = () =>
   detailMutation(
-    (i: { tripId: string; dayId: string; stop: TripStop; baseVersion: bigint }) =>
+    (i: {
+      tripId: string;
+      dayId: string;
+      stop: TripStop;
+      baseVersion: bigint;
+      /** Right after this stop of the day; unset appends. */
+      afterStopId?: string;
+    }) =>
       tripClient.addStop(
         create(AddStopRequestSchema, {
           tripId: i.tripId,
           dayId: i.dayId,
           stop: toProtoStop(i.stop),
           baseVersion: i.baseVersion,
+          afterStopId: i.afterStopId,
         }),
       ),
     (trip, input) => {

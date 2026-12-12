@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { flush } from "solid-js";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { render } from "@solidjs/web";
@@ -178,6 +179,29 @@ describe("trip view keep, notes and dates", () => {
     await view.fresh();
     expect(view.trip()?.title).toBe("Read again");
     expect(qc.getQueryData<Trip>(["trips", "detail", "t1"])?.title).toBe("Read again");
+  });
+
+  it("takes a newer trip saved elsewhere on the page: a place card's add", async () => {
+    const qc = new QueryClient();
+    const view = await mountView(base({ viewerRole: "owner" }), qc);
+    const added = base({ version: 5n, title: "with a new stop" });
+    qc.setQueryData(["trips", "detail", "t1"], added);
+    flush();
+    expect(view.trip()).toMatchObject({
+      version: 5n,
+      title: "with a new stop",
+      viewerRole: "owner",
+    });
+  });
+
+  it("leaves an older or another trip's copy in the cache alone", async () => {
+    const qc = new QueryClient();
+    const view = await mountView(base(), qc);
+    qc.setQueryData(["trips", "detail", "t1"], base({ version: 3n, title: "older" }));
+    qc.setQueryData(["trips", "detail", "t2"], base({ id: "t2", version: 9n, title: "other" }));
+    flush();
+    expect(view.trip()).toMatchObject({ version: 4n });
+    expect(view.trip()?.title).not.toBe("older");
   });
 
   it("never goes back to a lower version: a slow read cannot undo a newer save", async () => {

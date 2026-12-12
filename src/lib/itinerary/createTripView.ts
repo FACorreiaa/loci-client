@@ -66,6 +66,11 @@ export function createTripView(opts: TripViewOptions) {
   // A load that finishes after a newer one started must not win.
   let loadSeq = 0;
 
+  // What the view holds, kept outside the signal: a read of `trip()` lags its
+  // write, and the cache listener below runs inside adopt's own cache write.
+  let holding: { id: string; version: bigint } | undefined;
+  let writing = false;
+
   const adopt = (next: Trip): Trip => {
     const held = trip();
     const prev = held?.id === next.id ? held : undefined;
@@ -88,13 +93,35 @@ export function createTripView(opts: TripViewOptions) {
       void qc.invalidateQueries({ queryKey: tripKeys.list() });
     }
     setTrip(merged);
+    holding = { id: merged.id, version: merged.version };
     setStatus("ready");
-    qc.setQueryData(tripKeys.detail(merged.id), merged);
+    writing = true;
+    try {
+      qc.setQueryData(tripKeys.detail(merged.id), merged);
+    } finally {
+      writing = false;
+    }
     opts.onTrip?.(merged);
     // Returned because a read of `trip()` right after the write would still
     // see the previous trip until the write lands.
     return merged;
   };
+
+  // A save made elsewhere on the page lands in the shared cache, not here: a
+  // place card's "Add to trip" on the trip this page shows. Take it when it is
+  // newer, so the new stop is on the day at once and the next edit is sent
+  // against the version the server has. Equal or lower is this view's own
+  // write coming back, or an older copy: left alone.
+  // eslint-disable-next-line solid/reactivity -- a cache listener: it reads the view when the cache changes
+  const unsubscribe = qc.getQueryCache().subscribe((event) => {
+    if (writing || !holding || event.type !== "updated" || event.action.type !== "success") return;
+    const key = tripKeys.detail(holding.id);
+    if (event.query.queryKey.length !== key.length) return;
+    if (!key.every((part, i) => event.query.queryKey[i] === part)) return;
+    const cached = event.query.state.data as Trip | undefined;
+    if (cached && cached.version > holding.version) adopt(cached);
+  });
+  onCleanup(unsubscribe);
 
   // The server looks a new trip's places up on the map behind the response
   // that first shows them, so the first read of a fresh trip carries no
