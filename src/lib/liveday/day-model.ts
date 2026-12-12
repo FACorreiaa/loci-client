@@ -16,14 +16,9 @@ export interface DayModelOptions {
   movedFar?: (stop: SourceStop) => boolean;
 }
 
-/** A usable position, or nothing. 0,0 means "no position", never a pin. */
-export function positionOf(p: { latitude?: number; longitude?: number }): Coord | undefined {
-  const { latitude, longitude } = p;
-  if (typeof latitude !== "number" || typeof longitude !== "number") return undefined;
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
-  if (latitude === 0 && longitude === 0) return undefined;
-  return { latitude, longitude };
-}
+import { positionOf } from "./estimate";
+
+export { positionOf };
 
 const cityOf = (trip: Trip, day: TripDay) => day.cityName || trip.cityName || undefined;
 

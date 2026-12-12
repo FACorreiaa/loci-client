@@ -63,6 +63,16 @@ const saved = (d: string) => ({ savedAt: timestampFromDate(new Date(d)) });
 
 const poi = { id: "p1", name: "Alfama", category: "area", latitude: 38.7, longitude: -9.1 } as POI;
 
+// Along one street in Lisbon: the place sits between Sé and Castelo.
+const lisbon = (id: string, lat: number, i: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  name: id,
+  orderIndex: i,
+  latitude: lat,
+  longitude: -9.1,
+  ...extra,
+});
+
 let host: HTMLDivElement;
 let dispose: () => void;
 let qc: QueryClient;
@@ -81,6 +91,9 @@ const tick = () => new Promise((r) => setTimeout(r, 20));
 const button = (text: string) =>
   [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 const names = () => wire.calls.map((c) => c.name);
+const dayOptions = () =>
+  [...host.querySelectorAll("select")[1].querySelectorAll("option")].map((o) => o.textContent);
+const added = () => wire.calls.find((c) => c.name === "AddStop")!.message;
 
 // The picker is a lazy chunk. Load its module once up front, so the short
 // ticks below wait on the component, not on the test runner compiling it.
@@ -149,5 +162,78 @@ describe("AddToTripButton", () => {
     expect(names()).toEqual(expect.arrayContaining(["GetTrip", "AddStop"]));
     expect(spy).toHaveBeenCalledWith({ queryKey: tripKeys.list() });
     expect(host.textContent).toContain("Added to Day 1");
+  });
+
+  describe("where the place goes", () => {
+    const days = [
+      {
+        id: "d1",
+        dayNumber: 1,
+        stops: [lisbon("Sé", 38.69, 0), lisbon("Castelo", 38.71, 1)],
+      },
+      { id: "d2", dayNumber: 2, stops: [lisbon("Belém", 38.75, 0)] },
+      { id: "d3", dayNumber: 3 },
+    ];
+
+    it("shows what the place adds to each day's walk, nothing where it cannot tell", async () => {
+      wire.trips = [draft("t1", { days })];
+      mount();
+      button("Add to trip")!.click();
+      await tick();
+      expect(dayOptions()).toEqual([
+        "Day 1 · adds ~1 min walk",
+        expect.stringMatching(/^Day 2 · adds ~\d+ min walk$/),
+        "Day 3",
+      ]);
+    });
+
+    it("adds it after the stop where it costs least, with its own position", async () => {
+      wire.trips = [draft("t1", { days })];
+      mount();
+      button("Add to trip")!.click();
+      await tick();
+      button("Add to this day")!.click();
+      await tick();
+      expect(added()).toMatchObject({ dayId: "d1", afterStopId: "Sé", baseVersion: 1n });
+      expect(added().stop).toMatchObject({ latitude: 38.7, longitude: -9.1 });
+      expect(host.textContent).toContain("Added to Day 1, after Sé");
+    });
+
+    it("leaves out stops already done", async () => {
+      const done = [
+        { ...days[0], stops: [lisbon("Sé", 38.69, 0, { status: 2 }), lisbon("Castelo", 38.71, 1)] },
+      ];
+      wire.trips = [draft("t1", { days: done })];
+      mount();
+      button("Add to trip")!.click();
+      await tick();
+      button("Add to this day")!.click();
+      await tick();
+      expect(added().afterStopId).toBe("Castelo");
+    });
+
+    it("appends on a day with no position to go by", async () => {
+      wire.trips = [draft("t1", { days: [days[2]] })];
+      mount();
+      button("Add to trip")!.click();
+      await tick();
+      button("Add to this day")!.click();
+      await tick();
+      expect(added().afterStopId).toBeUndefined();
+      expect(host.textContent).toContain("Added to Day 3");
+    });
+
+    it("on a trip across cities, offers the day the place costs least first", async () => {
+      wire.trips = [
+        draft("t1", {
+          days: [{ ...days[1], id: "porto", stops: [lisbon("Ribeira", 41.14, 0)] }, days[0]],
+          cities: [{ cityName: "Porto" }, { cityName: "Lisbon" }],
+        }),
+      ];
+      mount();
+      button("Add to trip")!.click();
+      await tick();
+      expect(host.querySelectorAll("select")[1].value).toBe("d1");
+    });
   });
 });

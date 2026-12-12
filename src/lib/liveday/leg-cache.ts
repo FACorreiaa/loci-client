@@ -14,6 +14,7 @@
    ============================================================ */
 
 import { distanceKm } from "@/lib/itinerary/geo";
+import { estimateMeters, METRES_PER_SECOND } from "./estimate";
 import {
   DirectionsError,
   isAborted,
@@ -40,10 +41,6 @@ export type FetchLegs = (
   signal: AbortSignal,
 ) => Promise<DirectionsLeg[]>;
 
-/** Streets are longer than the straight line between their ends. */
-const DETOUR = 1.3;
-const METRES_PER_SECOND: Record<TravelMode, number> = { walk: 1.3, bike: 4.2, car: 7 };
-
 /** Enough for many days of a trip; the oldest answers go first. */
 const MAX_KEPT = 600;
 
@@ -59,7 +56,7 @@ export function estimateLeg(
   mode: TravelMode,
   failure?: DirectionsFailure,
 ): RouteLeg {
-  const meters = distanceKm(from, to) * 1000 * DETOUR;
+  const meters = estimateMeters(from, to);
   return {
     from,
     to,
