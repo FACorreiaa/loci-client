@@ -329,7 +329,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     capture("live_day_places_toggled", { on });
     if (!on) setPickedPlaceId(undefined);
     const load = props.loadPlaces;
-    if (!on || places() || loadingPlaces() || !load) return;
+    // An empty answer is asked again next time: the answers may still be
+    // streaming in, or the last attempt found nothing to read.
+    if (!on || places()?.length || loadingPlaces() || !load) return;
     setLoadingPlaces(true);
     load()
       .then((found) => {
@@ -402,9 +404,10 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         color: PIN_START,
       });
     }
-    // The search's other places, under the day's own pins; one made the
-    // start is drawn as the start.
+    // The search's other places go first, so they draw under the day's own
+    // pins; one made the start is drawn as the start.
     const startAt = start && "position" in start ? start.position : undefined;
+    const under: POI[] = [];
     for (const place of shownPlaces()) {
       if (
         startAt?.latitude === place.position.latitude &&
@@ -412,7 +415,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       ) {
         continue;
       }
-      out.push({
+      under.push({
         id: PLACE_PIN + place.id,
         name: place.name,
         category: place.kind,
@@ -447,7 +450,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         color: PIN_START,
       });
     }
-    return out;
+    return [...under, ...out];
   });
 
   const routeLegs = createMemo((): MapRouteLeg[] => {
@@ -488,7 +491,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
 
   /** Somewhere to open the map on; nothing when the day gives no clue at all. */
   const center = createMemo((): [number, number] | undefined => {
-    const first = pins()[0];
+    const first = pins().find((p) => !p.id?.startsWith(PLACE_PIN));
     if (first) return [Number(first.longitude), Number(first.latitude)];
     const day = props.trip.days.find((d) => d.id === props.dayId);
     const city = day && positionOf({ latitude: day.cityLat, longitude: day.cityLon });

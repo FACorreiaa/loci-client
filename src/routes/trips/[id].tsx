@@ -68,6 +68,10 @@ const loadTripPlaces = async (trip: Trip) => {
     ...new Set([trip.sourceSessionId, ...(trip.cities ?? []).map((c) => c.sessionId)]),
   ].filter((id): id is string => !!id);
   const answers = await Promise.allSettled(sessions.map((id) => getChatSession(id)));
+  // Every search failed to load: say so, rather than "found nothing".
+  if (answers.length > 0 && answers.every((a) => a.status === "rejected")) {
+    throw new Error("the trip's searches could not be loaded");
+  }
   const seen = new Set<string>();
   return answers
     .flatMap((a) => (a.status === "fulfilled" ? placesFromCityResponse(a.value) : []))

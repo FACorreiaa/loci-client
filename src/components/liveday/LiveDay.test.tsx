@@ -1141,6 +1141,34 @@ describe("LiveDay: the search's other places on the map", () => {
     expect(host.querySelector('[data-testid="ld-place-add"]')).toBeNull();
   });
 
+  it("asks again after finding nothing, since the search may still be arriving", async () => {
+    const loadPlaces = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([CAFE]);
+    mount({ loadPlaces });
+    await vi.waitFor(() => expect(mapProps.current).toBeDefined());
+    click(placesToggle());
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
+        "found no other places",
+      );
+    });
+    click(placesToggle());
+    await showPlaces();
+    expect(placePins().map((p) => p.name)).toEqual(["Café Zurich"]);
+    expect(loadPlaces).toHaveBeenCalledTimes(2);
+  });
+
+  it("never puts a place after a stop that is done", async () => {
+    const trip = makeTrip();
+    trip.days[0].stops[1] = { ...trip.days[0].stops[1], mark: "done" };
+    mount({ trip, loadPlaces: async () => [CAFE] });
+    await showPlaces();
+    pickPlace(CAFE);
+    const extra = host.querySelector('[data-testid="ld-place-extra"]')?.textContent ?? "";
+    expect(extra).toMatch(/^Adds ~\d+ min walk, after /);
+    expect(extra).not.toContain("Casa Milà");
+  });
+
   it("turns itself off and says so when the places cannot be loaded", async () => {
     mount({ loadPlaces: () => Promise.reject(new Error("offline")) });
     await vi.waitFor(() => expect(mapProps.current).toBeDefined());
