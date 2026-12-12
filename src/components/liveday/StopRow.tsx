@@ -1,6 +1,15 @@
 import { createSignal, For, Show } from "solid-js";
 import type { TripDay } from "@/lib/api/trips";
-import { ArrowDown, ArrowUp, Check, GripVertical, SkipForward, Trash2, Undo2 } from "~/ui/icons";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  GripVertical,
+  Lock,
+  SkipForward,
+  Trash2,
+  Undo2,
+} from "~/ui/icons";
 import type { LiveStop, StopStatus } from "@/lib/liveday/types";
 import type { ShownLeg } from "./controller";
 import { aria, formatDistance, formatTime } from "./format";
@@ -24,6 +33,9 @@ export interface StopRowProps {
   /** The order can be changed right now (owner, and online). */
   canReorder: boolean;
   canRemove: boolean;
+  /** The server locks stops, and the order can be changed right now. */
+  canLock?: boolean;
+  onLock?: (locked: boolean) => void;
   onSelect: () => void;
   onMark: (status: StopStatus) => void;
   onMove: (dir: -1 | 1) => void;
@@ -136,7 +148,13 @@ export default function StopRow(props: StopRowProps) {
       >
         <span class="ld-name__title">
           <span class="sr-only">Stop {props.label}: </span>
+          <Show when={props.stop.locked && !props.folded}>
+            <Lock class="ld-lock" aria-hidden="true" />
+          </Show>
           {props.stop.name}
+          <Show when={props.stop.locked && !props.folded}>
+            <span class="sr-only">, locked in place</span>
+          </Show>
         </span>
         <Show when={sub()}>
           <span class="ld-name__sub">{sub()}</span>
@@ -233,6 +251,18 @@ export default function StopRow(props: StopRowProps) {
                 )}
               </For>
             </Show>
+          </Show>
+          <Show when={props.canLock && !props.folded}>
+            <button
+              type="button"
+              class="ld-chip-btn ld-focus"
+              data-act="lock"
+              aria-pressed={aria(props.stop.locked)}
+              onClick={() => props.onLock?.(!props.stop.locked)}
+            >
+              <Lock class="h-4 w-4" aria-hidden="true" />
+              {props.stop.locked ? "Unlock its place" : "Lock its place"}
+            </button>
           </Show>
           <Show when={props.canRemove}>
             <button

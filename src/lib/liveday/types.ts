@@ -17,11 +17,8 @@ export const TRAVEL_MODES: readonly TravelMode[] = ["walk", "bike", "car"];
 
 export type StopStatus = "open" | "done" | "skipped";
 
-/**
- * A trip stop as the server will send it once `TripStop.locked` is published.
- * Until then the field is simply absent.
- */
-export type SourceStop = TripStop & { locked?: boolean };
+/** A trip stop as the server sends it. */
+export type SourceStop = TripStop;
 
 export interface LiveStop {
   id: string;
@@ -31,6 +28,8 @@ export interface LiveStop {
   status: StopStatus;
   /** "Best order" leaves a locked stop where it is. */
   locked: boolean;
+  /** It has a set time, so "Best order" leaves it where it is too. */
+  timed?: boolean;
   /** The position could not be trusted: see `isDoubtful` in day-model.ts. */
   doubtful: boolean;
   city?: string;

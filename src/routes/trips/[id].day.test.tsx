@@ -96,6 +96,11 @@ vi.mock("@solidjs/router", () => ({
     },
   }),
 }));
+// Lock and Best order have their own tests (LiveDay.test.tsx); here the server has neither.
+vi.mock("~/lib/api/stop-order", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/stop-order")>()),
+  useStopOrderSupport: () => () => "old",
+}));
 vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
 vi.mock("~/lib/api/trips", async (orig) => {
   const actual = await orig<typeof import("~/lib/api/trips")>();

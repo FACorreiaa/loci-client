@@ -32,6 +32,11 @@ import { MapErrorBoundary, MapUnavailable } from "./MapErrorBoundary";
 import { MOBILE_MAP_WIDTH, resolveMapStyle } from "./style";
 import { useMapLifecycle } from "./useMapLifecycle";
 
+/** How long a finger stays still on the map before it counts as a hold. */
+const HOLD_MS = 500;
+/** How far it may wander meanwhile, in screen pixels. */
+const HOLD_SLOP_PX = 12;
+
 const setFeatureSelected = (map: mapboxgl.Map, fid: number | null, selected: boolean) => {
   if (fid == null) return;
   try {
@@ -122,6 +127,57 @@ const MapComponent = (props: MapComponentProps) => {
     }
   };
 
+  /**
+   * A held finger or a right-click, for callers that asked (adding a point).
+   * Touch is timed here: not every browser turns a long press into a
+   * `contextmenu`, and one that does would otherwise add the point twice.
+   * Moving, a second finger or a pan lets go of the hold.
+   */
+  const bindHold = (map: mapboxgl.Map) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let from: mapboxgl.Point | undefined;
+    let heldAt = 0;
+    const onPin = (point: mapboxgl.Point) => {
+      const layers = [LAYER_POINTS, LAYER_CLUSTERS].filter((id) => map.getLayer(id));
+      return map.queryRenderedFeatures(point, { layers }).length > 0;
+    };
+    const letGo = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      from = undefined;
+    };
+    // eslint-disable-next-line solid/reactivity -- a map event handler: it reads the current props when the event fires
+    map.on("touchstart", (e) => {
+      letGo();
+      if (!props.onMapHold || e.originalEvent.touches.length !== 1 || onPin(e.point)) return;
+      from = e.point;
+      const at = { latitude: e.lngLat.lat, longitude: e.lngLat.lng };
+      timer = setTimeout(() => {
+        timer = undefined;
+        from = undefined;
+        heldAt = Date.now();
+        props.onMapHold?.(at);
+      }, HOLD_MS);
+    });
+    map.on("touchmove", (e) => {
+      if (from && (e.originalEvent.touches.length !== 1 || e.point.dist(from) > HOLD_SLOP_PX)) {
+        letGo();
+      }
+    });
+    map.on("touchend", letGo);
+    map.on("touchcancel", letGo);
+    map.on("dragstart", letGo);
+    map.on("zoomstart", letGo);
+    // eslint-disable-next-line solid/reactivity -- a map event handler: it reads the current props when the event fires
+    map.on("contextmenu", (e) => {
+      if (!props.onMapHold) return;
+      e.originalEvent.preventDefault();
+      // The long press just handled above, coming back as a context menu.
+      if (Date.now() - heldAt < 1000 || onPin(e.point)) return;
+      props.onMapHold({ latitude: e.lngLat.lat, longitude: e.lngLat.lng });
+    });
+  };
+
   const bindHandlers = (map: mapboxgl.Map) => {
     if (handlersBound) return;
     handlersBound = true;
@@ -165,6 +221,8 @@ const MapComponent = (props: MapComponentProps) => {
       if (map.queryRenderedFeatures(e.point, { layers }).length > 0) return;
       props.onMapClick({ latitude: e.lngLat.lat, longitude: e.lngLat.lng });
     });
+
+    bindHold(map);
 
     const pointer = (layer: string) => {
       map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));

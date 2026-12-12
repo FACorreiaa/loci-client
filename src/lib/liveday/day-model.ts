@@ -67,6 +67,7 @@ export function liveDayOf(
       position: positionOf(s),
       status: s.mark ?? "open",
       locked: isLocked(s),
+      timed: typeof s.startMinute === "number",
       doubtful: isDoubtful(unconfirmed, others > 0),
       city,
     };

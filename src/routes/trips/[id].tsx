@@ -26,6 +26,12 @@ import { useMarkStop, type StopMark } from "~/lib/api/gamification";
 import TripDayView from "~/components/trip/TripDayView";
 import type { LiveDayApi } from "~/components/liveday/types";
 import {
+  noteStopOrderUnimplemented,
+  setStopLocked,
+  suggestStopOrder,
+  useStopOrderSupport,
+} from "~/lib/api/stop-order";
+import {
   chooseView,
   dayAccessOf,
   dayIdFromParam,
@@ -52,6 +58,8 @@ export default function TripEditor() {
   const params = useParams();
   const tripQuery = useTrip(() => params.id!);
   const queryClient = useQueryClient();
+  /** Lock and Best order, on a server that has them. */
+  const stopOrder = useStopOrderSupport();
   const { user } = useAuth();
   const markStop = useMarkStop();
 
@@ -346,6 +354,23 @@ export default function TripEditor() {
       );
     },
     fetchTrip: async (id) => settle(await fetchTrip(id)),
+    // An Unimplemented answer means the server lost them: hide both at once.
+    setStopLocked: async (input) => {
+      try {
+        return settle(await setStopLocked(input));
+      } catch (err) {
+        noteStopOrderUnimplemented(queryClient, err);
+        throw err;
+      }
+    },
+    suggestStopOrder: async (request) => {
+      try {
+        return await suggestStopOrder(request);
+      } catch (err) {
+        noteStopOrderUnimplemented(queryClient, err);
+        throw err;
+      }
+    },
     markStop: async (input) => {
       const day = trip()?.days.find((d) => d.id === input.dayId);
       // A mutation holds the writes made in the same frame until it settles;
@@ -439,6 +464,7 @@ export default function TripEditor() {
           onDayChange={showDay}
           access={dayAccessOf(t(), holdsSession(!!user(), getAuthToken()))}
           api={dayApi}
+          orderTools={stopOrder() === "new"}
           onTrip={() => {}}
           onMarkSaved={markSaved}
           onOverview={() => showView("overview")}

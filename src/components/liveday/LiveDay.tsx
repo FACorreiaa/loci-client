@@ -8,7 +8,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { Check, ChevronDown, ExternalLink, Plus, WifiOff, X } from "~/ui/icons";
+import { Check, ChevronDown, ExternalLink, Plus, Route, WifiOff, X } from "~/ui/icons";
 import LazyPart, { PartMissing } from "~/components/LazyPart";
 import { capture } from "~/lib/analytics";
 import { useUserLocationIfAny } from "~/contexts/LocationContext";
@@ -20,8 +20,9 @@ import { doneSummary, foldSummary } from "@/lib/liveday/fold";
 import { currentOfflineUserId } from "@/lib/trip-offline-cache";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
-import type { LiveStop, StopStatus } from "@/lib/liveday/types";
+import type { Coord, LiveStop, StopStatus } from "@/lib/liveday/types";
 import ArrivalCard from "./ArrivalCard";
+import BestOrderCard from "./BestOrderCard";
 import { createLiveDay } from "./controller";
 import DaySwitcher from "./DaySwitcher";
 import MapFrame from "./MapFrame";
@@ -59,6 +60,11 @@ const PIN_OFF = "#98A1A8";
 const PIN_START = "#3F6A93";
 const START_PIN_ID = "__start";
 const HOTEL_PIN_ID = "__hotel";
+const HELD_PIN_ID = "__held";
+/** What a held point is called when the traveller gives it no name. */
+const HELD_NAME = "Pinned point";
+/** The longest name a stop may have (AddStop). */
+const MAX_NAME = 300;
 
 const NO_LOCATION: LiveLocation = {
   state: (): LocationState => ({ status: "unavailable" }),
@@ -130,6 +136,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       (props.fetchLegs ?? directionsFetcher((url, init) => fetch(url, init)))(points, mode, signal),
     surface: () => mapsSurface(typeof navigator === "undefined" ? undefined : navigator.userAgent),
     movedFar: () => props.movedFar,
+    orderTools: () => props.orderTools ?? false,
     onTrip: (trip) => props.onTrip(trip),
     onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
     track: capture,
@@ -146,6 +153,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const [pickerOpen, setPickerOpen] = createSignal(false);
   const [picking, setPicking] = createSignal(false);
   const [announce, setAnnounce] = createSignal("");
+  /** A point held on the map, waiting for its name. */
+  const [heldAt, setHeldAt] = createSignal<Coord | undefined>();
+  const [heldName, setHeldName] = createSignal("");
   /** Done and skipped stops are one line until the traveller opens it. */
   const [foldOpen, setFoldOpen] = createSignal(false);
 
@@ -304,6 +314,19 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         color: PIN_START,
       });
     }
+    // A point held on the map, while it waits for its name.
+    const held = heldAt();
+    if (held) {
+      out.push({
+        id: HELD_PIN_ID,
+        name: "New point",
+        category: "",
+        latitude: held.latitude,
+        longitude: held.longitude,
+        label: "+",
+        color: PIN_START,
+      });
+    }
     // "My location" is the dot; a stop and the hotel are already pins.
     if (start && (start.kind === "place" || start.kind === "map_point")) {
       out.push({
@@ -386,7 +409,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     root?.querySelector<HTMLElement>(`[data-id="${CSS.escape(stopId)}"]`) ?? undefined;
 
   const onMapSelect = (poi: POI) => {
-    if (poi.id !== START_PIN_ID && poi.id !== HOTEL_PIN_ID) select(poi.id, "map");
+    if (poi.id !== START_PIN_ID && poi.id !== HOTEL_PIN_ID && poi.id !== HELD_PIN_ID) {
+      select(poi.id, "map");
+    }
   };
 
   /**
@@ -406,6 +431,25 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       (near && rowOf(near.id)?.querySelector<HTMLElement>(".ld-tick")) ??
       root?.querySelector<HTMLElement>(".ld-fold");
     target?.focus();
+  };
+
+  /** A finger held on the map (or a right-click): name the point, then it joins the day. */
+  const onMapHold = (at: Coord) => {
+    if (picking() || !ctl.canAdd() || !online()) return;
+    setHeldName("");
+    setHeldAt(at);
+    if (phone() && snap() === "full") setSnap("half");
+  };
+
+  const addHeld = () => {
+    const at = heldAt();
+    if (!at) return;
+    const name = heldName().trim().slice(0, MAX_NAME) || HELD_NAME;
+    if (!ctl.addStop({ name, latitude: at.latitude, longitude: at.longitude }, "long_press")) {
+      return;
+    }
+    setHeldAt(undefined);
+    setAnnounce(`${name} added to the end of the day.`);
   };
 
   const onMapClick = (at: { latitude: number; longitude: number }) => {
@@ -540,6 +584,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       canEdit={ctl.canEdit()}
       canReorder={ctl.canReorder()}
       canRemove={props.api.removeStop !== undefined}
+      canLock={ctl.canLock()}
+      onLock={(locked) => ctl.setLocked(p.stop.id, locked)}
       onSelect={() => select(p.stop.id, "list")}
       onMark={(status) => mark(p.stop.id, status)}
       onMove={(dir) => moveBy(p.stop.id, dir)}
@@ -576,6 +622,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                   selectedId={selectedId()}
                   onSelect={onMapSelect}
                   onMapClick={onMapClick}
+                  onMapHold={onMapHold}
                   routeLegs={routeLegs()}
                   userDot={userDot()}
                   cameraPadding={padding()}
@@ -598,14 +645,66 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           <Show
             when={picking()}
             fallback={
-              <Show when={ctl.arrived()}>
-                {(stop) => (
-                  <ArrivalCard
-                    name={stop().name}
-                    onDone={() => ctl.mark(stop().id, "done", "arrival")}
-                    onNotYet={() => ctl.notYet(stop().id)}
+              <Show
+                when={heldAt() && ctl.canAdd()}
+                fallback={
+                  <Show when={ctl.arrived()}>
+                    {(stop) => (
+                      <ArrivalCard
+                        name={stop().name}
+                        onDone={() => ctl.mark(stop().id, "done", "arrival")}
+                        onNotYet={() => ctl.notYet(stop().id)}
+                      />
+                    )}
+                  </Show>
+                }
+              >
+                <form
+                  class="ld-card"
+                  aria-labelledby="ld-held-title"
+                  data-testid="ld-held-card"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addHeld();
+                  }}
+                >
+                  <p id="ld-held-title" class="text-base font-semibold leading-snug">
+                    Add this point to the day?
+                  </p>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    It goes at the end of the day, on this spot. Give it a name you'll recognise.
+                  </p>
+                  <input
+                    class="mt-3 h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-label="Name"
+                    placeholder={HELD_NAME}
+                    maxlength={MAX_NAME}
+                    data-testid="ld-held-name"
+                    value={heldName()}
+                    onInput={(e) => setHeldName(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") setHeldAt(undefined);
+                    }}
+                    ref={(el) => queueMicrotask(() => el.focus({ preventScroll: true }))}
                   />
-                )}
+                  <div class="mt-3 flex gap-2">
+                    <button
+                      type="submit"
+                      class="ld-chip-btn ld-focus flex-1 justify-center"
+                      data-strong
+                      data-testid="ld-held-add"
+                    >
+                      Add
+                    </button>
+                    <button
+                      type="button"
+                      class="ld-chip-btn ld-focus flex-1 justify-center"
+                      onClick={() => setHeldAt(undefined)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
               </Show>
             }
           >
@@ -887,6 +986,22 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             </div>
           </Show>
 
+          <Show when={ctl.suggestion()}>
+            {(suggestion) => (
+              <div class="px-3 pt-3">
+                <BestOrderCard
+                  suggestion={suggestion()}
+                  stops={ctl.stops()}
+                  onUse={() => {
+                    ctl.acceptSuggestion();
+                    setAnnounce("The stops are in the shorter order.");
+                  }}
+                  onKeep={ctl.dismissSuggestion}
+                />
+              </div>
+            )}
+          </Show>
+
           <div class="flex flex-wrap items-center gap-2 px-3 pb-6 pt-3">
             <Show when={ctl.canAdd()}>
               <button
@@ -900,6 +1015,19 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
               >
                 <Plus class="h-4 w-4" aria-hidden="true" />
                 Add stop
+              </button>
+            </Show>
+            <Show when={!ctl.suggestion() && (ctl.canSuggestOrder() || ctl.asking())}>
+              <button
+                type="button"
+                class="ld-chip-btn ld-focus"
+                data-testid="ld-best-order"
+                disabled={ctl.asking()}
+                aria-busy={aria(ctl.asking())}
+                onClick={() => void ctl.suggestOrder()}
+              >
+                <Route class="h-4 w-4" aria-hidden="true" />
+                {ctl.asking() ? "Finding a shorter order…" : "Best order"}
               </button>
             </Show>
             <Show when={ctl.handoff()}>
@@ -921,6 +1049,11 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
                   <ExternalLink class="h-4 w-4" aria-hidden="true" />
                 </a>
               )}
+            </Show>
+            <Show when={adding() && ctl.canAdd() && online()}>
+              <p class="w-full px-1 text-xs text-muted-foreground">
+                Or hold a spot on the map (right-click on a computer) to add it there.
+              </p>
             </Show>
             <Show when={ctl.handoff()?.note}>
               <p class="w-full px-1 text-xs text-muted-foreground">{ctl.handoff()?.note}.</p>
