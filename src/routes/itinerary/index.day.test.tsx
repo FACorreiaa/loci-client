@@ -17,6 +17,10 @@ const h = vi.hoisted(() => ({
   setTrip: undefined as unknown as (t: unknown) => void,
   /** The day screen's props while it is on screen. */
   day: undefined as undefined | Record<string, unknown>,
+  /** Whether the server has SetStopLocked and SuggestStopOrder. */
+  orderSupport: "old" as "new" | "old" | "unknown",
+  /** What the page sent as SetStopLocked. */
+  locks: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@solidjs/router", () => ({
@@ -58,6 +62,8 @@ vi.mock("@/lib/itinerary/createTripView", () => ({
     canEdit: () => ((h.trip() as Trip | undefined)?.viewerRole ?? "owner") === "owner",
     refetch: async () => {},
     adopt: (t: unknown) => h.setTrip(t),
+    // As the real one: the call is made against the trip as it stands.
+    send: (call: (t: Trip) => Promise<Trip>) => call(h.trip() as Trip),
   }),
 }));
 vi.mock("@/components/trip/TripDayView", async () => {
@@ -85,10 +91,14 @@ vi.mock("@/lib/api/localContext", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/localContext")>()),
   useLocalContext: () => ({ data: undefined }),
 }));
-// Lock and Best order have their own tests (LiveDay.test.tsx); here the server has neither.
+// Lock and Best order have their own tests (LiveDay.test.tsx); here only the wiring.
 vi.mock("@/lib/api/stop-order", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/stop-order")>()),
-  useStopOrderSupport: () => () => "old",
+  useStopOrderSupport: () => () => h.orderSupport,
+  setStopLocked: async (input: Record<string, unknown>) => {
+    h.locks.push(input);
+    return h.trip();
+  },
 }));
 vi.mock("@/lib/api/trip-capability", () => ({
   useTripTracking: () => () => "new",
@@ -142,6 +152,8 @@ beforeEach(() => {
     flush();
   };
   h.signedIn = true;
+  h.orderSupport = "old";
+  h.locks = [];
   localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -205,5 +217,20 @@ describe("what the visitor may do on /itinerary's day", () => {
     h.signedIn = false;
     const trip = makeTrip({ viewerRole: "viewer", owner: { id: "u2", username: "ana" } });
     expect(await access(trip)).toBe("signed_out");
+  });
+});
+
+describe("lock and Best order on /itinerary's day", () => {
+  it("are off on a server without the calls", async () => {
+    await mount(makeTrip());
+    expect(day()?.orderTools).toBe(false);
+  });
+
+  it("lock against the trip's own version, whatever the caller had", async () => {
+    h.orderSupport = "new";
+    await mount(makeTrip({ version: 7n }));
+    expect(day()?.orderTools).toBe(true);
+    await day()!.api.setStopLocked!({ tripId: "t1", stopId: "s1", locked: true, baseVersion: 1n });
+    expect(h.locks).toEqual([{ tripId: "t1", stopId: "s1", locked: true, baseVersion: 7n }]);
   });
 });
