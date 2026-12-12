@@ -54,6 +54,26 @@ const SUGGESTIONS_WAIT_MS = 1500;
 /** How long after a trip opens to look once more for a fix the server offers. */
 const FIX_RECHECK_MS = 4000;
 
+/**
+ * The places the trip's searches found besides its plan, for the day map's
+ * "Food & sights". Loaded on demand: the chat API stays out of this page's
+ * own code until the toggle is first turned on.
+ */
+const loadTripPlaces = async (trip: Trip) => {
+  const [{ getChatSession }, { placesFromCityResponse }] = await Promise.all([
+    import("~/lib/api/llm"),
+    import("~/lib/liveday/day-places"),
+  ]);
+  const sessions = [
+    ...new Set([trip.sourceSessionId, ...(trip.cities ?? []).map((c) => c.sessionId)]),
+  ].filter((id): id is string => !!id);
+  const answers = await Promise.allSettled(sessions.map((id) => getChatSession(id)));
+  const seen = new Set<string>();
+  return answers
+    .flatMap((a) => (a.status === "fulfilled" ? placesFromCityResponse(a.value) : []))
+    .filter((p) => !seen.has(p.id) && Boolean(seen.add(p.id)));
+};
+
 export default function TripEditor() {
   const params = useParams();
   const tripQuery = useTrip(() => params.id!);
@@ -343,6 +363,7 @@ export default function TripEditor() {
           tripId: input.tripId,
           dayId: input.dayId,
           baseVersion: input.baseVersion,
+          afterStopId: input.afterStopId,
           stop: {
             id: crypto.randomUUID(),
             poiId: "",
@@ -465,6 +486,7 @@ export default function TripEditor() {
           access={dayAccessOf(t(), holdsSession(!!user(), getAuthToken()))}
           api={dayApi}
           orderTools={stopOrder() === "new"}
+          loadPlaces={() => loadTripPlaces(t())}
           onTrip={() => {}}
           onMarkSaved={markSaved}
           onOverview={() => showView("overview")}

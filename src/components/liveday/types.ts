@@ -3,6 +3,7 @@
 import type { Trip } from "@/lib/api/trips";
 import type { Fix } from "@/lib/liveday/arrival";
 import type { DayModelOptions } from "@/lib/liveday/day-model";
+import type { DayPlace } from "@/lib/liveday/day-places";
 import type { FetchLegs } from "@/lib/liveday/leg-cache";
 import type { MarkInput } from "@/lib/liveday/marks";
 import type { LocationState } from "@/lib/liveday/origin";
@@ -118,4 +119,10 @@ export interface LiveDayProps {
    * "new"`). Until it is true, rows offer no lock and the day no Best order.
    */
   orderTools?: boolean;
+  /**
+   * The search's other places (restaurants, sights, hotels), for "Food &
+   * sights" on the map. Asked once, the first time the traveller turns it on;
+   * without it the day offers no such toggle.
+   */
+  loadPlaces?: () => Promise<DayPlace[]>;
 }
