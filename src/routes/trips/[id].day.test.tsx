@@ -17,6 +17,8 @@ const h = vi.hoisted(() => ({
   answers: {} as Record<string, Record<string, unknown>>,
   signedIn: true,
   capability: "new" as "new" | "old" | "unknown",
+  /** Whether the server has SetStopLocked and SuggestStopOrder. */
+  orderSupport: "old" as "new" | "old" | "unknown",
   trip: undefined as unknown,
   fetches: 0,
   calls: [] as { method: string; message: Record<string, unknown>; signal?: AbortSignal }[],
@@ -95,6 +97,11 @@ vi.mock("@solidjs/router", () => ({
       return h.hash;
     },
   }),
+}));
+// Lock and Best order have their own tests (LiveDay.test.tsx); here only the wiring.
+vi.mock("~/lib/api/stop-order", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/stop-order")>()),
+  useStopOrderSupport: () => () => h.orderSupport,
 }));
 vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
 vi.mock("~/lib/api/trips", async (orig) => {
@@ -258,6 +265,12 @@ const dayScreen = () => host.querySelector('[data-testid="trip-day"]');
 const rows = () =>
   [...host.querySelectorAll("[data-stop-row]")].map((r) => r.getAttribute("data-id"));
 const row = (id: string) => host.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+const click = (el: Element | null | undefined) => {
+  (el as HTMLElement).click();
+  settle();
+};
+const lockButton = (id: string) =>
+  [...row(id).querySelectorAll("button")].find((b) => b.textContent?.includes("its place"));
 /** Overview's dot for a stop: pressed when it was walked. */
 const walked = (name: string) =>
   [...host.querySelectorAll<HTMLElement>("main button[aria-pressed]")].find((b) =>
@@ -363,6 +376,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   h.capability = "new";
+  h.orderSupport = "old";
   h.trip = makeTrip();
   h.fetches = 0;
   h.calls = [];
@@ -786,6 +800,28 @@ describe("trip page: Day and Overview", () => {
     );
     settle();
     expect(walked("Stop s2")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("has no lock on a server without the call", async () => {
+    await mountDay();
+    click(row("s1").querySelector(".ld-name"));
+    expect(lockButton("s1")).toBeUndefined();
+  });
+
+  it("locks a stop through SetStopLocked, against the page's version", async () => {
+    h.orderSupport = "new";
+    h.hang = "SetStopLocked";
+    await mountDay();
+    click(row("s1").querySelector(".ld-name"));
+    click(lockButton("s1"));
+    expect(row("s1").querySelector(".ld-lock")).not.toBeNull();
+    await vi.waitFor(() => expect(calls("SetStopLocked").length).toBe(1), { timeout: 2000 });
+    expect(calls("SetStopLocked")[0].message).toMatchObject({
+      tripId: "t1",
+      stopId: "s1",
+      locked: true,
+      baseVersion: 5n,
+    });
   });
 
   it("moves a stop at once, then saves the whole day against the page's version", async () => {

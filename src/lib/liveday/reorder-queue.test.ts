@@ -3,6 +3,7 @@ import {
   createReorderQueue,
   reapplyOrder,
   type AddInput,
+  type LockInput,
   type MoveInput,
   type QueueTrip,
   type RemoveInput,
@@ -24,8 +25,8 @@ class Conflict extends Error {}
 class Missing extends Error {}
 
 interface Call {
-  kind: "reorder" | "move" | "add" | "remove" | "fetch";
-  input?: ReorderInput | MoveInput | AddInput | RemoveInput;
+  kind: "reorder" | "move" | "add" | "remove" | "lock" | "fetch";
+  input?: ReorderInput | MoveInput | AddInput | RemoveInput | LockInput;
   answer(trip: QueueTrip): Promise<void>;
   fail(err: Error): Promise<void>;
 }
@@ -66,6 +67,7 @@ const setup = (initial: QueueTrip) => {
     move: (input) => call("move", input),
     add: (input) => call("add", input),
     remove: (input) => call("remove", input),
+    lock: (input) => call("lock", input),
     fetchTrip: () => call("fetch"),
     isConflict: (err) => err instanceof Conflict,
     isGone: (err) => err instanceof Missing,
@@ -636,5 +638,96 @@ describe("createReorderQueue", () => {
   it("answers for a day it does not have with an empty order", () => {
     const h = setup(trip(3, { d1: ["a"] }));
     expect(h.queue.order("nope")).toEqual([]);
+  });
+});
+
+/** The same trip with these stops locked. */
+const locked = (t: QueueTrip, ids: string[]): QueueTrip => ({
+  ...t,
+  days: t.days.map((d) => ({
+    ...d,
+    stops: d.stops.map((st) => ({ ...st, locked: ids.includes(st.id) })),
+  })),
+});
+
+describe("createReorderQueue: locks", () => {
+  it("shows a lock at once and saves it on the latest version", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    expect(h.queue.lock("b", true)).toBe(true);
+    expect(h.queue.locks()).toEqual({ b: true });
+    expect(h.queue.order("d1")).toEqual(["a", "b", "c"]);
+
+    await h.tick();
+    expect(h.calls.map((c) => c.kind)).toEqual(["lock"]);
+    expect(h.calls[0].input).toEqual({ tripId: "t1", stopId: "b", locked: true, baseVersion: 3n });
+    // Still shown while on its way.
+    expect(h.queue.locks()).toEqual({ b: true });
+
+    await h.calls[0].answer(locked(trip(4, { d1: ["a", "b", "c"] }), ["b"]));
+    expect(h.queue.locks()).toEqual({});
+    expect(h.trips.map((t) => t.version)).toEqual([4n]);
+    expect(h.queue.busy()).toBe(false);
+  });
+
+  it("keeps only the last word for one stop", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.lock("a", true);
+    h.queue.lock("a", false);
+    expect(h.queue.locks()).toEqual({ a: false });
+    await h.tick();
+    // Already unlocked on the server: nothing to send.
+    expect(h.calls).toHaveLength(0);
+    expect(h.queue.busy()).toBe(false);
+  });
+
+  it("saves a lock and a drop in turn, each on the version the one before saved", async () => {
+    const h = setup(trip(3, { d1: ["a", "b", "c"] }));
+    h.queue.lock("c", true);
+    h.queue.drop("d1", ["c", "a", "b"]);
+    await h.tick();
+    expect(h.calls[0].kind).toBe("lock");
+    await h.calls[0].answer(locked(trip(4, { d1: ["a", "b", "c"] }), ["c"]));
+    expect(h.calls[1].kind).toBe("reorder");
+    expect((h.calls[1].input as ReorderInput).baseVersion).toBe(4n);
+  });
+
+  it("counts a stop that is gone as done, after reading the trip again", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.lock("b", true);
+    await h.tick();
+    await h.calls[0].fail(new Missing());
+    expect(h.calls[1].kind).toBe("fetch");
+    await h.calls[1].answer(trip(5, { d1: ["a"] }));
+    expect(h.calls).toHaveLength(2);
+    expect(h.problems).toEqual([]);
+    expect(h.queue.busy()).toBe(false);
+  });
+
+  it("puts the lock back and says so when the save fails", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.lock("a", true);
+    await h.tick();
+    await h.calls[0].fail(new Error("offline"));
+    expect(h.queue.locks()).toEqual({});
+    expect(h.problems).toEqual(["failed"]);
+    expect(h.problemChanges).toEqual(["lock"]);
+  });
+
+  it("retries once on a conflict, against the trip read again", async () => {
+    const h = setup(trip(3, { d1: ["a", "b"] }));
+    h.queue.lock("a", true);
+    await h.tick();
+    await h.calls[0].fail(new Conflict());
+    await h.calls[1].answer(trip(6, { d1: ["b", "a"] }));
+    expect(h.calls[2].kind).toBe("lock");
+    expect((h.calls[2].input as LockInput).baseVersion).toBe(6n);
+    await h.calls[2].answer(locked(trip(7, { d1: ["b", "a"] }), ["a"]));
+    expect(h.problems).toEqual([]);
+  });
+
+  it("takes no lock for a stop the day does not have", () => {
+    const h = setup(trip(3, { d1: ["a"] }));
+    expect(h.queue.lock("zz", true)).toBe(false);
+    expect(h.queue.busy()).toBe(false);
   });
 });

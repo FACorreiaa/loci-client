@@ -579,6 +579,15 @@
   opacity: 0.5;
 }
 
+/* A locked stop's mark, before its name. */
+.ld-lock {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 4px;
+  vertical-align: -0.125rem;
+  color: hsl(var(--muted-foreground));
+}
 .ld-extras {
   display: flex;
   grid-column: 1 / -1;
@@ -669,6 +678,11 @@
   color: hsl(var(--card-foreground));
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.22);
   animation: ld-rise var(--motion-slow) var(--ease-enter);
+}
+/* In the list, not over the map: no float. */
+.ld-card[data-inline] {
+  max-width: none;
+  box-shadow: none;
 }
 @keyframes ld-rise {
   from {

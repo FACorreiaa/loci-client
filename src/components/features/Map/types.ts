@@ -89,6 +89,11 @@ export interface MapComponentProps {
   cameraPadding?: { top?: number; bottom?: number; left?: number; right?: number };
   /** A tap on the map that hit no pin. */
   onMapClick?: (at: { latitude: number; longitude: number }) => void;
+  /**
+   * A finger held still on the map for half a second, or a right-click,
+   * that hit no pin.
+   */
+  onMapHold?: (at: { latitude: number; longitude: number }) => void;
 }
 
 export interface MapRouteLeg {

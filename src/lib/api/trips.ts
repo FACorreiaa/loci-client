@@ -91,6 +91,11 @@ export interface TripStop {
   /** Read side only: how the traveller marked it (GamificationService.MarkStop). */
   mark?: "open" | "done" | "skipped";
   /**
+   * Read side only: Best order leaves it where it is. Only SetStopLocked
+   * changes it; a whole-trip save never does.
+   */
+  locked?: boolean;
+  /**
    * Where the stop is. The server fills these from the place behind `poiId`;
    * a stop with no place (pasted from a map link) carries its own, and those
    * are sent back on save so the pin is kept.
@@ -442,6 +447,7 @@ export const mapTrip = (p: ProtoTripDraft): Trip => ({
       bookingUrl: s.bookingUrl,
       recommendationTrace: fromProtoRecommendationTrace(s.recommendationTrace),
       mark: stopMarkOf(s.status),
+      locked: s.locked || undefined,
       check: stopCheckFromWire(s.check),
       ...stopPin(s),
       place: s.poi

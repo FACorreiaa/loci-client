@@ -41,6 +41,12 @@ import {
 } from "@/lib/liveday/origin";
 import { createReorderQueue, type NewStop } from "@/lib/liveday/reorder-queue";
 import {
+  orderRequest,
+  orderRequestKey,
+  orderSuggestion,
+  type OrderSuggestion,
+} from "@/lib/liveday/stop-order";
+import {
   TRAVEL_MODES,
   type Coord,
   type LiveDay,
@@ -67,6 +73,8 @@ export interface LiveDayInput {
   fetchLegs: FetchLegs;
   surface: () => MapsSurface;
   movedFar?: () => DayModelOptions["movedFar"];
+  /** The server locks stops and suggests orders (see `useStopOrderSupport`). */
+  orderTools?: () => boolean;
   onTrip: (trip: Trip) => void;
   onMarkSaved?: (stopId: string, status: StopStatus) => void;
   /** Records a product event. No coordinates and no place names go in. */
@@ -78,7 +86,15 @@ export type ShownLeg = DrawnLeg & { pending?: boolean };
 
 /** Something the traveller is told once, in the notices strip. */
 export interface LiveNotice {
-  kind: "conflict" | "save_failed" | "tick_refused" | "remove_failed" | "add_failed";
+  kind:
+    | "conflict"
+    | "save_failed"
+    | "tick_refused"
+    | "remove_failed"
+    | "add_failed"
+    | "lock_failed"
+    | "order_failed"
+    | "order_same";
   text: string;
 }
 
@@ -88,6 +104,9 @@ const NOTICE_TEXT: Record<LiveNotice["kind"], string> = {
   tick_refused: "We couldn't save that tick. It is back to how it was.",
   remove_failed: "We couldn't remove that stop. Try again.",
   add_failed: "We couldn't add that stop. Try again.",
+  lock_failed: "We couldn't change that stop's lock. It is back to how it was.",
+  order_failed: "We couldn't find a better order. Try again.",
+  order_same: "This order is already about as short as it gets.",
 };
 
 const pointKey = (c: Coord) => `${round5(c.latitude)},${round5(c.longitude)}`;
@@ -120,6 +139,9 @@ export function createLiveDay(p: LiveDayInput) {
       remove: (input) =>
         p.api().removeStop?.(input) ??
         Promise.reject(new Error("This trip's stops cannot be removed here")),
+      lock: (input) =>
+        p.api().setStopLocked?.(input) ??
+        Promise.reject(new Error("This trip's stops cannot be locked here")),
       fetchTrip: (id) => p.api().fetchTrip(id),
       isConflict: (err) => p.api().isConflict(err),
       isGone: (err) => err instanceof ConnectError && err.code === Code.NotFound,
@@ -135,7 +157,9 @@ export function createLiveDay(p: LiveDayInput) {
               ? "add_failed"
               : change === "remove"
                 ? "remove_failed"
-                : "save_failed",
+                : change === "lock"
+                  ? "lock_failed"
+                  : "save_failed",
         ),
     });
     // Leaving the screen (or the trip) sends what is waiting at once.
@@ -185,9 +209,11 @@ export function createLiveDay(p: LiveDayInput) {
     const q = queue();
     // A stop being added is on the list and the map before the server has it.
     const adding = new Map(q.pending().map((a) => [a.tempId, a.stop]));
+    const locks = q.locks();
     const stops = q.order(base.dayId).flatMap((id): LiveStop[] => {
       const s = known.get(id);
-      if (s) return [{ ...s, status: marks.shown(s.id, s.status) }];
+      if (s)
+        return [{ ...s, status: marks.shown(s.id, s.status), locked: locks[s.id] ?? s.locked }];
       const fresh = adding.get(id);
       if (!fresh) return [];
       const placed =
@@ -509,7 +535,7 @@ export function createLiveDay(p: LiveDayInput) {
    * the drops (one queue), so an add and a reorder never go out against the
    * same version. Answers whether it was taken.
    */
-  const addStop = (stop: NewStop, method: "search" | "named"): boolean => {
+  const addStop = (stop: NewStop, method: "search" | "named" | "long_press"): boolean => {
     if (!untrack(canReorder) || !untrack(p.api).addStop) return false;
     if (untrack(queue).add(untrack(p.dayId), stop) === undefined) return false;
     p.track("itinerary_stop_edited", { action: "add", surface: "live_day", method });
@@ -517,6 +543,82 @@ export function createLiveDay(p: LiveDayInput) {
   };
 
   const canAdd = createMemo(() => canEdit() && !!p.api().addStop);
+
+  // ---- locking a stop, and "Best order" ----
+
+  /** Locks and Best order need the server to have them, and to be reachable. */
+  const canLock = createMemo(
+    () => canReorder() && (p.orderTools?.() ?? false) && !!p.api().setStopLocked,
+  );
+
+  const setLocked = (stopId: string, locked: boolean) => {
+    if (!untrack(canLock) || isAdding(stopId)) return;
+    if (!untrack(queue).lock(stopId, locked)) return;
+    p.track("itinerary_stop_edited", { action: locked ? "lock" : "unlock", surface: "live_day" });
+  };
+
+  const saving = () => {
+    rev();
+    return queue().busy();
+  };
+
+  /** The question Best order would ask of the day as it is shown. */
+  const askable = createMemo(() => orderRequest(stops(), start()));
+  const [held, setHeld] = createSignal<OrderSuggestion | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  const [asking, setAsking] = createSignal(false, { ownedWrite: true });
+
+  /**
+   * The suggestion still on offer. It answered one question about one day:
+   * another day, an unsaved change, or a day that now asks something else
+   * (a tick, a lock, a new start) makes it stale, and it is no longer shown.
+   */
+  const suggestion = createMemo(() => {
+    const s = held();
+    const now = askable();
+    if (!s || !now || s.dayId !== p.dayId() || saving()) return undefined;
+    return s.key === orderRequestKey(now) ? s : undefined;
+  });
+
+  const canSuggestOrder = createMemo(
+    () => canLock() && !!p.api().suggestStopOrder && askable() !== undefined && !saving(),
+  );
+
+  const suggestOrder = async () => {
+    const api = untrack(p.api);
+    const request = untrack(askable);
+    if (!untrack(canSuggestOrder) || untrack(asking) || !api.suggestStopOrder || !request) return;
+    const dayId = untrack(p.dayId);
+    setAsking(true);
+    try {
+      const found = orderSuggestion(dayId, request, await api.suggestStopOrder(request));
+      if (found) setHeld(found);
+      else tell("order_same");
+      p.track("live_day_best_order", { outcome: found ? "offered" : "same" });
+    } catch (err) {
+      logger.warn("[liveday] best order failed", err);
+      tell("order_failed");
+      p.track("live_day_best_order", { outcome: "failed" });
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  /** Takes the suggested order: one reorder, saved like a drag. */
+  const acceptSuggestion = () => {
+    const s = untrack(suggestion);
+    setHeld(undefined);
+    if (!s || !untrack(canReorder)) return;
+    untrack(queue).drop(s.dayId, s.order);
+    p.track("live_day_best_order", { outcome: "taken" });
+  };
+
+  const dismissSuggestion = () => {
+    if (!untrack(held)) return;
+    setHeld(undefined);
+    p.track("live_day_best_order", { outcome: "kept" });
+  };
 
   return {
     day,
@@ -542,11 +644,16 @@ export function createLiveDay(p: LiveDayInput) {
     keptTicks,
     canEdit,
     canReorder,
+    canLock,
+    setLocked,
+    canSuggestOrder,
+    asking,
+    suggestion,
+    suggestOrder,
+    acceptSuggestion,
+    dismissSuggestion,
     /** True while an order is unsaved or being saved. */
-    saving: () => {
-      rev();
-      return queue().busy();
-    },
+    saving,
     setMode: (m: TravelMode) => {
       writePrefs({ ...untrack(prefs), mode: m });
       p.track("live_day_mode_changed", { mode: m });

@@ -110,6 +110,12 @@ import TripDayView from "@/components/trip/TripDayView";
 import TripViewSwitch from "@/components/trip/TripViewSwitch";
 import type { LiveDayApi } from "@/components/liveday/types";
 import {
+  noteStopOrderUnimplemented,
+  setStopLocked,
+  suggestStopOrder,
+  useStopOrderSupport,
+} from "@/lib/api/stop-order";
+import {
   dayAccessOf,
   holdsSession,
   itineraryScreen,
@@ -205,6 +211,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   const { isAuthenticated, user } = useAuth();
   const tracking = useTripTracking();
   const queryClient = useQueryClient();
+  /** Lock and Best order, on a server that has them. */
+  const stopOrderSupport = useStopOrderSupport();
 
   // The stream that a search on `/` started is still running on the service
   // singleton; if its session id is the one in the URL, render it as it
@@ -741,6 +749,23 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         }),
       ),
     fetchTrip: () => tripView.fresh(),
+    // An Unimplemented answer means the server lost them: hide both at once.
+    setStopLocked: async (input) => {
+      try {
+        return await tripView.send((t) => setStopLocked({ ...input, baseVersion: t.version }));
+      } catch (err) {
+        noteStopOrderUnimplemented(queryClient, err);
+        throw err;
+      }
+    },
+    suggestStopOrder: async (request) => {
+      try {
+        return await suggestStopOrder(request);
+      } catch (err) {
+        noteStopOrderUnimplemented(queryClient, err);
+        throw err;
+      }
+    },
     markStop: async (input) => {
       const day = tripView.trip()?.days.find((d) => d.id === input.dayId);
       // A mutation holds the writes made in the same frame until it settles;
@@ -1761,6 +1786,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
                 : dayAccessOf(trip(), holdsSession(isAuthenticated(), getAuthToken()))
             }
             api={dayApi}
+            orderTools={stopOrderSupport() === "new"}
             // The trip view has already taken the saved trip (see `send`).
             onTrip={() => {}}
             onMarkSaved={(stopId, status) => {

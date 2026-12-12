@@ -6,7 +6,14 @@ import type { DayModelOptions } from "@/lib/liveday/day-model";
 import type { FetchLegs } from "@/lib/liveday/leg-cache";
 import type { MarkInput } from "@/lib/liveday/marks";
 import type { LocationState } from "@/lib/liveday/origin";
-import type { AddInput, MoveInput, RemoveInput, ReorderInput } from "@/lib/liveday/reorder-queue";
+import type {
+  AddInput,
+  LockInput,
+  MoveInput,
+  RemoveInput,
+  ReorderInput,
+} from "@/lib/liveday/reorder-queue";
+import type { OrderAnswer, OrderRequest } from "@/lib/liveday/stop-order";
 import type { Coord } from "@/lib/liveday/types";
 
 /**
@@ -32,6 +39,10 @@ export interface LiveDayApi {
   addStop?(input: AddInput): Promise<Trip>;
   /** RemoveStop. Left out, rows offer no remove. */
   removeStop?(input: RemoveInput): Promise<Trip>;
+  /** SetStopLocked. Resolves with the trip as saved. Left out, rows offer no lock. */
+  setStopLocked?(input: LockInput): Promise<Trip>;
+  /** SuggestStopOrder; saves nothing. Left out, the day has no "Best order". */
+  suggestStopOrder?(request: OrderRequest): Promise<OrderAnswer>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
 }
@@ -102,4 +113,9 @@ export interface LiveDayProps {
   fetchLegs?: FetchLegs;
   /** See `DayModelOptions.movedFar`. */
   movedFar?: DayModelOptions["movedFar"];
+  /**
+   * The server locks stops and suggests orders (`useStopOrderSupport() ===
+   * "new"`). Until it is true, rows offer no lock and the day no Best order.
+   */
+  orderTools?: boolean;
 }

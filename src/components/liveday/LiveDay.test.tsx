@@ -16,8 +16,19 @@ import { saveStartPrefs } from "@/lib/liveday/origin";
 import LiveDay from "./LiveDay";
 import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
-// mapbox-gl needs WebGL; the panel does not need the map.
-vi.mock("~/components/features/Map/Map", () => ({ default: () => null }));
+// mapbox-gl needs WebGL; the panel does not need the map. What the screen
+// hands it is kept, so a test can play the map's part (a held finger).
+const mapProps = vi.hoisted(() => ({
+  current: undefined as
+    | { onMapHold?: (at: { latitude: number; longitude: number }) => void }
+    | undefined,
+}));
+vi.mock("~/components/features/Map/Map", () => ({
+  default: (p: typeof mapProps.current) => {
+    mapProps.current = p;
+    return null;
+  },
+}));
 // The real thing, except that a test can take the search panel's file away.
 const chunks = vi.hoisted(() => ({ noPicker: false }));
 vi.mock("~/components/LazyPart", async (orig) => {
@@ -126,6 +137,20 @@ const makeApi = () => {
       trip.days[0].stops.push(stop("n1", input.stop.name, 41.4145, 2.1527, 3));
       return { ...trip, version: 3n };
     }),
+    setStopLocked: vi.fn(
+      async (input: { stopId: string; locked: boolean; baseVersion: bigint }) => {
+        const trip = makeTrip();
+        trip.days[0].stops = trip.days[0].stops.map((s) =>
+          s.id === input.stopId ? { ...s, locked: input.locked } : s,
+        );
+        return { ...trip, version: input.baseVersion + 1n };
+      },
+    ),
+    suggestStopOrder: vi.fn(async (_request: { points: { id: string }[] }) => ({
+      orderedIds: ["c", "a", "b"],
+      beforeMeters: 3400,
+      afterMeters: 2000,
+    })),
     isConflict: (err: unknown) => err instanceof Error && err.message === "conflict",
   };
   return api satisfies LiveDayApi;
@@ -153,7 +178,13 @@ let dispose: (() => void) | undefined;
 let api: ReturnType<typeof makeApi>;
 
 const mount = (
-  opts: { access?: LiveDayAccess; location?: LiveLocation; trip?: Trip; online?: boolean } = {},
+  opts: {
+    access?: LiveDayAccess;
+    location?: LiveLocation;
+    trip?: Trip;
+    online?: boolean;
+    orderTools?: boolean;
+  } = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
   dispose = render(
@@ -175,6 +206,7 @@ const mount = (
           }))
         }
         online={opts.online ?? true}
+        orderTools={opts.orderTools}
         location={opts.location ?? makeLocation().location}
         // No street answers in tests: every leg is an estimate.
         fetchLegs={() => Promise.reject(new Error("no network in tests"))}
@@ -228,6 +260,7 @@ beforeEach(() => {
 afterEach(() => {
   dispose?.();
   dispose = undefined;
+  mapProps.current = undefined;
   host.remove();
   vi.useRealTimers();
 });
@@ -878,5 +911,123 @@ describe("LiveDay", () => {
     flush();
     expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(names()).toEqual([]);
+  });
+});
+
+/** A row's lock button, when its extras are open. */
+const lockButton = (id: string) =>
+  [...row(id).querySelectorAll("button")].find((b) => b.textContent?.includes("its place"));
+/** Plays the map's part: a finger held still on it. */
+const hold = async (at = { latitude: 41.387, longitude: 2.17 }) => {
+  await vi.waitFor(() => expect(mapProps.current?.onMapHold).toBeDefined());
+  mapProps.current!.onMapHold!(at);
+  flush();
+};
+const heldName = () =>
+  host.querySelector<HTMLInputElement>('[data-testid="ld-held-name"]') ?? undefined;
+
+describe("LiveDay: lock, Best order, a held point", () => {
+  it("offers no lock and no Best order on a server without them", () => {
+    mount();
+    click(row("b").querySelector(".ld-name"));
+    expect(lockButton("b")).toBeUndefined();
+    expect(host.querySelector('[data-testid="ld-best-order"]')).toBeNull();
+  });
+
+  it("locks a stop from its row: marked at once, saved after the wait", async () => {
+    mount({ orderTools: true });
+    vi.useFakeTimers();
+    click(row("b").querySelector(".ld-name"));
+    click(lockButton("b"));
+    expect(row("b").querySelector(".ld-lock")).not.toBeNull();
+    expect(row("b").textContent).toContain("locked in place");
+    expect(lockButton("b")?.textContent).toContain("Unlock its place");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.setStopLocked.mock.calls[0][0]).toEqual({
+      tripId: "t1",
+      stopId: "b",
+      locked: true,
+      baseVersion: 1n,
+    });
+    flush();
+    expect(row("b").querySelector(".ld-lock")).not.toBeNull();
+  });
+
+  it("shows Best order's saving before anything moves, then takes it on request", async () => {
+    mount({ orderTools: true });
+    click(host.querySelector('[data-testid="ld-best-order"]'));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[data-testid="ld-best-order-card"]')).not.toBeNull();
+    });
+    const card = host.querySelector('[data-testid="ld-best-order-card"]')!;
+    expect(card.textContent).toContain("About 1.4 km shorter");
+    expect(card.textContent).toContain("La Boqueria → Sagrada Família → Casa Milà");
+    expect(names()).toEqual(["a", "b", "c"]);
+    // The button gives way to the card.
+    expect(host.querySelector('[data-testid="ld-best-order"]')).toBeNull();
+
+    vi.useFakeTimers();
+    click(host.querySelector('[data-testid="ld-best-order-use"]'));
+    expect(names()).toEqual(["c", "a", "b"]);
+    expect(host.querySelector('[data-testid="ld-best-order-card"]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.reorderStops.mock.calls[0][0]).toMatchObject({ orderedStopIds: ["c", "a", "b"] });
+  });
+
+  it("keeps the order on Keep mine", async () => {
+    mount({ orderTools: true });
+    click(host.querySelector('[data-testid="ld-best-order"]'));
+    await vi.waitFor(() => {
+      flush();
+      expect(host.querySelector('[data-testid="ld-best-order-keep"]')).not.toBeNull();
+    });
+    click(host.querySelector('[data-testid="ld-best-order-keep"]'));
+    expect(host.querySelector('[data-testid="ld-best-order-card"]')).toBeNull();
+    expect(names()).toEqual(["a", "b", "c"]);
+    expect(api.reorderStops).not.toHaveBeenCalled();
+  });
+
+  it("asks for a name when the map is held, and adds the point at the end of the day", async () => {
+    mount();
+    await hold();
+    expect(host.querySelector('[data-testid="ld-held-card"]')?.textContent).toContain(
+      "Add this point to the day?",
+    );
+    const input = heldName()!;
+    input.value = "Rooftop bar";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    flush();
+    vi.useFakeTimers();
+    click(host.querySelector('[data-testid="ld-held-add"]'));
+    expect(host.querySelector('[data-testid="ld-held-card"]')).toBeNull();
+    expect(names()).toEqual(["a", "b", "c", "new:1"]);
+    expect(row("new:1").textContent).toContain("Rooftop bar");
+    await vi.advanceTimersByTimeAsync(700);
+    expect(api.addStop.mock.calls[0][0]).toMatchObject({
+      stop: { name: "Rooftop bar", latitude: 41.387, longitude: 2.17 },
+    });
+  });
+
+  it("names a point left unnamed, and adds nothing on Cancel", async () => {
+    mount();
+    await hold();
+    click(button("Cancel"));
+    expect(host.querySelector('[data-testid="ld-held-card"]')).toBeNull();
+    expect(names()).toEqual(["a", "b", "c"]);
+
+    await hold();
+    click(host.querySelector('[data-testid="ld-held-add"]'));
+    expect(row("new:1").textContent).toContain("Pinned point");
+  });
+
+  it("asks nothing of someone who cannot add, or while offline", async () => {
+    mount({ access: "read_only" });
+    await hold();
+    expect(host.querySelector('[data-testid="ld-held-card"]')).toBeNull();
+    dispose?.();
+    mount({ online: false });
+    await hold();
+    expect(host.querySelector('[data-testid="ld-held-card"]')).toBeNull();
   });
 });

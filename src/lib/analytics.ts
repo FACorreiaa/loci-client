@@ -97,7 +97,9 @@ export type AnalyticsEvent =
   /** The live day's travel mode was changed. mode. */
   | "live_day_mode_changed"
   /** The live day's start was picked. kind: my_location | hotel | stop | place | map_point | default. */
-  | "live_day_start_changed";
+  | "live_day_start_changed"
+  /** Best order on the live day. outcome: offered | same | failed | taken | kept. */
+  | "live_day_best_order";
 
 export type AnalyticsProperties = Record<string, unknown>;
 

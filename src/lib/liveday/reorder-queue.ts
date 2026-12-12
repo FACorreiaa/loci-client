@@ -1,6 +1,6 @@
 /* ============================================================
    Saving a changed day: a new order, a move to another day, an
-   added stop, a removed stop.
+   added stop, a removed stop, a stop locked in place.
 
    A change shows on the screen at once and the save follows: one
    call about 600 ms after the last change, never two at a time,
@@ -22,7 +22,7 @@ export interface QueueTrip {
   version: bigint;
   days: readonly {
     id: string;
-    stops: readonly { id: string; orderIndex: number }[];
+    stops: readonly { id: string; orderIndex: number; locked?: boolean }[];
   }[];
 }
 
@@ -68,8 +68,15 @@ export interface RemoveInput {
   baseVersion: bigint;
 }
 
+export interface LockInput {
+  tripId: string;
+  stopId: string;
+  locked: boolean;
+  baseVersion: bigint;
+}
+
 /** Which kind of change a problem was with. */
-export type QueueChange = "reorder" | "move" | "add" | "remove";
+export type QueueChange = "reorder" | "move" | "add" | "remove" | "lock";
 
 /** A stop that is on screen but not on the server yet. */
 export interface PendingStop {
@@ -91,12 +98,15 @@ export interface ReorderQueueDeps<T extends QueueTrip> {
   add?(input: AddInput): Promise<T>;
   /** RemoveStop. Resolves with the trip as saved. Left out, `remove` does nothing. */
   remove?(input: RemoveInput): Promise<T>;
+  /** SetStopLocked. Resolves with the trip as saved. Left out, `lock` does nothing. */
+  lock?(input: LockInput): Promise<T>;
   fetchTrip(tripId: string): Promise<T>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
   /**
-   * True for the server's "there is no such stop". A removal that gets it
-   * reads the trip again like a conflict does: a stop that is gone is removed.
+   * True for the server's "there is no such stop". A removal or a lock that
+   * gets it reads the trip again like a conflict does: a stop that is gone is
+   * removed, and has nothing left to lock.
    */
   isGone?(err: unknown): boolean;
   setTimer(run: () => void, ms: number): unknown;
@@ -133,6 +143,14 @@ export interface ReorderQueue<T extends QueueTrip> {
    * removed. Answers whether it was taken.
    */
   remove(stopId: string): boolean;
+  /**
+   * The traveller locked a stop in place, or let it go. It shows at once
+   * (see `locks`) and is saved in turn with the other changes. Answers
+   * whether it was taken.
+   */
+  lock(stopId: string, locked: boolean): boolean;
+  /** The locks not saved yet, by stop id: laid over the server's. */
+  locks(): Record<string, boolean>;
   /** Added stops the server has not answered for yet. */
   pending(): PendingStop[];
   /** A trip read from the server by someone else (a refetch on return to the tab). */
@@ -152,7 +170,8 @@ type Op =
   | { kind: "reorder"; dayId: string; ids: string[] }
   | { kind: "move"; stopId: string; toDayId: string; toIndex: number }
   | { kind: "add"; dayId: string; tempId: string; stop: NewStop }
-  | { kind: "remove"; stopId: string };
+  | { kind: "remove"; stopId: string }
+  | { kind: "lock"; stopId: string; locked: boolean };
 
 /**
  * The wanted order laid over what the server now has. Stops still in the day
@@ -205,6 +224,7 @@ const dayOf = (orders: DayOrders, stopId: string) =>
 
 /** The orders with one unsaved change on top. A change that no longer applies changes nothing. */
 function withOp(orders: DayOrders, op: Op): DayOrders {
+  if (op.kind === "lock") return orders;
   if (op.kind === "move") return moved(orders, op) ?? orders;
   if (op.kind === "remove") {
     const dayId = dayOf(orders, op.stopId);
@@ -226,7 +246,7 @@ const GONE = new Error("The change no longer applies to the trip");
 /** The same change with a stand-in id swapped for the stop's real one. */
 function renamed(op: Op, from: string, to: string): Op {
   if (op.kind === "reorder") return { ...op, ids: op.ids.map((id) => (id === from ? to : id)) };
-  if ((op.kind === "move" || op.kind === "remove") && op.stopId === from) {
+  if ((op.kind === "move" || op.kind === "remove" || op.kind === "lock") && op.stopId === from) {
     return { ...op, stopId: to };
   }
   return op;
@@ -266,6 +286,18 @@ export function createReorderQueue<T extends QueueTrip>(
         stopId: op.stopId,
         toDayId: op.toDayId,
         toIndex: after[op.toDayId].indexOf(op.stopId),
+        baseVersion: server.version,
+      });
+    }
+    if (op.kind === "lock") {
+      const stop = server.days.flatMap((d) => d.stops).find((st) => st.id === op.stopId);
+      // Gone (removed elsewhere), or already so (a retry that did land): done.
+      if (!stop || (stop.locked ?? false) === op.locked) return Promise.resolve(server);
+      if (!deps.lock) return Promise.reject(GONE);
+      return deps.lock({
+        tripId: server.id,
+        stopId: op.stopId,
+        locked: op.locked,
         baseVersion: server.version,
       });
     }
@@ -326,7 +358,8 @@ export function createReorderQueue<T extends QueueTrip>(
         saved = await save(op);
       } catch (err) {
         const stale = deps.isConflict(err);
-        if (!stale && !(op.kind === "remove" && deps.isGone?.(err))) throw err;
+        const gone = (op.kind === "remove" || op.kind === "lock") && deps.isGone?.(err);
+        if (!stale && !gone) throw err;
         if (stale) problem = "conflict";
         take(await deps.fetchTrip(server.id), trips);
         saved = await save(op);
@@ -392,7 +425,11 @@ export function createReorderQueue<T extends QueueTrip>(
   const enqueue = (op: Op) => {
     const last = waiting.at(-1);
     // Drops on the same day merge: only the latest order is worth saving.
-    if (op.kind === "reorder" && last?.kind === "reorder" && last.dayId === op.dayId) {
+    // So do locks of the same stop: only the last word counts.
+    const same =
+      (op.kind === "reorder" && last?.kind === "reorder" && last.dayId === op.dayId) ||
+      (op.kind === "lock" && last?.kind === "lock" && last.stopId === op.stopId);
+    if (same) {
       waiting = [...waiting.slice(0, -1), op];
     } else {
       waiting = [...waiting, op];
@@ -416,6 +453,18 @@ export function createReorderQueue<T extends QueueTrip>(
       if (!deps.remove || dayOf(shown(), stopId) === undefined) return false;
       enqueue({ kind: "remove", stopId });
       return true;
+    },
+    lock: (stopId, locked) => {
+      if (!deps.lock || dayOf(shown(), stopId) === undefined) return false;
+      enqueue({ kind: "lock", stopId, locked });
+      return true;
+    },
+    locks: () => {
+      const out: Record<string, boolean> = {};
+      for (const op of flying ? [flying, ...waiting] : waiting) {
+        if (op.kind === "lock") out[op.stopId] = op.locked;
+      }
+      return out;
     },
     pending: () =>
       (flying ? [flying, ...waiting] : waiting).flatMap((op) =>

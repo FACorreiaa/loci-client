@@ -2,6 +2,8 @@ import { createSignal, For, Loading, untrack } from "solid-js";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useSearchParams } from "@solidjs/router";
 import type { Trip } from "@/lib/api/trips";
+import { distanceKm } from "@/lib/itinerary/geo";
+import type { OrderAnswer, OrderRequest } from "@/lib/liveday/stop-order";
 import type { LiveDayAccess, LiveDayApi } from "../types";
 import { barcelonaTrip, PREVIEW_DAY_ID, searchPreviewPlaces } from "./fixture";
 
@@ -10,7 +12,8 @@ import { barcelonaTrip, PREVIEW_DAY_ID, searchPreviewPlaces } from "./fixture";
  *
  * Saves are faked in memory. URL parameters set the scene so a screenshot can
  * be taken again: `access` (owner | read_only | signed_out), `state` (done |
- * empty | nopos | loading), `offline=1`, `day`.
+ * empty | nopos | loading), `offline=1`, `day`, `oldserver=1` (no lock, no
+ * Best order).
  */
 
 // Loaded the way a real page will load it: the screen is its own chunk.
@@ -35,6 +38,47 @@ const reindex = (trip: Trip, dayOrders: Record<string, string[]>): Trip => {
     })),
   };
 };
+
+/**
+ * The server's Best order, in small: every order of the stops free to move
+ * (fine for a preview's handful), the shortest kept when it saves at least
+ * 25 m and 1 %, as the real one does.
+ */
+function previewOrder(req: OrderRequest): OrderAnswer {
+  const free = req.points.flatMap((p, i) => (p.position && !p.fixed ? [i] : []));
+  const length = (ids: string[]) => {
+    let from = req.origin;
+    let meters = 0;
+    for (const id of ids) {
+      const at = req.points.find((p) => p.id === id)?.position;
+      if (!at) continue;
+      if (from) meters += distanceKm(from, at) * 1000;
+      from = at;
+    }
+    return meters;
+  };
+  const asked = req.points.map((p) => p.id);
+  const permute = (xs: number[]): number[][] =>
+    xs.length <= 1
+      ? [xs]
+      : xs.flatMap((x, i) =>
+          permute([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r]),
+        );
+  let best = asked;
+  for (const order of free.length <= 7 ? permute(free) : []) {
+    const ids = [...asked];
+    free.forEach((slot, k) => (ids[slot] = asked[order[k]]));
+    if (length(ids) < length(best)) best = ids;
+  }
+  const before = length(asked);
+  const after = length(best);
+  const worth = before - after >= 25 && before - after >= before * 0.01;
+  return {
+    orderedIds: worth ? best : asked,
+    beforeMeters: before,
+    afterMeters: worth ? after : before,
+  };
+}
 
 const ordersOf = (trip: Trip) =>
   Object.fromEntries(trip.days.map((d) => [d.id, d.stops.map((s) => s.id)]));
@@ -61,6 +105,7 @@ export default function LiveDayPreview() {
     day: one(params.day),
     access: one(params.access) as LiveDayAccess | undefined,
     offline: one(params.offline) === "1",
+    oldServer: one(params.oldserver) === "1",
     // `bare=1` leaves the preview's own strip out, for screenshots of the screen alone.
     bare: one(params.bare) === "1",
   }));
@@ -120,6 +165,7 @@ export default function LiveDayPreview() {
         "Add stop",
         (t) => ({
           ...t,
+          version: t.version + 1n,
           days: t.days.map((d) =>
             d.id === input.dayId
               ? {
@@ -150,6 +196,23 @@ export default function LiveDayPreview() {
         },
         input.baseVersion,
       ),
+    setStopLocked: (input) =>
+      save(
+        input.locked ? "Lock" : "Unlock",
+        (t) => ({
+          ...t,
+          version: t.version + 1n,
+          days: t.days.map((d) => ({
+            ...d,
+            stops: d.stops.map((s) => (s.id === input.stopId ? { ...s, locked: input.locked } : s)),
+          })),
+        }),
+        input.baseVersion,
+      ),
+    suggestStopOrder: async (request) => {
+      await wait(350);
+      return previewOrder(request);
+    },
     fetchTrip: async () => {
       await wait(200);
       return server;
@@ -218,6 +281,7 @@ export default function LiveDayPreview() {
             onDayChange={setDayId}
             access={access()}
             api={api}
+            orderTools={!seedOf.oldServer}
             online={offline() ? false : undefined}
             onTrip={(t) => setTrip(t)}
             onMarkSaved={(stopId, status) =>
