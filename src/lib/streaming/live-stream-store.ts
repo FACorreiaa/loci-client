@@ -49,7 +49,7 @@ export interface LiveStream {
   stops?: StopState[];
 }
 
-// Not solid-js/web's `isServer`: under vitest the package resolves to its
+// Not @solidjs/web's `isServer`: under vitest the package resolves to its
 // server build and reports true even in a happy-dom test, which silently
 // no-ops every write. The DOM check answers the question actually being asked.
 const isServer = typeof window === "undefined";

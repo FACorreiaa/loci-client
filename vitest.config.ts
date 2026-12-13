@@ -9,8 +9,8 @@ import solid from "@solidjs/vite-plugin";
  * "Cannot find module '~/lib/theme-colors'".
  *
  * These are the same two aliases vite.config.ts defines for the app build; they
- * are duplicated rather than imported because vite.config.ts also loads the SolidStart
- * config, not a plain Vite one.
+ * are duplicated rather than imported because vite.config.ts also loads the PWA
+ * and lint setup, which tests do not need.
  */
 export default defineConfig({
   // Compiles .tsx with Solid's JSX transform so component tests can render the

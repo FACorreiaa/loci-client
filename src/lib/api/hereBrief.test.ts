@@ -75,7 +75,7 @@ describe("hereBrief", () => {
 });
 
 describe("settledBrief", () => {
-  // Reading .data on a pending solid-query suspends to the app-wide Suspense
+  // Reading .data on a pending v6 `useQuery` suspends to the app-wide `<Loading>`
   // and blanks the whole dashboard, so a pending query must not be read.
   it("never touches data while pending", () => {
     const q = {

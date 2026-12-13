@@ -7,9 +7,9 @@
    The trip that comes back replaces this copy and the one
    /trips/:id reads, so the two screens never disagree.
 
-   Held in signals and loaded imperatively on purpose: reading a
-   solid-query `.data` on this route suspends to the app-wide
-   Suspense and blanks the whole page.
+   Held in signals and loaded imperatively on purpose: reading
+   a v6 `useQuery`'s `.data` on this route suspends to the
+   app-wide `<Loading>` and blanks the whole page.
    ============================================================ */
 
 import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled } from "solid-js";

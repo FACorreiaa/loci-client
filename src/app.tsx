@@ -11,12 +11,10 @@ import { GlobalErrorBoundary } from "~/components/GlobalErrorBoundary";
 import PageLoading from "~/components/PageLoading";
 import "./app.css";
 import { QueryClientProvider } from "@tanstack/solid-query";
-// @ts-ignore - Context type
 import { AuthProvider } from "~/contexts/AuthContext";
 import { ThemeProvider } from "~/contexts/ThemeContext";
 import { LanguageProvider } from "~/contexts/LanguageContext";
 import { LocaleProvider } from "~/contexts/LocaleContext";
-// @ts-ignore - Context type
 import { LocationProvider } from "~/contexts/LocationContext";
 import { queryClient } from "~/lib/query-client";
 import PageBackground from "./components/PageBackground";
