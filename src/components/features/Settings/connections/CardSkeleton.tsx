@@ -3,7 +3,7 @@ import { Skeleton } from "~/ui/skeleton";
 /**
  * The shape of a card before its RPC answers.
  *
- * Each card on the page has its own Suspense boundary with this as the
+ * Each card on the page has its own `<Loading>` boundary with this as the
  * fallback, so a slow or failing RPC for one card leaves the others readable
  * — the previous page swapped the whole route for a spinner instead.
  */

@@ -126,4 +126,15 @@ describe("LocationProvider live watch", () => {
     expect(geo.clearWatch).toHaveBeenCalledTimes(1);
     release();
   });
+
+  it("stops the watch when the app goes away while someone still holds it", async () => {
+    await mount("granted");
+    ctx.watchLocation();
+    flush();
+    expect(ctx.isWatching()).toBe(true);
+    // Solid 2.0.5 refuses a signal write made from `onCleanup`, so this throws
+    // if the watch is ever stopped from there again.
+    expect(() => dispose()).not.toThrow();
+    expect(geo.clearWatch).toHaveBeenCalledExactlyOnceWith(7);
+  });
 });

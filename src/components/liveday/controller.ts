@@ -162,10 +162,16 @@ export function createLiveDay(p: LiveDayInput) {
                   : "save_failed",
         ),
     });
-    // Leaving the screen (or the trip) sends what is waiting at once.
-    onCleanup(() => void q.flush());
     return q;
   });
+
+  // Leaving the screen (or the trip) sends what is waiting at once. An effect's
+  // returned cleanup, not `onCleanup` in the memo above: sending marks the
+  // host's view busy, a signal write Solid allows only from here.
+  createEffect(
+    () => queue(),
+    (q) => () => void q.flush(),
+  );
 
   createEffect(
     () => ({ q: queue(), trip: p.trip() }),

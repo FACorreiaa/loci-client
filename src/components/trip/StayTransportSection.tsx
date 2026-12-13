@@ -1,4 +1,4 @@
-import { For, Show, createEffect, onCleanup, onSettled } from "solid-js";
+import { For, Show, createEffect, onSettled } from "solid-js";
 import {
   StayTransportStatus,
   TransitMode,
@@ -177,9 +177,12 @@ export function TripStayTransport(props: {
     },
     ({ notify, cityName, starts }) => {
       notify?.(cityName, starts);
+      // Taken back for the city it was given for, when that changes or the
+      // stay goes. Returned, not `onCleanup`: the callback writes a signal,
+      // which Solid allows only from an effect's own cleanup.
+      return () => notify?.(cityName, undefined);
     },
   );
-  onCleanup(() => props.onDayStarts?.(props.cityName, undefined));
 
   return (
     <Show when={transport()} keyed>

@@ -21,8 +21,8 @@ module.exports = {
         "http://localhost:8788/about",
       ],
       numberOfRuns: 3,
-      // The build targets the Cloudflare Workers preset, so `vinxi start` cannot
-      // run it under plain Node (it fails on the `cloudflare:` import scheme).
+      // The build targets the Cloudflare Workers preset, which plain
+      // Node cannot run.
       // Serve it the same way `pnpm preview` does.
       startServerCommand: "npx wrangler dev --port 8788",
       startServerReadyPattern: "Ready on|Listening on|localhost:8788",

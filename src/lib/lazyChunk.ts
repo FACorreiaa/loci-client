@@ -67,7 +67,7 @@ export function isChunkLoadFailure(error: unknown): boolean {
  * `lazy()`, plus one reload when the chunk is missing because the build moved.
  *
  * A failure that a reload cannot explain or cannot fix (the device is offline)
- * is re-thrown untouched, so the nearest ErrorBoundary still sees a real error
+ * is re-thrown untouched, so the nearest `<Errored>` still sees a real error
  * rather than a blank refresh.
  */
 // The constraint mirrors solid-js `lazy` exactly, props included: narrowing it

@@ -12,7 +12,7 @@ const Source = lazy(() => import("./CheckStamp").then((m) => ({ default: m.Check
  *
  * A plan has no checks until the server has looked its places up, and many
  * never will (outside the mapped region, or signed out), so the pages that
- * can show a stamp do not pay for it up front. Each has its own Suspense with
+ * can show a stamp do not pay for it up front. Each has its own `<Loading>` with
  * nothing in it: without one the chunk's load would suspend to the app's
  * boundary and blank the whole route for a frame.
  */

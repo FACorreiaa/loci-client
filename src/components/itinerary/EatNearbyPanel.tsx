@@ -37,8 +37,8 @@ export interface EatNearbyPanelProps {
 export default function EatNearbyPanel(props: EatNearbyPanelProps) {
   const hasCoords = () => typeof props.latitude === "number" && typeof props.longitude === "number";
 
-  // Plain signals, fetched once on mount. A resource would be less code, but
-  // reading one before it settles suspends to the app-wide Suspense and
+  // Plain signals, fetched once on mount. An async memo would be less code, but
+  // reading one before it settles suspends to the app-wide `<Loading>` and
   // blanks the itinerary behind the panel.
   const [options, setOptions] = createSignal<EatOption[]>([]);
   const [state, setState] = createSignal<"loading" | "ready" | "failed">("loading");

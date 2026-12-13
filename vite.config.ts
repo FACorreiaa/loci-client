@@ -167,7 +167,6 @@ export default defineConfig(({ command, mode }) => ({
       "tmp/**",
       ".output/**",
       "public/**",
-      ".vinxi/**",
       ".wrangler/**",
     ],
     rules: {

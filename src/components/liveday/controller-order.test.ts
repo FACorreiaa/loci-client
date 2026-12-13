@@ -49,8 +49,10 @@ const setup = (opts: { orderTools?: boolean; answer?: () => Promise<OrderAnswer>
   const reorders: ReorderInput[] = [];
   const asked: OrderRequest[] = [];
   const events: [string, unknown][] = [];
+  let onReorder: (() => void) | undefined;
   const api: LiveDayApi = {
     reorderStops: async (input) => {
+      onReorder?.();
       reorders.push(input);
       return makeTrip(Number(input.baseVersion) + 1);
     },
@@ -96,7 +98,16 @@ const setup = (opts: { orderTools?: boolean; answer?: () => Promise<OrderAnswer>
     });
     return d;
   });
-  return { ctl, setTrip, setTools, locks, reorders, asked, events };
+  return {
+    ctl,
+    setTrip,
+    setTools,
+    locks,
+    reorders,
+    asked,
+    events,
+    onReorder: (run: () => void) => (onReorder = run),
+  };
 };
 
 beforeEach(() => vi.useFakeTimers());
@@ -196,6 +207,53 @@ describe("Best order", () => {
     flush();
     expect(h.ctl.suggestion()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(700);
+    expect(h.reorders).toEqual([]);
+  });
+});
+
+/**
+ * `/itinerary` marks its view busy, a signal write, as it sends a change.
+ * Solid 2.0.5 refuses that write when the send starts in `onCleanup`.
+ */
+const leaving = () => {
+  const h = setup();
+  const [busy, setBusy] = createSignal(false);
+  h.onReorder(() => setBusy(true));
+  flush();
+  expect(h.ctl.reorder(0, 1, "drag")).toBe(true);
+  flush();
+  expect(h.reorders).toEqual([]);
+  return { ...h, busy };
+};
+
+describe("leaving with a drop still waiting", () => {
+  it("saves it at once when the screen goes away", async () => {
+    const h = leaving();
+    dispose?.();
+    dispose = undefined;
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect(h.reorders).toHaveLength(1);
+    expect(h.reorders[0]).toMatchObject({ tripId: "t1", baseVersion: 1n });
+    expect(h.busy()).toBe(true);
+  });
+
+  it("saves it at once, for its own trip, when another trip opens", async () => {
+    const h = leaving();
+    h.setTrip({ ...makeTrip(), id: "t2" });
+    flush();
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect(h.reorders).toHaveLength(1);
+    expect(h.reorders[0]).toMatchObject({ tripId: "t1", baseVersion: 1n });
+    expect(h.busy()).toBe(true);
+  });
+
+  it("does not send early when the same trip only comes back newer", async () => {
+    const h = leaving();
+    h.setTrip(makeTrip(2));
+    flush();
+    await vi.advanceTimersByTimeAsync(0);
     expect(h.reorders).toEqual([]);
   });
 });

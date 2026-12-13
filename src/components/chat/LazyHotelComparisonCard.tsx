@@ -6,7 +6,7 @@ const Card = lazy(() => import("./HotelComparisonCard"));
 /**
  * The comparison card, loaded only when a report arrives: most chats never
  * draw one, so /chat and /itinerary do not pay for it up front. Its own
- * Suspense keeps the load from suspending the route around it.
+ * `<Loading>` keeps the load from suspending the route around it.
  */
 const LazyHotelComparisonCard: Component<HotelComparisonCardProps> = (props) => (
   <Loading>

@@ -9,7 +9,7 @@ import { APIError } from "./api";
  * The retry guard used to check only `APIError`, the REST client's error type,
  * while every Connect RPC throws `ConnectError`. So an Unimplemented or
  * PermissionDenied RPC was retried three times with exponential backoff, and
- * the route sat on its Suspense fallback for ~7 s before the error surfaced.
+ * the route sat on its loading fallback for ~7 s before the error surfaced.
  * These are all deterministic on the server's side: no amount of waiting turns
  * a missing handler, a bad argument or a revoked session into a success.
  */
@@ -222,74 +222,6 @@ export const errorUtils = {
   shouldLogout: (error: any): boolean => {
     return errorUtils.isAPIError(error) && error.status === 401;
   },
-};
-
-// Performance monitoring utilities
-export const performanceUtils = {
-  // Log slow queries for debugging
-  // Returns the unsubscribe function.
-  logSlowQueries: (threshold: number = 3000) => {
-    return queryClient.getQueryCache().subscribe((event) => {
-      if (event?.query?.state?.dataUpdatedAt && event?.query?.state?.dataUpdateCount) {
-        const duration = Date.now() - (event.query.state.dataUpdatedAt || 0);
-        if (duration > threshold) {
-          console.warn(`Slow query detected:`, {
-            queryKey: event.query.queryKey,
-            duration: `${duration}ms`,
-            updateCount: event.query.state.dataUpdateCount,
-          });
-        }
-      }
-    });
-  },
-
-  // Get cache statistics
-  getCacheStats: () => {
-    const cache = queryClient.getQueryCache();
-    const queries = cache.getAll();
-
-    return {
-      totalQueries: queries.length,
-      activeQueries: queries.filter((q) => q.getObserversCount() > 0).length,
-      staleQueries: queries.filter((q) => q.isStale()).length,
-      errorQueries: queries.filter((q) => q.state.status === "error").length,
-      cacheSize: JSON.stringify(cache).length, // Rough estimate
-    };
-  },
-};
-
-const handleOnline = () => {
-  void queryClient.resumePausedMutations();
-  void queryClient.invalidateQueries();
-};
-
-const handleOffline = () => {
-  // Queries will automatically pause when offline
-  console.info("App is offline. Queries will resume when back online.");
-};
-
-// Offline support utilities
-export const offlineUtils = {
-  // Check if browser is online
-  isOnline: () => navigator.onLine,
-
-  // Setup offline/online event listeners
-  setupOfflineSupport: () => {
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  },
-
-  // Get offline-capable query options
-  getOfflineQueryOptions: () => ({
-    networkMode: "offlineFirst" as const,
-    staleTime: Infinity, // Keep offline data fresh
-    gcTime: 24 * 60 * 60 * 1000, // Keep offline data for 24 hours
-  }),
 };
 
 // Development utilities
