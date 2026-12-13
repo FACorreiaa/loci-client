@@ -226,6 +226,31 @@ describe("AssistantOverlay", () => {
     expect(speech.stop).toHaveBeenCalled();
   });
 
+  it("stops an answer that is still arriving when it closes", async () => {
+    const speech = { say: vi.fn(), stop: vi.fn(), unlock: vi.fn() };
+    let signal: AbortSignal | undefined;
+    const api: AssistantApi = {
+      ask(_params, sig) {
+        signal = sig;
+        return (async function* () {
+          yield text("Porto is");
+          await new Promise(() => {});
+        })();
+      },
+      confirm: vi.fn(),
+      dismiss: vi.fn(),
+    };
+    mount([], { api, speech });
+    typeAndSend("tell me about Porto");
+    await flush();
+    settle();
+    expect(signal?.aborted).toBe(false);
+
+    dispose?.();
+    dispose = undefined;
+    expect(signal?.aborted).toBe(true);
+  });
+
   it("gives focus back to what opened it", () => {
     const opener = document.createElement("button");
     document.body.appendChild(opener);

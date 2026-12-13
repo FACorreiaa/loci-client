@@ -150,8 +150,11 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
     return removeUnlock;
   });
 
+  // Returned, not `onCleanup`: stopping writes signals, which Solid allows only
+  // from a cleanup handed back like this.
+  onSettled(() => session.stop);
+
   onCleanup(() => {
-    session.stop();
     (openedFrom as HTMLElement | null)?.focus?.();
   });
 

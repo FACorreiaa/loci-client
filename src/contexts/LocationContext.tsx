@@ -1,5 +1,5 @@
 // LocationContext.tsx
-import { createContext, useContext, createSignal, onCleanup, onSettled } from "solid-js";
+import { createContext, useContext, createSignal, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 export interface UserLocation {
@@ -229,7 +229,9 @@ export function LocationProvider(props: LocationProviderProps) {
     }
   });
 
-  onCleanup(stopWatch);
+  // Returned, not `onCleanup`: stopping writes a signal, which Solid allows only
+  // from a cleanup handed back like this.
+  onSettled(() => stopWatch);
 
   const contextValue: LocationContextValue = {
     userLocation,
