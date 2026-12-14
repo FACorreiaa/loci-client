@@ -34,12 +34,13 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 - **A chip never triggers a permission prompt.** `getCurrentPosition` runs only when `navigator.permissions` answers `"granted"`. Any other state, including no answer, means no position.
   - Never call `LocationContext.requestLocation` (10 s timeout, writes state).
   - Never call `watchLocation({ prompt: true })` from the chips.
-- **Device zone.** Every send path calls `guessTimezone()` from `~/lib/locale`, which is `Intl.DateTimeFormat().resolvedOptions().timeZone`. That covers `FixDay`, chat `buildRequest`, `ProposeTripChange` and `ApplyTripAction`.
-  - Ask Loci already sends it (`src/lib/api/assistant.ts:56`).
+- **Device zone.** Every send path calls `guessTimezone()` from `~/lib/locale`, which is `Intl.DateTimeFormat().resolvedOptions().timeZone`. That covers `FixDay`, chat `buildRequest`, `ProposeTripChange`, `ApplyTripAction` and the Ask Loci `ConfirmAction` (field 3 in v5.62.0).
+  - Ask Loci's question already sends it (`src/lib/api/assistant.ts:56`); its confirm does not yet (Task 2).
   - Do not use `useLocale().timezone()`, which is the account's stored zone.
   - Do not fall back to `"UTC"`.
 - **Copy.** All UI strings come from design §4, verbatim, through `src/lib/fixday/copy.ts` (Task 3).
-  - Server summaries, `why` lines and error messages are shown verbatim, never rewritten.
+  - Server summaries, `why` lines and the cap and `Aborted` messages are shown verbatim, never rewritten. A `FixDay` `InvalidArgument` is never shown raw; it maps to a client line (Task 5).
+  - One line comes from a controller ruling (2026-12-14), not §4, and is shared with iOS verbatim: `Fix my day only works on today's plan.`
   - Times are never rebuilt from `FixChange` minutes, because the shipped `to_*` fields are not `optional` (design §1).
 - **Switch.** `Entitlements.fixMyDay` is the only switch. There is no build flag or env flag.
 - **Solid 2.** Read `/Volumes/PortableSSD/Work/production/apps/Loci/loci-client/node_modules/solid-js/skills/solid-2.0/SKILL.md` before writing Solid code; after Task 1's install it is also at `node_modules/solid-js/skills/solid-2.0/SKILL.md`.
@@ -62,7 +63,7 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 
 ## Review Focus
 
-1. **Device today against city today.** The chips show by the device's calendar. Near midnight, or with a laptop on home time, the server answers `InvalidArgument` "invalid trip edit: fixes are for today only". Expected: that text shows inline, verbatim, nothing is applied, and the chips stay (Task 5).
+1. **Device today against city today.** The chips show by the device's calendar. Near midnight, or with a laptop on home time, the server answers `InvalidArgument` "invalid trip edit: fixes are for today only". Expected: the raw text is never shown. The line "Fix my day only works on today's plan." shows inline, nothing is applied, and the chips stay (Task 5).
 2. **A second tap while a fix runs, or the server's `Aborted`.** Expected: one `FixDay` call. `Aborted` shows the server's sentence ("Still working on your last message. Try again in a moment."), never "Nothing was changed" (Task 5).
 3. **"This is closed" when today has no OPEN stop.** Expected: no empty picker. The fix is sent with no stop, and the server's sentence shows (Task 5).
 4. **A `?fix=closed` link whose stop is no longer OPEN, or that names no stop.** Expected: the picker opens on today with the next OPEN stop preselected, and nothing is sent. A stop that is not on today's day makes the link an ordinary `?swap=` (Tasks 5 and 8).
@@ -194,7 +195,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 2: Device zone on chat, suggestions and card confirms; the fix_day suggestion
+### Task 2: Device zone on chat, suggestions, card confirms and Ask Loci confirms; the fix_day suggestion
 
 Owner call 1(a) in design §7 has no B row; this task carries it. It also adds the `FixDayAction` suggestion that call 2(a) needs.
 
@@ -203,7 +204,7 @@ Owner call 1(a) in design §7 has no B row; this task carries it. It also adds t
 - Modify: `src/lib/api/trip-actions.ts:25-35`
 - Create: `src/lib/api/trip-actions.test.ts`
 - Modify: `src/lib/api/trip-proposals.ts` (`SuggestedChange`, `toProtoAction`, `useProposeTripChange`), `src/lib/api/trip-proposals.test.ts`
-- Test only: `src/lib/api/assistant.test.ts`
+- Modify: `src/lib/api/assistant.ts:62-67` (`assistantApi.confirm`, the only `confirmAction` call in `src`), `src/lib/api/assistant.test.ts`
 
 **Interfaces:**
 - Consumes: `FixChip` and `fixReasonOf` (Task 1).
@@ -212,6 +213,7 @@ Owner call 1(a) in design §7 has no B row; this task carries it. It also adds t
   - `proposeRequest(i: { tripId: string; baseVersion: bigint; change: SuggestedChange }): ProposeTripChangeRequest`.
   - `proposeTripChange(i: same): Promise<TripProposal>`, a plain call that `useProposeTripChange` now wraps.
   - `applyRequest(proposalId: string, optionIndex: number | undefined, baseVersion: bigint): ApplyTripActionRequest`.
+  - `confirmRequest(proposalId: string, optionIndex: number | undefined): ConfirmActionRequest` (in `assistant.ts`).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -231,19 +233,22 @@ it("a fix suggestion is a FixDayAction with the device zone", () => {
 });
 it("every suggestion carries the device zone", () =>
   expect(proposeRequest({ tripId: "t1", baseVersion: 4n, change: { kind: "removeStop", stopId: "s1" } }).timezone).toBe(zone));
-// assistant.test.ts: Ask Loci already sends it; pin it
+// assistant.test.ts: the question already sends it; pin it, and add it to the confirm
 it("an Ask Loci question carries the device zone", () => expect(askRequest(params).context?.timezone).toBe(zone));
+it("an Ask Loci confirm carries the device zone", () =>
+  expect(confirmRequest("p1", 0)).toMatchObject({ proposalId: "p1", optionIndex: 0, timezone: zone }));
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `pnpm test src/lib/streaming/chatStream.test.ts src/lib/api/trip-actions.test.ts src/lib/api/trip-proposals.test.ts src/lib/api/assistant.test.ts`
-Expected: FAIL on the zone and `fixDay` cases. The Ask Loci case passes already.
+Expected: FAIL on the zone, `fixDay` and confirm cases. The Ask Loci question case passes already.
 
 - [ ] **Step 3: Implement**
 
 - **`buildRequest`:** add `timezone: guessTimezone()`.
 - **`tripActionApi.apply`:** sends `applyRequest(...)`, which adds the zone.
+- **`assistantApi.confirm`:** sends `confirmRequest(...)`, which adds `timezone: guessTimezone()`.
 - **`toProtoAction`:** gains a `fixDay` case, `{ reason: fixReasonOf(c.chip), dayId: c.dayId, stopId: c.stopId ?? "" }`. The proto ignores a zero `stop_id`.
 - **`useProposeTripChange`:** `mutationFn` calls `proposeTripChange`.
 - **`mapProposal`:** `kind` can now be `"fixDay"`. `TripActionCard` and `TripProposals` do not switch on it, so no change.
@@ -255,7 +260,7 @@ Same command. Expected: PASS. Then run `pnpm run typecheck`.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/lib/streaming/chatStream.ts src/lib/streaming/chatStream.test.ts src/lib/api/trip-actions.ts src/lib/api/trip-actions.test.ts src/lib/api/trip-proposals.ts src/lib/api/trip-proposals.test.ts src/lib/api/assistant.test.ts
+git add src/lib/streaming/chatStream.ts src/lib/streaming/chatStream.test.ts src/lib/api/trip-actions.ts src/lib/api/trip-actions.test.ts src/lib/api/trip-proposals.ts src/lib/api/trip-proposals.test.ts src/lib/api/assistant.ts src/lib/api/assistant.test.ts
 git commit -m "feat(fix-day): send the device zone on chat, suggestions and confirms
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -285,6 +290,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     sent: "Sent to the trip's planner.", capFallback: EDIT_LIMIT_FALLBACK, plans: "See Pro plans",
     conflict: "This trip changed. Try again.", failed: "Couldn't fix the day. Nothing was changed.",
     off: "Fix my day isn't available right now.", dismiss: "Dismiss",
+    notToday: "Fix my day only works on today's plan.", // controller ruling 2026-12-14; shared with iOS
   } as const;
   ```
   "Trip updated", "Undo", "Change undone" and the day-finished line already exist in `apply-trip-edit.ts` and `mark-toast.ts`; reuse them.
@@ -529,8 +535,9 @@ Controller rules:
   1. `switchedOff(err)`: `FIX_COPY.off`.
   2. `editQuotaReason(err) === "edit_daily_limit"`: `{ text: err.rawMessage || FIX_COPY.capFallback, plans: true }`.
   3. `isTripConflict(err)` on the first try: `fetchTrip`, then retry once with the returned trip's version and the same `requestId`. A second conflict says `FIX_COPY.conflict`.
-  4. A `ConnectError` with code `InvalidArgument` or `Aborted` and a `rawMessage`: show that message verbatim.
-  5. Anything else: `FIX_COPY.failed`.
+  4. `InvalidArgument` whose message contains `"today only"`: `FIX_COPY.notToday`. Any other `InvalidArgument`: `FIX_COPY.failed`. The raw server text is never shown.
+  5. `Aborted` with a `rawMessage`: show that message verbatim.
+  6. Anything else: `FIX_COPY.failed`.
 - **Analytics:** `track("fix_day_tapped", { reason: chip, role })`, then `track("fix_day_finished", { reason, outcome, changes })`. `outcome` is one of `"applied" | "nothing" | "sent" | "cap" | "conflict" | "off" | "refused" | "failed"`. Track nothing else.
 
 Component rules:
@@ -579,7 +586,8 @@ it("the cap shows the server's message with plans, else the fallback", async () 
 it("a conflict reads the trip again and retries once with its version and the same request id", async () => { /* fetchTrip once; second fixDay baseVersion 5n, same requestId */ });
 it("a second conflict says the trip changed", async () => { /* said FIX_COPY.conflict; fixDay called twice */ });
 it("Unimplemented turns the switch off and says so", async () => { /* switchedOff called; said FIX_COPY.off */ });
-it("not today: the server's sentence is shown verbatim", async () => { /* InvalidArgument "invalid trip edit: fixes are for today only" → said that text; apply not called */ });
+it("not today: the client line, never the raw server text", async () => { /* InvalidArgument "invalid trip edit: fixes are for today only" → said FIX_COPY.notToday ("Fix my day only works on today's plan."); apply not called */ });
+it("any other InvalidArgument says Couldn't fix the day", async () => { /* InvalidArgument "invalid stop ID" → said FIX_COPY.failed */ });
 it("Aborted: the server's sentence, not 'Nothing was changed'", ...);
 it("a second tap while working makes no second call", async () => { /* tap twice before resolve → fixDay once */ });
 it("offline: a tap sends nothing", ...);
