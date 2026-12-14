@@ -29,6 +29,19 @@ const nextStop = (stops: TripStop[], now: Date): TripStop | undefined => {
   return ordered.find((s) => s.startMinute !== undefined && s.startMinute >= minute) ?? ordered[0];
 };
 
+/** Not yet ticked or skipped. An unmarked stop is open. */
+export const isOpenStop = (s: TripStop): boolean => (s.mark ?? "open") === "open";
+
+/**
+ * By order, the first OPEN stop that starts at or after `now`'s minute, else
+ * the first OPEN stop. Undefined when nothing is open.
+ */
+export const nextOpenStop = (stops: TripStop[], now: Date): TripStop | undefined => {
+  const minute = now.getHours() * 60 + now.getMinutes();
+  const open = stops.filter(isOpenStop).sort((a, b) => a.orderIndex - b.orderIndex);
+  return open.find((s) => s.startMinute !== undefined && s.startMinute >= minute) ?? open[0];
+};
+
 /** Today's planned day on `trip`, or undefined when the trip does not cover today. */
 export const todayOf = (trip: Trip, now: Date): TripToday | undefined => {
   const day = trip.days.find((d) => {

@@ -38,6 +38,13 @@ export class QuotaExceededError extends Error {
 export const EDIT_LIMIT_FALLBACK =
   "You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.";
 
+/**
+ * Shown when the server refuses with `Aborted` (another edit of the trip is
+ * still running) and sends no sentence of its own. Never the "Nothing was
+ * changed" line: the earlier request may yet change the trip.
+ */
+export const ABORTED_FALLBACK = "Still working on your last message. Try again in a moment.";
+
 /** The server's reason for refusing an AI trip edit over its own daily cap. */
 export type EditQuotaReason = "edit_daily_limit" | "replan_daily_limit";
 

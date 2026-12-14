@@ -101,7 +101,14 @@ export type AnalyticsEvent =
   /** Best order on the live day. outcome: offered | same | failed | taken | kept. */
   | "live_day_best_order"
   /** "Food & sights" on the live day's map was turned on or off. on. */
-  | "live_day_places_toggled";
+  | "live_day_places_toggled"
+  /** A Fix my day chip ran. reason: the chip; role: owner | co_planner. */
+  | "fix_day_tapped"
+  /**
+   * A Fix my day run ended. reason; outcome: applied | nothing | sent | cap |
+   * conflict | off | refused | failed; changes: how many. No stops, no positions.
+   */
+  | "fix_day_finished";
 
 export type AnalyticsProperties = Record<string, unknown>;
 
