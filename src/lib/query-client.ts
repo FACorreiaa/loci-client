@@ -141,6 +141,7 @@ export const queryUtils = {
       "pois",
       "lists",
       "settings",
+      "entitlements",
       // Every trip query: lists, details, history and the tracking capability.
       "trips",
     ];
