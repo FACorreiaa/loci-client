@@ -39,7 +39,7 @@ import {
   type FixDayResponse,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
-import { createComponent, flush } from "solid-js";
+import { createComponent, createSignal, flush } from "solid-js";
 import { render } from "@solidjs/web";
 import * as entitlements from "~/lib/api/entitlements";
 import type { Trip, TripStop } from "~/lib/api/trips";
@@ -97,17 +97,21 @@ const mount = (
     fixDay?: () => Promise<FixDayResponse>;
     propose?: () => Promise<unknown>;
     preset?: FixChipsProps["preset"];
+    onTrip?: (t: Trip) => void;
   } = {},
 ) => {
   host = document.createElement("div");
   document.body.appendChild(host);
   const qc = new QueryClient();
   const Host = () => {
+    // A signal, as a real host's trip is, so a stray untracked read would show.
+    const [current] = createSignal(trip);
     fix = useFixDay({
-      trip: () => trip,
+      trip: current,
       dayId: () => "d1",
       role: () => o.role ?? "owner",
       online: () => o.online ?? true,
+      onTrip: o.onTrip,
       deps: {
         fixDay: o.fixDay ?? (async () => nothing),
         fetchTrip: async () => trip,
@@ -219,7 +223,9 @@ describe("FixChips", () => {
   });
 
   it("the result row shows why lines, the unverified tag, Undo and Dismiss", async () => {
+    const onTrip = vi.fn();
     mount({
+      onTrip,
       fixDay: async () =>
         create(FixDayResponseSchema, {
           trip: protoTrip as never,
@@ -240,6 +246,9 @@ describe("FixChips", () => {
     });
     chip("raining").click();
     await settle();
+    // The real apply wrote the fixed trip and handed it to the host once.
+    expect(onTrip).toHaveBeenCalledTimes(1);
+    expect(onTrip.mock.calls[0]?.[0]).toMatchObject({ id: "t1", version: 5n });
     const row = q("fix-result")!;
     expect(row.textContent).toContain("Moved your afternoon.");
     expect(row.textContent).toContain("Pushed back an hour.");

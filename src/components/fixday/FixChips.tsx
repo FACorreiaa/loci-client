@@ -173,11 +173,11 @@ export default function FixChips(props: FixChipsProps): JSX.Element {
     props.preset ? `${props.preset.chip}|${props.preset.stopId ?? ""}` : "",
   );
   createEffect(
-    () => presetKey(),
-    (key) => {
+    () => ({ key: presetKey(), fix: props.fix }),
+    ({ key, fix }) => {
       if (!key) return;
       const [chip, stopId] = key.split("|");
-      props.fix.preset(chip as FixChip, stopId || undefined);
+      fix.preset(chip as FixChip, stopId || undefined);
     },
   );
 

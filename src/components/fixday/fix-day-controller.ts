@@ -11,7 +11,7 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { FixDayResponse } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
-import { createSignal, flush as flushSolid } from "solid-js";
+import { createEffect, createSignal, flush as flushSolid } from "solid-js";
 import type { AnalyticsEvent, AnalyticsProperties } from "~/lib/analytics";
 import type { FixChip, FixDayInput } from "~/lib/api/fix-day";
 import type { SuggestedChange } from "~/lib/api/trip-proposals";
@@ -114,6 +114,10 @@ export function createFixDay(p: FixDayControllerInput) {
   let running = false;
   // The last preset, so a remounted host's effect does not apply it again.
   let lastPreset: string | undefined;
+  // A preset waiting for the trip's OPEN stops; the effect below reads them.
+  const [presetAsk, setPresetAsk] = createSignal<{ chip: FixChip; stopId?: string } | undefined>(
+    undefined,
+  );
 
   const setPhase = (next: FixPhase) => {
     current = next;
@@ -218,11 +222,28 @@ export function createFixDay(p: FixDayControllerInput) {
       });
   }
 
-  function openPicker(stopId: string | undefined) {
-    const open = openStops();
+  function openPicker(open: TripStop[], stopId: string | undefined) {
     const given = stopId && open.some((s) => s.id === stopId) ? stopId : undefined;
     setPhase({ kind: "picking", stopId: given ?? nextOpenStop(open, now())?.id });
   }
+
+  // A preset comes from the host's effect, where reading the trip would not
+  // track. So the trip is read here, in this effect's compute, and the picker
+  // opens from its apply. The ask is cleared there, so a later trip change
+  // does not open the picker again.
+  createEffect(
+    () => {
+      const ask = presetAsk();
+      return ask ? { ask, open: openStops() } : undefined;
+    },
+    (v) => {
+      if (!v) return;
+      setPresetAsk(undefined);
+      if (running) return;
+      setChosen(v.ask.chip);
+      if (v.ask.chip === "closed" && v.open.length > 0) openPicker(v.open, v.ask.stopId);
+    },
+  );
 
   return {
     phase,
@@ -234,14 +255,14 @@ export function createFixDay(p: FixDayControllerInput) {
       const key = `${chip}|${stopId ?? ""}`;
       if (running || key === lastPreset) return;
       lastPreset = key;
-      setChosen(chip);
-      if (chip === "closed" && openStops().length > 0) openPicker(stopId);
+      setPresetAsk({ chip, stopId });
     },
     tap(chip: FixChip) {
       if (running || !p.online()) return;
-      if (chip === "closed" && openStops().length > 0) {
+      const open = chip === "closed" ? openStops() : [];
+      if (open.length > 0) {
         setChosen(chip);
-        openPicker(undefined);
+        openPicker(open, undefined);
         return;
       }
       run(chip);
