@@ -18,6 +18,7 @@ import {
 import { TripTurnPanel } from "~/components/chat/LazyTripCards";
 import type { StreamingSession, AiCityResponse } from "~/lib/api/types";
 import { useUserLocation } from "~/contexts/LocationContext";
+import { requestLocation } from "~/lib/liveday/request-location";
 import { useDefaultSearchProfile } from "~/lib/api/profiles";
 import { formatCoord } from "~/lib/dashboard/format";
 import { placeLabel, settledBrief, useHereBrief } from "~/lib/api/hereBrief";
@@ -65,16 +66,13 @@ export default function DeskHero() {
     { defer: true },
   );
 
-  const { userLocation } = useUserLocation();
+  const location = useUserLocation();
+  const { userLocation } = location;
   // Same query key as HereNowBand, so this costs no second request.
   const here = useHereBrief(
     () => userLocation()?.latitude,
     () => userLocation()?.longitude,
   );
-  // Streaming needs a position; Lisbon stands in when the browser gives none.
-  // It is never rendered: the kicker shows "Plan" instead of a made-up coordinate.
-  const userLatitude = () => userLocation()?.latitude ?? 38.7223;
-  const userLongitude = () => userLocation()?.longitude ?? -9.1393;
 
   const defaultProfileQuery = useDefaultSearchProfile();
   const profileId = () => defaultProfileQuery.data?.id;
@@ -134,10 +132,7 @@ export default function DeskHero() {
         {
           profileId: currentProfileId,
           message,
-          userLocation: {
-            userLat: userLatitude(),
-            userLon: userLongitude(),
-          },
+          userLocation: requestLocation(location),
           ...boxParams(requestId, extra),
         },
         {

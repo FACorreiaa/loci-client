@@ -25,8 +25,12 @@ vi.mock("@tanstack/solid-query", async (original) => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 vi.mock("@solidjs/router", () => ({ useNavigate: () => navigate }));
+const where = vi.hoisted(() => ({
+  live: null as { latitude: number; longitude: number } | null,
+  user: null as { latitude: number; longitude: number } | null,
+}));
 vi.mock("~/contexts/LocationContext", () => ({
-  useUserLocation: () => ({ userLocation: () => null }),
+  useUserLocation: () => ({ userLocation: () => where.user, liveFix: () => where.live }),
 }));
 vi.mock("~/lib/api/profiles", () => ({
   useDefaultSearchProfile: () => ({ data: { id: "profile-1" } }),
@@ -185,11 +189,27 @@ afterEach(() => {
   streamChat.mockReset();
   applyTripEdit.mockReset();
   navigate.mockReset();
+  where.live = null;
+  where.user = null;
   reconnectPolicy.backoffMs = [...reconnectPolicyDefaults.backoffMs];
   reconnectPolicy.editRetryMs = [...reconnectPolicyDefaults.editRetryMs];
 });
 
 describe("the dashboard box and AI trip edits", () => {
+  it("sends no userLocation without a real position", async () => {
+    script(() => stream(completeEv));
+    await say("a day in Porto");
+    expect(sentRequest().userLocation).toBeUndefined();
+  });
+
+  it("prefers the live fix over the position read at load", async () => {
+    where.live = { latitude: 38.71, longitude: -9.14 };
+    where.user = { latitude: 41.1, longitude: -8.6 };
+    script(() => stream(completeEv));
+    await say("a day in Porto");
+    expect(sentRequest().userLocation).toMatchObject({ latitude: 38.71, longitude: -9.14 });
+  });
+
   it("a handled turn shows the panel and does not navigate", async () => {
     script(() => stream(editEv, completeEv));
     await say("add a cafe to day 2 of my Lisbon trip");

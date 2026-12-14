@@ -6,6 +6,7 @@ import { createStreamingSession, streamingService } from "~/lib/chat-stream";
 import { newRequestId, responseHasContent } from "~/lib/streaming-service";
 import type { TravelProfile } from "~/components/chat";
 import { useUserLocation } from "~/contexts/LocationContext";
+import { requestLocation } from "~/lib/liveday/request-location";
 import { useDefaultSearchProfile, useSearchProfiles } from "~/lib/api/profiles";
 import { useSaveItineraryMutation } from "~/lib/api/itineraries";
 import { logger } from "~/lib/logger";
@@ -232,13 +233,7 @@ export function useChat(
   };
   onCleanup(() => clearTimeout(museTimer));
 
-  const { userLocation } = useUserLocation() as any;
-  // Read when a message is sent, not once as the hook is set up: a location
-  // that arrives after the page opened is then the one the search uses.
-  const requestLocation = () => ({
-    userLat: userLocation()?.latitude || 38.7223,
-    userLon: userLocation()?.longitude || -9.1393,
-  });
+  const location = useUserLocation();
 
   const defaultProfileQuery = useDefaultSearchProfile();
   const searchProfilesQuery = useSearchProfiles();
@@ -648,7 +643,7 @@ export function useChat(
         message: t.text,
         requestId: t.requestId,
         profileId: profile,
-        userLocation: requestLocation(),
+        userLocation: requestLocation(location),
         tripId: t.tripId ?? undefined,
         rendersHotelComparison: true,
         rendersTripEdit: true,
@@ -707,7 +702,7 @@ export function useChat(
         profileId: profile,
         sessionId: existingSessionId,
         cityName: currentCity,
-        userLocation: requestLocation(),
+        userLocation: requestLocation(location),
         tripId: t.tripId ?? undefined,
         rendersHotelComparison: true,
         rendersTripEdit: true,

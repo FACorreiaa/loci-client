@@ -24,7 +24,7 @@ vi.mock("@tanstack/solid-query", async (original) => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 vi.mock("~/contexts/LocationContext", () => ({
-  useUserLocation: () => ({ userLocation: () => null }),
+  useUserLocation: () => ({ userLocation: () => null, liveFix: () => null }),
 }));
 vi.mock("~/lib/api/profiles", () => ({
   useDefaultSearchProfile: () => ({ data: { id: "profile-1" } }),
@@ -182,6 +182,14 @@ afterEach(() => {
 });
 
 describe("a trip edit in the chat thread", () => {
+  it("a chat send has no userLocation without a real position", async () => {
+    script(() => stream(completeEv("e-end", "s1")));
+    mountChat();
+    await flush();
+    await say("a day in Porto");
+    expect(request(0).userLocation).toBeUndefined();
+  });
+
   // A search turn on the same page writes both keys (the control below), so
   // their absence here is the trip turn's doing. The session id is what a
   // /chat follow-up's `complete` carries.
