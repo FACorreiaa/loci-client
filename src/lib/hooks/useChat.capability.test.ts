@@ -19,7 +19,7 @@ vi.mock("@tanstack/solid-query", async (original) => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn(), setQueryData: vi.fn() }),
 }));
 vi.mock("~/contexts/LocationContext", () => ({
-  useUserLocation: () => ({ userLocation: () => null }),
+  useUserLocation: () => ({ userLocation: () => null, liveFix: () => null }),
 }));
 vi.mock("~/lib/api/profiles", () => ({
   useDefaultSearchProfile: () => ({ data: { id: "profile-1" } }),
