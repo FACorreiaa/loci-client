@@ -21,6 +21,7 @@ import { positionOf } from "@/lib/liveday/day-model";
 import { placesNear, type DayPlace } from "@/lib/liveday/day-places";
 import { directionsFetcher } from "@/lib/liveday/directions";
 import { doneSummary, foldSummary } from "@/lib/liveday/fold";
+import { highlightOf } from "@/lib/trips/edit-highlights";
 import { currentOfflineUserId } from "@/lib/trip-offline-cache";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
@@ -747,6 +748,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       onMoveToDay={(dayId) => moveToDay(p.stop.id, dayId)}
       onRemove={() => ctl.remove(p.stop.id)}
       onGrab={(e) => drag.start(e, p.index)}
+      highlight={highlightOf(props.trip.id, p.stop.id)}
     />
   );
 

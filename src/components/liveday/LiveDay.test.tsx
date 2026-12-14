@@ -15,6 +15,7 @@ import type { Fix } from "@/lib/liveday/arrival";
 import type { LocationState } from "@/lib/liveday/origin";
 import { saveStartPrefs } from "@/lib/liveday/origin";
 import type { DayPlace } from "@/lib/liveday/day-places";
+import { clearEditHighlights, setEditHighlights } from "@/lib/trips/edit-highlights";
 import LiveDay from "./LiveDay";
 import type { LiveDayAccess, LiveDayApi, LiveDayProps, LiveLocation } from "./types";
 
@@ -286,6 +287,16 @@ afterEach(() => {
 });
 
 describe("LiveDay", () => {
+  it("a changed stop carries the mark and loses it on clearEditHighlights", () => {
+    mount();
+    setEditHighlights("t1", { added: [], changed: ["b"], version: 5n });
+    flush();
+    expect(row("b").dataset.editHighlight).toBe("changed");
+    clearEditHighlights("t1");
+    flush();
+    expect(row("b").dataset.editHighlight).toBeUndefined();
+  });
+
   it("lists the day's stops with the letters their pins carry", () => {
     mount();
     expect(names()).toEqual(["a", "b", "c"]);

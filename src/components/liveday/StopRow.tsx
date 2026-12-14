@@ -44,6 +44,8 @@ export interface StopRowProps {
   onMoveToDay: (dayId: string) => void;
   onRemove: () => void;
   onGrab: (e: PointerEvent) => void;
+  /** A fix or an edit just added or changed this stop. */
+  highlight?: "added" | "changed";
 }
 
 const off = (status: StopStatus) => status !== "open";
@@ -95,7 +97,14 @@ export default function StopRow(props: StopRowProps) {
 
   return (
     <li
-      class="ld-row"
+      class={[
+        "ld-row",
+        {
+          "ring-2 ring-primary/50": props.highlight === "added",
+          "ring-2 ring-accent/50": props.highlight === "changed",
+        },
+      ]}
+      data-edit-highlight={props.highlight}
       // Only rows that can be dragged count as slots for a drag.
       data-stop-row={props.folded ? undefined : ""}
       data-folded={props.folded ? "" : undefined}

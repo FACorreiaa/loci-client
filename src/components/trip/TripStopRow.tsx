@@ -52,6 +52,8 @@ export interface TripStopRowProps {
   onMove: (dir: -1 | 1) => void;
   onRename: (name: string) => void;
   onRetime: (startMinute?: number, durationMinutes?: number) => void;
+  /** A fix or an edit just added or changed this stop. */
+  highlight?: "added" | "changed";
   onToggleReplace: () => void;
   /** Called for both steps of the remove confirmation. */
   onRemove: () => void;
@@ -240,7 +242,16 @@ export default function TripStopRow(props: TripStopRowProps) {
   );
 
   return (
-    <li class="motion-enter group grid grid-cols-[2.75rem_1fr] gap-x-1 sm:grid-cols-[3.75rem_1fr] sm:gap-x-2">
+    <li
+      data-edit-highlight={props.highlight}
+      class={[
+        "motion-enter group grid grid-cols-[2.75rem_1fr] gap-x-1 sm:grid-cols-[3.75rem_1fr] sm:gap-x-2",
+        {
+          "rounded-lg ring-2 ring-primary/50": props.highlight === "added",
+          "rounded-lg ring-2 ring-accent/50": props.highlight === "changed",
+        },
+      ]}
+    >
       {/* Rail gutter: the clock in read mode, the stop's position in edit mode. */}
       <div class="pt-2 text-right">
         <span class="font-coord text-[11px] tabular-nums text-muted-foreground sm:text-xs">

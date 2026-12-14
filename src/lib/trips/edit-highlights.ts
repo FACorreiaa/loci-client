@@ -41,6 +41,14 @@ export function editHighlights(tripId: string): EditHighlights | undefined {
   return highlights[tripId];
 }
 
+/** Reactive read of one stop's mark; `added` wins over `changed`. */
+export function highlightOf(tripId: string, stopId: string): "added" | "changed" | undefined {
+  const h = highlights[tripId];
+  if (!h) return undefined;
+  if (h.added.has(stopId)) return "added";
+  return h.changed.has(stopId) ? "changed" : undefined;
+}
+
 export function clearEditHighlights(tripId: string): void {
   clearTimer(tripId);
   setHighlights((s) => {

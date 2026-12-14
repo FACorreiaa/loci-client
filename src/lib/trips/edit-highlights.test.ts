@@ -4,6 +4,7 @@ import {
   HIGHLIGHT_TTL_MS,
   clearEditHighlights,
   editHighlights,
+  highlightOf,
   setEditHighlights as set,
 } from "./edit-highlights";
 
@@ -54,5 +55,18 @@ describe("edit highlights", () => {
     flush();
     expect(editHighlights("t1")).toBeUndefined();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("highlightOf names added and changed stops, and nothing after clear", () => {
+    setEditHighlights("t1", { added: ["a", "both"], changed: ["c", "both"], version: 4n });
+    expect(highlightOf("t1", "a")).toBe("added");
+    expect(highlightOf("t1", "c")).toBe("changed");
+    expect(highlightOf("t1", "both")).toBe("added");
+    expect(highlightOf("t1", "x")).toBeUndefined();
+    expect(highlightOf("t2", "a")).toBeUndefined();
+    clearEditHighlights("t1");
+    flush();
+    expect(highlightOf("t1", "a")).toBeUndefined();
+    expect(highlightOf("t1", "c")).toBeUndefined();
   });
 });

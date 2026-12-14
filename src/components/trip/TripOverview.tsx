@@ -56,6 +56,7 @@ import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import TripPreferences from "~/components/trip/TripPreferences";
 import TripDaySection from "~/components/trip/TripDaySection";
+import { highlightOf } from "@/lib/trips/edit-highlights";
 import TripStopRow from "~/components/trip/TripStopRow";
 import { CheckSourceNote } from "~/components/itinerary/LazyCheck";
 import HowWasIt from "~/components/ranking/HowWasIt";
@@ -710,6 +711,7 @@ export default function TripOverview(props: { page: TripPage }) {
                             isLast={i() === day.stops.length - 1}
                             editing={stopControls()}
                             changes={changes()}
+                            highlight={highlightOf(t.id, stop.id)}
                             dotColor={colorForMapDay(day.dayNumber - 1)}
                             replacing={replacingStopID() === stop.id}
                             removeConfirming={removeConfirmID() === stop.id}
