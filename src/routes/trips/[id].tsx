@@ -20,6 +20,7 @@ import type { TripPage } from "~/components/trip/TripOverview";
 import TripOverviewView from "~/components/trip/TripOverviewView";
 import { hasShutStop } from "~/lib/stop-check";
 import { flattenCommentPages, useTripComments } from "~/lib/api/trip-comments";
+import { fixDayApi } from "~/lib/api/fix-day";
 import { useTripProposals } from "~/lib/api/trip-proposals";
 import { useAuth } from "~/contexts/AuthContext";
 import { useMarkStop, type StopMark } from "~/lib/api/gamification";
@@ -333,6 +334,7 @@ export default function TripEditor() {
    * edits read their version from, so the two never hold different versions.
    */
   const dayApi: LiveDayApi = {
+    fixDay: (i) => fixDayApi.fixDay(i),
     reorderStops: async (input) => settle(await tripEdits.reorder(input)),
     moveStop: async (input) => settle(await tripEdits.move(input)),
     removeStop: async (input) => {

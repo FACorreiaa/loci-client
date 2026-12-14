@@ -58,7 +58,7 @@ let failWith: DirectionsError | undefined;
 /** The one mode Mapbox turns away with a 429. */
 let failMode: TravelMode | undefined;
 
-const setup = () => {
+const setup = (apiOverride: Partial<LiveDayApi> = {}) => {
   const [trip, setTrip] = createSignal(makeTrip());
   const [state, setState] = createSignal<LocationState>({
     status: "granted",
@@ -73,7 +73,7 @@ const setup = () => {
       access: () => "owner",
       accountId: () => "u1",
       signedInAs: () => "u1",
-      api: () => ({}) as LiveDayApi,
+      api: () => apiOverride as LiveDayApi,
       location: { state, fix, watch: () => () => {} },
       online: () => true,
       fetchLegs: async (points, mode) => {
@@ -332,5 +332,59 @@ describe("Mapbox requests while the traveller moves", () => {
     await s.wait(6_000);
     await settleFirstLook(s);
     expect(asked.length).toBeGreaterThan(limited);
+  });
+});
+
+const apiWith = (calls: string[], failMarks = 1): Partial<LiveDayApi> => {
+  let marksSeen = 0;
+  return {
+    reorderStops: async (input) => {
+      await Promise.resolve();
+      calls.push("reorder:end");
+      return { ...makeTrip(), version: input.baseVersion + 1n };
+    },
+    markStop: async (input) => {
+      marksSeen += 1;
+      calls.push(`mark:${input.stopId}:${marksSeen}`);
+      if (marksSeen <= failMarks) throw new TypeError("Failed to fetch");
+      return {};
+    },
+  };
+};
+
+describe("the fix's flush and drop", () => {
+  it("flushForFix sends the waiting order, then the kept ticks", async () => {
+    const calls: string[] = [];
+    const s = setup(apiWith(calls));
+    await settleFirstLook(s);
+    s.ctl.mark("a", "done");
+    flush();
+    await s.wait(0);
+    // The tick failed once and is kept; an order is waiting for its pause.
+    expect(s.ctl.keptTicks()).toBe(1);
+    expect(s.ctl.reorder(0, 1, "keyboard")).toBe(true);
+    flush();
+    calls.length = 0;
+
+    await s.ctl.flushForFix();
+
+    expect(calls).toEqual(["reorder:end", "mark:a:2"]);
+    expect(s.ctl.keptTicks()).toBe(0);
+  });
+
+  it("dropTicks replaces a kept tick on a changed stop; other kept ticks stay queued", async () => {
+    const calls: string[] = [];
+    const s = setup(apiWith(calls, 5));
+    await settleFirstLook(s);
+    s.ctl.mark("a", "done");
+    s.ctl.mark("b", "skipped");
+    flush();
+    await s.wait(0);
+    expect(s.ctl.keptTicks()).toBe(2);
+
+    s.ctl.dropTicks(["a"]);
+    flush();
+
+    expect(s.ctl.keptTicks()).toBe(1);
   });
 });

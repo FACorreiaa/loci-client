@@ -65,4 +65,25 @@ describe("TripDayView", () => {
     mount(() => Promise.resolve({ default: broken }));
     await vi.waitFor(() => expect(text()).toBe("The whole page failed"));
   });
+
+  it("hands fixPreset through to the live day", async () => {
+    const seen = vi.fn();
+    const load = async () => ({
+      default: (p: LiveDayProps) => {
+        seen(p.fixPreset);
+        return <p>The day</p>;
+      },
+    });
+    dispose = render(
+      () => (
+        <TripDayView
+          {...({ dayId: "d1", fixPreset: { chip: "closed", stopId: "s2" } } as LiveDayProps)}
+          load={load}
+        />
+      ),
+      host,
+    );
+    await vi.waitFor(() => expect(text()).toBe("The day"));
+    expect(seen).toHaveBeenCalledWith({ chip: "closed", stopId: "s2" });
+  });
 });

@@ -682,6 +682,13 @@ export function createLiveDay(p: LiveDayInput) {
     dismissNotice: () => setNotice(undefined),
     /** Sends a waiting order now: the page is being hidden or closed. */
     flush: () => untrack(queue).flush(),
+    /** A fix reads the saved day: the waiting order goes first, then the kept ticks. */
+    flushForFix: async (): Promise<void> => {
+      await untrack(queue).flush();
+      await marks.flush();
+    },
+    /** A fix changed these stops: their unconfirmed ticks are no longer the traveller's to send. */
+    dropTicks: (stopIds: string[]): void => marks.drop(stopIds),
   };
 }
 

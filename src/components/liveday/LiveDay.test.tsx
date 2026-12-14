@@ -5,6 +5,7 @@
 // unasked until a tap.
 
 import { TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
+import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -15,7 +16,13 @@ import type { LocationState } from "@/lib/liveday/origin";
 import { saveStartPrefs } from "@/lib/liveday/origin";
 import type { DayPlace } from "@/lib/liveday/day-places";
 import LiveDay from "./LiveDay";
-import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
+import type { LiveDayAccess, LiveDayApi, LiveDayProps, LiveLocation } from "./types";
+
+// The server's switch for the chips; on.
+vi.mock("~/lib/api/entitlements", () => ({
+  useFixMyDay: () => () => true,
+  noteFixMyDayOff: () => false,
+}));
 
 // mapbox-gl needs WebGL; the panel does not need the map. What the screen
 // hands it is kept, so a test can play the map's part (a held finger).
@@ -190,34 +197,40 @@ const mount = (
     online?: boolean;
     orderTools?: boolean;
     loadPlaces?: () => Promise<DayPlace[]>;
+    fixDay?: LiveDayApi["fixDay"];
+    fixPreset?: LiveDayProps["fixPreset"];
   } = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
+  if (opts.fixDay) (api as LiveDayApi).fixDay = opts.fixDay;
   dispose = render(
     () => (
-      <LiveDay
-        trip={trip()}
-        dayId="d1"
-        onDayChange={() => {}}
-        access={opts.access ?? "owner"}
-        api={api}
-        onTrip={setTrip}
-        onMarkSaved={(stopId, status) =>
-          setTrip((t) => ({
-            ...t,
-            days: t.days.map((d) => ({
-              ...d,
-              stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
-            })),
-          }))
-        }
-        online={opts.online ?? true}
-        orderTools={opts.orderTools}
-        loadPlaces={opts.loadPlaces}
-        location={opts.location ?? makeLocation().location}
-        // No street answers in tests: every leg is an estimate.
-        fetchLegs={() => Promise.reject(new Error("no network in tests"))}
-      />
+      <QueryClientProvider client={new QueryClient()}>
+        <LiveDay
+          trip={trip()}
+          dayId="d1"
+          onDayChange={() => {}}
+          access={opts.access ?? "owner"}
+          api={api}
+          onTrip={setTrip}
+          onMarkSaved={(stopId, status) =>
+            setTrip((t) => ({
+              ...t,
+              days: t.days.map((d) => ({
+                ...d,
+                stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark: status } : s)),
+              })),
+            }))
+          }
+          online={opts.online ?? true}
+          orderTools={opts.orderTools}
+          loadPlaces={opts.loadPlaces}
+          location={opts.location ?? makeLocation().location}
+          // No street answers in tests: every leg is an estimate.
+          fetchLegs={() => Promise.reject(new Error("no network in tests"))}
+          fixPreset={opts.fixPreset}
+        />
+      </QueryClientProvider>
     ),
     host,
   );
@@ -1180,5 +1193,38 @@ describe("LiveDay: the search's other places on the map", () => {
     expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(
       "couldn't load the search's other places",
     );
+  });
+});
+
+const localDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayTrip = (): Trip => {
+  const trip = makeTrip();
+  trip.days[0] = { ...trip.days[0], date: localDate(new Date()) };
+  return trip;
+};
+const chips = () => host.querySelector('[data-testid="fix-chips"]');
+
+describe("Fix my day on the live day", () => {
+  const fixDay = vi.fn(async () => ({}) as never);
+
+  it("shows the chips on today's day when the host can fix", () => {
+    mount({ trip: todayTrip(), fixDay });
+    expect(chips()).not.toBeNull();
+  });
+
+  it("no chips on another day, or when the host gives no fixDay", () => {
+    mount({ fixDay });
+    expect(chips()).toBeNull();
+    dispose?.();
+    host.replaceChildren();
+    api = makeApi();
+    mount({ trip: todayTrip() });
+    expect(chips()).toBeNull();
+  });
+
+  it("no chips for a reader who is not the owner or a co-planner", () => {
+    mount({ trip: { ...todayTrip(), viewerRole: "viewer" }, fixDay });
+    expect(chips()).toBeNull();
   });
 });
