@@ -72,11 +72,21 @@ const trip: Trip = {
   updatedAt: "",
 };
 
+/** The trip with these stops ticked done. */
+const mark = (ids: string[]): Trip => ({
+  ...trip,
+  days: trip.days.map((d) => ({
+    ...d,
+    stops: d.stops.map((x) => (ids.includes(x.id) ? { ...x, mark: "done" as const } : x)),
+  })),
+});
+
 const protoTrip = { id: "t1", title: "Lisbon", version: 5n, days: [{ id: "d1", dayNumber: 1 }] };
 
 let host: HTMLElement | undefined;
 let dispose: (() => void) | undefined;
 let fix: FixDayController | undefined;
+let setHostTrip: ((t: Trip) => void) | undefined;
 
 afterEach(() => {
   dispose?.();
@@ -105,7 +115,8 @@ const mount = (
   const qc = new QueryClient();
   const Host = () => {
     // A signal, as a real host's trip is, so a stray untracked read would show.
-    const [current] = createSignal(trip);
+    const [current, setCurrent] = createSignal(trip);
+    setHostTrip = (t) => setCurrent(() => t);
     fix = useFixDay({
       trip: current,
       dayId: () => "d1",
@@ -340,5 +351,23 @@ describe("FixChips", () => {
     await settle();
     expect(propose).toHaveBeenCalledTimes(1);
     expect(q("fix-said")?.textContent).toContain(FIX_COPY.sent);
+  });
+
+  it("the picker follows ticks: a ticked stop leaves it, and with none left it closes", () => {
+    mount();
+    chip("closed").click();
+    flush();
+    const checked = () => q("fix-picker")?.querySelector<HTMLInputElement>("input:checked")?.value;
+    q("fix-picker")!.querySelector<HTMLInputElement>("input[value=s1]")!.click();
+    flush();
+    expect(checked()).toBe("s1");
+    setHostTrip!(mark(["s1"]));
+    flush();
+    expect(q("fix-picker")?.querySelectorAll("input[type=radio]")).toHaveLength(1);
+    expect(checked()).toBe("s2");
+    setHostTrip!(mark(["s1", "s2"]));
+    flush();
+    expect(q("fix-picker")).toBeNull();
+    expect(chip("closed").getAttribute("aria-pressed")).toBe("false");
   });
 });

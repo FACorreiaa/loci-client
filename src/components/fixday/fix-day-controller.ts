@@ -11,7 +11,7 @@
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { FixDayResponse } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
-import { createEffect, createSignal, flush as flushSolid } from "solid-js";
+import { createEffect, createMemo, createSignal, flush as flushSolid } from "solid-js";
 import type { AnalyticsEvent, AnalyticsProperties } from "~/lib/analytics";
 import type { FixChip, FixDayInput } from "~/lib/api/fix-day";
 import type { SuggestedChange } from "~/lib/api/trip-proposals";
@@ -60,6 +60,8 @@ interface RunAt {
   tripId: string;
   dayId: string;
   requestId: string;
+  /** The controller's generation at the tap; see the trip/day reset. */
+  generation: number;
 }
 
 type Outcome = "applied" | "nothing" | "sent" | "cap" | "conflict" | "off" | "refused" | "failed";
@@ -112,6 +114,8 @@ export function createFixDay(p: FixDayControllerInput) {
   // copies; the signals mirror them for the screen.
   let current: FixPhase = { kind: "idle" };
   let running = false;
+  // Bumped when the trip or day changes: a run started before it writes nothing.
+  let generation = 0;
   // The last preset, so a remounted host's effect does not apply it again.
   let lastPreset: string | undefined;
   // A preset waiting for the trip's OPEN stops; the effect below reads them.
@@ -130,6 +134,12 @@ export function createFixDay(p: FixDayControllerInput) {
   const openStops = (): TripStop[] => {
     const day = p.trip().days.find((d) => d.id === p.dayId());
     return day ? day.stops.filter(isOpenStop).sort((a, b) => a.orderIndex - b.orderIndex) : [];
+  };
+
+  /** The picked stop if it is still OPEN, else the next OPEN one; undefined when none is. */
+  const resolvePick = (stopId: string | undefined): string | undefined => {
+    const open = openStops();
+    return stopId && open.some((s) => s.id === stopId) ? stopId : nextOpenStop(open, now())?.id;
   };
 
   const finish = (chip: FixChip, outcome: Outcome, changes: number) => {
@@ -177,12 +187,26 @@ export function createFixDay(p: FixDayControllerInput) {
     );
     const view = fixDayView(res, { tripId: at.tripId, dayId: at.dayId, key: at.requestId });
     if (view.state === "applied") {
-      p.dropTicks?.(view.changes.map((c) => c.stopId));
-      p.apply(view);
-      setPhase({ kind: "done", view });
+      // The server has changed the trip. A host hook that throws must not turn
+      // that into "Nothing was changed", so each is guarded on its own. Both
+      // still run for a run whose day has since changed: the cache and the
+      // kept ticks are the trip's, not this screen's.
+      try {
+        p.dropTicks?.(view.changes.map((c) => c.stopId));
+      } catch {
+        // Kept ticks for those stops are left; the next flush sends them.
+      }
+      try {
+        p.apply(view);
+      } catch {
+        // The cache is refreshed on the next read of the trip.
+      }
+      if (at.generation === generation) setPhase({ kind: "done", view });
       finish(chip, "applied", view.changes.length);
     } else {
-      setPhase({ kind: "said", text: view.summary || FIX_COPY.failed });
+      if (at.generation === generation) {
+        setPhase({ kind: "said", text: view.summary || FIX_COPY.failed });
+      }
       finish(chip, "nothing", 0);
     }
   }
@@ -195,7 +219,7 @@ export function createFixDay(p: FixDayControllerInput) {
       (baseVersion) => p.deps().propose({ tripId: at.tripId, baseVersion, change }),
       at.tripId,
     );
-    setPhase({ kind: "said", text: FIX_COPY.sent });
+    if (at.generation === generation) setPhase({ kind: "said", text: FIX_COPY.sent });
     finish(chip, "sent", 0);
   }
 
@@ -203,7 +227,12 @@ export function createFixDay(p: FixDayControllerInput) {
     if (running || !p.online()) return;
     running = true;
     const role = p.role();
-    const at: RunAt = { tripId: p.trip().id, dayId: p.dayId(), requestId: newId() };
+    const at: RunAt = {
+      tripId: p.trip().id,
+      dayId: p.dayId(),
+      requestId: newId(),
+      generation,
+    };
     setChosen(chip);
     setPhase({ kind: "working", chip });
     // Land the working state now, before the host's flush reaches a mutation
@@ -214,11 +243,11 @@ export function createFixDay(p: FixDayControllerInput) {
     void go
       .catch((err: unknown) => {
         const s = sayError(err, p.switchedOff);
-        setPhase(s.phase);
+        if (at.generation === generation) setPhase(s.phase);
         finish(chip, s.outcome, 0);
       })
       .finally(() => {
-        running = false;
+        if (at.generation === generation) running = false;
       });
   }
 
@@ -226,6 +255,41 @@ export function createFixDay(p: FixDayControllerInput) {
     const given = stopId && open.some((s) => s.id === stopId) ? stopId : undefined;
     setPhase({ kind: "picking", stopId: given ?? nextOpenStop(open, now())?.id });
   }
+
+  const toIdle = () => {
+    setPhase({ kind: "idle" });
+    setChosen(undefined);
+  };
+
+  // The picker closes itself when today's last OPEN stop is ticked or skipped:
+  // it never shows an empty list.
+  const pickerEmpty = createMemo(() => phase().kind === "picking" && openStops().length === 0);
+  createEffect(
+    () => pickerEmpty(),
+    (empty) => {
+      if (empty && current.kind === "picking") toIdle();
+    },
+  );
+
+  // A new trip or day (midnight, or a host that swaps the trip in place) starts
+  // fresh: no result row or Undo from the old one, no remembered preset, and a
+  // run still in flight for the old one writes nothing here. A new version of
+  // the same trip keeps everything.
+  const scope = createMemo(() => `${p.trip().id}|${p.dayId()}`);
+  let scopeSeen: string | undefined;
+  createEffect(
+    () => scope(),
+    (key) => {
+      const changed = scopeSeen !== undefined && key !== scopeSeen;
+      scopeSeen = key;
+      if (!changed) return;
+      generation += 1;
+      running = false;
+      lastPreset = undefined;
+      setPresetAsk(undefined);
+      toIdle();
+    },
+  );
 
   // A preset comes from the host's effect, where reading the trip would not
   // track. So the trip is read here, in this effect's compute, and the picker
@@ -250,9 +314,17 @@ export function createFixDay(p: FixDayControllerInput) {
     chosen,
     busy: () => phase().kind === "working",
     openStops,
+    /** The stop "Fix it" would send: the picked one while it is OPEN, else the next OPEN one. */
+    pickedStop: (): string | undefined => {
+      const ph = phase();
+      return ph.kind === "picking" ? resolvePick(ph.stopId) : undefined;
+    },
     /** From a link: chooses the chip, and for "closed" opens the picker. Never calls FixDay. */
     preset(chip: FixChip, stopId?: string) {
       const key = `${chip}|${stopId ?? ""}`;
+      // A preset that arrives while a run is in flight is ignored, and not
+      // remembered: the run's result row is what the traveller asked for last,
+      // and following the link again once it is done still works.
       if (running || key === lastPreset) return;
       lastPreset = key;
       setPresetAsk({ chip, stopId });
@@ -273,17 +345,23 @@ export function createFixDay(p: FixDayControllerInput) {
     },
     confirm() {
       if (current.kind !== "picking") return;
-      run("closed", current.stopId);
+      // The list is live: the picked stop may have been ticked since.
+      const stopId = resolvePick(current.stopId);
+      if (!stopId) {
+        toIdle();
+        return;
+      }
+      run("closed", stopId);
     },
     cancel() {
       if (current.kind !== "picking") return;
-      setPhase({ kind: "idle" });
-      setChosen(undefined);
+      lastPreset = undefined;
+      toIdle();
     },
     dismiss() {
       if (running) return;
-      setPhase({ kind: "idle" });
-      setChosen(undefined);
+      lastPreset = undefined;
+      toIdle();
     },
   };
 }

@@ -7,7 +7,7 @@ import {
   TripPace,
   type FixDayResponse,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
-import { createRoot, flush } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Trip, TripStop } from "~/lib/api/trips";
 import type { FixDayInput } from "~/lib/api/fix-day";
@@ -67,6 +67,9 @@ interface Setup {
   position: ReturnType<typeof vi.fn<FixDayControllerInput["position"]>>;
   hostFlush: ReturnType<typeof vi.fn<() => Promise<void>>>;
   fix: ReturnType<typeof createFixDay>;
+  /** The host's trip and day, as signals a test can move. */
+  setTrip: (t: Trip) => void;
+  setDayId: (id: string) => void;
 }
 
 const disposers: (() => void)[] = [];
@@ -80,6 +83,8 @@ const setup = (
     online?: boolean;
     stops?: TripStop[];
     fixDay?: (i: FixDayInput) => Promise<FixDayResponse>;
+    apply?: (v: TripEditView) => void;
+    dropTicks?: (ids: string[]) => void;
   } = {},
 ): Setup => {
   const calls: string[] = [];
@@ -89,8 +94,10 @@ const setup = (
   });
   const fetchTrip = vi.fn(async () => makeTrip(o.stops ?? openDay, 5n));
   const propose = vi.fn(async () => ({}));
-  const apply = vi.fn();
-  const dropTicks = vi.fn();
+  const apply = vi.fn(o.apply ?? (() => {}));
+  const dropTicks = vi.fn(o.dropTicks ?? (() => {}));
+  const [trip, setTrip] = createSignal(makeTrip(o.stops ?? openDay));
+  const [dayId, setDayId] = createSignal("d1");
   const switchedOff = vi.fn(
     (err: unknown) => err instanceof ConnectError && err.code === Code.Unimplemented,
   );
@@ -107,8 +114,8 @@ const setup = (
   createRoot((d) => {
     disposers.push(d);
     fix = createFixDay({
-      trip: () => makeTrip(o.stops ?? openDay),
-      dayId: () => "d1",
+      trip,
+      dayId,
       role: () => o.role ?? "owner",
       online: () => o.online ?? true,
       deps: () => ({ fixDay, fetchTrip, propose }),
@@ -134,8 +141,14 @@ const setup = (
     position,
     hostFlush,
     fix,
+    setTrip: (t) => setTrip(() => t),
+    setDayId: (id) => setDayId(id),
   };
 };
+
+/** The day's stops, with one stop's mark changed: a tick made while the picker is open. */
+const ticked = (stops: TripStop[], id: string) =>
+  makeTrip(stops.map((x) => (x.id === id ? { ...x, mark: "done" as const } : x)));
 
 /** Lets every pending promise in the run settle, then lands the writes. */
 const settle = async () => {
@@ -607,5 +620,179 @@ describe("createFixDay: analytics", () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+describe("createFixDay: the picker follows OPEN stops", () => {
+  it("a preselected stop ticked done while the picker is open is not sent; the next OPEN one is", async () => {
+    const s = setup();
+    s.fix.tap("closed");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s1" });
+    s.setTrip(ticked(openDay, "s1"));
+    flush();
+    expect(s.fix.pickedStop()).toBe("s2");
+    s.fix.confirm();
+    await settle();
+    expect(s.fixDay).toHaveBeenCalledTimes(1);
+    expect(s.fixDay.mock.calls[0][0].stopId).toBe("s2");
+  });
+
+  it("ticking the last OPEN stop closes the picker, and Fix it sends nothing", async () => {
+    const one = [stop("s1", 0, 9 * 60, "done"), stop("s2", 1, 11 * 60)];
+    const s = setup({ stops: one });
+    s.fix.tap("closed");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
+    s.setTrip(ticked(one, "s2"));
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    expect(s.fix.chosen()).toBeUndefined();
+    s.fix.confirm();
+    await settle();
+    expect(s.fixDay).not.toHaveBeenCalled();
+  });
+
+  it("a confirm in the same frame as the last tick sends nothing", async () => {
+    const one = [stop("s2", 1, 11 * 60)];
+    const s = setup({ stops: one });
+    s.fix.tap("closed");
+    flush();
+    s.setTrip(ticked(one, "s2"));
+    flush();
+    s.fix.confirm();
+    await settle();
+    expect(s.fixDay).not.toHaveBeenCalled();
+  });
+});
+
+describe("createFixDay: a fix's result survives a host error", () => {
+  it("apply throwing after the server applied the fix still ends on the result row", async () => {
+    const s = setup({
+      apply: () => {
+        throw new Error("host broke");
+      },
+    });
+    s.fix.tap("raining");
+    await settle();
+    expect(s.fix.phase().kind).toBe("done");
+    expect(s.fix.phase()).not.toEqual({ kind: "said", text: FIX_COPY.failed });
+    expect(s.track).toHaveBeenLastCalledWith("fix_day_finished", {
+      reason: "raining",
+      outcome: "applied",
+      changes: 0,
+    });
+  });
+
+  it("dropTicks throwing still applies and ends on the result row", async () => {
+    const s = setup({
+      dropTicks: () => {
+        throw new Error("ticks broke");
+      },
+    });
+    s.fix.tap("raining");
+    await settle();
+    expect(s.apply).toHaveBeenCalledTimes(1);
+    expect(s.fix.phase().kind).toBe("done");
+  });
+});
+
+describe("createFixDay: a new trip or day starts fresh", () => {
+  it("a new day clears yesterday's result row", async () => {
+    const s = setup();
+    s.fix.tap("raining");
+    await settle();
+    expect(s.fix.phase().kind).toBe("done");
+    s.setDayId("d2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    expect(s.fix.chosen()).toBeUndefined();
+  });
+
+  it("a new trip forgets the last preset, so the same link applies again", () => {
+    const s = setup();
+    s.fix.preset("closed", "s2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
+    s.setTrip({ ...makeTrip(openDay), id: "t2" });
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    s.fix.preset("closed", "s2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
+  });
+
+  it("a new version of the same trip keeps the result row", async () => {
+    const s = setup();
+    s.fix.tap("raining");
+    await settle();
+    s.setTrip(makeTrip(openDay, 9n));
+    flush();
+    expect(s.fix.phase().kind).toBe("done");
+  });
+
+  it("a run in flight for the old day does not write into the new one", async () => {
+    let release!: (r: FixDayResponse) => void;
+    const s = setup({ fixDay: () => new Promise((r) => (release = r)) });
+    s.fix.tap("raining");
+    flush();
+    expect(s.fix.busy()).toBe(true);
+    s.setDayId("d2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    expect(s.fix.busy()).toBe(false);
+    await settle();
+    release(nothing());
+    await settle();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    // The new day takes taps straight away.
+    s.fix.tap("cut_one");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "working", chip: "cut_one" });
+  });
+});
+
+describe("createFixDay: presets after a cancel, a dismiss or a run", () => {
+  it("the same link works again after a cancel", () => {
+    const s = setup();
+    s.fix.preset("closed", "s2");
+    flush();
+    s.fix.cancel();
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "idle" });
+    s.fix.preset("closed", "s2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
+  });
+
+  it("the same link works again after a dismiss", async () => {
+    const s = setup();
+    s.fix.preset("raining");
+    flush();
+    s.fix.tap("raining");
+    await settle();
+    s.fix.dismiss();
+    flush();
+    s.fix.preset("raining");
+    flush();
+    expect(s.fix.chosen()).toBe("raining");
+  });
+
+  it("a preset while a run is in flight is ignored, and not remembered", async () => {
+    let release!: (r: FixDayResponse) => void;
+    const s = setup({ fixDay: () => new Promise((r) => (release = r)) });
+    s.fix.tap("raining");
+    flush();
+    s.fix.preset("closed", "s2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "working", chip: "raining" });
+    await settle();
+    release(applied());
+    await settle();
+    expect(s.fix.phase().kind).toBe("done");
+    // Not remembered: following the link again opens the picker.
+    s.fix.preset("closed", "s2");
+    flush();
+    expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
   });
 });

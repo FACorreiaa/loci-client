@@ -218,44 +218,42 @@ export default function FixChips(props: FixChipsProps): JSX.Element {
           </Show>
         </div>
 
-        <Show when={on() && picking()}>
-          {(p) => (
-            <div data-testid="fix-picker" class="loci-card mt-3 p-4">
-              <div class="flex items-start gap-3">
-                <p id={`${radioName}-title`} class="min-w-0 flex-1 text-[15px] font-semibold">
-                  {FIX_COPY.pickerTitle}
-                </p>
-                <CloseButton onClick={() => props.fix.cancel()} />
-              </div>
-              <div role="radiogroup" aria-labelledby={`${radioName}-title`} class="mt-1">
-                <For each={props.fix.openStops()}>
-                  {(s) => (
-                    <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                      <input
-                        type="radio"
-                        name={radioName}
-                        value={s.id}
-                        checked={p().stopId === s.id}
-                        onChange={() => props.fix.pick(s.id)}
-                        class={`h-4 w-4 accent-[hsl(var(--primary))] ${focus}`}
-                      />
-                      <span class="min-w-0 truncate">{s.name}</span>
-                    </label>
-                  )}
-                </For>
-              </div>
-              <div class="mt-3">
-                <button
-                  type="button"
-                  disabled={disabled()}
-                  onClick={() => props.fix.confirm()}
-                  class={primaryButton}
-                >
-                  {FIX_COPY.pickerConfirm}
-                </button>
-              </div>
+        <Show when={on() && props.fix.openStops().length > 0 && picking() !== undefined}>
+          <div data-testid="fix-picker" class="loci-card mt-3 p-4">
+            <div class="flex items-start gap-3">
+              <p id={`${radioName}-title`} class="min-w-0 flex-1 text-[15px] font-semibold">
+                {FIX_COPY.pickerTitle}
+              </p>
+              <CloseButton onClick={() => props.fix.cancel()} />
             </div>
-          )}
+            <div role="radiogroup" aria-labelledby={`${radioName}-title`} class="mt-1">
+              <For each={props.fix.openStops()}>
+                {(s) => (
+                  <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                    <input
+                      type="radio"
+                      name={radioName}
+                      value={s.id}
+                      checked={props.fix.pickedStop() === s.id}
+                      onChange={() => props.fix.pick(s.id)}
+                      class={`h-4 w-4 accent-[hsl(var(--primary))] ${focus}`}
+                    />
+                    <span class="min-w-0 truncate">{s.name}</span>
+                  </label>
+                )}
+              </For>
+            </div>
+            <div class="mt-3">
+              <button
+                type="button"
+                disabled={disabled()}
+                onClick={() => props.fix.confirm()}
+                class={primaryButton}
+              >
+                {FIX_COPY.pickerConfirm}
+              </button>
+            </div>
+          </div>
         </Show>
 
         <Show when={done()}>
