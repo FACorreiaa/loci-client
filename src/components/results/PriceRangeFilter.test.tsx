@@ -91,6 +91,30 @@ describe("PriceRangeFilter", () => {
     expect(state.range?.[1]).toBe(310);
   });
 
+  // Kobalte 2.0.0 ignored dragging on a slider whose value the page controls.
+  it("moves the minimum by dragging its thumb", () => {
+    mount();
+    const thumb = host.querySelector<HTMLElement>('[role="slider"]')!;
+    // happy-dom lays nothing out: give the track a width, and the pointer capture.
+    thumb.parentElement!.getBoundingClientRect = () => new DOMRect(0, 0, 230, 6);
+    let captured = false;
+    thumb.setPointerCapture = () => (captured = true);
+    thumb.hasPointerCapture = () => captured;
+    thumb.releasePointerCapture = () => (captured = false);
+    const pointer = (type: string, clientX: number) => {
+      thumb.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX, clientY: 3 }),
+      );
+      settle();
+    };
+    pointer("pointerdown", 0);
+    for (const x of [10, 20, 30, 40, 50]) pointer("pointermove", x);
+    pointer("pointerup", 50);
+    expect(state.range?.[0]).toBeGreaterThanOrEqual(120);
+    expect(state.range?.[0]).toBeLessThanOrEqual(140);
+    expect(state.range?.[1]).toBe(310);
+  });
+
   it("toggles places without a price and changes sort", () => {
     mount({ unpriced: 3 });
     const box = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;

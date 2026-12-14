@@ -2,7 +2,7 @@
 //
 // A page's <Title> has to reach document.title with an Accordion on the page.
 //
-// It did not on /globe: `useHead` in @solidjs/web 2.0.4 finds the element to
+// It did not on /globe: `useHead` in @solidjs/web 2.0.5 finds the element to
 // write with `document.querySelector("title")`, which also matches an SVG
 // <title> in the body. With no <title> in <head> yet, the page title was
 // written into the trigger chevron's <title>Arrow</title> and the tab stayed

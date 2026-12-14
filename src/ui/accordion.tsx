@@ -52,7 +52,7 @@ export const AccordionTrigger = <T extends ValidComponent = "button">(
       >
         {p.children}
         {/* Decorative, and deliberately without a <title> child. `useHead` in
-            @solidjs/web 2.0.4 picks the element to write the page title into
+            @solidjs/web 2.0.5 picks the element to write the page title into
             with `document.querySelector("title")`, which matches an SVG <title>
             too: on a page with no <title> in <head> yet, the route's <Title>
             was written into this chevron and the tab stayed untitled (/globe).
