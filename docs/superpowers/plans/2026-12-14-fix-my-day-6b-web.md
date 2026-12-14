@@ -27,7 +27,7 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 ## Global Constraints
 
 - **Proto.** Task 1 pins `@buf/loci_loci-proto.bufbuild_es` to the v5.62.0 build.
-  - **`<BSR_V5_62_0_VERSION>`** is a placeholder. The controller replaces it with the exact BSR version string before Task 1 runs. Do not use `pnpm buf-update`: it installs the newest build, not a named one.
+  - **`2.17.0-20261214122238-e506ed94070c.1`** is the v5.62.0 build (BSR commit e506ed94, tag v5.62.0 at 3402dc4b). Do not use `pnpm buf-update`: it installs the newest build, not a named one.
   - v5.62.0 adds `Entitlements.fix_my_day` and `string timezone` on `ChatRequest`, `ProposeTripChangeRequest` and `ApplyTripActionRequest`.
 - **No new dependencies.**
 - **A position read at a chip tap goes only into the `FixDay` request.** Chat keeps sending a real position (Task 10). Coordinates never reach `logger`, `capture`/PostHog, analytics properties, toasts, storage or the URL. `tap-position.ts` and the chips code import no logger, and they never log a request or an error object that holds one.
@@ -99,9 +99,9 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 
 ```bash
 vp install
-# Append  || <BSR_V5_62_0_VERSION>  inside the quoted @buf/loci_loci-proto.bufbuild_es entry
+# Append  || 2.17.0-20261214122238-e506ed94070c.1  inside the quoted @buf/loci_loci-proto.bufbuild_es entry
 # of minimumReleaseAgeExclude in pnpm-workspace.yaml, then:
-pnpm add @buf/loci_loci-proto.bufbuild_es@<BSR_V5_62_0_VERSION>
+pnpm add @buf/loci_loci-proto.bufbuild_es@2.17.0-20261214122238-e506ed94070c.1
 node --input-type=module -e "
 const t = await import('@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js');
 const c = await import('@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js');
