@@ -5,6 +5,7 @@
 **Goal:** On today's day, the web app shows four "Fix my day" chips. They appear on the dashboard Today band, the live day and today's Overview header. A tap fixes the day as one auto-applied trip edit with highlights and Undo; for a co-planner it sends a suggestion. Every request that can start a fix carries the device's time zone.
 
 **Architecture:**
+
 - **API and switch:** `lib/api/fix-day.ts` builds `FixDayRequest`. The switch is `Entitlements.fixMyDay`, read through the existing `["entitlements"]` query. An `Unimplemented` answer turns it off in the cache.
 - **Edit view:** a `FixDayResponse` and chat's `TripEditPayload` fields 10–11 map onto the Phase 4 `TripEditView`. `applyTripEdit` then handles the cache, highlights, toast and Undo, as for any edit.
 - **Chips:** one controller (`createFixDay`) and one component (`FixChips`), placed by three hosts. Each host supplies its own flush (reorder queue, then kept ticks) and tick drop.
@@ -13,6 +14,7 @@
 **Tech Stack:** SolidJS 2 (`solid-js`, `@solidjs/web`, `@solidjs/router` 2), `@tanstack/solid-query` 6.0.0-rc.6 behind the app's `useAppQuery`, Connect-ES with `@buf/loci_loci-proto.bufbuild_es`, Vitest via `vite-plus/test` with happy-dom.
 
 **Spec:**
+
 - Design (binding): `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/phase3-issue-drafts/phase6bc-design.md`.
   - §1: findings.
   - §2: web caching.
@@ -74,6 +76,7 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 ### Task 1: Proto v5.62.0, the FixDay API and the switch (B1)
 
 **Files:**
+
 - Modify: `package.json:26`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` (`minimumReleaseAgeExclude`)
 - Create: `src/lib/api/fix-day.ts`, `src/lib/api/fix-day.test.ts`
 - Modify: `src/lib/api/entitlements.ts`
@@ -81,6 +84,7 @@ Work in `/Volumes/PortableSSD/Work/production/apps/Loci/.worktrees/web-fix-day` 
 - Modify: `src/lib/query-client.ts:135-146` (`removeUserData`)
 
 **Interfaces:**
+
 - Produces (`src/lib/api/fix-day.ts`):
   - `type FixChip = "running_late" | "raining" | "closed" | "cut_one"`
   - `interface FixDayInput { tripId: string; dayId: string; chip: FixChip; stopId?: string; position?: { latitude: number; longitude: number }; baseVersion: bigint; requestId: string }`
@@ -109,13 +113,21 @@ const tz = (s) => s.fields.some((f) => f.localName === 'timezone');
 if (!t.FixDayRequestSchema || !tz(c.ChatRequestSchema) || !tz(c.ProposeTripChangeRequestSchema) || !tz(c.ApplyTripActionRequestSchema)) process.exit(1);
 console.log('ok');"
 ```
+
 Expected: `ok`. If not, the build is not v5.62.0, so stop and report it to the controller.
 
 - [ ] **Step 2: Write the failing tests**
 
 `src/lib/api/fix-day.test.ts` (mock `~/lib/connect-transport` as `{ transport: {} }`):
+
 ```ts
-const base: FixDayInput = { tripId: "t1", dayId: "d1", chip: "running_late", baseVersion: 4n, requestId: "r1" };
+const base: FixDayInput = {
+  tripId: "t1",
+  dayId: "d1",
+  chip: "running_late",
+  baseVersion: 4n,
+  requestId: "r1",
+};
 it("always carries the device zone", () =>
   expect(fixDayRequest(base).timezone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone));
 it("has no latitude or longitude when no position is given", () => {
@@ -124,9 +136,17 @@ it("has no latitude or longitude when no position is given", () => {
   expect(req.longitude).toBeUndefined();
 });
 it("carries the position when one is given", () =>
-  expect(fixDayRequest({ ...base, position: { latitude: 38.7, longitude: -9.1 } })).toMatchObject({ latitude: 38.7, longitude: -9.1 }));
+  expect(fixDayRequest({ ...base, position: { latitude: 38.7, longitude: -9.1 } })).toMatchObject({
+    latitude: 38.7,
+    longitude: -9.1,
+  }));
 it("always sends the day, base version and request id", () =>
-  expect(fixDayRequest(base)).toMatchObject({ tripId: "t1", dayId: "d1", baseVersion: 4n, requestId: "r1" }));
+  expect(fixDayRequest(base)).toMatchObject({
+    tripId: "t1",
+    dayId: "d1",
+    baseVersion: 4n,
+    requestId: "r1",
+  }));
 it("maps each chip to its reason", () => {
   expect(fixReasonOf("running_late")).toBe(FixReason.RUNNING_LATE);
   expect(fixReasonOf("raining")).toBe(FixReason.RAINING);
@@ -139,7 +159,9 @@ it("sends a stop only for closed", () => {
   expect(fixDayRequest({ ...base, chip: "closed" }).stopId).toBeUndefined();
 });
 ```
+
 `src/lib/api/entitlements.test.ts`:
+
 ```ts
 it("reads fixMyDay, false when absent", () => {
   expect(mapEntitlements({ fixMyDay: true }).fixMyDay).toBe(true);
@@ -200,6 +222,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 Owner call 1(a) in design §7 has no B row; this task carries it. It also adds the `FixDayAction` suggestion that call 2(a) needs.
 
 **Files:**
+
 - Modify: `src/lib/streaming/chatStream.ts:361-384` (`buildRequest`), `src/lib/streaming/chatStream.test.ts`
 - Modify: `src/lib/api/trip-actions.ts:25-35`
 - Create: `src/lib/api/trip-actions.test.ts`
@@ -207,6 +230,7 @@ Owner call 1(a) in design §7 has no B row; this task carries it. It also adds t
 - Modify: `src/lib/api/assistant.ts:62-67` (`assistantApi.confirm`, the only `confirmAction` call in `src`), `src/lib/api/assistant.test.ts`
 
 **Interfaces:**
+
 - Consumes: `FixChip` and `fixReasonOf` (Task 1).
 - Produces:
   - `SuggestedChange` gains `| { kind: "fixDay"; dayId: string; chip: FixChip; stopId?: string }`.
@@ -220,23 +244,44 @@ Owner call 1(a) in design §7 has no B row; this task carries it. It also adds t
 ```ts
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 // chatStream.test.ts
-it("every chat request carries the device zone", () => expect(buildRequest({ message: "m" }).timezone).toBe(zone));
+it("every chat request carries the device zone", () =>
+  expect(buildRequest({ message: "m" }).timezone).toBe(zone));
 // trip-actions.test.ts (mock "@/lib/api" as { chatService: {} })
 it("a card confirm carries the device zone", () =>
-  expect(applyRequest("p1", undefined, 3n)).toMatchObject({ proposalId: "p1", baseVersion: 3n, timezone: zone }));
+  expect(applyRequest("p1", undefined, 3n)).toMatchObject({
+    proposalId: "p1",
+    baseVersion: 3n,
+    timezone: zone,
+  }));
 // trip-proposals.test.ts
 it("a fix suggestion is a FixDayAction with the device zone", () => {
-  const req = proposeRequest({ tripId: "t1", baseVersion: 4n, change: { kind: "fixDay", dayId: "d1", chip: "raining" } });
+  const req = proposeRequest({
+    tripId: "t1",
+    baseVersion: 4n,
+    change: { kind: "fixDay", dayId: "d1", chip: "raining" },
+  });
   expect(req.timezone).toBe(zone);
   expect(req.action?.kind.case).toBe("fixDay");
-  expect(req.action?.kind.value).toMatchObject({ reason: FixReason.RAINING, dayId: "d1", stopId: "" });
+  expect(req.action?.kind.value).toMatchObject({
+    reason: FixReason.RAINING,
+    dayId: "d1",
+    stopId: "",
+  });
 });
 it("every suggestion carries the device zone", () =>
-  expect(proposeRequest({ tripId: "t1", baseVersion: 4n, change: { kind: "removeStop", stopId: "s1" } }).timezone).toBe(zone));
+  expect(
+    proposeRequest({ tripId: "t1", baseVersion: 4n, change: { kind: "removeStop", stopId: "s1" } })
+      .timezone,
+  ).toBe(zone));
 // assistant.test.ts: the question already sends it; pin it, and add it to the confirm
-it("an Ask Loci question carries the device zone", () => expect(askRequest(params).context?.timezone).toBe(zone));
+it("an Ask Loci question carries the device zone", () =>
+  expect(askRequest(params).context?.timezone).toBe(zone));
 it("an Ask Loci confirm carries the device zone", () =>
-  expect(confirmRequest("p1", 0)).toMatchObject({ proposalId: "p1", optionIndex: 0, timezone: zone }));
+  expect(confirmRequest("p1", 0)).toMatchObject({
+    proposalId: "p1",
+    optionIndex: 0,
+    timezone: zone,
+  }));
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -271,6 +316,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 3: Fix view mapping, the fix's stale Undo and the finish toast (B2)
 
 **Files:**
+
 - Create: `src/lib/fixday/copy.ts`
 - Modify: `src/lib/quota-error.ts` (export `EDIT_LIMIT_FALLBACK`), `src/components/chat/TripNotice.tsx:26-28` (import it)
 - Modify: `src/lib/trips/trip-edit.ts`, `src/lib/trips/trip-edit.test.ts`
@@ -279,17 +325,32 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 `chatStream.ts` needs no change here: the `trip_edit` event already passes the proto payload through, and fields 10–11 come with the bump. Ask Loci (`lib/assistant/turns.ts:63`) goes through `toTripEditView` too.
 
 **Interfaces:**
+
 - Produces (`src/lib/fixday/copy.ts`), every value verbatim from design §4:
   ```ts
   export const FIX_COPY = {
-    section: "Fix my day", suggest: "Suggest a fix",
-    chips: { running_late: "Running late", raining: "Raining", closed: "This is closed", cut_one: "Cut one" },
-    pickerTitle: "Which stop is closed?", pickerConfirm: "Fix it", working: "Fixing your day…",
-    undoStaleFix: "This trip has changed since. Re-open the skipped stops on the day, or use History to go back.",
-    hoursUnverified: "hours not verified", offline: "Fix my day needs a connection.",
-    sent: "Sent to the trip's planner.", capFallback: EDIT_LIMIT_FALLBACK, plans: "See Pro plans",
-    conflict: "This trip changed. Try again.", failed: "Couldn't fix the day. Nothing was changed.",
-    off: "Fix my day isn't available right now.", dismiss: "Dismiss",
+    section: "Fix my day",
+    suggest: "Suggest a fix",
+    chips: {
+      running_late: "Running late",
+      raining: "Raining",
+      closed: "This is closed",
+      cut_one: "Cut one",
+    },
+    pickerTitle: "Which stop is closed?",
+    pickerConfirm: "Fix it",
+    working: "Fixing your day…",
+    undoStaleFix:
+      "This trip has changed since. Re-open the skipped stops on the day, or use History to go back.",
+    hoursUnverified: "hours not verified",
+    offline: "Fix my day needs a connection.",
+    sent: "Sent to the trip's planner.",
+    capFallback: EDIT_LIMIT_FALLBACK,
+    plans: "See Pro plans",
+    conflict: "This trip changed. Try again.",
+    failed: "Couldn't fix the day. Nothing was changed.",
+    off: "Fix my day isn't available right now.",
+    dismiss: "Dismiss",
     notToday: "Fix my day only works on today's plan.", // controller ruling 2026-12-14; shared with iOS
   } as const;
   ```
@@ -302,6 +363,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `fixDayView(res: FixDayResponse, at: { tripId: string; dayId: string; key: string }): TripEditView`
 
 Rules:
+
 - **`fixDayView` state:** `"applied"` when `priorVersion !== appliedVersion`; else `"unchanged"`, with `res.summary` verbatim.
 - **`fixDayView` stops:** `changed` holds the trip's stops named by `changes[].stopId`; `added` holds those named by `newStopId`.
 - **`fixDayView` flags:** `fix: true` and `canUndo: state === "applied"`. A replay has no `changes`, so `changes` is `[]` and Undo still works.
@@ -311,42 +373,122 @@ Rules:
 - [ ] **Step 1: Write the failing tests**
 
 `trip-edit.test.ts`:
+
 ```ts
 it("an applied fix maps to applied with its why lines", () => {
-  const v = fixDayView(fixRes({ priorVersion: 3n, appliedVersion: 4n, summary: "Moved two stops.",
-    changes: [{ kind: FixChangeKind.SKIPPED, stopId: "s1", why: "Shut by the time you get there." }] }), at);
-  expect(v).toMatchObject({ state: "applied", fix: true, canUndo: true, summary: "Moved two stops.", key: "r1" });
-  expect(v.changes).toEqual([{ stopId: "s1", kind: "skipped", why: "Shut by the time you get there.", hoursUnverified: false }]);
+  const v = fixDayView(
+    fixRes({
+      priorVersion: 3n,
+      appliedVersion: 4n,
+      summary: "Moved two stops.",
+      changes: [
+        { kind: FixChangeKind.SKIPPED, stopId: "s1", why: "Shut by the time you get there." },
+      ],
+    }),
+    at,
+  );
+  expect(v).toMatchObject({
+    state: "applied",
+    fix: true,
+    canUndo: true,
+    summary: "Moved two stops.",
+    key: "r1",
+  });
+  expect(v.changes).toEqual([
+    {
+      stopId: "s1",
+      kind: "skipped",
+      why: "Shut by the time you get there.",
+      hoursUnverified: false,
+    },
+  ]);
   expect(v.changed.map((s) => s.id)).toEqual(["s1"]);
 });
 it("nothing to do keeps the server's words and offers no Undo", () =>
-  expect(fixDayView(fixRes({ priorVersion: 3n, appliedVersion: 3n, nothingToDo: true, summary: "You're on time. Nothing to fix." }), at))
-    .toMatchObject({ state: "unchanged", canUndo: false, summary: "You're on time. Nothing to fix." }));
+  expect(
+    fixDayView(
+      fixRes({
+        priorVersion: 3n,
+        appliedVersion: 3n,
+        nothingToDo: true,
+        summary: "You're on time. Nothing to fix.",
+      }),
+      at,
+    ),
+  ).toMatchObject({
+    state: "unchanged",
+    canUndo: false,
+    summary: "You're on time. Nothing to fix.",
+  }));
 it("a replay carries no changes and can still be undone", () =>
-  expect(fixDayView(fixRes({ priorVersion: 3n, appliedVersion: 4n }), at)).toMatchObject({ state: "applied", changes: [], canUndo: true }));
-it("a replacement is added and tagged when its hours are unknown", () => { /* REPLACED s1→s9, hoursUnverified → added ids ["s9"], changes[0].hoursUnverified true */ });
-it("the finish names the fixed day", () =>
-  expect(fixDayView(fixRes({ priorVersion: 3n, appliedVersion: 4n, finish: { pointsAwarded: 30, dayFinished: true } }), at).finish)
-    .toEqual({ points: 30, dayFinished: true, tripFinished: false, dayId: "d1", dayNumber: 1 }));
-it("a chat payload with changes is a fix; one without is not", () => {
-  expect(toTripEditView(payload({ priorVersion: 3n, appliedVersion: 4n, trip: lisbon, changes: [{ stopId: "s2", why: "x" }] }), "", "r1").fix).toBe(true);
-  expect(toTripEditView(payload({ priorVersion: 3n, appliedVersion: 4n, trip: lisbon }), "", "r1").fix).toBe(false);
+  expect(fixDayView(fixRes({ priorVersion: 3n, appliedVersion: 4n }), at)).toMatchObject({
+    state: "applied",
+    changes: [],
+    canUndo: true,
+  }));
+it("a replacement is added and tagged when its hours are unknown", () => {
+  /* REPLACED s1→s9, hoursUnverified → added ids ["s9"], changes[0].hoursUnverified true */
 });
-it("a chat payload's finish takes the day of its first change", () => { /* finish on s2 → dayId "d2", dayNumber 2 */ });
+it("the finish names the fixed day", () =>
+  expect(
+    fixDayView(
+      fixRes({
+        priorVersion: 3n,
+        appliedVersion: 4n,
+        finish: { pointsAwarded: 30, dayFinished: true },
+      }),
+      at,
+    ).finish,
+  ).toEqual({ points: 30, dayFinished: true, tripFinished: false, dayId: "d1", dayNumber: 1 }));
+it("a chat payload with changes is a fix; one without is not", () => {
+  expect(
+    toTripEditView(
+      payload({
+        priorVersion: 3n,
+        appliedVersion: 4n,
+        trip: lisbon,
+        changes: [{ stopId: "s2", why: "x" }],
+      }),
+      "",
+      "r1",
+    ).fix,
+  ).toBe(true);
+  expect(
+    toTripEditView(payload({ priorVersion: 3n, appliedVersion: 4n, trip: lisbon }), "", "r1").fix,
+  ).toBe(false);
+});
+it("a chat payload's finish takes the day of its first change", () => {
+  /* finish on s2 → dayId "d2", dayNumber 2 */
+});
 ```
+
 `apply-trip-edit.test.ts`:
+
 ```ts
 it("a stale Undo of a fix says how to re-open skipped stops", async () => {
-  const v = view("rf", { fix: true }); applyTripEdit(qc, v);
-  deps.restoreVersion.mockRejectedValue(new ConnectError("trip version conflict", Code.FailedPrecondition));
-  await undoTripEdit(qc, v, deps); flush();
+  const v = view("rf", { fix: true });
+  applyTripEdit(qc, v);
+  deps.restoreVersion.mockRejectedValue(
+    new ConnectError("trip version conflict", Code.FailedPrecondition),
+  );
+  await undoTripEdit(qc, v, deps);
+  flush();
   expect(toastOf(v)?.title).toBe(FIX_COPY.undoStaleFix);
 });
-it("a stale Undo of any other edit keeps the History line", async () => { /* title "This trip has changed since. Use History on the trip to go back." */ });
+it("a stale Undo of any other edit keeps the History line", async () => {
+  /* title "This trip has changed since. Use History on the trip to go back." */
+});
 it("a finish raises one day-finished toast, and not again on a replay", () => {
-  const v = view("rf2", { fix: true, finish: { points: 30, dayFinished: true, tripFinished: false, dayId: "d1", dayNumber: 1 } });
-  applyTripEdit(qc, v); applyTripEdit(qc, v); flush();
-  expect(toasts.filter((t) => t.id === "field-day-d1").map((t) => t.title)).toEqual(["Day 1 finished · +30 field score"]);
+  const v = view("rf2", {
+    fix: true,
+    finish: { points: 30, dayFinished: true, tripFinished: false, dayId: "d1", dayNumber: 1 },
+  });
+  applyTripEdit(qc, v);
+  applyTripEdit(qc, v);
+  flush();
+  expect(toasts.filter((t) => t.id === "field-day-d1").map((t) => t.title)).toEqual([
+    "Day 1 finished · +30 field score",
+  ]);
 });
 ```
 
@@ -380,19 +522,28 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 4: Position at the tap (B3)
 
 **Files:**
+
 - Create: `src/lib/liveday/tap-position.ts`, `src/lib/liveday/tap-position.test.ts`
 - Read only: `src/contexts/LocationContext.tsx` (`LiveFix`)
 
 **Interfaces:**
+
 - Produces:
   ```ts
   export const LIVE_FIX_MAX_AGE_MS = 60_000;
   export const TAP_POSITION_TIMEOUT_MS = 3_000;
-  export interface TapCoords { latitude: number; longitude: number }
+  export interface TapCoords {
+    latitude: number;
+    longitude: number;
+  }
   export interface TapPositionDeps {
     liveFix: () => LiveFix | null;
     permission: () => Promise<PermissionState | undefined>;
-    getCurrentPosition: (ok: PositionCallback, err: PositionErrorCallback, opts: PositionOptions) => void;
+    getCurrentPosition: (
+      ok: PositionCallback,
+      err: PositionErrorCallback,
+      opts: PositionOptions,
+    ) => void;
     now: () => number;
   }
   export function browserTapDeps(liveFix: () => LiveFix | null): TapPositionDeps;
@@ -400,6 +551,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   ```
 
 The order:
+
 1. A live fix younger than `LIVE_FIX_MAX_AGE_MS`.
 2. Otherwise, only when `permission()` is `"granted"`: one `getCurrentPosition` with `{ timeout: TAP_POSITION_TIMEOUT_MS, maximumAge: LIVE_FIX_MAX_AGE_MS }`, raced against a `TAP_POSITION_TIMEOUT_MS` timer.
 3. Otherwise `undefined`.
@@ -409,12 +561,27 @@ The order:
 - [ ] **Step 1: Write the failing tests** (fake timers)
 
 ```ts
-it("a live fix under 60 s old is used without asking the device", async () => { /* liveFix ts = now-30_000 → returns its coords; getCurrentPosition not called; permission not called */ });
-it("a stale live fix with permission granted asks the device once", async () => { /* ts = now-61_000, "granted", gCP answers → coords; gCP called once with timeout 3000 */ });
-it.each(["prompt", "denied", undefined])("permission %s never calls getCurrentPosition", async (state) => { /* → undefined; gCP not called */ });
-it("a device that never answers resolves to none after 3 s", async () => { /* gCP never calls back; advanceTimersByTime(3000) → undefined */ });
-it("a device error resolves to none", async () => { /* gCP calls err → undefined */ });
-it("returns coordinates only", async () => { /* result keys equal ["latitude","longitude"] */ });
+it("a live fix under 60 s old is used without asking the device", async () => {
+  /* liveFix ts = now-30_000 → returns its coords; getCurrentPosition not called; permission not called */
+});
+it("a stale live fix with permission granted asks the device once", async () => {
+  /* ts = now-61_000, "granted", gCP answers → coords; gCP called once with timeout 3000 */
+});
+it.each(["prompt", "denied", undefined])(
+  "permission %s never calls getCurrentPosition",
+  async (state) => {
+    /* → undefined; gCP not called */
+  },
+);
+it("a device that never answers resolves to none after 3 s", async () => {
+  /* gCP never calls back; advanceTimersByTime(3000) → undefined */
+});
+it("a device error resolves to none", async () => {
+  /* gCP calls err → undefined */
+});
+it("returns coordinates only", async () => {
+  /* result keys equal ["latitude","longitude"] */
+});
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -444,6 +611,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 5: The chips: who sees them, the controller and the component (B4)
 
 **Files:**
+
 - Create: `src/lib/fixday/eligible.ts`, `src/lib/fixday/eligible.test.ts`
 - Modify: `src/lib/dashboard/today.ts` (add `isOpenStop` and `nextOpenStop`; `todayOf` is unchanged until Task 6), `src/lib/dashboard/today.test.ts`
 - Modify: `src/lib/analytics.ts` (`AnalyticsEvent` gains `"fix_day_tapped" | "fix_day_finished"`)
@@ -451,6 +619,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Create: `src/components/fixday/FixChips.tsx`, `src/components/fixday/FixChips.test.tsx`
 
 **Interfaces:**
+
 - Consumes:
   - From Task 1: `FixChip`, `FixDayInput`, `fixDayApi`, `useFixMyDay` and `noteFixMyDayOff`.
   - From Task 2: `proposeTripChange` and `SuggestedChange`.
@@ -480,7 +649,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     propose(i: { tripId: string; baseVersion: bigint; change: SuggestedChange }): Promise<unknown>;
   }
   export interface FixDayControllerInput {
-    trip: () => Trip; dayId: () => string; role: () => FixRole; online: () => boolean;
+    trip: () => Trip;
+    dayId: () => string;
+    role: () => FixRole;
+    online: () => boolean;
     deps: () => FixDayDeps;
     position: () => Promise<TapCoords | undefined>;
     /** Pending reorder saves, then kept ticks. Errors are swallowed: the fix still goes. */
@@ -490,33 +662,48 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     apply: (view: TripEditView) => void;
     switchedOff: (err: unknown) => boolean;
     track: (event: AnalyticsEvent, properties?: AnalyticsProperties) => void;
-    now?: () => Date; newId?: () => string;
+    now?: () => Date;
+    newId?: () => string;
   }
   export function createFixDay(p: FixDayControllerInput): {
-    phase: () => FixPhase; chosen: () => FixChip | undefined; busy: () => boolean;
+    phase: () => FixPhase;
+    chosen: () => FixChip | undefined;
+    busy: () => boolean;
     openStops: () => TripStop[];
     preset(chip: FixChip, stopId?: string): void; // never calls FixDay
-    tap(chip: FixChip): void; pick(stopId: string): void; confirm(): void; cancel(): void; dismiss(): void;
+    tap(chip: FixChip): void;
+    pick(stopId: string): void;
+    confirm(): void;
+    cancel(): void;
+    dismiss(): void;
   };
   ```
 - Produces (`src/components/fixday/FixChips.tsx`). The host holds the controller, so a host that remounts its rows on every saved trip (Overview's keyed block, `TripOverview.tsx:458`) keeps the result row, Undo and a retry in flight:
   ```ts
   export type FixDayController = ReturnType<typeof createFixDay>;
   export interface UseFixDayInput {
-    trip: () => Trip; dayId: () => string; role: () => FixRole; online: () => boolean;
-    flush?: () => Promise<void>; dropTicks?: (stopIds: string[]) => void;
-    onTrip?: (trip: Trip) => void; deps?: Partial<FixDayDeps>;
+    trip: () => Trip;
+    dayId: () => string;
+    role: () => FixRole;
+    online: () => boolean;
+    flush?: () => Promise<void>;
+    dropTicks?: (stopIds: string[]) => void;
+    onTrip?: (trip: Trip) => void;
+    deps?: Partial<FixDayDeps>;
   }
   /** createFixDay with the app's defaults (below). Call it where the host is stable. */
   export function useFixDay(input: UseFixDayInput): FixDayController;
   export interface FixChipsProps {
-    fix: FixDayController; role: FixRole; online: boolean;
+    fix: FixDayController;
+    role: FixRole;
+    online: boolean;
     preset?: { chip: FixChip; stopId?: string };
   }
   export default function FixChips(props: FixChipsProps): JSX.Element;
   ```
 
 Controller rules:
+
 - **`tap`:** does nothing while `busy()` or offline.
   - `"closed"` with OPEN stops today opens `picking`, preselecting `nextOpenStop`'s id.
   - `"closed"` with no OPEN stop runs with no stop.
@@ -541,6 +728,7 @@ Controller rules:
 - **Analytics:** `track("fix_day_tapped", { reason: chip, role })`, then `track("fix_day_finished", { reason, outcome, changes })`. `outcome` is one of `"applied" | "nothing" | "sent" | "cap" | "conflict" | "off" | "refused" | "failed"`. Track nothing else.
 
 Component rules:
+
 - **Switch:** reads `useFixMyDay()`. When the switch is off, it renders nothing in `idle`, and only the message in `said`, so "Fix my day isn't available right now." stays visible after an Unimplemented.
 - **Defaults (`useFixDay`):**
   - `deps.fixDay = fixDayApi.fixDay`.
@@ -565,12 +753,15 @@ Component rules:
 - [ ] **Step 1: Write the failing pure tests**
 
 `eligible.test.ts`:
+
 ```ts
 it("the owner gets chips on today's day only", () => { expect(fixChipsFor(trip, "d1", today)).toBe("owner"); expect(fixChipsFor(trip, "d2", today)).toBeUndefined(); });
 it("a travel day gets no chips", ...);
 it("a co-planner gets suggestion chips; a viewer none", () => { /* owner set + co_planner → "co_planner"; viewer → undefined */ });
 ```
+
 `today.test.ts`:
+
 ```ts
 it("nextOpenStop never returns a done or skipped stop", () => { /* s1 done 09:00, s2 skipped 10:00, s3 open 08:00, now 08:30 → s3 */ });
 it("nextOpenStop is undefined when nothing is open", ...);
@@ -641,6 +832,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 `createTripMarks` exposes neither a flush nor a drop, and `Marks.flush` sends only `waiting`: a tick already on its way is not awaited. This task adds both, for the band and for Tasks 7–8.
 
 **Files:**
+
 - Modify: `src/lib/liveday/marks.ts` (`Marks.flush` also awaits sends in flight; new `Marks.drop`), `src/lib/liveday/marks.test.ts`
 - Modify: `src/components/liveday/trip-marks.ts` (returns `flush` and `drop`)
 - Modify: `src/lib/dashboard/today.ts` (`todayOf` uses `nextOpenStop`), `src/lib/dashboard/today.test.ts`
@@ -648,6 +840,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Create: `src/components/features/Dashboard/TodayBand.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `FixChips`, `useFixDay` and `fixChipsFor` (Task 5).
 - Produces:
   - `Marks.drop(stopIds: Iterable<string>): void` forgets each stop's unconfirmed tick: here, in `waiting`, and on the device. It then calls `onChange`.
@@ -655,6 +848,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - Another tab reads a removed entry as "settled elsewhere" (`reconcile`). It briefly writes its old status, then rereads the trip and ends on the server's status. That is accepted.
 
 Band rules:
+
 - **Next:** `TripToday.next` is `nextOpenStop`. The Next block shows only when there is one. "Nothing planned today yet." shows only when the day has no stops.
 - **Chips:** when `fixChipsFor(trip, day.id, new Date()) === "owner"`, the band draws `<FixChips fix={fix} role="owner" online={online()} />` under Next. The component body holds `const online = createOnline()` and `const fix = useFixDay({ trip, dayId, role: () => "owner", online, flush: marks.flush, dropTicks: marks.drop })`.
 - **Ticks:** the band builds `createTripMarks` for `props.today.trip.id`:
@@ -706,12 +900,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 On `/trips/:id`, the page passes `onTrip={() => {}}` (`routes/trips/[id].tsx:493`). The returned trip reaches the screen through the query cache instead: `applyTripEdit` calls `rememberTrip`, and the controller's `serverChanged` effect takes it up. `onTrip` is still passed through for hosts that keep their own copy.
 
 **Files:**
+
 - Modify: `src/components/liveday/controller.ts` (returns `flushForFix` and `dropTicks`), `src/components/liveday/controller.test.ts`
 - Modify: `src/components/liveday/types.ts` (`LiveDayApi.fixDay?`, `LiveDayProps.fixPreset?`)
 - Modify: `src/components/liveday/LiveDay.tsx` (chips under the header at `:877-922`), `src/components/liveday/LiveDay.test.tsx`
 - Modify: `src/routes/trips/[id].tsx` (`dayApi.fixDay`)
 
 **Interfaces:**
+
 - Consumes: `Marks.flush`/`drop` through `createTripMarks` (Task 6), `FixChips`, `useFixDay` and `fixChipsFor` (Task 5), and `fixDayApi` (Task 1).
 - Produces:
   - `LiveDayApi.fixDay?(input: FixDayInput): Promise<FixDayResponse>`. If it is left out, the day has no chips, so `routes/itinerary/index.tsx` shows none.
@@ -760,12 +956,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 8: Overview chips and `?fix=` links (B7)
 
 **Files:**
+
 - Modify: `src/components/trip/TripDaySection.tsx` (new `fixSlot` prop, drawn inside the header after the summary line)
 - Modify: `src/components/trip/TripOverview.tsx` (today's section gets `fixSlot`), `src/components/trip/TripOverviewView.test.tsx`
 - Modify: `src/lib/trips/live-day-host.ts` (`fixFromParam`), `src/lib/trips/live-day-host.test.ts`
 - Modify: `src/routes/trips/[id].tsx:186-207` (swap effect), `:234` (`linkSays`), `:281` (`pointsIntoOverview`), `undecided`, and the `TripDayView` props; `src/routes/trips/[id].day.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `FixChips`, `useFixDay`, `fixChipsFor` and `nextOpenStop` (Task 5); `useFixMyDay` and `useFixMyDayKnown` (Task 1); `marks.flush`/`drop` (Task 6); `LiveDayProps.fixPreset` (Task 7).
 - Produces:
   - `TripDaySectionProps.fixSlot?: JSX.Element`
@@ -774,6 +972,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 Overview rule: `TripOverview`'s body, outside the keyed `<Show when={plan()} keyed>`, holds `const fix = useFixDay({ trip, dayId: () => todayOf(trip()!, new Date())?.day.id ?? "", role, online, flush: marks.flush, dropTicks: marks.drop })`. The section for which `fixChipsFor(t, day.id, new Date())` gives a role gets `fixSlot={<FixChips fix={fix} role={...} online={online()} />}`. The default `deps` write the cache. A co-planner's chips send suggestions.
 
 Link rule in `[id].tsx`:
+
 - **While a `fix` param is present:** the swap effect returns `undefined`, `undecided()` is true, and `linkSays()` (`:234`) counts it, so a plain link's wait for suggestions does not apply. `pointsIntoOverview` (`:281`) is unchanged: a taken link writes `view=day`, which wins.
 - **When it settles:** once `trip()` is loaded and `useFixMyDayKnown()` is true, a new effect decides:
   - **Takes the link** when `chip = fixFromParam(...)` exists, the switch is on, today is fixable (`todayOf(t, new Date())` plus `fixChipsFor`), and, for `closed`, the `swap` stop, when given, is on today's day. `?fix=closed` with no `swap` is taken, with the picker on the next OPEN stop.
@@ -824,11 +1023,13 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ### Task 9: Draw edit highlights (B8)
 
 **Files:**
+
 - Modify: `src/lib/trips/edit-highlights.ts`, `src/lib/trips/edit-highlights.test.ts`
 - Modify: `src/components/liveday/StopRow.tsx`, `src/components/liveday/LiveDay.tsx`, `src/components/liveday/LiveDay.test.tsx`
 - Modify: `src/components/trip/TripStopRow.tsx`, `src/components/trip/TripOverview.tsx`
 
 **Interfaces:**
+
 - Produces:
   - `highlightOf(tripId: string, stopId: string): "added" | "changed" | undefined`. It is a reactive read; `added` wins.
   - `StopRowProps.highlight?` and `TripStopRowProps.highlight?`, both `"added" | "changed"`.
@@ -839,12 +1040,16 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ```ts
 // edit-highlights.test.ts
-it("highlightOf names added and changed stops, and nothing after clear", () => { /* set {added:["a"],changed:["c"]} → "added","changed",undefined; clear → undefined */ });
+it("highlightOf names added and changed stops, and nothing after clear", () => {
+  /* set {added:["a"],changed:["c"]} → "added","changed",undefined; clear → undefined */
+});
 // LiveDay.test.tsx
 it("a changed stop carries the mark and loses it on clearEditHighlights", () => {
-  setEditHighlights("t1", { added: [], changed: ["s2"], version: 5n }); flush();
+  setEditHighlights("t1", { added: [], changed: ["s2"], version: 5n });
+  flush();
   expect(row("s2").dataset.editHighlight).toBe("changed");
-  clearEditHighlights("t1"); flush();
+  clearEditHighlights("t1");
+  flush();
   expect(row("s2").dataset.editHighlight).toBeUndefined();
 });
 ```
@@ -877,10 +1082,12 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 The server accepts a chat request with no `user_location`. It falls back to the search profile's position (`chat/service/chat_process_stream.go:117`), so design §6's open check is settled.
 
 **Files:**
+
 - Modify: `src/lib/hooks/useChat.ts:236-241`, `src/lib/hooks/useChat.trip-edit.test.ts`
 - Modify: `src/components/features/Dashboard/DeskHero.tsx:74-77,137-140`, `src/components/features/Dashboard/DeskHero.trip-edit.test.tsx`. Its `useUserLocation` mock gains `liveFix: () => null`.
 
 **Interfaces:**
+
 - Both files define `requestLocation(): { userLat: number; userLon: number } | undefined`. It reads `liveFix() ?? userLocation()` at send time, and gives `undefined` when there is neither. The Lisbon literals `38.7223`/`-9.1393` go.
 - `startStream` and `buildRequest` already treat a missing `userLocation` as unset.
 
