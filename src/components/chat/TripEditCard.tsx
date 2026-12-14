@@ -1,4 +1,5 @@
 import { For, Show, onFlush, type Component } from "solid-js";
+import { FIX_STALE_UNDO } from "~/lib/fixday/stale-copy";
 import { queryClient } from "~/lib/query-client";
 import { undoStatus, undoTripEdit } from "~/lib/trips/apply-trip-edit";
 import {
@@ -154,8 +155,10 @@ const TripEditCard: Component<TripEditCardProps> = (props) => {
             </Show>
             <Show when={status() === "stale"}>
               <p class="mt-2 text-[14px]" role="status">
-                This trip has changed since, so Undo can't put it back. Open History on the trip to
-                restore an earlier version.
+                {/* A fix's stale line is the one its toast shows. */}
+                {props.view.fix
+                  ? FIX_STALE_UNDO
+                  : "This trip has changed since, so Undo can't put it back. Open History on the trip to restore an earlier version."}
               </p>
             </Show>
             <Show when={status() === "failed"}>

@@ -37,6 +37,12 @@ describe("tapPosition", () => {
     expect(d.permission).not.toHaveBeenCalled();
   });
 
+  it("a live fix dated in the future is not used; the device is asked instead", async () => {
+    const d = deps({ liveFix: () => fix(-5_000) });
+    expect(await tapPosition(d)).toEqual({ latitude: 1, longitude: 2 });
+    expect(d.getCurrentPosition).toHaveBeenCalledTimes(1);
+  });
+
   it("a stale live fix with permission granted asks the device once", async () => {
     const d = deps({ liveFix: () => fix(61_000) });
     expect(await tapPosition(d)).toEqual({ latitude: 1, longitude: 2 });

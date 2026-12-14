@@ -14,6 +14,7 @@ import { render } from "@solidjs/web";
 import * as applyTripEdit from "~/lib/trips/apply-trip-edit";
 import type { UndoStatus } from "~/lib/trips/apply-trip-edit";
 import { EDIT_FAILED_MESSAGE, type TripEditView } from "~/lib/trips/trip-edit";
+import { FIX_COPY } from "~/lib/fixday/copy";
 import TripEditCard, { type TripEditCardProps } from "./TripEditCard";
 
 const setStatus = (applyTripEdit as unknown as { setStatus: (s: UndoStatus) => void }).setStatus;
@@ -161,6 +162,14 @@ describe("TripEditCard", () => {
     expect(q("trip-edit-undo")).toBeNull();
     expect(q("trip-edit-search")).toBeNull();
     expect(q("trip-edit-open")).not.toBeNull();
+  });
+
+  it("a stale Undo of a fix says what the toast says: re-open the skipped stops", () => {
+    mount({ view: { ...applied, fix: true }, onSearchInstead });
+    setStatus("stale");
+    flush();
+    expect(text()).toContain(FIX_COPY.undoStaleFix);
+    expect(text()).not.toContain("Open History on the trip to restore an earlier version.");
   });
 
   it("a stale Undo points at History", () => {

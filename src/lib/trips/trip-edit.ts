@@ -162,7 +162,8 @@ export function fixDayView(
   const dayNumber = trip?.days.find((d) => d.id === at.dayId)?.dayNumber;
   const finish =
     res.finish && (dayNumber !== undefined || res.finish.tripFinished)
-      ? finishAt(res.finish, { dayId: at.dayId, dayNumber: dayNumber ?? 0 })
+      ? // 0 is reachable only for tripFinished (the day is gone), whose toast ignores it.
+        finishAt(res.finish, { dayId: at.dayId, dayNumber: dayNumber ?? 0 })
       : undefined;
   return {
     key: at.key,

@@ -53,7 +53,9 @@ export function browserTapDeps(liveFix: () => LiveFix | null): TapPositionDeps {
 export async function tapPosition(deps: TapPositionDeps): Promise<TapCoords | undefined> {
   try {
     const fix = deps.liveFix();
-    if (fix && deps.now() - fix.timestamp < LIVE_FIX_MAX_AGE_MS) {
+    const age = fix ? deps.now() - fix.timestamp : -1;
+    // A fix dated in the future (a clock that jumped) is not trusted.
+    if (fix && age >= 0 && age < LIVE_FIX_MAX_AGE_MS) {
       return { latitude: fix.latitude, longitude: fix.longitude };
     }
     if ((await deps.permission()) !== "granted") return undefined;
