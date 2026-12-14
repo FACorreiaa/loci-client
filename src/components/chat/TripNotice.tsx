@@ -1,4 +1,5 @@
 import { Show, type Component } from "solid-js";
+import { EDIT_LIMIT_FALLBACK } from "~/lib/quota-error";
 
 /**
  * A trip turn that ended without an answer. A type in a component file: `lib/`
@@ -24,8 +25,7 @@ export interface TripNoticeProps {
 }
 
 const FALLBACK: Record<TripNoticeData["kind"], string> = {
-  edit_limit:
-    "You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.",
+  edit_limit: EDIT_LIMIT_FALLBACK,
   in_flight: "Still working on your last message. Try again in a moment.",
   dropped: "The connection dropped before Loci answered. Try again.",
 };

@@ -8,6 +8,7 @@ vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 
 import { Code, ConnectError } from "@connectrpc/connect";
 import { tripKeys, tripTracking, type Trip } from "~/lib/api/trips";
+import { FIX_COPY } from "~/lib/fixday/copy";
 import { dismissToast, toasts } from "~/lib/toast-store";
 import { clearEditHighlights, editHighlights } from "./edit-highlights";
 import type { TripEditView } from "./trip-edit";
@@ -36,6 +37,8 @@ const view = (key: string, over: Partial<TripEditView> = {}): TripEditView => ({
   appliedVersion: 4n,
   canUndo: true,
   trip: trip(4n),
+  fix: false,
+  changes: [],
   ...over,
 });
 
@@ -191,5 +194,42 @@ describe("applyTripEdit / undoTripEdit", () => {
     qc.setQueryData(tripKeys.detail("t1"), trip(7n));
     applyTripEdit(qc, applied);
     expect(qc.getQueryData<Trip>(tripKeys.detail("t1"))!.version).toBe(7n);
+  });
+
+  it("a stale Undo of a fix says how to re-open skipped stops", async () => {
+    const v = view("rf", { fix: true });
+    applyTripEdit(qc, v);
+    deps.restoreVersion.mockRejectedValue(
+      new ConnectError("trip version conflict", Code.FailedPrecondition),
+    );
+    await undoTripEdit(qc, v, deps);
+    flush();
+    expect(toastOf(v)?.title).toBe(FIX_COPY.undoStaleFix);
+  });
+
+  it("a stale Undo of any other edit keeps the History line", async () => {
+    const v = view("rg");
+    applyTripEdit(qc, v);
+    deps.restoreVersion.mockRejectedValue(
+      new ConnectError("trip version conflict", Code.FailedPrecondition),
+    );
+    await undoTripEdit(qc, v, deps);
+    flush();
+    expect(toastOf(v)?.title).toBe(
+      "This trip has changed since. Use History on the trip to go back.",
+    );
+  });
+
+  it("a finish raises one day-finished toast, and not again on a replay", () => {
+    const v = view("rf2", {
+      fix: true,
+      finish: { points: 30, dayFinished: true, tripFinished: false, dayId: "d1", dayNumber: 1 },
+    });
+    applyTripEdit(qc, v);
+    applyTripEdit(qc, v);
+    flush();
+    expect(toasts.filter((t) => t.id === "field-day-d1").map((t) => t.title)).toEqual([
+      "Day 1 finished · +30 field score",
+    ]);
   });
 });

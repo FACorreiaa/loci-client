@@ -34,6 +34,10 @@ export class QuotaExceededError extends Error {
   }
 }
 
+/** Shown when the server's edit-cap denial carries no message of its own. */
+export const EDIT_LIMIT_FALLBACK =
+  "You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.";
+
 /** The server's reason for refusing an AI trip edit over its own daily cap. */
 export type EditQuotaReason = "edit_daily_limit" | "replan_daily_limit";
 

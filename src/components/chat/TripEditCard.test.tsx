@@ -31,6 +31,8 @@ const applied: TripEditView = {
   priorVersion: 3n,
   appliedVersion: 4n,
   canUndo: true,
+  fix: false,
+  changes: [],
 };
 const unresolved = [{ query: "Pasteis de Belem", cityName: "Lisbon", dayNumber: 2 }];
 const notFound: TripEditView = {
