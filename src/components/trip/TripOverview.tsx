@@ -45,7 +45,6 @@ import { TripStayTransport } from "~/components/trip/StayTransportSection";
 import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { useUserSubscription } from "~/lib/api/billing";
 import { canUsePro } from "~/lib/subscription";
-import { currentOfflineUserId } from "~/lib/trip-offline-cache";
 import {
   recordRecommendationEvents,
   type RecommendationEventName,
@@ -88,7 +87,7 @@ import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
 import TripViewSwitch from "~/components/trip/TripViewSwitch";
 import { createOnline } from "~/components/liveday/online";
-import { createTripMarks } from "~/components/liveday/trip-marks";
+import { createTripMarks, sharedMarksOptions } from "~/components/liveday/trip-marks";
 import type { LiveDayApi } from "~/components/liveday/types";
 import { newestComment } from "~/lib/trips/comments-read";
 import { planOf } from "~/lib/trips/live-day-host";
@@ -420,16 +419,11 @@ export default function TripOverview(props: { page: TripPage }) {
   const marks = createTripMarks({
     tripId: () => page.tripId(),
     accountId: page.account,
-    signedInAs: currentOfflineUserId,
+    ...sharedMarksOptions,
     may: () => !!trip() && isOwner(),
     online,
     mark: (input) => page.markStop(input),
     onSaved: page.markSaved,
-    onRefused: (stopId) =>
-      showToast({
-        id: `mark-refused-${stopId}`,
-        title: "We couldn't save that tick. It is back to how it was.",
-      }),
     reread: () => page.reread(),
   });
   // Overview is drawn anew when the plan changes, and only then: a tick, sent,

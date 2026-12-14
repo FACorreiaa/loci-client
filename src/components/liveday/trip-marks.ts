@@ -5,6 +5,8 @@ import { createEffect, createMemo, createSignal, onCleanup, untrack } from "soli
 import { createMarks, type MarkInput } from "@/lib/liveday/marks";
 import type { StopStatus } from "@/lib/liveday/types";
 import { logger } from "@/lib/logger";
+import { showToast } from "@/lib/toast-store";
+import { currentOfflineUserId } from "@/lib/trip-offline-cache";
 
 export interface TripMarksInput {
   tripId: () => string;
@@ -20,6 +22,19 @@ export interface TripMarksInput {
   /** Reads the trip from the server again and shows it. */
   reread: () => Promise<unknown>;
 }
+
+/** Said when the server refuses a tick, which is then back to how it was. */
+export const refusedTickToast = (stopId: string) =>
+  showToast({
+    id: `mark-refused-${stopId}`,
+    title: "We couldn't save that tick. It is back to how it was.",
+  });
+
+/** What every host of `createTripMarks` passes the same way. */
+export const sharedMarksOptions = {
+  signedInAs: currentOfflineUserId,
+  onRefused: refusedTickToast,
+} satisfies Partial<TripMarksInput>;
 
 export function createTripMarks(p: TripMarksInput) {
   const [rev, setRev] = createSignal(0, { ownedWrite: true });
@@ -69,6 +84,10 @@ export function createTripMarks(p: TripMarksInput) {
       rev();
       return marks().kept();
     },
+    /** Sends the kept ticks and waits for those on their way. */
+    flush: (): Promise<void> => untrack(marks).flush(),
+    /** Forgets the unconfirmed ticks of these stops, here and on the device. */
+    drop: (stopIds: string[]): void => untrack(marks).drop(stopIds),
     set: (dayId: string, stopId: string, status: StopStatus) =>
       untrack(marks).set(dayId, stopId, status),
   };

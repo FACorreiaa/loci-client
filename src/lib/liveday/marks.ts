@@ -93,8 +93,16 @@ export interface Marks {
   set(dayId: string, stopId: string, status: StopStatus): void;
   /** How many ticks are kept on the device waiting to be sent again. */
   kept(): number;
-  /** Sends the kept ticks; call it when the connection is back and on opening the screen. */
+  /**
+   * Sends the kept ticks and waits for those already on their way; call it when
+   * the connection is back, on opening the screen and before a fix.
+   */
   flush(): Promise<void>;
+  /**
+   * Forgets each stop's unconfirmed tick: here, in the waiting ones and on the
+   * device. Another tab reads the removed entry as settled elsewhere.
+   */
+  drop(stopIds: Iterable<string>): void;
   /** The screen is going away: no more tries from here. What is on its way still lands. */
   close(): void;
 }
@@ -379,7 +387,17 @@ export function createMarks(deps: MarksDeps): Marks {
       timer = undefined;
       pause = FIRST_RETRY_MS;
       await sendWaiting();
+      // A tick already on its way is not in `waiting`, and a fix must come after it.
+      await Promise.all([...flying.values()].map((run) => run.catch(() => {})));
       plan();
+    },
+    drop: (stopIds) => {
+      for (const stopId of stopIds) {
+        wants.delete(stopId);
+        waiting.delete(stopId);
+        remove(stopId);
+      }
+      deps.onChange?.();
     },
     close: () => {
       closed = true;

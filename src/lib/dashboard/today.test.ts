@@ -80,6 +80,26 @@ describe("todayOf", () => {
   });
 });
 
+describe("todayOf next", () => {
+  it("a done or skipped stop is never next", () => {
+    const stops = [
+      [
+        { ...at("a", 0, 14 * 60, "done") },
+        { ...at("b", 1, 15 * 60, "skipped") },
+        { ...at("c", 2, 9 * 60) },
+      ],
+    ];
+    const t = todayOf(makeTrip("g", ["2026-10-20"], stops), now);
+    expect(t?.next?.id).toBe("c");
+    expect(t?.next).toBe(nextOpenStop(t!.day.stops, now));
+  });
+
+  it("has no next when every stop is done or skipped", () => {
+    const stops = [[at("a", 0, 9 * 60, "done"), at("b", 1, 15 * 60, "skipped")]];
+    expect(todayOf(makeTrip("h", ["2026-10-20"], stops), now)?.next).toBeUndefined();
+  });
+});
+
 describe("pickToday", () => {
   it("takes the latest-starting trip when two cover today", () => {
     const long = makeTrip("long", ["2026-10-15", "2026-10-20", "2026-10-25"]);

@@ -375,6 +375,44 @@ describe("createMarks", () => {
   });
 });
 
+describe("flush and drop", () => {
+  it("flush waits for a tick already on its way", async () => {
+    const h = setup();
+    h.marks.set("d1", "a", "done");
+    expect(h.calls).toHaveLength(1);
+    let flushed = false;
+    const flushing = (async () => {
+      await h.marks.flush();
+      flushed = true;
+    })();
+    await settle();
+    expect(flushed).toBe(false);
+    await h.calls[0].ok();
+    await flushing;
+    expect(flushed).toBe(true);
+    expect(h.saved).toEqual([["a", "done"]]);
+  });
+
+  it("drop forgets a kept tick here and on the device, and leaves the others", async () => {
+    const { data, tab } = browser();
+    const h = setup(tab());
+    h.marks.set("d1", "s1", "skipped");
+    h.marks.set("d1", "s2", "done");
+    await h.calls[0].fail(new Offline());
+    await h.calls[1].fail(new Offline());
+    expect(h.marks.kept()).toBe(2);
+    const before = h.changes();
+
+    h.marks.drop(["s1"]);
+
+    expect(h.marks.kept()).toBe(1);
+    expect(keptOn(data)).toEqual({ s2: { dayId: "d1", status: "done" } });
+    expect(h.marks.shown("s1", "open")).toBe("open");
+    expect(h.marks.shown("s2", "open")).toBe("done");
+    expect(h.changes()).toBeGreaterThan(before);
+  });
+});
+
 describe("two tabs on one trip", () => {
   it("do not overwrite each other's kept ticks", async () => {
     const { data, tab } = browser();

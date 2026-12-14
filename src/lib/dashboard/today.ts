@@ -6,7 +6,7 @@ import { startOfDay, tripStartDate } from "./next-trip";
 export interface TripToday {
   trip: Trip;
   day: TripDay;
-  /** The first stop still ahead by start time, else the day's first stop. */
+  /** The first OPEN stop still ahead by start time, else the first OPEN stop; none when nothing is open. */
   next?: TripStop;
 }
 
@@ -20,13 +20,6 @@ const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
 const calendarDay = (iso?: string): Date | undefined => {
   const m = iso ? CALENDAR_DATE.exec(iso) : null;
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : undefined;
-};
-
-const nextStop = (stops: TripStop[], now: Date): TripStop | undefined => {
-  if (stops.length === 0) return undefined;
-  const minute = now.getHours() * 60 + now.getMinutes();
-  const ordered = [...stops].sort((a, b) => a.orderIndex - b.orderIndex);
-  return ordered.find((s) => s.startMinute !== undefined && s.startMinute >= minute) ?? ordered[0];
 };
 
 /** Not yet ticked or skipped. An unmarked stop is open. */
@@ -49,7 +42,7 @@ export const todayOf = (trip: Trip, now: Date): TripToday | undefined => {
     return date !== undefined && sameDay(date, now);
   });
   if (!day) return undefined;
-  return { trip, day, next: nextStop(day.stops, now) };
+  return { trip, day, next: nextOpenStop(day.stops, now) };
 };
 
 /** The trip day to lead with: with overlapping trips, the one that started last. */
