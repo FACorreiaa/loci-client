@@ -6,6 +6,7 @@
    without loading the screen's code.
    ============================================================ */
 
+import type { FixChip } from "@/lib/api/fix-day";
 import type { Trip, TripDay } from "@/lib/api/trips";
 
 export type TripViewName = "day" | "overview";
@@ -40,6 +41,20 @@ export function dayIdFromParam(trip: Pick<Trip, "days">, param: unknown): string
 
 export const viewFromParam = (param: unknown): TripViewName | undefined =>
   param === "day" || param === "overview" ? param : undefined;
+
+const FIX_WORDS: Record<string, FixChip> = {
+  late: "running_late",
+  rain: "raining",
+  closed: "closed",
+  cut: "cut_one",
+};
+
+/**
+ * The chip a `?fix=` link names. The server sends `rain` and `closed` in its
+ * notifications; `late` and `cut` are the other two chips.
+ */
+export const fixFromParam = (param: unknown): FixChip | undefined =>
+  typeof param === "string" && Object.hasOwn(FIX_WORDS, param) ? FIX_WORDS[param] : undefined;
 
 export interface ViewChoiceInput {
   /** `?view=`, when the link says. */

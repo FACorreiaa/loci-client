@@ -87,6 +87,9 @@ import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
 import TripViewSwitch from "~/components/trip/TripViewSwitch";
 import { createOnline } from "~/components/liveday/online";
+import FixChips, { useFixDay } from "~/components/fixday/FixChips";
+import { todayOf } from "~/lib/dashboard/today";
+import { fixChipsFor } from "~/lib/fixday/eligible";
 import { createTripMarks, sharedMarksOptions } from "~/components/liveday/trip-marks";
 import type { LiveDayApi } from "~/components/liveday/types";
 import { newestComment } from "~/lib/trips/comments-read";
@@ -447,6 +450,33 @@ export default function TripOverview(props: { page: TripPage }) {
     const t = trip();
     return !!t && tripHasEnded(t);
   };
+
+  // Fix my day. The controller is held here, outside the keyed block below, so
+  // the result row, Undo and a retry in flight survive the plan being drawn
+  // anew when the fixed trip lands in the cache.
+  const lastTrip = createMemo((was: Trip | undefined) => trip() ?? was);
+  const todayDayId = () => {
+    const t = trip();
+    return (t && todayOf(t, new Date())?.day.id) ?? "";
+  };
+  const chipRole = () => {
+    const t = trip();
+    return t ? fixChipsFor(t, todayDayId(), new Date()) : undefined;
+  };
+  const fix = useFixDay({
+    trip: () => lastTrip()!,
+    dayId: todayDayId,
+    // Read only by a tap, and only on a day the chips are mounted for a role.
+    // Without one, the lesser role: it sends a suggestion, never an edit.
+    role: () => chipRole() ?? "co_planner",
+    online,
+    flush: marks.flush,
+    dropTicks: marks.drop,
+  });
+  const fixSlotFor = (t: Trip, day: TripDay) => {
+    const role = fixChipsFor(t, day.id, new Date());
+    return role ? <FixChips fix={fix} role={role} online={online()} /> : undefined;
+  };
   return (
     <>
       <Show when={plan()} keyed>
@@ -653,6 +683,7 @@ export default function TripOverview(props: { page: TripPage }) {
                     onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
                     removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
                     dotColor={colorForMapDay(day.dayNumber - 1)}
+                    fixSlot={fixSlotFor(t, day)}
                     addSlot={
                       stopControls() ? (
                         <PlacePicker

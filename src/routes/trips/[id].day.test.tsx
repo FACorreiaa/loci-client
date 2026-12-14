@@ -36,6 +36,11 @@ const h = vi.hoisted(() => ({
   comments: [] as { id: string; mine: boolean; createdAt: string }[],
   /** Product events, as recorded. */
   events: [] as { event: string; properties?: Record<string, unknown> }[],
+  /** Fix my day: the server's switch, and whether it has answered. */
+  fixOn: true,
+  fixKnown: true,
+  /** Every suggestion a co-planner's chip sent. */
+  proposed: [] as unknown[],
 }));
 
 vi.mock("~/lib/connect-transport", () => ({
@@ -128,6 +133,17 @@ vi.mock("~/lib/analytics", async (orig) => ({
 vi.mock("~/contexts/AuthContext", () => ({
   useAuth: () => ({ user: () => (h.signedIn ? { id: "u1" } : undefined) }),
 }));
+vi.mock("~/lib/api/entitlements", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/entitlements")>()),
+  useFixMyDay: () => () => {
+    h.read();
+    return h.fixOn;
+  },
+  useFixMyDayKnown: () => () => {
+    h.read();
+    return h.fixKnown;
+  },
+}));
 vi.mock("~/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
 vi.mock("~/lib/api/trip-proposals", () => ({
   // Undefined is a question still on its way; `h.paused` one that waits for a connection.
@@ -152,6 +168,11 @@ vi.mock("~/lib/api/trip-proposals", () => ({
     refetch: () => {},
   }),
   useProposeTripChange: () => ({ mutate: () => {}, isPending: false }),
+  proposalKeys: { forTrip: (id: string) => ["proposals", id] },
+  proposeTripChange: async (i: unknown) => {
+    h.proposed.push(i);
+    return {};
+  },
 }));
 vi.mock("~/lib/api/trip-comments", () => ({
   useTripComments: () => ({ isPending: false, isLoadingError: false, data: {} }),
@@ -196,7 +217,7 @@ vi.mock("~/components/LocalWeather", () => ({ default: () => null }));
 
 import { create } from "@bufbuild/protobuf";
 import { TripStopStatus } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
-import type { Trip } from "~/lib/api/trips";
+import { rememberTrip, type Trip } from "~/lib/api/trips";
 import { dismissToast, toasts } from "~/lib/toast-store";
 import TripEditor from "./[id]";
 
@@ -392,6 +413,9 @@ beforeEach(() => {
   h.paused = false;
   h.comments = [];
   h.events = [];
+  h.fixOn = true;
+  h.fixKnown = true;
+  h.proposed = [];
   localStorage.clear();
   sessionStorage.clear();
   history.replaceState(null, "", "/trips/t1");
@@ -900,5 +924,196 @@ describe("trip page: Day and Overview", () => {
     await mountDay();
     expect(host.querySelectorAll(".ld-handle, .ld-tick").length).toBe(0);
     expect(host.querySelector('a[href="/auth/signin"]')).not.toBeNull();
+  });
+});
+
+// ---- Fix my day: chips on today's header, and ?fix= links ----
+
+const isoOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const tomorrow = () => new Date(Date.now() + 86_400_000);
+/** Day 1 is today and day 2 is tomorrow. */
+const tripWithToday = (over: Record<string, unknown> = {}) =>
+  makeTrip({
+    days: [
+      day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)], { date: isoOf(new Date()) }),
+      day(2, [stop("s4", 0)], { date: isoOf(tomorrow()) }),
+    ],
+    ...over,
+  });
+const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const writes = () =>
+  ["FixDay", "ApplyTripAction", "ProposeTripChange"].flatMap((m) => calls(m)).length +
+  h.proposed.length;
+
+describe("trip page: Fix my day chips on Overview", () => {
+  it("today's header carries the chips; other days do not", async () => {
+    h.trip = tripWithToday();
+    h.search = { view: "overview" };
+    await mountOverview();
+    await vi.waitFor(() => expect(q("fix-chips")).not.toBeNull());
+    expect(host.querySelectorAll('[data-testid="fix-chips"]')).toHaveLength(1);
+    const sections = [...host.querySelectorAll("section")].filter((s) =>
+      s.textContent?.includes("Day "),
+    );
+    const owner = sections.find((s) => s.querySelector('[data-testid="fix-chips"]'));
+    expect(owner?.querySelector("h2")?.textContent).toContain("Day 1");
+    expect(q("fix-chips")?.textContent).toContain("Fix my day");
+    // In the header, after the summary line.
+    expect(q("fix-chips")?.closest("header")).not.toBeNull();
+  });
+
+  it("a co-planner's chips read 'Suggest a fix'", async () => {
+    h.trip = tripWithToday({ owner: { id: "u2" }, viewerRole: "co_planner" });
+    h.search = { view: "overview" };
+    await mountOverview();
+    await vi.waitFor(() => expect(q("fix-chips")).not.toBeNull());
+    expect(q("fix-chips")?.textContent).toContain("Suggest a fix");
+    expect(q("fix-chips")?.textContent).not.toContain("Fix my day");
+  });
+
+  it("a viewer gets no chips, and neither does a travel day", async () => {
+    h.trip = tripWithToday({ owner: { id: "u2" }, viewerRole: "viewer" });
+    h.search = { view: "overview" };
+    await mountOverview();
+    expect(q("fix-chips")).toBeNull();
+    dispose();
+    h.trip = makeTrip({
+      days: [
+        day(1, [stop("s1", 0)], { date: isoOf(new Date()), travelDay: true }),
+        day(2, [stop("s4", 0)], { date: isoOf(tomorrow()) }),
+      ],
+    });
+    await mountOverview();
+    expect(q("fix-chips")).toBeNull();
+  });
+
+  it("the result row stays after the fixed trip lands in the cache", async () => {
+    h.trip = tripWithToday();
+    h.search = { view: "overview" };
+    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 6n, summary: "Moved your afternoon." };
+    await mountOverview();
+    await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
+    click(q("fix-chip-raining"));
+    await vi.waitFor(() => expect(q("fix-result")).not.toBeNull());
+    expect(calls("FixDay")).toHaveLength(1);
+
+    // The saved trip arrives, and the plan under the header is drawn anew.
+    rememberTrip(qc, tripWithToday({ version: 6n, title: "Lisbon weekend, fixed" }));
+    settle();
+    await vi.waitFor(() => expect(text()).toContain("Lisbon weekend, fixed"));
+    expect(q("fix-result")?.textContent).toContain("Moved your afternoon.");
+  });
+});
+
+describe("trip page: ?fix= links", () => {
+  it("a ?fix=rain link opens today's day with Raining pressed and makes no write", async () => {
+    h.trip = tripWithToday();
+    h.search = { fix: "rain" };
+    await mountDay();
+    await vi.waitFor(() =>
+      expect(q("fix-chip-raining")?.getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(writes()).toBe(0);
+    // The param is used up with a replace, so a remount does not open it again.
+    expect(h.search.fix).toBeUndefined();
+    expect(h.search.view).toBe("day");
+    expect(h.search.day).toBe("1");
+    const taken = h.searchWrites.find((w) => "fix" in w.next);
+    expect(taken?.replace).toBe(true);
+    expect(taken?.next.fix).toBeUndefined();
+  });
+
+  it("?swap=s1&fix=closed opens the closed picker on s1", async () => {
+    h.trip = tripWithToday();
+    h.search = { swap: "s1", fix: "closed" };
+    await mountDay();
+    await vi.waitFor(() => expect(q("fix-picker")).not.toBeNull());
+    expect(host.querySelector<HTMLInputElement>('input[value="s1"]')?.checked).toBe(true);
+    expect(writes()).toBe(0);
+    expect(h.search.swap).toBeUndefined();
+    expect(h.search.fix).toBeUndefined();
+  });
+
+  it("?fix=closed with no swap opens the picker on the next OPEN stop", async () => {
+    h.trip = tripWithToday({
+      days: [
+        day(1, [stop("s1", 0, { mark: "done" }), stop("s2", 1), stop("s3", 2)], {
+          date: isoOf(new Date()),
+        }),
+        day(2, [stop("s4", 0)], { date: isoOf(tomorrow()) }),
+      ],
+    });
+    h.search = { fix: "closed" };
+    await mountDay();
+    await vi.waitFor(() => expect(q("fix-picker")).not.toBeNull());
+    expect(host.querySelector<HTMLInputElement>('input[value="s2"]')?.checked).toBe(true);
+    expect(writes()).toBe(0);
+  });
+
+  it("with the switch off, ?swap=s1&fix=closed opens the swap picker in Overview", async () => {
+    h.fixOn = false;
+    h.trip = tripWithToday();
+    h.search = { swap: "s1", fix: "closed" };
+    await mountOverview();
+    await vi.waitFor(() => expect(h.search.swap).toBeUndefined());
+    expect(h.search.fix).toBeUndefined();
+    expect(h.search.view).toBe("overview");
+    expect(dayScreen()).toBeNull();
+    // As a ?swap= link has always done: the owner is put in edit mode.
+    expect(localStorage.getItem("loci.trip.editing.t1")).toBe("1");
+    expect(writes()).toBe(0);
+  });
+
+  it("a signed-out visitor gets a plain link", async () => {
+    h.signedIn = false;
+    h.fixOn = false;
+    h.trip = tripWithToday();
+    h.search = { fix: "rain" };
+    await mountDay();
+    await vi.waitFor(() => expect(h.search.fix).toBeUndefined());
+    expect(q("fix-chips")).toBeNull();
+    expect(writes()).toBe(0);
+  });
+
+  it("waits for the switch to answer, then takes the link", async () => {
+    h.fixKnown = false;
+    h.trip = tripWithToday();
+    h.search = { fix: "rain" };
+    await mount();
+    await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    // Still waiting: nothing is shown, and the param is still there.
+    expect(h.search.fix).toBe("rain");
+    expect(dayScreen()).toBeNull();
+    expect(host.querySelector("main")?.textContent).not.toContain("Lisbon weekend");
+    h.fixKnown = true;
+    h.bump();
+    await vi.waitFor(() =>
+      expect(q("fix-chip-raining")?.getAttribute("aria-pressed")).toBe("true"),
+    );
+    expect(writes()).toBe(0);
+  });
+
+  it("a ?fix= link on a trip with no fixable today opens as a plain link", async () => {
+    h.trip = makeTrip();
+    h.search = { fix: "rain" };
+    await mountDay();
+    await vi.waitFor(() => expect(h.search.fix).toBeUndefined());
+    expect(q("fix-chips")).toBeNull();
+    expect(host.querySelector('[aria-pressed="true"][data-testid^="fix-chip"]')).toBeNull();
+    expect(writes()).toBe(0);
+    // Nothing but the fix param was written.
+    expect(h.searchWrites.find((w) => "fix" in w.next)?.next).toEqual({ fix: undefined });
+  });
+
+  it("a stop that is not on today's day makes ?swap=&fix=closed an ordinary swap link", async () => {
+    h.trip = tripWithToday();
+    h.search = { swap: "s4", fix: "closed" };
+    await mountOverview();
+    await vi.waitFor(() => expect(h.search.swap).toBeUndefined());
+    expect(h.search.view).toBe("overview");
+    expect(q("fix-picker")).toBeNull();
+    expect(writes()).toBe(0);
   });
 });

@@ -30,6 +30,8 @@ export interface TripDaySectionProps {
   /** Whether the remove confirmation is showing; held by the page, which outlives a refetch. */
   removeConfirming?: boolean;
   onRemoveConfirming?: (open: boolean) => void;
+  /** The Fix my day chips, given on today's day only; drawn in the header after the summary. */
+  fixSlot?: JSX.Element;
 }
 
 /**
@@ -136,6 +138,7 @@ export default function TripDaySection(props: TripDaySectionProps) {
             <DayVerdictLine tally={checks()} />
           </Show>
         </p>
+        <Show when={props.fixSlot}>{(slot) => <div class="no-print">{slot()}</div>}</Show>
       </header>
 
       <div class="px-4 pb-4 pt-4">

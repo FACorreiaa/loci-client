@@ -20,7 +20,10 @@ import type { TripPage } from "~/components/trip/TripOverview";
 import TripOverviewView from "~/components/trip/TripOverviewView";
 import { hasShutStop } from "~/lib/stop-check";
 import { flattenCommentPages, useTripComments } from "~/lib/api/trip-comments";
-import { fixDayApi } from "~/lib/api/fix-day";
+import { fixDayApi, type FixChip } from "~/lib/api/fix-day";
+import { useFixMyDay, useFixMyDayKnown } from "~/lib/api/entitlements";
+import { todayOf } from "~/lib/dashboard/today";
+import { fixChipsFor } from "~/lib/fixday/eligible";
 import { useTripProposals } from "~/lib/api/trip-proposals";
 import { useAuth } from "~/contexts/AuthContext";
 import { useMarkStop, type StopMark } from "~/lib/api/gamification";
@@ -36,6 +39,7 @@ import {
   chooseView,
   dayAccessOf,
   dayIdFromParam,
+  fixFromParam,
   holdsSession,
   openingDayId,
   viewFromParam,
@@ -185,11 +189,16 @@ export default function TripEditor() {
    * co-planner. A viewer just sees the trip. Once per visit.
    */
   const [searchParams, setSearchParams] = useSearchParams();
+  /**
+   * A `?fix=` link (a push notification) is decided first: it either opens
+   * today's chips or is dropped, and only then does a `?swap=` with it run.
+   */
+  const fixPending = () => searchParams.fix !== undefined;
   createEffect(
     () => {
       const swap = typeof searchParams.swap === "string" ? searchParams.swap : undefined;
       const t = trip();
-      if (!swap || !t) return undefined;
+      if (!swap || !t || fixPending()) return undefined;
       return {
         swap,
         mode: changes(),
@@ -206,6 +215,47 @@ export default function TripEditor() {
       setReplacingStopID(hit.swap);
     },
   );
+  // ---- ?fix= links: open the chips on today's day, never send anything ----
+  const fixOn = useFixMyDay();
+  const fixKnown = useFixMyDayKnown();
+  const [fixPreset, setFixPreset] = createSignal<{ chip: FixChip; stopId?: string } | undefined>();
+  createEffect(
+    () => {
+      const t = trip();
+      // Waits for the switch to answer; a signed-out or held query counts as answered.
+      if (!fixPending() || !t || !fixKnown()) return undefined;
+      return {
+        t,
+        fix: searchParams.fix,
+        swap: typeof searchParams.swap === "string" ? searchParams.swap : undefined,
+        on: fixOn(),
+      };
+    },
+    (hit) => {
+      if (!hit) return;
+      const now = new Date();
+      const chip = fixFromParam(hit.fix);
+      const today = todayOf(hit.t, now);
+      const taken =
+        chip !== undefined &&
+        hit.on &&
+        today !== undefined &&
+        fixChipsFor(hit.t, today.day.id, now) !== undefined &&
+        (chip !== "closed" || !hit.swap || today.day.stops.some((s) => s.id === hit.swap));
+      if (!taken) {
+        // A plain link: `?swap=` then runs as it always has.
+        setSearchParams({ fix: undefined }, { replace: true });
+        return;
+      }
+      setFixPreset({ chip, stopId: hit.swap });
+      // Used up: a remount with the same link must not open the picker again.
+      setSearchParams(
+        { fix: undefined, swap: undefined, view: "day", day: String(today.day.dayNumber) },
+        { replace: true },
+      );
+    },
+  );
+
   // ---- Day (the live day screen) and Overview (everything below) ----
   //
   // What a plain link opens on is decided once per trip, when it first loads:
@@ -233,6 +283,7 @@ export default function TripEditor() {
   const linkSays = () =>
     viewFromParam(searchParams.view) !== undefined ||
     typeof searchParams.swap === "string" ||
+    fixPending() ||
     hasFragment() ||
     askedDayId() !== undefined;
   const [waitedFor, setWaitedFor] = createSignal<string | undefined>();
@@ -292,7 +343,8 @@ export default function TripEditor() {
     return viewFromParam(searchParams.view) ?? (begun?.id === t.id ? begun.view : "overview");
   });
   /** The trip is here, but not yet what its link opens on. */
-  const undecided = () => !!trip() && !viewFromParam(searchParams.view) && !started();
+  const undecided = () =>
+    !!trip() && (fixPending() || (!viewFromParam(searchParams.view) && !started()));
 
   // ---- comments read, for the count on the day screen ----
   const account = () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null);
@@ -313,7 +365,11 @@ export default function TripEditor() {
     };
   });
 
-  const showView = (next: TripViewName) => setSearchParams({ view: next });
+  const showView = (next: TripViewName) => {
+    // Leaving the day ends a link's preset: coming back must not open it again.
+    if (next === "overview") setFixPreset(undefined);
+    setSearchParams({ view: next });
+  };
   /**
    * Another day, picked on the day screen. The view is written with it: the
    * traveller is on Day and stays there, whatever the day holds (nothing, or
@@ -463,7 +519,8 @@ export default function TripEditor() {
   // every saved trip: a reorder must not remount the map.
   return (
     <Show
-      when={view() === "day" ? trip() : undefined}
+      // A `?fix=` link is decided before either view is drawn (see `undecided`).
+      when={view() === "day" && !fixPending() ? trip() : undefined}
       fallback={
         <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
           <Show when={tripQuery.isLoading || undecided()}>
@@ -498,6 +555,7 @@ export default function TripEditor() {
           onOverview={() => showView("overview")}
           overviewWaiting={overviewWaiting()}
           aboveTabBar={!!user()}
+          fixPreset={fixPreset()}
         />
       )}
     </Show>
