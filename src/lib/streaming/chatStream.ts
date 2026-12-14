@@ -43,6 +43,7 @@ import type {
 } from "@/lib/api/types";
 import { capture } from "~/lib/analytics";
 import { logger } from "~/lib/logger";
+import { guessTimezone } from "~/lib/locale";
 import { domainName } from "./domain-name";
 import { accessibleRouteFromProto, type AccessibleRoute } from "~/lib/accessibility";
 
@@ -383,6 +384,7 @@ export const buildRequest = (params: ChatStreamParams) =>
       ...(params.rendersTripEdit ? [ClientCapability.TRIP_EDIT] : []),
     ],
     intent: params.intent === "search" ? ChatIntent.SEARCH : undefined,
+    timezone: guessTimezone(),
   });
 
 const SEARCH_EVENTS: ReadonlySet<LociStreamEvent["kind"]> = new Set([

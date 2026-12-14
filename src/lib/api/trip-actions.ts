@@ -10,6 +10,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import type { TripDraft as ProtoTripDraft } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { chatService } from "@/lib/api";
+import { guessTimezone } from "~/lib/locale";
 import { editQuotaReason } from "~/lib/quota-error";
 
 /** Components take this so tests can fake it. */
@@ -22,10 +23,23 @@ export interface TripActionApi {
   dismiss(proposalId: string): Promise<void>;
 }
 
+/** The confirm as sent: it carries the device zone, which the server reads "today" in. */
+export const applyRequest = (
+  proposalId: string,
+  optionIndex: number | undefined,
+  baseVersion: bigint,
+) =>
+  create(ApplyTripActionRequestSchema, {
+    proposalId,
+    optionIndex,
+    baseVersion,
+    timezone: guessTimezone(),
+  });
+
 export const tripActionApi: TripActionApi = {
   async apply(proposalId, optionIndex, baseVersion) {
     const res = await chatService.applyTripAction(
-      create(ApplyTripActionRequestSchema, { proposalId, optionIndex, baseVersion }),
+      applyRequest(proposalId, optionIndex, baseVersion),
     );
     return { trip: res.trip, confirmation: res.confirmation };
   },

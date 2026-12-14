@@ -16,6 +16,8 @@ import {
   type ActionProposal,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { chatService } from "@/lib/api";
+import { guessTimezone } from "~/lib/locale";
+import { fixReasonOf, fixStopId, type FixChip } from "./fix-day";
 import { useAppQuery } from "./authed-query";
 import { mapPublicUser, type PublicUser } from "./social";
 import { mapTrip, rememberTrip, toProtoStop, tripKeys, type TripStop } from "./trips";
@@ -26,7 +28,8 @@ export type SuggestedChange =
   | { kind: "addStop"; dayId: string; stop: TripStop }
   | { kind: "removeStop"; stopId: string }
   | { kind: "replaceStop"; stopId: string; replacement: TripStop }
-  | { kind: "moveStop"; stopId: string; toDayId: string; toIndex: number };
+  | { kind: "moveStop"; stopId: string; toDayId: string; toIndex: number }
+  | { kind: "fixDay"; dayId: string; chip: FixChip; stopId?: string };
 
 export type ProposalReaction = -1 | 0 | 1;
 
@@ -91,6 +94,17 @@ const toProtoAction = (c: SuggestedChange) => {
           value: { stopId: c.stopId, toDayId: c.toDayId, toIndex: c.toIndex },
         },
       });
+    case "fixDay":
+      return create(TripActionSchema, {
+        kind: {
+          case: "fixDay",
+          value: {
+            reason: fixReasonOf(c.chip),
+            dayId: c.dayId,
+            stopId: fixStopId(c.chip, c.stopId) ?? "",
+          },
+        },
+      });
   }
 };
 
@@ -130,19 +144,28 @@ export const useTripProposals = (tripId: () => string | undefined, enabled: () =
     },
   }));
 
+interface ProposeInput {
+  tripId: string;
+  baseVersion: bigint;
+  change: SuggestedChange;
+}
+
+/** The suggestion as sent; it carries the device zone, which the server reads "today" in. */
+export const proposeRequest = (i: ProposeInput) =>
+  create(ProposeTripChangeRequestSchema, {
+    tripId: i.tripId,
+    baseVersion: i.baseVersion,
+    action: toProtoAction(i.change),
+    timezone: guessTimezone(),
+  });
+
+export const proposeTripChange = async (i: ProposeInput): Promise<TripProposal> =>
+  mapProposal(await chatService.proposeTripChange(proposeRequest(i)));
+
 export const useProposeTripChange = () => {
   const qc = useQueryClient();
   return useMutation(() => ({
-    mutationFn: async (i: { tripId: string; baseVersion: bigint; change: SuggestedChange }) =>
-      mapProposal(
-        await chatService.proposeTripChange(
-          create(ProposeTripChangeRequestSchema, {
-            tripId: i.tripId,
-            baseVersion: i.baseVersion,
-            action: toProtoAction(i.change),
-          }),
-        ),
-      ),
+    mutationFn: proposeTripChange,
     onSuccess: (_p, vars) => {
       void qc.invalidateQueries({ queryKey: proposalKeys.forTrip(vars.tripId) });
     },

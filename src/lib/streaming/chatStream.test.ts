@@ -426,3 +426,10 @@ describe("accessible route events", () => {
     });
   });
 });
+
+describe("buildRequest", () => {
+  it("every chat request carries the device zone", () =>
+    expect(buildRequest({ message: "m" }).timezone).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ));
+});
