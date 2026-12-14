@@ -138,7 +138,8 @@ export default function TripDaySection(props: TripDaySectionProps) {
             <DayVerdictLine tally={checks()} />
           </Show>
         </p>
-        <Show when={props.fixSlot}>{(slot) => <div class="no-print">{slot()}</div>}</Show>
+        {/* No wrapper: with the switch off the chips draw nothing at all. */}
+        {props.fixSlot}
       </header>
 
       <div class="px-4 pb-4 pt-4">

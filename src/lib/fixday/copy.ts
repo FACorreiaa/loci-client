@@ -1,6 +1,7 @@
 // Every "Fix my day" string, verbatim from design §4. Server summaries and `why`
 // lines are shown as the server wrote them and never go through here.
 import { ABORTED_FALLBACK, EDIT_LIMIT_FALLBACK } from "~/lib/quota-error";
+import { FIX_STALE_UNDO } from "./stale-copy";
 
 export const FIX_COPY = {
   section: "Fix my day",
@@ -16,8 +17,7 @@ export const FIX_COPY = {
   working: "Fixing your day…",
   undo: "Undo",
   undone: "Change undone",
-  undoStaleFix:
-    "This trip has changed since. Re-open the skipped stops on the day, or use History to go back.",
+  undoStaleFix: FIX_STALE_UNDO,
   hoursUnverified: "hours not verified",
   offline: "Fix my day needs a connection.",
   sent: "Sent to the trip's planner.",

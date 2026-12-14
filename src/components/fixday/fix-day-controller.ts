@@ -40,7 +40,11 @@ export interface FixDayDeps {
 export interface FixDayControllerInput {
   trip: () => Trip;
   dayId: () => string;
-  role: () => FixRole;
+  /**
+   * Who taps, for the day the chips are drawn on. Undefined when that day
+   * gets no chips: then nothing runs. Never default it to a role.
+   */
+  role: () => FixRole | undefined;
   online: () => boolean;
   deps: () => FixDayDeps;
   position: () => Promise<TapCoords | undefined>;
@@ -224,9 +228,9 @@ export function createFixDay(p: FixDayControllerInput) {
   }
 
   function run(chip: FixChip, stopId?: string) {
-    if (running || !p.online()) return;
-    running = true;
     const role = p.role();
+    if (running || !p.online() || !role) return;
+    running = true;
     const at: RunAt = {
       tripId: p.trip().id,
       dayId: p.dayId(),
@@ -298,12 +302,12 @@ export function createFixDay(p: FixDayControllerInput) {
   createEffect(
     () => {
       const ask = presetAsk();
-      return ask ? { ask, open: openStops() } : undefined;
+      return ask ? { ask, open: openStops(), role: p.role() } : undefined;
     },
     (v) => {
       if (!v) return;
       setPresetAsk(undefined);
-      if (running) return;
+      if (running || !v.role) return;
       setChosen(v.ask.chip);
       if (v.ask.chip === "closed" && v.open.length > 0) openPicker(v.open, v.ask.stopId);
     },
@@ -330,7 +334,7 @@ export function createFixDay(p: FixDayControllerInput) {
       setPresetAsk({ chip, stopId });
     },
     tap(chip: FixChip) {
-      if (running || !p.online()) return;
+      if (running || !p.online() || !p.role()) return;
       const open = chip === "closed" ? openStops() : [];
       if (open.length > 0) {
         setChosen(chip);

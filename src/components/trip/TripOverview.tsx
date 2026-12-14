@@ -455,28 +455,43 @@ export default function TripOverview(props: { page: TripPage }) {
   // Fix my day. The controller is held here, outside the keyed block below, so
   // the result row, Undo and a retry in flight survive the plan being drawn
   // anew when the fixed trip lands in the cache.
+  //
+  // Each host (this, the Today band, the live day) owns its own controller. The
+  // inline result row and its Undo are lost on a switch of view; the toast still
+  // offers Undo, and a second run of the same fix is answered by the server's
+  // Aborted.
   const lastTrip = createMemo((was: Trip | undefined) => trip() ?? was);
-  const todayDayId = () => {
-    const t = trip();
-    return (t && todayOf(t, new Date())?.day.id) ?? "";
-  };
-  const chipRole = () => {
-    const t = trip();
-    return t ? fixChipsFor(t, todayDayId(), new Date()) : undefined;
-  };
+  /**
+   * Today's day and the reader's role on it, worked out once from the plan and
+   * read both where the chips are drawn and by a tap. So the chips stay with the
+   * day they were drawn under: a tap after midnight sends that day (the server
+   * answers with its not-today line), and an owner's tap is never a suggestion.
+   */
+  const fixToday = createMemo(
+    () => {
+      const t = plan();
+      if (!t) return undefined;
+      const now = new Date();
+      const day = todayOf(t, now)?.day;
+      const role = day ? fixChipsFor(t, day.id, now) : undefined;
+      return day && role ? { dayId: day.id, role } : undefined;
+    },
+    { equals: (a, b) => a?.dayId === b?.dayId && a?.role === b?.role },
+  );
   const fix = useFixDay({
     trip: () => lastTrip()!,
-    dayId: todayDayId,
-    // Read only by a tap, and only on a day the chips are mounted for a role.
-    // Without one, the lesser role: it sends a suggestion, never an edit.
-    role: () => chipRole() ?? "co_planner",
+    dayId: () => fixToday()?.dayId ?? "",
+    // No fallback: with no role the chips are not drawn, and a tap does nothing.
+    role: () => fixToday()?.role,
     online,
     flush: marks.flush,
     dropTicks: marks.drop,
   });
-  const fixSlotFor = (t: Trip, day: TripDay) => {
-    const role = fixChipsFor(t, day.id, new Date());
-    return role ? <FixChips fix={fix} role={role} online={online()} /> : undefined;
+  const fixSlotFor = (day: TripDay) => {
+    const today = fixToday();
+    return today?.dayId === day.id ? (
+      <FixChips fix={fix} role={today.role} online={online()} class="no-print mt-4" />
+    ) : undefined;
   };
   return (
     <>
@@ -684,7 +699,7 @@ export default function TripOverview(props: { page: TripPage }) {
                     onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
                     removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
                     dotColor={colorForMapDay(day.dayNumber - 1)}
-                    fixSlot={fixSlotFor(t, day)}
+                    fixSlot={fixSlotFor(day)}
                     addSlot={
                       stopControls() ? (
                         <PlacePicker

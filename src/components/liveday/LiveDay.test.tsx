@@ -19,9 +19,10 @@ import { clearEditHighlights, setEditHighlights } from "@/lib/trips/edit-highlig
 import LiveDay from "./LiveDay";
 import type { LiveDayAccess, LiveDayApi, LiveDayProps, LiveLocation } from "./types";
 
-// The server's switch for the chips; on.
+// The server's switch for the chips; on unless a test turns it off.
+const fixSwitch = vi.hoisted(() => ({ on: true }));
 vi.mock("~/lib/api/entitlements", () => ({
-  useFixMyDay: () => () => true,
+  useFixMyDay: () => () => fixSwitch.on,
   noteFixMyDayOff: () => false,
 }));
 
@@ -1237,5 +1238,19 @@ describe("Fix my day on the live day", () => {
   it("no chips for a reader who is not the owner or a co-planner", () => {
     mount({ trip: { ...todayTrip(), viewerRole: "viewer" }, fixDay });
     expect(chips()).toBeNull();
+  });
+
+  it("with the switch off, nothing at all is drawn: no chips and no empty strip", () => {
+    fixSwitch.on = false;
+    try {
+      mount({ trip: todayTrip(), fixDay });
+      expect(chips()).toBeNull();
+      // No bordered strip left behind between the header and the list.
+      const header = host.querySelector("header");
+      const next = header?.nextElementSibling;
+      expect(next?.classList.contains("ld-scroll")).toBe(true);
+    } finally {
+      fixSwitch.on = true;
+    }
   });
 });

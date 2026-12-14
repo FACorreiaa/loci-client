@@ -1,18 +1,10 @@
 // On a trip day the desk leads with the day itself: which day, the next stop,
 // and the way back into the plan. The prompt box moves below it.
 import { For, Show } from "solid-js";
-import { useQueryClient } from "@tanstack/solid-query";
-import { useAuth } from "~/contexts/AuthContext";
-import FixChips, { useFixDay } from "~/components/fixday/FixChips";
-import { createOnline } from "~/components/liveday/online";
-import { createTripMarks, sharedMarksOptions } from "~/components/liveday/trip-marks";
+import LazyPart from "~/components/LazyPart";
 import { useFixMyDay } from "~/lib/api/entitlements";
-import { useMarkStop } from "~/lib/api/gamification";
-import { tripKeys } from "~/lib/api/trips";
-import { getAuthToken } from "~/lib/auth/tokens";
-import { fixChipsFor, type FixRole } from "~/lib/fixday/eligible";
-import { holdsSession } from "~/lib/trips/live-day-host";
-import { currentOfflineUserId } from "~/lib/trip-offline-cache";
+import { isChunkLoadFailure } from "~/lib/lazyChunk";
+import { dayAccessOf } from "~/lib/trips/live-day-host";
 import { ArrowRight, MapPin } from "~/ui/icons";
 import type { TripToday } from "~/lib/dashboard/today";
 import { plural } from "~/lib/dashboard/format";
@@ -22,51 +14,24 @@ interface Props {
   today: TripToday;
 }
 
-/**
- * The chips, with the ticks they flush and drop. Mounted only when the day
- * gets chips, so a viewer, a travel day or another day builds no ticks and
- * sends none. Kept ticks go out only while the switch is on.
- */
-function FixBlock(props: { today: TripToday; role: () => FixRole }) {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  const markStop = useMarkStop();
-  const switchOn = useFixMyDay();
-  const online = createOnline();
-  const invalidateList = () => qc.invalidateQueries({ queryKey: tripKeys.list() });
+// The chips are their own download (TodayFix): fetched only for the trip's
+// owner while the switch is on, so the desk's first load carries none of them.
+const loadTodayFix = () => import("./TodayFix");
 
-  const marks = createTripMarks({
-    ...sharedMarksOptions,
-    tripId: () => props.today.trip.id,
-    accountId: () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null),
-    may: switchOn,
-    online,
-    mark: (input) =>
-      markStop.mutate({
-        tripId: input.tripId,
-        dayId: input.dayId,
-        stopId: input.stopId,
-        mark: input.status,
-      }),
-    onSaved: () => void invalidateList(),
-    reread: invalidateList,
-  });
-  const fix = useFixDay({
-    trip: () => props.today.trip,
-    dayId: () => props.today.day.id,
-    role: () => props.role(),
-    online,
-    flush: marks.flush,
-    dropTicks: marks.drop,
-  });
-
-  return <FixChips fix={fix} role={props.role()} online={online()} />;
-}
+/** A chips download that failed leaves the band as it was; any other error goes on. */
+const noChips = (error: unknown) => {
+  if (!isChunkLoadFailure(error)) throw error;
+  return null;
+};
 
 export default function TodayBand(props: Props) {
   const city = () =>
     props.today.day.cityName || props.today.trip.cityName || props.today.trip.title;
-  const chipRole = () => fixChipsFor(props.today.trip, props.today.day.id, new Date());
+  const fixOn = useFixMyDay();
+  // A cheap first gate, so a viewer, a co-planner or a travel day never fetch
+  // the chips; TodayFix checks again with the full rule.
+  const mayFix = () =>
+    fixOn() && !props.today.day.travelDay && dayAccessOf(props.today.trip, true) === "owner";
   const stops = () => [...props.today.day.stops].sort((a, b) => a.orderIndex - b.orderIndex);
 
   return (
@@ -103,7 +68,11 @@ export default function TodayBand(props: Props) {
         )}
       </Show>
 
-      <Show when={chipRole()}>{(role) => <FixBlock today={props.today} role={role} />}</Show>
+      <Show when={mayFix()}>
+        <LazyPart load={loadTodayFix} loading={null} failed={noChips}>
+          {(TodayFix) => <TodayFix today={props.today} />}
+        </LazyPart>
+      </Show>
 
       <Show when={stops().length > 1}>
         <ol class="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-coord text-[11px] uppercase tracking-[0.1em] text-muted-foreground">

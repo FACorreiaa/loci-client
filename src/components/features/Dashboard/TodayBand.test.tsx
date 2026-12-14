@@ -15,6 +15,46 @@ vi.mock("~/lib/api/entitlements", async () => {
 vi.mock("~/contexts/AuthContext", () => ({ useAuth: () => ({ user: () => undefined }) }));
 vi.mock("~/lib/api/gamification", () => ({ useMarkStop: () => ({ mutate: vi.fn() }) }));
 
+// The band's wiring: what the chips flush and drop, and what they send.
+const wire = vi.hoisted(() => ({
+  order: [] as string[],
+  may: [] as (() => boolean)[],
+}));
+vi.mock("~/components/liveday/trip-marks", async (orig) => ({
+  ...(await orig<typeof import("~/components/liveday/trip-marks")>()),
+  createTripMarks: (o: { may: () => boolean }) => {
+    wire.may.push(o.may);
+    return {
+      flush: async () => {
+        wire.order.push("flush");
+      },
+      drop: (ids: string[]) => {
+        wire.order.push(`drop:${ids.join(",")}`);
+      },
+    };
+  },
+}));
+vi.mock("~/lib/api/fix-day", async (orig) => {
+  const real = await orig<typeof import("~/lib/api/fix-day")>();
+  const { create } = await import("@bufbuild/protobuf");
+  const { FixChangeKind, FixDayResponseSchema } =
+    await import("@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js");
+  return {
+    ...real,
+    fixDayApi: {
+      fixDay: async () => {
+        wire.order.push("fixDay");
+        return create(FixDayResponseSchema, {
+          priorVersion: 1n,
+          appliedVersion: 2n,
+          summary: "Moved your afternoon.",
+          changes: [{ kind: FixChangeKind.RETIMED, stopId: "s2", why: "Later." }],
+        });
+      },
+    },
+  };
+});
+
 import { TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { createComponent, flush } from "solid-js";
@@ -40,7 +80,14 @@ const stop = (id: string, orderIndex: number, mark?: TripStop["mark"]) =>
     mark,
   }) as TripStop;
 
-const tripWith = (o: { travelDay?: boolean; owner?: string; stops?: TripStop[] } = {}): Trip => ({
+const tripWith = (
+  o: {
+    travelDay?: boolean;
+    owner?: string;
+    viewerRole?: Trip["viewerRole"];
+    stops?: TripStop[];
+  } = {},
+): Trip => ({
   id: "t1",
   userId: "u1",
   cityName: "Lisbon",
@@ -60,6 +107,7 @@ const tripWith = (o: { travelDay?: boolean; owner?: string; stops?: TripStop[] }
   owner: o.owner
     ? { id: o.owner, username: "x", displayName: "X", avatarUrl: "", homeCity: "" }
     : undefined,
+  viewerRole: o.viewerRole,
   version: 1n,
   createdAt: "",
   updatedAt: "",
@@ -74,6 +122,8 @@ afterEach(() => {
   host = undefined;
   dispose = undefined;
   setOn(true);
+  wire.order = [];
+  wire.may = [];
 });
 
 const mount = (trip: Trip) => {
@@ -96,22 +146,56 @@ const mount = (trip: Trip) => {
 
 const chips = () => host!.querySelector('[data-testid="fix-chips"]');
 
+/** Lets the chips' own download and any run settle. */
+const settleAll = async () => {
+  for (let i = 0; i < 5; i++) {
+    await new Promise((r) => setTimeout(r, 0));
+    flush();
+  }
+};
+
 describe("TodayBand chips", () => {
-  it("shows chips for the owner on today's day", () => {
+  it("shows chips for the owner on today's day", async () => {
     mount(tripWith());
-    expect(chips()).not.toBeNull();
+    await vi.waitFor(() => expect(chips()).not.toBeNull());
     expect(host!.querySelector('[data-testid="fix-chip-raining"]')).not.toBeNull();
   });
 
-  it.each(["switch off", "travel day", "not the owner"])("no chips: %s", (why) => {
-    if (why === "switch off") setOn(false);
-    mount(
-      tripWith({
-        travelDay: why === "travel day" ? true : undefined,
-        owner: why === "not the owner" ? "someone-else" : undefined,
-      }),
+  it.each(["switch off", "travel day", "not the owner", "a co-planner"])(
+    "no chips: %s",
+    async (why) => {
+      if (why === "switch off") setOn(false);
+      mount(
+        tripWith({
+          travelDay: why === "travel day" ? true : undefined,
+          owner: why === "not the owner" || why === "a co-planner" ? "someone-else" : undefined,
+          viewerRole: why === "a co-planner" ? "co_planner" : undefined,
+        }),
+      );
+      await settleAll();
+      expect(chips()).toBeNull();
+      // No ticks are built, so none are kept or sent from the band.
+      expect(wire.may).toHaveLength(0);
+    },
+  );
+
+  it("a tap flushes the kept ticks, then fixes, then drops the changed stops' ticks", async () => {
+    mount(tripWith());
+    await vi.waitFor(() => expect(chips()).not.toBeNull());
+    expect(wire.may[0]?.()).toBe(true);
+    host!.querySelector<HTMLElement>('[data-testid="fix-chip-raining"]')!.click();
+    await vi.waitFor(() =>
+      expect(host!.querySelector('[data-testid="fix-result"]')).not.toBeNull(),
     );
-    expect(chips()).toBeNull();
+    expect(wire.order).toEqual(["flush", "fixDay", "drop:s2"]);
+  });
+
+  it("the marks may send only while the switch is on", async () => {
+    mount(tripWith());
+    await vi.waitFor(() => expect(chips()).not.toBeNull());
+    setOn(false);
+    flush();
+    expect(wire.may[0]?.()).toBe(false);
   });
 });
 

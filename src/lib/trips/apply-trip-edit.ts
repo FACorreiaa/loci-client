@@ -4,7 +4,7 @@
 import type { QueryClient } from "@tanstack/solid-query";
 import { createStore } from "solid-js";
 import { isTripConflict, rememberTrip, tripKeys, tripTracking, type Trip } from "~/lib/api/trips";
-import { FIX_COPY } from "~/lib/fixday/copy";
+import { FIX_STALE_UNDO } from "~/lib/fixday/stale-copy";
 import { logger } from "~/lib/logger";
 import { dismissToast, showToast } from "~/lib/toast-store";
 import { toastForMark } from "./mark-toast";
@@ -126,7 +126,7 @@ export async function undoTripEdit(
       void qc.invalidateQueries({ queryKey: tripKeys.versions(view.tripId) });
       showToast({
         id: toastId(view),
-        title: view.fix ? FIX_COPY.undoStaleFix : STALE_MESSAGE,
+        title: view.fix ? FIX_STALE_UNDO : STALE_MESSAGE,
         ttlMs: TRIP_EDIT_UNDO_TTL_MS,
       });
     } else {

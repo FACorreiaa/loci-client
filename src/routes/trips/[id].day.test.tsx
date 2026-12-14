@@ -1006,6 +1006,53 @@ describe("trip page: Fix my day chips on Overview", () => {
   });
 });
 
+const noon = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0);
+/** The day screen's tab for day `n`. */
+const tab = (n: number) =>
+  [...host.querySelectorAll<HTMLElement>('[role="tab"]')].find((b) =>
+    b.textContent?.startsWith(`Day ${n}`),
+  );
+
+describe("trip page: Overview chips stay with the day they were drawn under", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("a tap after midnight sends the day the chips sit under", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const today = noon(new Date());
+    vi.setSystemTime(today);
+    h.trip = tripWithToday();
+    h.search = { view: "overview" };
+    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 5n, summary: "Nothing to fix." };
+    await mountOverview();
+    await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
+    vi.setSystemTime(new Date(today.getTime() + 86_400_000));
+    click(q("fix-chip-raining"));
+    await vi.waitFor(() => expect(calls("FixDay")).toHaveLength(1));
+    expect(calls("FixDay")[0].message.dayId).toBe("d1");
+  });
+
+  it("on the trip's last day, the owner's tap after midnight is a fix, never a suggestion", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const today = noon(new Date());
+    vi.setSystemTime(today);
+    h.trip = makeTrip({
+      days: [day(1, [stop("s1", 0), stop("s2", 1)], { date: isoOf(today) })],
+    });
+    h.search = { view: "overview" };
+    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 5n, summary: "Nothing to fix." };
+    await mountOverview();
+    await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
+    vi.setSystemTime(new Date(today.getTime() + 86_400_000));
+    click(q("fix-chip-raining"));
+    await vi.waitFor(() => expect(calls("FixDay")).toHaveLength(1));
+    expect(calls("FixDay")[0].message.dayId).toBe("d1");
+    expect(h.proposed).toHaveLength(0);
+    expect(calls("ProposeTripChange")).toHaveLength(0);
+  });
+});
+
 describe("trip page: ?fix= links", () => {
   it("a ?fix=rain link opens today's day with Raining pressed and makes no write", async () => {
     h.trip = tripWithToday();
@@ -1048,6 +1095,23 @@ describe("trip page: ?fix= links", () => {
     await mountDay();
     await vi.waitFor(() => expect(q("fix-picker")).not.toBeNull());
     expect(host.querySelector<HTMLInputElement>('input[value="s2"]')?.checked).toBe(true);
+    expect(writes()).toBe(0);
+  });
+
+  it("a link's picker does not come back after another day and back", async () => {
+    h.trip = tripWithToday();
+    h.search = { fix: "closed" };
+    await mountDay();
+    await vi.waitFor(() => expect(q("fix-picker")).not.toBeNull());
+    click(tab(2));
+    await vi.waitFor(() => expect(h.search.day).toBe("2"));
+    expect(q("fix-picker")).toBeNull();
+    click(tab(1));
+    await vi.waitFor(() => expect(h.search.day).toBe("1"));
+    await vi.waitFor(() => expect(q("fix-chips")).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    settle();
+    expect(q("fix-picker")).toBeNull();
     expect(writes()).toBe(0);
   });
 

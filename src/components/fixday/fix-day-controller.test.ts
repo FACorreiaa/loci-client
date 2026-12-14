@@ -796,3 +796,35 @@ describe("createFixDay: presets after a cancel, a dismiss or a run", () => {
     expect(s.fix.phase()).toEqual({ kind: "picking", stopId: "s2" });
   });
 });
+
+describe("createFixDay: no role, no run", () => {
+  it("with no role a tap, a confirm and a preset do nothing; the role never falls back", async () => {
+    const fixDay = vi.fn(async (_i: FixDayInput) => applied());
+    const propose = vi.fn(async () => ({}));
+    let fix!: ReturnType<typeof createFixDay>;
+    createRoot((d) => {
+      disposers.push(d);
+      fix = createFixDay({
+        trip: () => makeTrip(openDay),
+        dayId: () => "d1",
+        role: () => undefined,
+        online: () => true,
+        deps: () => ({ fixDay, fetchTrip: vi.fn(), propose }),
+        position: async () => undefined,
+        apply: vi.fn(),
+        switchedOff: () => false,
+        track: vi.fn(),
+        now: () => NOW,
+      });
+    });
+    fix.tap("raining");
+    fix.tap("closed");
+    fix.preset("closed", "s2");
+    await settle();
+    fix.confirm();
+    await settle();
+    expect(fixDay).not.toHaveBeenCalled();
+    expect(propose).not.toHaveBeenCalled();
+    expect(fix.phase()).toEqual({ kind: "idle" });
+  });
+});

@@ -23,7 +23,8 @@ export type FixDayController = ReturnType<typeof createFixDay>;
 export interface UseFixDayInput {
   trip: () => Trip;
   dayId: () => string;
-  role: () => FixRole;
+  /** The role on the day the chips are drawn under; undefined means no run. */
+  role: () => FixRole | undefined;
   online: () => boolean;
   flush?: () => Promise<void>;
   dropTicks?: (stopIds: string[]) => void;
@@ -68,6 +69,12 @@ export interface FixChipsProps {
   role: FixRole;
   online: boolean;
   preset?: { chip: FixChip; stopId?: string };
+  /**
+   * The section's own classes, in place of the default top margin. A host's
+   * spacing or border goes here, never on a wrapper: with the switch off the
+   * section is not drawn at all, and a wrapper would be left empty.
+   */
+  class?: string;
 }
 
 const CHIPS: FixChip[] = ["running_late", "raining", "closed", "cut_one"];
@@ -186,7 +193,7 @@ export default function FixChips(props: FixChipsProps): JSX.Element {
     // isn't available right now." stays after an Unimplemented) and a result
     // row whose Undo still works.
     <Show when={on() || said() || done()}>
-      <section data-testid="fix-chips" aria-label={label()} class="mt-4">
+      <section data-testid="fix-chips" aria-label={label()} class={props.class ?? "mt-4"}>
         <Show when={on()}>
           <p class="font-coord mb-2 text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
             {label()}

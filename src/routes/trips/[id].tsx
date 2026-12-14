@@ -218,7 +218,15 @@ export default function TripEditor() {
   // ---- ?fix= links: open the chips on today's day, never send anything ----
   const fixOn = useFixMyDay();
   const fixKnown = useFixMyDayKnown();
-  const [fixPreset, setFixPreset] = createSignal<{ chip: FixChip; stopId?: string } | undefined>();
+  // Held with the trip it was taken for: another trip in this same mounted
+  // route drops it. Cleared when the traveller leaves the day it opened on.
+  const [heldPreset, setFixPreset] = createSignal<
+    { tripId: string; chip: FixChip; stopId?: string } | undefined
+  >();
+  const fixPreset = () => {
+    const held = heldPreset();
+    return held && held.tripId === params.id ? { chip: held.chip, stopId: held.stopId } : undefined;
+  };
   createEffect(
     () => {
       const t = trip();
@@ -247,7 +255,7 @@ export default function TripEditor() {
         setSearchParams({ fix: undefined }, { replace: true });
         return;
       }
-      setFixPreset({ chip, stopId: hit.swap });
+      setFixPreset({ tripId: hit.t.id, chip, stopId: hit.swap });
       // Used up: a remount with the same link must not open the picker again.
       setSearchParams(
         { fix: undefined, swap: undefined, view: "day", day: String(today.day.dayNumber) },
@@ -376,6 +384,8 @@ export default function TripEditor() {
    * a day spent travelling). Only a link opens such a day on Overview.
    */
   const showDay = (id: string) => {
+    // Another day ends a link's preset too: coming back must not open it again.
+    setFixPreset(undefined);
     const day = trip()?.days.find((d) => d.id === id);
     if (day) setSearchParams({ day: String(day.dayNumber), view: "day" }, { replace: true });
   };

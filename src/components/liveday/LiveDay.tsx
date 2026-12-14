@@ -126,6 +126,11 @@ export default function LiveDay(props: LiveDayProps) {
 /**
  * The chips with the ticks they flush and drop. Mounted only when the day gets
  * chips for a role, so the hook runs for no viewer, travel day or other day.
+ *
+ * Each host (this, the Today band, the Overview) owns its own controller. The
+ * inline result row and its Undo are lost on a switch of view; the toast still
+ * offers Undo, and a second run of the same fix is answered by the server's
+ * Aborted.
  */
 function FixBlock(props: {
   trip: Trip;
@@ -150,10 +155,16 @@ function FixBlock(props: {
     dropTicks: (ids) => props.ctl.dropTicks(ids),
     onTrip: (t) => props.onTrip(t),
   });
+  // The strip's border and spacing are the section's own: with the switch off
+  // FixChips draws nothing, and an empty bordered wrapper would be left behind.
   return (
-    <div class="max-h-[40%] flex-none overflow-y-auto border-b border-border px-4 py-2">
-      <FixChips fix={fix} role={props.role()} online={props.online()} preset={props.preset} />
-    </div>
+    <FixChips
+      fix={fix}
+      role={props.role()}
+      online={props.online()}
+      preset={props.preset}
+      class="max-h-[40%] flex-none overflow-y-auto border-b border-border px-4 py-2"
+    />
   );
 }
 
