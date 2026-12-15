@@ -1,6 +1,10 @@
 // On a trip day the desk leads with the day itself: which day, the next stop,
 // and the way back into the plan. The prompt box moves below it.
 import { For, Show } from "solid-js";
+import LazyPart from "~/components/LazyPart";
+import { useFixMyDay } from "~/lib/api/entitlements";
+import { isChunkLoadFailure } from "~/lib/lazyChunk";
+import { dayAccessOf } from "~/lib/trips/live-day-host";
 import { ArrowRight, MapPin } from "~/ui/icons";
 import type { TripToday } from "~/lib/dashboard/today";
 import { plural } from "~/lib/dashboard/format";
@@ -10,9 +14,24 @@ interface Props {
   today: TripToday;
 }
 
+// The chips are their own download (TodayFix): fetched only for the trip's
+// owner while the switch is on, so the desk's first load carries none of them.
+const loadTodayFix = () => import("./TodayFix");
+
+/** A chips download that failed leaves the band as it was; any other error goes on. */
+const noChips = (error: unknown) => {
+  if (!isChunkLoadFailure(error)) throw error;
+  return null;
+};
+
 export default function TodayBand(props: Props) {
   const city = () =>
     props.today.day.cityName || props.today.trip.cityName || props.today.trip.title;
+  const fixOn = useFixMyDay();
+  // A cheap first gate, so a viewer, a co-planner or a travel day never fetch
+  // the chips; TodayFix checks again with the full rule.
+  const mayFix = () =>
+    fixOn() && !props.today.day.travelDay && dayAccessOf(props.today.trip, true) === "owner";
   const stops = () => [...props.today.day.stops].sort((a, b) => a.orderIndex - b.orderIndex);
 
   return (
@@ -24,7 +43,11 @@ export default function TodayBand(props: Props) {
 
       <Show
         when={props.today.next}
-        fallback={<p class="mt-3 text-sm text-muted-foreground">Nothing planned today yet.</p>}
+        fallback={
+          <Show when={props.today.day.stops.length === 0}>
+            <p class="mt-3 text-sm text-muted-foreground">Nothing planned today yet.</p>
+          </Show>
+        }
       >
         {(next) => (
           <div class="mt-4 flex items-start gap-3">
@@ -43,6 +66,12 @@ export default function TodayBand(props: Props) {
             </div>
           </div>
         )}
+      </Show>
+
+      <Show when={mayFix()}>
+        <LazyPart load={loadTodayFix} loading={null} failed={noChips}>
+          {(TodayFix) => <TodayFix today={props.today} />}
+        </LazyPart>
       </Show>
 
       <Show when={stops().length > 1}>

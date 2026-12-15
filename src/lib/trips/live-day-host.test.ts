@@ -5,6 +5,7 @@ import {
   dayAccessOf,
   dayIdFromParam,
   dayOpens,
+  fixFromParam,
   holdsSession,
   itineraryScreen,
   openingDayId,
@@ -163,5 +164,18 @@ describe("itineraryScreen", () => {
   it("is Overview once the traveller picks it, and the day again when they go back", () => {
     expect(itineraryScreen({ ...ready, picked: "overview" })).toBe("overview");
     expect(itineraryScreen({ ...ready, picked: "day" })).toBe("day");
+  });
+});
+
+describe("fixFromParam", () => {
+  it("reads the four fix words and nothing else", () => {
+    expect(fixFromParam("late")).toBe("running_late");
+    expect(fixFromParam("rain")).toBe("raining");
+    expect(fixFromParam("closed")).toBe("closed");
+    expect(fixFromParam("cut")).toBe("cut_one");
+    expect(fixFromParam("x")).toBeUndefined();
+    expect(fixFromParam("raining")).toBeUndefined();
+    expect(fixFromParam(undefined)).toBeUndefined();
+    expect(fixFromParam(["rain"])).toBeUndefined();
   });
 });

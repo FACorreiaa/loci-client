@@ -9,7 +9,10 @@ import {
   ProposalSource,
   ProposalStatus,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
-import { applyErrorMessage, mapProposal } from "./trip-proposals";
+import { FixReason } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
+import { applyErrorMessage, mapProposal, proposeRequest } from "./trip-proposals";
+
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 describe("mapProposal", () => {
   it("maps a co-planner's suggestion with its reactions", () => {
@@ -69,4 +72,43 @@ describe("applyErrorMessage", () => {
     );
     expect(applyErrorMessage(new ConnectError("nope", Code.PermissionDenied))).toMatch(/planner/);
   });
+});
+
+describe("proposeRequest", () => {
+  it("a fix suggestion is a FixDayAction with the device zone", () => {
+    const req = proposeRequest({
+      tripId: "t1",
+      baseVersion: 4n,
+      change: { kind: "fixDay", dayId: "d1", chip: "raining" },
+    });
+    expect(req.timezone).toBe(zone);
+    expect(req.action?.kind.case).toBe("fixDay");
+    expect(req.action?.kind.value).toMatchObject({
+      reason: FixReason.RAINING,
+      dayId: "d1",
+      stopId: "",
+    });
+  });
+  it("a closed fix names the stop, and other chips drop it", () => {
+    const closed = proposeRequest({
+      tripId: "t1",
+      baseVersion: 4n,
+      change: { kind: "fixDay", dayId: "d1", chip: "closed", stopId: "s9" },
+    });
+    expect(closed.action?.kind.value).toMatchObject({ stopId: "s9" });
+    const late = proposeRequest({
+      tripId: "t1",
+      baseVersion: 4n,
+      change: { kind: "fixDay", dayId: "d1", chip: "running_late", stopId: "s9" },
+    });
+    expect(late.action?.kind.value).toMatchObject({ stopId: "" });
+  });
+  it("every suggestion carries the device zone", () =>
+    expect(
+      proposeRequest({
+        tripId: "t1",
+        baseVersion: 4n,
+        change: { kind: "removeStop", stopId: "s1" },
+      }).timezone,
+    ).toBe(zone));
 });

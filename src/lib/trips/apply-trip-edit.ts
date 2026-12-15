@@ -4,8 +4,10 @@
 import type { QueryClient } from "@tanstack/solid-query";
 import { createStore } from "solid-js";
 import { isTripConflict, rememberTrip, tripKeys, tripTracking, type Trip } from "~/lib/api/trips";
+import { FIX_STALE_UNDO } from "~/lib/fixday/stale-copy";
 import { logger } from "~/lib/logger";
 import { dismissToast, showToast } from "~/lib/toast-store";
+import { toastForMark } from "./mark-toast";
 import { clearEditHighlights, setEditHighlights } from "./edit-highlights";
 import type { TripEditView } from "./trip-edit";
 
@@ -87,6 +89,10 @@ export function applyTripEdit(qc: QueryClient, view: TripEditView, hooks?: Apply
       action: { label: "Undo", run: () => undoTripEdit(qc, view) },
     });
   }
+  if (view.finish) {
+    const { points, dayFinished, tripFinished, dayId, dayNumber } = view.finish;
+    toastForMark({ points, dayFinished, tripFinished }, { tripId: view.tripId, dayId, dayNumber });
+  }
 }
 
 export async function undoTripEdit(
@@ -118,7 +124,11 @@ export async function undoTripEdit(
       setStatus(view.key, "stale");
       void qc.invalidateQueries({ queryKey: tripKeys.detail(view.tripId) });
       void qc.invalidateQueries({ queryKey: tripKeys.versions(view.tripId) });
-      showToast({ id: toastId(view), title: STALE_MESSAGE, ttlMs: TRIP_EDIT_UNDO_TTL_MS });
+      showToast({
+        id: toastId(view),
+        title: view.fix ? FIX_STALE_UNDO : STALE_MESSAGE,
+        ttlMs: TRIP_EDIT_UNDO_TTL_MS,
+      });
     } else {
       setStatus(view.key, "failed");
       dismissToast(toastId(view));

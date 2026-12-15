@@ -10,6 +10,8 @@ import {
 } from "solid-js";
 import { Check, ChevronDown, ExternalLink, Plus, Route, Utensils, WifiOff, X } from "~/ui/icons";
 import LazyPart, { PartMissing } from "~/components/LazyPart";
+import FixChips, { useFixDay } from "~/components/fixday/FixChips";
+import { fixChipsFor, type FixRole } from "~/lib/fixday/eligible";
 import { capture } from "~/lib/analytics";
 import { useUserLocationIfAny } from "~/contexts/LocationContext";
 import type { MapRouteLeg, POI } from "~/components/features/Map/types";
@@ -19,13 +21,14 @@ import { positionOf } from "@/lib/liveday/day-model";
 import { placesNear, type DayPlace } from "@/lib/liveday/day-places";
 import { directionsFetcher } from "@/lib/liveday/directions";
 import { doneSummary, foldSummary } from "@/lib/liveday/fold";
+import { highlightOf } from "@/lib/trips/edit-highlights";
 import { currentOfflineUserId } from "@/lib/trip-offline-cache";
 import { mapsSurface } from "@/lib/liveday/maps-handoff";
 import type { LocationState } from "@/lib/liveday/origin";
 import type { Coord, LiveStop, StopStatus } from "@/lib/liveday/types";
 import ArrivalCard from "./ArrivalCard";
 import BestOrderCard from "./BestOrderCard";
-import { createLiveDay } from "./controller";
+import { createLiveDay, type LiveDayController } from "./controller";
 import DaySwitcher from "./DaySwitcher";
 import MapFrame from "./MapFrame";
 import PlaceCard from "./PlaceCard";
@@ -35,7 +38,7 @@ import ModeTabs from "./ModeTabs";
 import { createOnline } from "./online";
 import StartRow, { startName } from "./StartRow";
 import StopRow from "./StopRow";
-import type { LiveDayProps, LiveLocation } from "./types";
+import type { LiveDayApi, LiveDayProps, LiveLocation } from "./types";
 import { useRowDrag } from "./useRowDrag";
 import "./liveday.css";
 
@@ -120,6 +123,51 @@ export default function LiveDay(props: LiveDayProps) {
   );
 }
 
+/**
+ * The chips with the ticks they flush and drop. Mounted only when the day gets
+ * chips for a role, so the hook runs for no viewer, travel day or other day.
+ *
+ * Each host (this, the Today band, the Overview) owns its own controller. The
+ * inline result row and its Undo are lost on a switch of view; the toast still
+ * offers Undo, and a second run of the same fix is answered by the server's
+ * Aborted.
+ */
+function FixBlock(props: {
+  trip: Trip;
+  dayId: string;
+  api: LiveDayApi;
+  role: () => FixRole;
+  online: () => boolean;
+  ctl: LiveDayController;
+  onTrip: (trip: Trip) => void;
+  preset?: LiveDayProps["fixPreset"];
+}) {
+  const fix = useFixDay({
+    trip: () => props.trip,
+    dayId: () => props.dayId,
+    role: () => props.role(),
+    online: () => props.online(),
+    deps: {
+      fixDay: (i) => props.api.fixDay!(i),
+      fetchTrip: (id) => props.api.fetchTrip(id),
+    },
+    flush: () => props.ctl.flushForFix(),
+    dropTicks: (ids) => props.ctl.dropTicks(ids),
+    onTrip: (t) => props.onTrip(t),
+  });
+  // The strip's border and spacing are the section's own: with the switch off
+  // FixChips draws nothing, and an empty bordered wrapper would be left behind.
+  return (
+    <FixChips
+      fix={fix}
+      role={props.role()}
+      online={props.online()}
+      preset={props.preset}
+      class="max-h-[40%] flex-none overflow-y-auto border-b border-border px-4 py-2"
+    />
+  );
+}
+
 function Screen(props: LiveDayProps & { trip: Trip }) {
   const fromContext = useUserLocationIfAny();
   const contextLocation = fromContext ? locationFromContext(fromContext) : NO_LOCATION;
@@ -151,6 +199,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
     track: capture,
   });
+
+  const fixRole = () => fixChipsFor(props.trip, props.dayId, new Date());
 
   let root: HTMLDivElement | undefined;
   let scroller: HTMLDivElement | undefined;
@@ -709,6 +759,7 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       onMoveToDay={(dayId) => moveToDay(p.stop.id, dayId)}
       onRemove={() => ctl.remove(p.stop.id)}
       onGrab={(e) => drag.start(e, p.index)}
+      highlight={highlightOf(props.trip.id, p.stop.id)}
     />
   );
 
@@ -920,6 +971,21 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             )}
           </Show>
         </header>
+
+        <Show when={props.api.fixDay ? fixRole() : undefined}>
+          {(role) => (
+            <FixBlock
+              trip={props.trip}
+              dayId={props.dayId}
+              api={props.api}
+              role={role}
+              online={online}
+              ctl={ctl}
+              onTrip={props.onTrip}
+              preset={props.fixPreset}
+            />
+          )}
+        </Show>
 
         <div class="ld-scroll" ref={scroller}>
           <div class="space-y-2 px-3 pb-0.5 pt-1.5">

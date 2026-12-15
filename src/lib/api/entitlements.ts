@@ -1,6 +1,8 @@
 // Freemium entitlement counters via EntitlementService.GetEntitlements.
 // Uses Connect JSON over the shared transport base URL until the BSR package
 // ships EntitlementService (then switch to createClient like billing.ts).
+import { Code, ConnectError } from "@connectrpc/connect";
+import type { QueryClient } from "@tanstack/solid-query";
 import { getAuthToken } from "../auth/tokens";
 import { useAppQuery } from "./authed-query";
 
@@ -14,9 +16,13 @@ export interface Entitlements {
   placesLimit: number; // -1 = unlimited
   advancedFilters: boolean;
   exportFull: boolean;
+  /** The server's switch for Fix my day. The only one: no build or env flag. */
+  fixMyDay: boolean;
 }
 
-function mapEntitlements(raw: Record<string, unknown>): Entitlements {
+export const entitlementsKey = ["entitlements"] as const;
+
+export function mapEntitlements(raw: Record<string, unknown>): Entitlements {
   return {
     plan: typeof raw.plan === "string" ? raw.plan : "free",
     listsUsed: Number(raw.listsUsed ?? 0),
@@ -25,6 +31,7 @@ function mapEntitlements(raw: Record<string, unknown>): Entitlements {
     placesLimit: Number(raw.placesLimit ?? 50),
     advancedFilters: Boolean(raw.advancedFilters),
     exportFull: Boolean(raw.exportFull),
+    fixMyDay: Boolean(raw.fixMyDay),
   };
 }
 
@@ -53,9 +60,41 @@ export async function fetchEntitlements(): Promise<Entitlements | null> {
 
 export function useEntitlements() {
   return useAppQuery(() => ({
-    queryKey: ["entitlements"],
+    queryKey: entitlementsKey,
     queryFn: fetchEntitlements,
     staleTime: 60_000,
     retry: 1,
   }));
+}
+
+/**
+ * Fix my day is on. False while loading or signed out. A failed refetch keeps
+ * the last good `data`, so this keeps the last answer.
+ */
+export function useFixMyDay(): () => boolean {
+  const query = useEntitlements();
+  return () => query.data?.fixMyDay === true;
+}
+
+/**
+ * The switch has been answered, so a `?fix=` link can stop waiting. Also true
+ * when the query is not fetching at all (disabled, or held), so a link never
+ * waits forever.
+ */
+export function useFixMyDayKnown(): () => boolean {
+  const query = useEntitlements();
+  return () => !query.isPending || query.fetchStatus !== "fetching";
+}
+
+/**
+ * Flips the cached switch off when a Fix my day call answers `Unimplemented`
+ * (a server that does not have it), without waiting for the next refetch.
+ * Returns whether it was that error. A signed-out `null` stays `null`.
+ */
+export function noteFixMyDayOff(qc: QueryClient, err: unknown): boolean {
+  if (!(err instanceof ConnectError) || err.code !== Code.Unimplemented) return false;
+  qc.setQueryData<Entitlements | null>(entitlementsKey, (old) =>
+    old ? { ...old, fixMyDay: false } : old,
+  );
+  return true;
 }

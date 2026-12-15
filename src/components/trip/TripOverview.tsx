@@ -45,7 +45,6 @@ import { TripStayTransport } from "~/components/trip/StayTransportSection";
 import type { DayStart } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { useUserSubscription } from "~/lib/api/billing";
 import { canUsePro } from "~/lib/subscription";
-import { currentOfflineUserId } from "~/lib/trip-offline-cache";
 import {
   recordRecommendationEvents,
   type RecommendationEventName,
@@ -57,6 +56,7 @@ import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import TripPreferences from "~/components/trip/TripPreferences";
 import TripDaySection from "~/components/trip/TripDaySection";
+import { highlightOf } from "@/lib/trips/edit-highlights";
 import TripStopRow from "~/components/trip/TripStopRow";
 import { CheckSourceNote } from "~/components/itinerary/LazyCheck";
 import HowWasIt from "~/components/ranking/HowWasIt";
@@ -88,7 +88,10 @@ import { mapTrip } from "~/lib/api/trips";
 import { Code, ConnectError } from "@connectrpc/connect";
 import TripViewSwitch from "~/components/trip/TripViewSwitch";
 import { createOnline } from "~/components/liveday/online";
-import { createTripMarks } from "~/components/liveday/trip-marks";
+import FixChips, { useFixDay } from "~/components/fixday/FixChips";
+import { todayOf } from "~/lib/dashboard/today";
+import { fixChipsFor } from "~/lib/fixday/eligible";
+import { createTripMarks, sharedMarksOptions } from "~/components/liveday/trip-marks";
 import type { LiveDayApi } from "~/components/liveday/types";
 import { newestComment } from "~/lib/trips/comments-read";
 import { planOf } from "~/lib/trips/live-day-host";
@@ -420,16 +423,11 @@ export default function TripOverview(props: { page: TripPage }) {
   const marks = createTripMarks({
     tripId: () => page.tripId(),
     accountId: page.account,
-    signedInAs: currentOfflineUserId,
+    ...sharedMarksOptions,
     may: () => !!trip() && isOwner(),
     online,
     mark: (input) => page.markStop(input),
     onSaved: page.markSaved,
-    onRefused: (stopId) =>
-      showToast({
-        id: `mark-refused-${stopId}`,
-        title: "We couldn't save that tick. It is back to how it was.",
-      }),
     reread: () => page.reread(),
   });
   // Overview is drawn anew when the plan changes, and only then: a tick, sent,
@@ -452,6 +450,48 @@ export default function TripOverview(props: { page: TripPage }) {
   const ended = () => {
     const t = trip();
     return !!t && tripHasEnded(t);
+  };
+
+  // Fix my day. The controller is held here, outside the keyed block below, so
+  // the result row, Undo and a retry in flight survive the plan being drawn
+  // anew when the fixed trip lands in the cache.
+  //
+  // Each host (this, the Today band, the live day) owns its own controller. The
+  // inline result row and its Undo are lost on a switch of view; the toast still
+  // offers Undo, and a second run of the same fix is answered by the server's
+  // Aborted.
+  const lastTrip = createMemo((was: Trip | undefined) => trip() ?? was);
+  /**
+   * Today's day and the reader's role on it, worked out once from the plan and
+   * read both where the chips are drawn and by a tap. So the chips stay with the
+   * day they were drawn under: a tap after midnight sends that day (the server
+   * answers with its not-today line), and an owner's tap is never a suggestion.
+   */
+  const fixToday = createMemo(
+    () => {
+      const t = plan();
+      if (!t) return undefined;
+      const now = new Date();
+      const day = todayOf(t, now)?.day;
+      const role = day ? fixChipsFor(t, day.id, now) : undefined;
+      return day && role ? { dayId: day.id, role } : undefined;
+    },
+    { equals: (a, b) => a?.dayId === b?.dayId && a?.role === b?.role },
+  );
+  const fix = useFixDay({
+    trip: () => lastTrip()!,
+    dayId: () => fixToday()?.dayId ?? "",
+    // No fallback: with no role the chips are not drawn, and a tap does nothing.
+    role: () => fixToday()?.role,
+    online,
+    flush: marks.flush,
+    dropTicks: marks.drop,
+  });
+  const fixSlotFor = (day: TripDay) => {
+    const today = fixToday();
+    return today?.dayId === day.id ? (
+      <FixChips fix={fix} role={today.role} online={online()} class="no-print mt-4" />
+    ) : undefined;
   };
   return (
     <>
@@ -659,6 +699,7 @@ export default function TripOverview(props: { page: TripPage }) {
                     onRemoveConfirming={(open) => setRemoveDayConfirmID(open ? day.id : null)}
                     removeDayDisabled={t.days.length <= 1 || removeDay.isPending}
                     dotColor={colorForMapDay(day.dayNumber - 1)}
+                    fixSlot={fixSlotFor(day)}
                     addSlot={
                       stopControls() ? (
                         <PlacePicker
@@ -685,6 +726,7 @@ export default function TripOverview(props: { page: TripPage }) {
                             isLast={i() === day.stops.length - 1}
                             editing={stopControls()}
                             changes={changes()}
+                            highlight={highlightOf(t.id, stop.id)}
                             dotColor={colorForMapDay(day.dayNumber - 1)}
                             replacing={replacingStopID() === stop.id}
                             removeConfirming={removeConfirmID() === stop.id}

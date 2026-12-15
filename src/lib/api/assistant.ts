@@ -14,6 +14,7 @@ import {
 } from "@buf/loci_loci-proto.bufbuild_es/loci/assistant/assistant_pb.js";
 import type { TripDraft } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { transport } from "../connect-transport";
+import { guessTimezone } from "../locale";
 import type { ScreenContext } from "../assistant/context";
 
 const client = createClient(AssistantService, transport);
@@ -53,18 +54,20 @@ export const askRequest = (params: AskParams) =>
       latitude: params.latitude,
       longitude: params.longitude,
       locale: navigator.language,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timezone: guessTimezone(),
     },
   });
+
+/** The confirm as sent: it carries the device zone, which the server reads "today" in. */
+export const confirmRequest = (proposalId: string, optionIndex?: number) =>
+  create(ConfirmActionRequestSchema, { proposalId, optionIndex, timezone: guessTimezone() });
 
 export const assistantApi: AssistantApi = {
   ask(params, signal) {
     return client.askAssistant(askRequest(params), { signal });
   },
   async confirm(proposalId, optionIndex) {
-    const res = await client.confirmAction(
-      create(ConfirmActionRequestSchema, { proposalId, optionIndex }),
-    );
+    const res = await client.confirmAction(confirmRequest(proposalId, optionIndex));
     return { confirmation: res.confirmation, trip: res.trip };
   },
   async dismiss(proposalId) {

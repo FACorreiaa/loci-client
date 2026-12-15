@@ -1,5 +1,7 @@
 /* What the live day screen asks of whoever hosts it. */
 
+import type { FixDayResponse } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
+import type { FixChip, FixDayInput } from "@/lib/api/fix-day";
 import type { Trip } from "@/lib/api/trips";
 import type { Fix } from "@/lib/liveday/arrival";
 import type { DayModelOptions } from "@/lib/liveday/day-model";
@@ -44,6 +46,8 @@ export interface LiveDayApi {
   setStopLocked?(input: LockInput): Promise<Trip>;
   /** SuggestStopOrder; saves nothing. Left out, the day has no "Best order". */
   suggestStopOrder?(request: OrderRequest): Promise<OrderAnswer>;
+  /** FixDay. Left out, the day has no "Fix my day" chips. */
+  fixDay?(input: FixDayInput): Promise<FixDayResponse>;
   /** True for the server's "the trip changed underneath you" (FailedPrecondition). */
   isConflict(err: unknown): boolean;
 }
@@ -125,4 +129,6 @@ export interface LiveDayProps {
    * without it the day offers no such toggle.
    */
   loadPlaces?: () => Promise<DayPlace[]>;
+  /** A chip tapped on another screen (`?fix=`): the day opens with it chosen. Needs `api.fixDay`. */
+  fixPreset?: { chip: FixChip; stopId?: string };
 }

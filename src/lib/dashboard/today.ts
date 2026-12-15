@@ -6,7 +6,7 @@ import { startOfDay, tripStartDate } from "./next-trip";
 export interface TripToday {
   trip: Trip;
   day: TripDay;
-  /** The first stop still ahead by start time, else the day's first stop. */
+  /** The first OPEN stop still ahead by start time, else the first OPEN stop; none when nothing is open. */
   next?: TripStop;
 }
 
@@ -22,11 +22,17 @@ const calendarDay = (iso?: string): Date | undefined => {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : undefined;
 };
 
-const nextStop = (stops: TripStop[], now: Date): TripStop | undefined => {
-  if (stops.length === 0) return undefined;
+/** Not yet ticked or skipped. An unmarked stop is open. */
+export const isOpenStop = (s: TripStop): boolean => (s.mark ?? "open") === "open";
+
+/**
+ * By order, the first OPEN stop that starts at or after `now`'s minute, else
+ * the first OPEN stop. Undefined when nothing is open.
+ */
+export const nextOpenStop = (stops: TripStop[], now: Date): TripStop | undefined => {
   const minute = now.getHours() * 60 + now.getMinutes();
-  const ordered = [...stops].sort((a, b) => a.orderIndex - b.orderIndex);
-  return ordered.find((s) => s.startMinute !== undefined && s.startMinute >= minute) ?? ordered[0];
+  const open = stops.filter(isOpenStop).sort((a, b) => a.orderIndex - b.orderIndex);
+  return open.find((s) => s.startMinute !== undefined && s.startMinute >= minute) ?? open[0];
 };
 
 /** Today's planned day on `trip`, or undefined when the trip does not cover today. */
@@ -36,7 +42,7 @@ export const todayOf = (trip: Trip, now: Date): TripToday | undefined => {
     return date !== undefined && sameDay(date, now);
   });
   if (!day) return undefined;
-  return { trip, day, next: nextStop(day.stops, now) };
+  return { trip, day, next: nextOpenStop(day.stops, now) };
 };
 
 /** The trip day to lead with: with overlapping trips, the one that started last. */
