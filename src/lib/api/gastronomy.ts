@@ -3,7 +3,7 @@
 // discovery answers (AiCityResponse.gastronomy), as the GASTRONOMY stream
 // event of a "food in Madeira" search, and from GetCityGastronomy — and the
 // server keys all three on the city alone, so asking again is a cache hit.
-import { createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
 import {
   DishCategory as ProtoDishCategory,
@@ -146,6 +146,39 @@ export const useCityGastronomy = (
         const g = mapCityGastronomy(res.gastronomy);
         if (!g) throw new Error("No gastronomy returned");
         return g;
+      },
+    };
+  });
+
+/**
+ * The gastronomy of `city` only if the server already has it: `cachedOnly`
+ * never reaches the model, so the dashboard can ask on every visit for free.
+ * `null` means "not cached yet", which the dashboard answers with a button
+ * that runs the full `useCityGastronomy` call. Its own key, so a cached-only
+ * miss never stands in for the /gastronomy page's full answer.
+ */
+export const useCachedCityGastronomy = (city: () => string | undefined) =>
+  useAppQuery(() => {
+    const c = city()?.trim() ?? "";
+    return {
+      queryKey: ["gastronomy", "cached-only", c.toLowerCase()],
+      enabled: c.length > 0,
+      staleTime: 60 * 60 * 1000,
+      retry: false,
+      queryFn: async (): Promise<CityGastronomy | null> => {
+        try {
+          const res = await client.getCityGastronomy(
+            create(GetCityGastronomyRequestSchema, {
+              city: { case: "cityName", value: c },
+              cachedOnly: true,
+            }),
+          );
+          const g = mapCityGastronomy(res.gastronomy);
+          return hasGastronomy(g) ? g : null;
+        } catch (error) {
+          if (error instanceof ConnectError && error.code === Code.NotFound) return null;
+          throw error;
+        }
       },
     };
   });

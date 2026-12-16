@@ -23,7 +23,7 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@buf/loci_loci-proto.bufbuild_es": "2.17.0-20261214122238-e506ed94070c.1",
+    "@buf/loci_loci-proto.bufbuild_es": "2.17.0-20261214140517-51f905d8ef04.1",
     "@bufbuild/protobuf": "^2.17.0",
     "@connectrpc/connect": "^2.3.0",
     "@connectrpc/connect-web": "^2.3.0",

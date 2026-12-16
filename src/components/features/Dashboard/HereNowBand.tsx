@@ -45,8 +45,8 @@ function HeadlineList(props: { title: string; items: NewsTickerItem[] }) {
   );
 }
 
-function Today(props: { data: HereBriefData }) {
-  const today = () => props.data.weather[0];
+function Today(props: { data: HereBriefData; weather: boolean }) {
+  const today = () => (props.weather ? props.data.weather[0] : undefined);
   return (
     <div class="min-w-0">
       <Show when={today()}>
@@ -70,7 +70,7 @@ function Today(props: { data: HereBriefData }) {
           </div>
         )}
       </Show>
-      <Show when={props.data.weather.length > 1}>
+      <Show when={props.weather && props.data.weather.length > 1}>
         <div class="mb-3 flex gap-3 text-xs text-muted-foreground">
           <For each={props.data.weather.slice(1)}>
             {(w) => (
@@ -101,7 +101,8 @@ function Today(props: { data: HereBriefData }) {
   );
 }
 
-export default function HereNowBand() {
+/** `weather={false}` when the place hero above already shows it. */
+export default function HereNowBand(props: { weather?: boolean }) {
   const { userLocation } = useUserLocation();
   const query = useHereBrief(
     () => userLocation()?.latitude,
@@ -109,7 +110,12 @@ export default function HereNowBand() {
   );
   const data = createMemo(() => {
     const d = settledBrief(query);
-    return d && hasAnything(d) ? d : undefined;
+    if (!d) return undefined;
+    const something =
+      props.weather === false
+        ? d.alerts.length + d.local.length + d.disruption.length + d.whatsOn.length > 0
+        : hasAnything(d);
+    return something ? d : undefined;
   });
 
   return (
@@ -123,7 +129,7 @@ export default function HereNowBand() {
             </Show>
           </div>
           <div class="grid gap-6 md:grid-cols-[minmax(0,14rem)_repeat(3,minmax(0,1fr))]">
-            <Today data={d()} />
+            <Today data={d()} weather={props.weather !== false} />
             <HeadlineList title="Around you" items={d().local} />
             <HeadlineList title="Getting around" items={d().disruption} />
             <HeadlineList title="What's on" items={d().whatsOn} />

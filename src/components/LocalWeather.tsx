@@ -20,7 +20,7 @@ export const conditionIcon = (c: string): Component<{ class?: string }> => {
   if (k.includes("cloud")) return Cloud;
   if (k.includes("rain") || k.includes("drizzle")) return CloudRain;
   if (k.includes("snow")) return Snowflake;
-  if (k.includes("thunder")) return CloudLightning;
+  if (k.includes("thunder") || k.includes("storm")) return CloudLightning;
   if (k.includes("mist") || k.includes("fog") || k.includes("haze")) return CloudFog;
   return Thermometer;
 };

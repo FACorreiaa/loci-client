@@ -180,6 +180,18 @@ Elevation: **flat + 1px border**. Shadow only for floating island panels and nav
 
 - Flat card, accent border, no gradient hero
 
+### Place hero (dashboard / Discover)
+
+Web shipped it first (`DESIGN.md`, "Place hero"); native follows the same rules.
+
+- **Data:** `GetPlaceBrief` (proto v5.63.0) by `device`, `city_id` (UUID only) or `city_name` + optional two-letter `country_code`; always send `device_time_zone`. `GetPlaceHighlights` by the brief's `city.id`, never by coordinates. `GetCityGastronomy(cached_only: true)`: `NotFound` means "not written yet", so show the button that asks without `cached_only`. `Unimplemented` from either place RPC means the switch is off: render the old layout.
+- **Tiers:** device (only if permission is already granted; never prompt on load) → today's trip day city, else an upcoming trip → profile city → none.
+- **Hero:** full bleed, ~44% of the screen height. Dominant colour first, then the pre-blurred photo (iOS `AsyncImage`, Android Coil) — no runtime blur — then an obsidian scrim. Title: the bundled Sofia Sans Extra Condensed 800 subset, upper case; any missing glyph sets the whole title in Outfit 700. iOS: `Font.custom(..., relativeTo: .largeTitle)`, `lineLimit(2)`, `minimumScaleFactor`.
+- **Credits:** photo author + licence + "(blurred)", linked to the source page; the weather provider's dark logo linked to its legal page. Both are required.
+- **Days ahead:** range bars on one shared scale (iOS `Canvas`/`GeometryReader`, Compose `Canvas`), today's dot for the current temperature, rain ticks hidden under 20%, one best day: least rain in 10% bands, then the high nearest 22°C, then the earliest. Read dates in `city.time_zone`; never assume `daily[0]` is today.
+- **Degraded states:** no `current` hides the temperature; no photo is obsidian with the contour grid; `weather_is_estimated` says "Estimated weather"; fewer than 3 highlights hides the section.
+- **Highlights images:** Commons originals can be megabytes. Ask `upload.wikimedia.org/.../thumb/...` for a standard width (500 or 960); Commons refuses other widths.
+
 ---
 
 ## 6. Screen map
