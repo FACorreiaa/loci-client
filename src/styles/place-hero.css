@@ -1,0 +1,149 @@
+/*
+ * The place hero (dashboard). DESIGN.md "Place hero" has the rules.
+ *
+ * The photo arrives already blurred from the server; nothing here blurs at
+ * run time (no `filter`, no `backdrop-filter`), so the hero costs one small
+ * JPEG and no GPU work. Paint order: the photo's dominant colour, the photo
+ * fading in over it, then the obsidian scrim that keeps the text readable.
+ */
+
+/* Sofia Sans Extra Condensed ExtraBold (OFL, public/fonts/sofia-sans-OFL.txt),
+   subset to the capitals and punctuation a city title needs: 5.7 KB. A name
+   with any other glyph is set in Outfit instead (fitsTitleFont), so this face
+   never mixes with another inside one title. */
+@font-face {
+  font-family: "Loci Place Title";
+  src: url("/fonts/sofia-sans-extra-condensed-800-title.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0020-003A, U+0041-005A, U+00B7, U+00C0-00D6, U+00D8-00DE, U+2013, U+2019;
+}
+
+.place-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 44svh;
+  min-height: 320px;
+  max-height: 520px;
+  background-color: var(--place-color, hsl(215 26% 9%));
+  color: hsl(var(--hero-foreground));
+}
+
+.place-hero__photo {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 320ms var(--ease-enter, ease-out);
+}
+
+.place-hero__photo[data-loaded="true"] {
+  opacity: 1;
+}
+
+/* Bottom-weighted so the title and credits sit on near-obsidian, while the
+   top of the picture still reads as the city. */
+.place-hero__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    hsl(215 26% 9% / 0.35) 0%,
+    hsl(215 26% 9% / 0.2) 35%,
+    hsl(215 26% 9% / 0.78) 78%,
+    hsl(215 26% 9% / 0.94) 100%
+  );
+}
+
+/* No photo: obsidian with the cartographic contour grid. */
+.place-hero--bare {
+  background-color: hsl(215 26% 9%);
+}
+
+.place-hero--bare .place-hero__scrim {
+  background-image:
+    linear-gradient(hsl(214 21% 21% / 0.6) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(214 21% 21% / 0.6) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: -1px -1px;
+  -webkit-mask-image: radial-gradient(120% 90% at 70% 0%, black 30%, transparent 80%);
+  mask-image: radial-gradient(120% 90% at 70% 0%, black 30%, transparent 80%);
+}
+
+.place-hero__title {
+  font-family: "Loci Place Title", "Outfit", "DM Sans", sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: 0.005em;
+  font-size: clamp(3.25rem, 11vw, 7.5rem);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* A name the subset cannot set: Outfit, whole. */
+.place-hero__title--outfit {
+  font-family: "Outfit", "DM Sans", sans-serif;
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  font-size: clamp(2.5rem, 8vw, 5.5rem);
+}
+
+.place-hero__credit a {
+  text-decoration: underline;
+  text-decoration-color: hsl(var(--hero-foreground) / 0.35);
+  text-underline-offset: 2px;
+}
+
+.place-hero__credit a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Forecast: one shared scale, a bar per day. */
+.forecast-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+}
+
+.forecast-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: hsl(var(--lantern));
+}
+
+.forecast-now {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: hsl(var(--foreground));
+  box-shadow: 0 0 0 2px hsl(var(--card));
+}
+
+.forecast-rain {
+  display: inline-block;
+  width: 3px;
+  border-radius: 2px;
+  background: hsl(var(--holo));
+  vertical-align: bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-hero__photo {
+    transition: none;
+  }
+}

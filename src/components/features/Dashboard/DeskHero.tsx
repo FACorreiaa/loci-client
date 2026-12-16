@@ -2,6 +2,7 @@
 // result route; a message the server answers as a trip edit stays under the box.
 import { createEffect, createSignal, Show } from "solid-js";
 import { useNavigate } from "@solidjs/router";
+import { Dynamic } from "@solidjs/web";
 import { useQueryClient } from "@tanstack/solid-query";
 import { Send, Loader2, Settings } from "~/ui/icons";
 import { detectDomain } from "~/lib/api/llm";
@@ -32,7 +33,10 @@ import DictationButton, {
   type DictationStatus,
 } from "~/components/ui/DictationButton";
 
-export default function DeskHero() {
+/**
+ * `heading` is "h2" under the place hero, whose city name is the page's h1.
+ */
+export default function DeskHero(props: { heading?: "h1" | "h2" }) {
   const navigate = useNavigate();
   const [currentMessage, setCurrentMessage] = createSignal("");
   const [isLoading, setIsLoading] = createSignal(false);
@@ -230,9 +234,12 @@ export default function DeskHero() {
             </button>
           </div>
 
-          <h1 class="max-w-2xl font-display text-3xl tracking-tight text-hero-foreground sm:text-5xl">
+          <Dynamic
+            component={props.heading ?? "h1"}
+            class="max-w-2xl font-display text-3xl tracking-tight text-hero-foreground sm:text-5xl"
+          >
             Where next
-          </h1>
+          </Dynamic>
           <p class="loci-hero__subtitle mt-3 max-w-xl text-sm leading-6 sm:text-base">
             Start with a city, a mood, or one stop you refuse to miss.
           </p>
