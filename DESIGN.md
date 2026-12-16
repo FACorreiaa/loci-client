@@ -64,6 +64,18 @@ Respect `prefers-reduced-motion`: disable stagger, route draw, scale press, puls
 
 CSS: `--motion-*`, `--ease-*` in `motion-tokens.css`; stagger in `animations.css`.
 
+## Place hero (dashboard)
+
+The signed-in dashboard opens on the place it is about: where the traveller stands (only when location is already granted), else today's or the next trip's city, else the profile city. With none, a slim "Use my location" band asks nothing until tapped. There is no stand-in city.
+
+- **Full bleed, 44svh (320–520px).** Paint order: the photo's dominant colour, the server's pre-blurred photo fading in over 320ms (none under reduced motion), then an obsidian scrim weighted to the bottom. Obsidian in both appearances, like every hero band. Without a photo: obsidian with the contour grid.
+- **The one blur exception.** The city photo is blurred on the server when it is baked, so the client never runs `filter` or `backdrop-filter`. The credit says "(blurred)".
+- **Title font.** The city name is set in **Sofia Sans Extra Condensed 800**, upper case, self-hosted as a 5.7 KB subset (`public/fonts/`, OFL): space to colon, A–Z, the middle dot, Latin-1 capitals except ×, en dash and the curly apostrophe (`pyftsubset --unicodes="U+0020-003A,U+0041-005A,U+00B7,U+00C0-00D6,U+00D8-00DE,U+2013,U+2019"`). If any glyph of a name is missing (ŁÓDŹ), the whole title is set in Outfit 700 instead (`fitsTitleFont`), so one title never mixes two faces. Keep the subset and `TITLE_RANGES` in `lib/dashboard/place-hero.ts` in step.
+- **Under the title:** region and country, the date and local time at the place (time hidden when the zone is unknown), coordinates in Space Mono. Current temperature bottom right, when the provider has it. Photo credit and the weather provider's mark along the bottom edge; their terms require both.
+- **The days ahead:** one row per day, each a lantern low-to-high bar on a scale shared by the whole week, a dot on today's bar for the temperature now, a holo rain tick with its percentage (hidden under 20%), and one best day with a coral "Plan {weekday date}" that fills the question box. Days are read in the place's time zone.
+- **Worth seeing:** one large and four small credited pictures, hidden with fewer than three; distance and bearing only when the hero is about where the traveller stands. **What it eats:** a typographic list, never cards; a city the server has not written up yet shows "See what {city} eats", because writing it costs a model call.
+- **Avoid:** glass weather cards, a grid of one icon per day, gradient text, a big-number-plus-stats block, identical card grids, parallax or animated weather, generated "vibrant city" blurbs, live CSS blur.
+
 ## Surface materials
 
 | Class                    | When                                                                           |

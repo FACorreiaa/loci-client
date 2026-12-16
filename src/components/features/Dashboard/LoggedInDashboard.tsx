@@ -1,20 +1,17 @@
 // The traveller's desk: the place hero, the question box, the next trip,
 // shortcuts, what is kept, and where they have been. Every number here is a
 // real row; sections that would be empty are absent rather than zero.
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useTrips } from "~/lib/api/trips";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { pickNextTrip } from "~/lib/dashboard/next-trip";
 import { pickToday } from "~/lib/dashboard/today";
 import { pickPlaceSource, type PlaceSource } from "~/lib/dashboard/place-source";
-import { usePlaceBrief, usePlaceHighlights } from "~/lib/api/placeBrief";
+import { usePlaceBrief } from "~/lib/api/placeBrief";
 import { useUserProfileQuery } from "~/lib/api/user";
 import { useUserLocation } from "~/contexts/LocationContext";
-import { PlaceHero, PlaceLocateBand } from "./PlaceHero";
-import ForecastRow from "./ForecastRow";
-import PlaceHighlights from "./PlaceHighlights";
-import LocalFoods from "./LocalFoods";
+import { PlaceDetails, PlaceHero, PlaceLocateBand, preloadPlaceChunks } from "./LazyPlace";
 import DeskHero from "./DeskHero";
 import NextTripBand from "./NextTripBand";
 import TodayBand from "./TodayBand";
@@ -60,7 +57,14 @@ export default function LoggedInDashboard() {
       : { kind: "none" },
   );
   const brief = usePlaceBrief(source);
-  const highlights = usePlaceHighlights(() => brief.data?.city.id);
+  // Fetch the hero's chunks alongside the brief, not after it.
+  const hasPlace = createMemo(() => source().kind !== "none");
+  createEffect(
+    () => hasPlace(),
+    (has) => {
+      if (has) preloadPlaceChunks();
+    },
+  );
   const hero = () => brief.data;
   // Bearings to highlights are worked out here from the traveller's own fix,
   // and only when the hero is about where they stand.
@@ -113,17 +117,7 @@ export default function LoggedInDashboard() {
         </Show>
 
         <Show when={hero()}>
-          {(b) => (
-            <>
-              <ForecastRow brief={b()} now={now()} />
-              <Show when={highlights.data}>
-                {(h) => (
-                  <PlaceHighlights city={b().city.name} highlights={h()} from={deviceFrom()} />
-                )}
-              </Show>
-              <LocalFoods city={b().city.name} />
-            </>
-          )}
+          {(b) => <PlaceDetails brief={b()} now={now()} from={deviceFrom()} />}
         </Show>
 
         <InSeasonBand />
