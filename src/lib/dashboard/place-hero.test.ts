@@ -4,10 +4,12 @@ import {
   barGeometry,
   bearingLabel,
   bestDayIndex,
+  commonsThumb,
   fitsTitleFont,
   localDateKey,
   photoCredit,
   placeDayLabel,
+  placeDayName,
   placeLocalTime,
   rainTick,
   tempPosition,
@@ -40,6 +42,7 @@ describe("dates at the place", () => {
     expect(localDateKey(now, TOKYO)).toBe("2026-12-17");
     expect(todayIndex(tokyoWeek, now, TOKYO)).toBe(0);
     expect(placeDayLabel(tokyoWeek[0].date, TOKYO, "en")).toBe("Thu");
+    expect(placeDayName(tokyoWeek[0].date, TOKYO, "en")).toBe("Thursday 17");
   });
 
   it("does not assume the first day is today", () => {
@@ -124,5 +127,24 @@ describe("photoCredit", () => {
     expect(photoCredit({ author: "Jane Doe", licence: "CC BY-SA 4.0", modified: true })).toBe(
       "Photo: Jane Doe, CC BY-SA 4.0 (blurred)",
     );
+  });
+});
+
+describe("commonsThumb", () => {
+  it("asks Commons for a thumbnail instead of the original", () => {
+    expect(
+      commonsThumb(
+        "https://upload.wikimedia.org/wikipedia/commons/b/b6/Alfama-CCBY.jpg?utm_source=x",
+        640,
+      ),
+    ).toBe(
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b6/Alfama-CCBY.jpg/640px-Alfama-CCBY.jpg",
+    );
+  });
+
+  it("leaves other images alone", () => {
+    expect(commonsThumb("https://media.example/x.jpg", 640)).toBe("https://media.example/x.jpg");
+    const svg = "https://upload.wikimedia.org/wikipedia/commons/a/ab/Map.svg";
+    expect(commonsThumb(svg, 640)).toBe(svg);
   });
 });

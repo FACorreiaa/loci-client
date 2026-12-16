@@ -3,7 +3,7 @@
 // three, because a "highlights" of two reads as an empty shelf.
 import { createMemo, For, Show } from "solid-js";
 import type { PlaceHighlight } from "~/lib/api/placeBrief";
-import { bearingLabel } from "~/lib/dashboard/place-hero";
+import { bearingLabel, commonsThumb } from "~/lib/dashboard/place-hero";
 
 export const HIGHLIGHTS_MIN = 3;
 const SHOWN = 5;
@@ -24,7 +24,7 @@ function Tile(props: {
         class="group block overflow-hidden rounded-xl border border-border bg-muted active:scale-[0.99]"
       >
         <img
-          src={props.h.imageUrl}
+          src={commonsThumb(props.h.imageUrl, props.large ? 960 : 500)}
           alt=""
           loading="lazy"
           decoding="async"

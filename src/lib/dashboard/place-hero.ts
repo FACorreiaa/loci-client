@@ -37,13 +37,18 @@ export const placeDayLabel = (iso: string, tz: string, locale?: string): string 
       )
     : "";
 
-/** "Saturday", for the Plan action. */
-export const placeDayName = (iso: string, tz: string, locale?: string): string =>
-  iso
-    ? new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: zoneOrDevice(tz) }).format(
-        new Date(iso),
-      )
-    : "";
+/**
+ * "Wednesday 23", for the Plan action: with ten days shown, the weekday alone
+ * can name today as well.
+ */
+export const placeDayName = (iso: string, tz: string, locale?: string): string => {
+  if (!iso) return "";
+  const at = new Date(iso);
+  const zone = zoneOrDevice(tz);
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: zone }).format(at);
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", timeZone: zone }).format(at);
+  return `${weekday} ${day}`;
+};
 
 /** "16 Dec" in the place's zone. */
 export const placeDateLabel = (now: Date, tz: string, locale?: string): string =>
@@ -199,3 +204,19 @@ export const bearingLabel = (
 /** "Photo: Jane Doe, CC BY-SA 4.0 (blurred)". */
 export const photoCredit = (p: { author: string; licence: string; modified: boolean }): string =>
   `Photo: ${p.author}, ${p.licence}${p.modified ? " (blurred)" : ""}`;
+
+const COMMONS_ORIGINAL =
+  /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/([0-9a-f])\/([0-9a-f]{2})\/([^/?#]+)/;
+
+/**
+ * A Wikimedia Commons original as a thumbnail `width` pixels wide. Commons
+ * only renders its standard widths (250, 330, 500, 960, 1280, ...): any other
+ * width answers with an error, not an image. Highlights
+ * arrive as full-size originals, often several megabytes; Commons serves any
+ * width from /thumb/ on the same host. SVG and other URLs pass through.
+ */
+export const commonsThumb = (url: string, width: number): string => {
+  const m = COMMONS_ORIGINAL.exec(url);
+  if (!m || /\.svg$/i.test(m[3])) return url;
+  return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${m[2]}/${m[3]}/${width}px-${m[3]}`;
+};

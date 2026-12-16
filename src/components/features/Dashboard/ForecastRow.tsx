@@ -53,7 +53,7 @@ export default function ForecastRow(props: { brief: PlaceBriefData; now: Date })
                 return (
                   <li
                     class={[
-                      "grid grid-cols-[3rem_2.25rem_minmax(0,1fr)_2.25rem_1.75rem] items-center gap-2 rounded-lg px-2 py-1.5 sm:grid-cols-[3.5rem_2.5rem_minmax(0,1fr)_2.5rem_2rem_auto]",
+                      "grid grid-cols-[3rem_2.25rem_minmax(0,1fr)_2.25rem_2.75rem] items-center gap-2 rounded-lg px-2 py-1.5 sm:grid-cols-[3.5rem_2.5rem_minmax(0,1fr)_2.5rem_3rem_9.5rem]",
                       { "bg-secondary/40": marked() },
                     ]}
                   >
@@ -83,17 +83,20 @@ export default function ForecastRow(props: { brief: PlaceBriefData; now: Date })
                     </span>
                     <span class="text-sm tabular-nums text-foreground">{Math.round(d.highC)}°</span>
                     <span
-                      class="flex h-4 items-end justify-center"
-                      title={rain() ? `${rain()}% rain` : undefined}
+                      class="flex h-4 items-end gap-1"
+                      title={rain() ? `${rain()}% chance of rain` : undefined}
                     >
                       <Show when={rain()}>
                         {(r) => (
                           <>
                             <span
                               class="forecast-rain"
-                              style={{ height: `${Math.max(3, (r() / 100) * 16)}px` }}
+                              style={{ height: `${Math.max(4, (r() / 100) * 16)}px` }}
+                              aria-hidden="true"
                             />
-                            <span class="sr-only">{r()}% chance of rain</span>
+                            <span class="font-coord text-[10px] leading-none tabular-nums text-holo">
+                              {r()}%<span class="sr-only"> chance of rain</span>
+                            </span>
                           </>
                         )}
                       </Show>
