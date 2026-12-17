@@ -6,6 +6,7 @@ import { ConnectAgentCard } from "./ConnectAgentCard";
 import { ConnectedAgentsCard } from "./ConnectedAgentsCard";
 import { IssuedKeyCard } from "./IssuedKeyCard";
 import { ModelProviderCard } from "./ModelProviderCard";
+import { MuseCard } from "./MuseCard";
 import OutboundConnections from "./OutboundConnections";
 import { TelegramCard } from "./TelegramCard";
 import type { JSX } from "@solidjs/web";
@@ -52,7 +53,7 @@ function Island(props: { children: JSX.Element }) {
  * One page for everything that talks to something outside Loci on your
  * behalf. Reading order follows what somebody is most likely here to do: the
  * key they just made (only while it exists), what is already connected, then
- * connecting another agent, then the less frequent Telegram and model-provider
+ * connecting another agent (Muse first, since it needs only a message), then the less frequent Telegram and model-provider
  * choices, and finally the servers Loci itself calls.
  */
 export function ConnectionsPage(props: ConnectionsPageProps) {
@@ -79,6 +80,9 @@ export function ConnectionsPage(props: ConnectionsPageProps) {
       </Island>
       <Island>
         <ConnectedAgentsCard onNotification={props.onNotification} />
+      </Island>
+      <Island>
+        <MuseCard />
       </Island>
       <Island>
         <ConnectAgentCard create={create} onNotification={props.onNotification} />

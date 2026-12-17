@@ -7,6 +7,7 @@ import { CLIENT_KINDS, type ClientKind, type useCreateApiKey } from "~/lib/api/a
 import { AgentPanel } from "./AgentPanel";
 import { SectionCard } from "./SectionCard";
 import { agentFromParam } from "./state";
+import { CONNECT_AGENT_ID } from "./MuseCard";
 import type { Notify } from "./ConnectionsPage";
 
 interface ConnectAgentCardProps {
@@ -43,6 +44,7 @@ export function ConnectAgentCard(props: ConnectAgentCardProps) {
 
   return (
     <SectionCard
+      id={CONNECT_AGENT_ID}
       title="Connect an agent"
       description="Pick the one you use. The setup is written for it, and the key you make here is named after it so you can tell them apart later."
     >

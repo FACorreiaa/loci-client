@@ -6,6 +6,7 @@
 import type { ApiKeyView, ClientKind } from "~/lib/api/api-keys";
 import { CLIENT_KINDS } from "~/lib/api/api-keys";
 import type { MessagingLinkCode, MessagingLinkView } from "~/lib/api/messaging";
+import { museMessage } from "~/lib/muse";
 
 export const DEFAULT_AGENT: ClientKind = "claude_code";
 
@@ -22,6 +23,26 @@ export function agentFromParam(value: unknown): ClientKind {
   if (raw === undefined || raw === null || raw === "") return DEFAULT_AGENT;
   const known = CLIENT_KINDS.find((k) => k.value === String(raw));
   return known ? known.value : "other";
+}
+
+/**
+ * The message the "Connect Muse" card shows.
+ *
+ * The server's text when it has one: it names the endpoint the server itself
+ * serves. Otherwise the client's copy of the same template, built from the
+ * endpoint the app already knows — a server older than the "muse" setup entry
+ * refuses it, and the web deploys ahead of the API.
+ *
+ * Whatever the source, a message that contains a key is never shown: it is
+ * the one thing this card must not hand a person to paste into a chat.
+ */
+export function museCardMessage(
+  server: { message: string } | null | undefined,
+  fallbackEndpoint: string,
+): string {
+  const fromServer = server?.message?.trim();
+  if (fromServer && !fromServer.includes("loci_sk_")) return fromServer;
+  return museMessage(fallbackEndpoint);
 }
 
 /** How long a fresh key is reported as "waiting" before it is just "not used". */

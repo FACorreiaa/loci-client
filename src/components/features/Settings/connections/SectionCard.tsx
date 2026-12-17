@@ -8,6 +8,8 @@ interface SectionCardProps {
   /** Rendered beside the title, e.g. a "Connected" badge. */
   aside?: JSX.Element;
   class?: string;
+  /** For in-page links to this card. */
+  id?: string;
   children: JSX.Element;
 }
 
@@ -15,6 +17,7 @@ interface SectionCardProps {
 export function SectionCard(props: SectionCardProps) {
   return (
     <section
+      id={props.id}
       class={cn("space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6", props.class)}
     >
       <div class="flex flex-wrap items-start justify-between gap-3">

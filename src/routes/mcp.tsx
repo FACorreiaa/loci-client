@@ -3,6 +3,11 @@ import { Title, Meta } from "@solidjs/meta";
 import { Plug, KeyRound, Terminal, Sparkles, ArrowRight } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
+import { MUSE_SAFETY_LINE, museMessage } from "~/lib/muse";
+import { CodeBlock } from "~/ui/code-block";
+
+/** Where a signed-in reader makes a key: Settings → Connections. */
+const CONNECTIONS_SETTINGS_URL = "/settings?tab=connections";
 
 export default function McpPage() {
   const { isAuthenticated } = useAuth();
@@ -11,7 +16,7 @@ export default function McpPage() {
     {
       icon: KeyRound,
       title: "Create an API key",
-      body: "Open Settings → API Keys and create a key. Copy it right away — it's shown only once.",
+      body: "Open Settings → Connections and create a key. Copy it right away — it's shown only once.",
     },
     {
       icon: Plug,
@@ -26,6 +31,7 @@ export default function McpPage() {
   ];
 
   const tools = [
+    ["status", "What your key may do and the limits every tool enforces"],
     ["search_pois", "Keyword + semantic search over Loci's places"],
     ["find_nearby", "Restaurants, hotels, activities, or attractions near a point"],
     ["get_poi_details", "Full details for one place"],
@@ -67,10 +73,10 @@ export default function McpPage() {
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <a
-                  href={isAuthenticated() ? "/settings" : "/auth/signup"}
+                  href={isAuthenticated() ? CONNECTIONS_SETTINGS_URL : "/auth/signup"}
                   class="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-primary-foreground font-medium hover:opacity-90 transition"
                 >
-                  {isAuthenticated() ? "Create an API key" : "Get started"}
+                  {isAuthenticated() ? "Create a key" : "Get started"}
                   <ArrowRight class="w-4 h-4" />
                 </a>
                 <a
@@ -104,6 +110,42 @@ export default function McpPage() {
             </div>
           </section>
 
+          {/* Muse: the agent builds the connector from one message. */}
+          <section aria-labelledby="muse" class="space-y-4">
+            <h2 id="muse" class="text-2xl font-bold text-foreground">
+              Connect Muse
+            </h2>
+            <div class="rounded-2xl border border-border bg-card p-6 space-y-4">
+              <p class="text-sm text-muted-foreground">
+                Muse builds the connection itself when you ask it to. The same message works in any
+                agent that has a secure credential prompt.
+              </p>
+              <ol class="list-decimal space-y-3 pl-5 text-sm text-muted-foreground">
+                <li>
+                  Create a key in{" "}
+                  <a
+                    href={CONNECTIONS_SETTINGS_URL}
+                    class="text-primary underline underline-offset-2"
+                  >
+                    Settings → Connections
+                  </a>{" "}
+                  under <span class="text-foreground">Other MCP client</span>, name it Muse, and
+                  copy it.
+                </li>
+                <li class="space-y-2">
+                  <p>Send this to Muse.</p>
+                  <CodeBlock
+                    heading="Message for Muse"
+                    lang="text"
+                    body={museMessage(MCP_ENDPOINT)}
+                  />
+                </li>
+                <li>Enter the key only in the secure prompt Muse opens, never in the chat.</li>
+              </ol>
+              <p class="text-xs text-muted-foreground">{MUSE_SAFETY_LINE}</p>
+            </div>
+          </section>
+
           {/* Connection details */}
           <section aria-labelledby="config" class="space-y-4">
             <h2 id="config" class="text-2xl font-bold text-foreground flex items-center gap-2">
@@ -112,9 +154,11 @@ export default function McpPage() {
 
             <div class="rounded-2xl border border-border bg-card p-6 space-y-4">
               <div>
-                <p class="text-sm font-medium text-foreground">Remote (recommended)</p>
+                <p class="text-sm font-medium text-foreground">Any MCP client</p>
                 <p class="text-sm text-muted-foreground mt-1">
-                  Streamable HTTP — works in Claude and any client that supports remote MCP servers.
+                  A remote server over streamable HTTP: give your client this URL and send your key
+                  in an <code class="text-foreground">Authorization: Bearer</code> header. Keep the
+                  key in the header, never in the URL.
                 </p>
                 <pre class="mt-2 overflow-x-auto rounded-lg bg-muted/50 p-3 text-xs sm:text-sm">
                   <code>{`Endpoint:  ${MCP_ENDPOINT}
