@@ -20,6 +20,7 @@ afterEach(() => {
   dispose = undefined;
   document.body.innerHTML = "";
   h.signedIn = true;
+  window.history.replaceState(null, "", "/mcp");
 });
 
 function mount() {
@@ -71,5 +72,20 @@ describe("/mcp guide", () => {
   it("offers no sign-in flow for agents", () => {
     const root = mount();
     expect(root.textContent?.toLowerCase()).not.toContain("oauth");
+  });
+
+  it("links to pricing on the web", () => {
+    const root = mount();
+    expect(root.querySelector('a[href="/pricing"]')).not.toBeNull();
+    expect(root.textContent).toContain("See Pro plans");
+  });
+
+  // Opened from the iOS app: no link to web pricing (App Store 3.1.1).
+  it("shows no pricing link when opened from the app", () => {
+    window.history.replaceState(null, "", "/mcp?from=app");
+    const root = mount();
+    expect(root.querySelector('a[href="/pricing"]')).toBeNull();
+    expect(root.textContent).not.toContain("See Pro plans");
+    expect(root.textContent).toContain("Loci Pro");
   });
 });

@@ -26,6 +26,7 @@ import {
 import { createSignal, For, Show, onFlush } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { useAuth } from "~/contexts/AuthContext";
+import { openedFromApp } from "~/lib/from-app";
 import ThemeSelector from "~/components/ThemeSelector";
 import SocialXLink from "~/components/SocialXLink";
 import { Button } from "~/ui/button";
@@ -52,6 +53,9 @@ const publicItems = [
   { name: "About", href: "/about" },
   { name: "Pricing", href: "/pricing" },
 ];
+
+// Opened from the iOS app (`?from=app`): no link to web pricing (App Store 3.1.1).
+const appSafePublicItems = publicItems.filter((item) => item.href !== "/pricing");
 
 const journeyItems = [
   { name: "Discover", href: "/discover", icon: Compass },
@@ -99,6 +103,8 @@ function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
 export default function Nav() {
   const { isAuthenticated, user, logout, isLoading } = useAuth();
   const location = useLocation();
+  const shownPublicItems = () =>
+    openedFromApp(location.search) ? appSafePublicItems : publicItems;
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const [accountOpen, setAccountOpen] = createSignal(false);
 
@@ -138,7 +144,7 @@ export default function Nav() {
               in once `isAuthenticated()` settles. Only the account cluster on
               the right waits, and it reserves its width while it does. */}
           <div class="hidden flex-1 items-center justify-center gap-1 md:flex">
-            <For each={isAuthenticated() ? journeyItems : publicItems}>
+            <For each={isAuthenticated() ? journeyItems : shownPublicItems()}>
               {(item) => {
                 const Icon = "icon" in item ? (item.icon as typeof Compass) : undefined;
                 // Router 2 dropped <A activeClass>; useLinkState().active is the
@@ -258,7 +264,7 @@ export default function Nav() {
         <Show when={mobileOpen()}>
           <div class="border-t border-border bg-background px-4 py-4 md:hidden">
             <div class="grid gap-1">
-              <For each={isAuthenticated() ? accountItems : publicItems}>
+              <For each={isAuthenticated() ? accountItems : shownPublicItems()}>
                 {(item) => {
                   const Icon = "icon" in item ? (item.icon as typeof Compass) : undefined;
                   return (

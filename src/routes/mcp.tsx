@@ -6,12 +6,15 @@ import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { MUSE_SAFETY_LINE, museMessage } from "~/lib/muse";
 import { CodeBlock } from "~/ui/code-block";
 import { ASSISTANT_LABEL } from "~/components/features/Settings/connections/copy";
+import { pageOpenedFromApp } from "~/lib/from-app";
 
 /** Where a signed-in reader makes a key: Settings → Connect your AI assistant. */
 const CONNECTIONS_SETTINGS_URL = "/settings?tab=connections";
 
 export default function McpPage() {
   const { isAuthenticated } = useAuth();
+  // Opened from the iOS app: no link to web pricing (App Store 3.1.1).
+  const fromApp = pageOpenedFromApp();
 
   const steps = [
     {
@@ -80,12 +83,14 @@ export default function McpPage() {
                   {isAuthenticated() ? "Create a key" : "Get started"}
                   <ArrowRight class="w-4 h-4" />
                 </a>
-                <a
-                  href="/pricing"
-                  class="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-muted/50 transition"
-                >
-                  See Pro plans
-                </a>
+                <Show when={!fromApp}>
+                  <a
+                    href="/pricing"
+                    class="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-muted/50 transition"
+                  >
+                    See Pro plans
+                  </a>
+                </Show>
               </div>
             </div>
           </header>
@@ -204,9 +209,11 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
             </div>
             <p class="text-sm text-muted-foreground">
               Data tools are available on every plan (with a daily limit).{" "}
-              <a href="/pricing" class="text-primary underline underline-offset-2">
-                Loci Pro
-              </a>{" "}
+              <Show when={!fromApp} fallback="Loci Pro">
+                <a href="/pricing" class="text-primary underline underline-offset-2">
+                  Loci Pro
+                </a>
+              </Show>{" "}
               unlocks <code class="text-foreground">plan_itinerary</code> and higher limits.
             </p>
           </section>
