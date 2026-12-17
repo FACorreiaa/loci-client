@@ -38,8 +38,13 @@ export function ConnectAgentCard(props: ConnectAgentCardProps) {
   const agent = (): ClientKind => agentFromParam(searchParams.agent);
 
   const select = (value: string) => {
-    // replace: switching agents should not fill the back button.
-    setSearchParams({ agent: value }, { replace: true });
+    // replace: switching agents should not fill the back button. The params
+    // merge, so the Muse card's flow is cleared by name: a key made for
+    // another agent is not Muse's.
+    setSearchParams(
+      { agent: value, flow: value === agent() ? searchParams.flow : undefined },
+      { replace: true },
+    );
   };
 
   return (

@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
+import { useSearchParams } from "@solidjs/router";
 import { Plus } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Checkbox, CheckboxControl } from "~/ui/checkbox";
@@ -14,6 +15,7 @@ import {
 } from "~/lib/api/api-keys";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { SetupBlocks } from "./SetupBlocks";
+import { createdViaMuse } from "./state";
 import type { Notify } from "./ConnectionsPage";
 
 interface AgentPanelProps {
@@ -41,6 +43,7 @@ export function AgentPanel(props: AgentPanelProps) {
   // Read is preselected because it is the safe default and what most agents
   // need; Generate is opt-in because it spends quota.
   const [scopes, setScopes] = createSignal<ApiKeyScope[]>(["read"]);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const toggleScope = (scope: ApiKeyScope, on: boolean) =>
     setScopes((current) =>
@@ -58,10 +61,20 @@ export function AgentPanel(props: AgentPanelProps) {
       props.onNotification("Choose at least one thing this key may do.", "error");
       return;
     }
+    // Read once, here: the flag travels with this mutation's result, so the
+    // issued card cannot flip if the URL changes while it is open.
+    const viaMuse = createdViaMuse(props.kind, searchParams.flow);
     try {
-      await props.create.mutate({ name: trimmed, scopes: scopes(), clientKind: props.kind });
+      await props.create.mutate({
+        name: trimmed,
+        scopes: scopes(),
+        clientKind: props.kind,
+        viaMuse,
+      });
       setName("");
       setScopes(["read"]);
+      // The Muse flow ends with its key: the next one made here is ordinary.
+      if (viaMuse) setSearchParams({ flow: undefined }, { replace: true });
     } catch (err) {
       props.onNotification(
         err instanceof Error ? err.message : "Couldn't create the key.",

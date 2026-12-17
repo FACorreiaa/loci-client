@@ -2,6 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   agentFromParam,
   anyWaitingForFirstUse,
+  createdViaMuse,
+  issuedKeyExtras,
+  MUSE_FLOW,
   FIRST_USE_WINDOW_MS,
   firstUseState,
   minutesUntil,
@@ -146,5 +149,35 @@ describe("museCardMessage", () => {
     const message = museCardMessage({ message: "Use Bearer loci_sk_abc123" }, endpoint);
     expect(message).not.toContain("loci_sk_");
     expect(message).toContain(endpoint);
+  });
+});
+
+describe("createdViaMuse", () => {
+  it("is true only for the Other MCP client panel with the Muse flow set", () => {
+    expect(createdViaMuse("other", MUSE_FLOW)).toBe(true);
+    expect(createdViaMuse("other", [MUSE_FLOW])).toBe(true);
+  });
+
+  it("is false for any other kind, or without the flow", () => {
+    expect(createdViaMuse("codex", MUSE_FLOW)).toBe(false);
+    expect(createdViaMuse("claude_code", MUSE_FLOW)).toBe(false);
+    expect(createdViaMuse("other", undefined)).toBe(false);
+    expect(createdViaMuse("other", "")).toBe(false);
+    expect(createdViaMuse("other", "something-else")).toBe(false);
+  });
+});
+
+describe("issuedKeyExtras", () => {
+  it("a Muse key gets the Muse step, never the setup that inlines the key", () => {
+    expect(issuedKeyExtras({ viaMuse: true, setup: { prompt: "Bearer loci_sk_x" } })).toBe("muse");
+    expect(issuedKeyExtras({ viaMuse: true, setup: null })).toBe("muse");
+  });
+
+  it("an ordinary key keeps its setup when the server sent one", () => {
+    expect(issuedKeyExtras({ viaMuse: false, setup: { prompt: "Bearer loci_sk_x" } })).toBe(
+      "setup",
+    );
+    expect(issuedKeyExtras({ viaMuse: false, setup: null })).toBe("none");
+    expect(issuedKeyExtras(undefined)).toBe("none");
   });
 });

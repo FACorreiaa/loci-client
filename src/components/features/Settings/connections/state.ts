@@ -45,6 +45,42 @@ export function museCardMessage(
   return museMessage(fallbackEndpoint);
 }
 
+/**
+ * The `?flow=` value the "Connect Muse" card sets when it sends somebody to
+ * the key form. It names the flow, not a kind: the key is stored as "other".
+ */
+export const MUSE_FLOW = "muse";
+
+/**
+ * Whether a key about to be made from the agent panel is Muse's.
+ *
+ * Only the "Other MCP client" panel, and only while the Muse card's flow is in
+ * the URL: switching tabs clears the flow, so a key made for Codex after
+ * visiting the Muse card is an ordinary Codex key.
+ */
+export function createdViaMuse(kind: ClientKind, flowParam: unknown): boolean {
+  const raw = Array.isArray(flowParam) ? flowParam[0] : flowParam;
+  return kind === "other" && raw === MUSE_FLOW;
+}
+
+/**
+ * What the issued-key card shows under the key.
+ *
+ * "setup": the client's config, env-var variant and setup prompt, every one
+ * with the real key inlined. "muse": the Muse message and the safety line
+ * instead — Muse asks for the key through its secure credential prompt, and a
+ * setup prompt holding the key is exactly what must not be pasted into a chat.
+ */
+export type IssuedKeyExtras = "setup" | "muse" | "none";
+
+export function issuedKeyExtras(
+  issued: { viaMuse: boolean; setup: unknown } | null | undefined,
+): IssuedKeyExtras {
+  if (!issued) return "none";
+  if (issued.viaMuse) return "muse";
+  return issued.setup ? "setup" : "none";
+}
+
 /** How long a fresh key is reported as "waiting" before it is just "not used". */
 export const FIRST_USE_WINDOW_MS = 10 * 60_000;
 

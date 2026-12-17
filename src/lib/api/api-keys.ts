@@ -154,6 +154,12 @@ export interface CreatedApiKey {
   // substituted. Present only in this response, for the same reason the
   // plaintext is.
   setup: SetupInstructionsView | null;
+  // True when the key was made from the "Connect Muse" card. Client state
+  // only, echoed from the input: the server stores the key as "other" and
+  // never hears of Muse. The issued card uses it to leave out the setup, which
+  // carries the key inline, because Muse asks for the key through its own
+  // secure credential prompt.
+  viaMuse: boolean;
 }
 
 export interface CreateApiKeyInput {
@@ -163,15 +169,17 @@ export interface CreateApiKeyInput {
   scopes?: ApiKeyScope[];
   // Omitted means "other", the generic MCP configuration.
   clientKind?: ClientKind;
+  // Not sent. See CreatedApiKey.viaMuse.
+  viaMuse?: boolean;
 }
 
 export function useCreateApiKey() {
   const queryClient = useQueryClient();
   return useMutation(() => ({
     mutationFn: async (input: CreateApiKeyInput | string): Promise<CreatedApiKey> => {
-      const { name, scopes, clientKind } =
+      const { name, scopes, clientKind, viaMuse } =
         typeof input === "string"
-          ? { name: input, scopes: undefined, clientKind: undefined }
+          ? { name: input, scopes: undefined, clientKind: undefined, viaMuse: false }
           : input;
       const resp = await apiKeyClient.createApiKey(
         create(CreateApiKeyRequestSchema, {
@@ -185,6 +193,7 @@ export function useCreateApiKey() {
         key: toView(resp.apiKey),
         plaintext: resp.plaintextKey,
         setup: resp.setup ? toSetupView(resp.setup) : null,
+        viaMuse: viaMuse === true,
       };
     },
     onSuccess: () => {

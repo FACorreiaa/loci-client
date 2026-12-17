@@ -5,7 +5,7 @@ import { useMuseSetup } from "~/lib/api/api-keys";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { MUSE_SAFETY_LINE } from "~/lib/muse";
 import { SectionCard } from "./SectionCard";
-import { museCardMessage } from "./state";
+import { MUSE_FLOW, museCardMessage } from "./state";
 
 /** The id ConnectAgentCard puts on its section, so this card can send people there. */
 export const CONNECT_AGENT_ID = "connect-agent";
@@ -18,18 +18,42 @@ export const CONNECT_AGENT_ID = "connect-agent";
  * client", and the message never contains it — the user pastes the key only
  * into the secure prompt Muse opens. That is also why this card does not reuse
  * SetupBlocks, whose prompt carries the key and is meant to be pasted into the
- * agent.
+ * agent — and why a key made through this card is shown without them.
  */
-export function MuseCard() {
+function useMuseMessage() {
   const q = useMuseSetup();
   // Guarded like AgentPanel's read. An error (a server without the "muse"
   // entry) is not shown: the card falls back to the client's copy of the text.
-  const message = () => museCardMessage(q.isSuccess ? q.data : undefined, MCP_ENDPOINT);
+  return () => museCardMessage(q.isSuccess ? q.data : undefined, MCP_ENDPOINT);
+}
+
+/**
+ * What the issued-key card shows under a key made for Muse, in place of the
+ * setup blocks: the message again (it holds no key) and where the key goes.
+ */
+export function MuseNextStep() {
+  const message = useMuseMessage();
+  return (
+    <div class="space-y-3">
+      <p class="text-sm leading-relaxed text-foreground">
+        Now send Muse the message below. When it asks for the key, paste this key only into its
+        secure credential prompt, never into the chat.
+      </p>
+      <CodeBlock heading="Message for Muse" lang="text" body={message()} />
+      <p class="text-xs leading-relaxed text-muted-foreground">{MUSE_SAFETY_LINE}</p>
+    </div>
+  );
+}
+
+export function MuseCard() {
+  const message = useMuseMessage();
 
   const [, setSearchParams] = useSearchParams();
 
   const goToKeyForm = () => {
-    setSearchParams({ agent: "other" }, { replace: true });
+    // The flow marks a key made in that panel as Muse's, so the issued card
+    // leaves out the setup prompt that inlines it. See createdViaMuse.
+    setSearchParams({ agent: "other", flow: MUSE_FLOW }, { replace: true });
     const card = document.getElementById(CONNECT_AGENT_ID);
     card?.scrollIntoView({ behavior: "smooth", block: "start" });
     // The "Other MCP client" panel renders after the tab switch lands.
