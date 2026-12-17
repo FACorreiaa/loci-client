@@ -46,7 +46,7 @@
     "/lists/[id]": 270008,
     "/lists/import": 268938,
     "/lists": 271875,
-    "/mcp": 262656,
+    "/mcp": 262758,
     "/near": 257635,
     "/nearme": 293429,
     "/offline": 260617,
@@ -84,5 +84,5 @@
     "/u/[username]": 279611,
     "/visited": 266358
   },
-  "totalJs": 1855795
+  "totalJs": 1856103
 }
