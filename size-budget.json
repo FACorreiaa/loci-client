@@ -46,7 +46,7 @@
     "/lists/[id]": 270008,
     "/lists/import": 268938,
     "/lists": 271875,
-    "/mcp": 262452,
+    "/mcp": 262656,
     "/near": 257635,
     "/nearme": 293429,
     "/offline": 260617,
@@ -73,7 +73,7 @@
     "/roadmap": 261432,
     "/saved": 322209,
     "/server-down": 260342,
-    "/settings": 378061,
+    "/settings": 378778,
     "/settings/memory": 263046,
     "/share/[code]": 261479,
     "/support": 258786,
@@ -84,5 +84,5 @@
     "/u/[username]": 279611,
     "/visited": 266358
   },
-  "totalJs": 1855386
+  "totalJs": 1855795
 }
