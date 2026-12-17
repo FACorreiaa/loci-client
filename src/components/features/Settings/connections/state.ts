@@ -6,6 +6,7 @@
 import type { ApiKeyView, ClientKind } from "~/lib/api/api-keys";
 import { CLIENT_KINDS } from "~/lib/api/api-keys";
 import type { MessagingLinkCode, MessagingLinkView } from "~/lib/api/messaging";
+import { museMessage } from "~/lib/muse";
 
 export const DEFAULT_AGENT: ClientKind = "claude_code";
 
@@ -22,6 +23,62 @@ export function agentFromParam(value: unknown): ClientKind {
   if (raw === undefined || raw === null || raw === "") return DEFAULT_AGENT;
   const known = CLIENT_KINDS.find((k) => k.value === String(raw));
   return known ? known.value : "other";
+}
+
+/**
+ * The message the "Connect Muse" card shows.
+ *
+ * The server's text when it has one: it names the endpoint the server itself
+ * serves. Otherwise the client's copy of the same template, built from the
+ * endpoint the app already knows — a server older than the "muse" setup entry
+ * refuses it, and the web deploys ahead of the API.
+ *
+ * Whatever the source, a message that contains a key is never shown: it is
+ * the one thing this card must not hand a person to paste into a chat.
+ */
+export function museCardMessage(
+  server: { message: string } | null | undefined,
+  fallbackEndpoint: string,
+): string {
+  const fromServer = server?.message?.trim();
+  if (fromServer && !fromServer.includes("loci_sk_")) return fromServer;
+  return museMessage(fallbackEndpoint);
+}
+
+/**
+ * The `?flow=` value the "Connect Muse" card sets when it sends somebody to
+ * the key form. It names the flow, not a kind: the key is stored as "other".
+ */
+export const MUSE_FLOW = "muse";
+
+/**
+ * Whether a key about to be made from the agent panel is Muse's.
+ *
+ * Only the "Other MCP client" panel, and only while the Muse card's flow is in
+ * the URL: switching tabs clears the flow, so a key made for Codex after
+ * visiting the Muse card is an ordinary Codex key.
+ */
+export function createdViaMuse(kind: ClientKind, flowParam: unknown): boolean {
+  const raw = Array.isArray(flowParam) ? flowParam[0] : flowParam;
+  return kind === "other" && raw === MUSE_FLOW;
+}
+
+/**
+ * What the issued-key card shows under the key.
+ *
+ * "setup": the client's config, env-var variant and setup prompt, every one
+ * with the real key inlined. "muse": the Muse message and the safety line
+ * instead — Muse asks for the key through its secure credential prompt, and a
+ * setup prompt holding the key is exactly what must not be pasted into a chat.
+ */
+export type IssuedKeyExtras = "setup" | "muse" | "none";
+
+export function issuedKeyExtras(
+  issued: { viaMuse: boolean; setup: unknown } | null | undefined,
+): IssuedKeyExtras {
+  if (!issued) return "none";
+  if (issued.viaMuse) return "muse";
+  return issued.setup ? "setup" : "none";
 }
 
 /** How long a fresh key is reported as "waiting" before it is just "not used". */

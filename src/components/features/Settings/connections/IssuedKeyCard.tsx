@@ -1,9 +1,11 @@
-import { onSettled, Show } from "solid-js";
+import { Match, onSettled, Show, Switch } from "solid-js";
 import { Button } from "~/ui/button";
 import { CodeBlock } from "~/ui/code-block";
 import { BrandIcon } from "~/components/brand/agents";
 import { API_KEY_SCOPES, clientKindLabel, type useCreateApiKey } from "~/lib/api/api-keys";
+import { MuseNextStep } from "./MuseCard";
 import { SetupBlocks } from "./SetupBlocks";
+import { issuedKeyExtras } from "./state";
 
 interface IssuedKeyCardProps {
   create: ReturnType<typeof useCreateApiKey>;
@@ -16,6 +18,11 @@ interface IssuedKeyCardProps {
  * the server never stores the plaintext, so there is nothing to come back to.
  * The setup below it has the real token already substituted — sending
  * somebody to a separate guide here means copying a secret between two pages.
+ *
+ * A key made from the "Connect Muse" card is the exception: it gets the Muse
+ * message and the safety line, and no setup at all. Every setup block inlines
+ * the key, and the setup prompt is meant to be pasted into the agent's chat —
+ * the one place Muse's key must never go.
  */
 export function IssuedKeyCard(props: IssuedKeyCardProps) {
   return (
@@ -56,7 +63,14 @@ export function IssuedKeyCard(props: IssuedKeyCardProps) {
 
             <CodeBlock heading="Key" body={issued().plaintext} />
 
-            <Show when={issued().setup}>{(setup) => <SetupBlocks setup={setup()} />}</Show>
+            <Switch>
+              <Match when={issuedKeyExtras(issued()) === "muse"}>
+                <MuseNextStep />
+              </Match>
+              <Match when={issuedKeyExtras(issued()) === "setup" && issued().setup}>
+                {(setup) => <SetupBlocks setup={setup()} />}
+              </Match>
+            </Switch>
 
             <div class="flex justify-end">
               <Button variant="outline" onClick={() => props.create.reset()}>

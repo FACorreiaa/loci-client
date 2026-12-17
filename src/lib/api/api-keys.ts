@@ -154,6 +154,12 @@ export interface CreatedApiKey {
   // substituted. Present only in this response, for the same reason the
   // plaintext is.
   setup: SetupInstructionsView | null;
+  // True when the key was made from the "Connect Muse" card. Client state
+  // only, echoed from the input: the server stores the key as "other" and
+  // never hears of Muse. The issued card uses it to leave out the setup, which
+  // carries the key inline, because Muse asks for the key through its own
+  // secure credential prompt.
+  viaMuse: boolean;
 }
 
 export interface CreateApiKeyInput {
@@ -163,15 +169,17 @@ export interface CreateApiKeyInput {
   scopes?: ApiKeyScope[];
   // Omitted means "other", the generic MCP configuration.
   clientKind?: ClientKind;
+  // Not sent. See CreatedApiKey.viaMuse.
+  viaMuse?: boolean;
 }
 
 export function useCreateApiKey() {
   const queryClient = useQueryClient();
   return useMutation(() => ({
     mutationFn: async (input: CreateApiKeyInput | string): Promise<CreatedApiKey> => {
-      const { name, scopes, clientKind } =
+      const { name, scopes, clientKind, viaMuse } =
         typeof input === "string"
-          ? { name: input, scopes: undefined, clientKind: undefined }
+          ? { name: input, scopes: undefined, clientKind: undefined, viaMuse: false }
           : input;
       const resp = await apiKeyClient.createApiKey(
         create(CreateApiKeyRequestSchema, {
@@ -185,6 +193,7 @@ export function useCreateApiKey() {
         key: toView(resp.apiKey),
         plaintext: resp.plaintextKey,
         setup: resp.setup ? toSetupView(resp.setup) : null,
+        viaMuse: viaMuse === true,
       };
     },
     onSuccess: () => {
@@ -270,5 +279,39 @@ export function useSetupInstructions(kind: () => ClientKind) {
     },
     // Fixed for a given server build.
     staleTime: 10 * 60_000,
+  }));
+}
+
+/**
+ * The setup-only kind GetSetupInstructions answers with the message for Muse.
+ *
+ * Not a ClientKind: nothing stores it, CreateApiKey refuses it, and the key
+ * for Muse is made as "other". Kept out of CLIENT_KINDS so it never becomes a
+ * tab or a kind sent on create.
+ */
+export const MUSE_SETUP_KIND = "muse";
+
+export const museSetupQueryKey = ["api-keys", "setup", MUSE_SETUP_KIND] as const;
+
+/**
+ * The server's message for Muse and the endpoint it names.
+ *
+ * `null` when the server answered without one. A server older than the
+ * "muse" entry refuses it as an unknown kind; the card then falls back to the
+ * client's copy of the same text (`~/lib/muse`).
+ */
+export function useMuseSetup() {
+  return useAppQuery(() => ({
+    queryKey: museSetupQueryKey,
+    queryFn: async (): Promise<{ message: string; endpoint: string } | null> => {
+      const resp = await apiKeyClient.getSetupInstructions(
+        create(GetSetupInstructionsRequestSchema, { clientKind: MUSE_SETUP_KIND }),
+      );
+      const prompt = resp.instructions?.prompt ?? "";
+      return prompt ? { message: prompt, endpoint: resp.instructions?.endpoint ?? "" } : null;
+    },
+    staleTime: 10 * 60_000,
+    // An old server's refusal is permanent; asking again changes nothing.
+    retry: false,
   }));
 }
