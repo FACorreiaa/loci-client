@@ -53,6 +53,10 @@ import TravelProfiles from "~/components/features/Settings/TravelProfiles";
 import NewsTickerToggle from "~/components/features/Settings/NewsTickerToggle";
 import AppearanceSettings from "~/components/AppearanceSettings";
 import { ConnectionsPage } from "~/components/features/Settings/connections/ConnectionsPage";
+import {
+  ASSISTANT_LABEL,
+  ASSISTANT_SUBTITLE,
+} from "~/components/features/Settings/connections/copy";
 import TwoFactor from "~/components/features/Settings/TwoFactor";
 import ChangePassword from "~/components/features/Settings/ChangePassword";
 import LocaleSettings from "~/components/features/Settings/LocaleSettings";
@@ -72,7 +76,8 @@ const TABS = [
   { id: "profiles", label: "Travel Profiles", icon: Users },
   // Everything that talks to something outside Loci on your behalf: agents
   // over MCP, your Telegram chat, your own model key, MCP servers Loci calls.
-  { id: "connections", label: "Connections", icon: Plug },
+  // Labelled for what it does for you; "connections" stays the id and URL.
+  { id: "connections", label: ASSISTANT_LABEL, hint: ASSISTANT_SUBTITLE, icon: Plug },
   { id: "memory", label: "What Loci remembers", icon: Brain },
   // Reachable only through the dashboard's quick-settings modal until now, so
   // "where do I turn these off" had no answer on the settings page.
@@ -1141,8 +1146,15 @@ function SettingsPageContent() {
                             : "text-muted-foreground hover:bg-muted hover:text-foreground border-transparent"
                         }`}
                       >
-                        <Icon class="w-5 h-5" />
-                        {tab.label}
+                        <Icon class="w-5 h-5 shrink-0 self-start mt-0.5" />
+                        <span class="min-w-0">
+                          <span class="block leading-snug">{tab.label}</span>
+                          <Show when={tab.hint}>
+                            <span class="mt-0.5 block text-xs font-normal leading-snug opacity-80">
+                              {tab.hint}
+                            </span>
+                          </Show>
+                        </span>
                       </button>
                     );
                   }}
