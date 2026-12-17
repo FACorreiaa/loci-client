@@ -1,8 +1,15 @@
-import { Errored, Loading } from "solid-js";
+import { Errored, For, Loading } from "solid-js";
 import { Button } from "~/ui/button";
+import { ArrowRight } from "~/ui/icons";
 import { useCreateApiKey } from "~/lib/api/api-keys";
 import { CardSkeleton } from "./CardSkeleton";
 import { ConnectAgentCard } from "./ConnectAgentCard";
+import {
+  ASSISTANT_EXAMPLES,
+  ASSISTANT_GUIDE_URL,
+  ASSISTANT_LABEL,
+  ASSISTANT_SUBTITLE,
+} from "./copy";
 import { ConnectedAgentsCard } from "./ConnectedAgentsCard";
 import { IssuedKeyCard } from "./IssuedKeyCard";
 import { ModelProviderCard } from "./ModelProviderCard";
@@ -48,7 +55,38 @@ function Island(props: { children: JSX.Element }) {
 }
 
 /**
- * Settings → Agent connections.
+ * What a connected assistant is for, before how to connect one: example
+ * questions (each backed by a real MCP tool, see copy.ts) and the full guide.
+ * Static, so it needs no Island.
+ */
+function AssistantExamples() {
+  return (
+    <section
+      aria-labelledby="assistant-examples"
+      class="rounded-xl border border-border bg-card p-5 sm:p-6"
+    >
+      <h2 id="assistant-examples" class="text-base font-semibold text-foreground">
+        What can it do?
+      </h2>
+      <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
+        Once connected, ask it things like:
+      </p>
+      <ul class="mt-3 space-y-1.5 text-sm text-foreground">
+        <For each={ASSISTANT_EXAMPLES}>{(example) => <li>“{example}”</li>}</For>
+      </ul>
+      <a
+        href={ASSISTANT_GUIDE_URL}
+        class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        Full guide
+        <ArrowRight class="h-3.5 w-3.5" aria-hidden="true" />
+      </a>
+    </section>
+  );
+}
+
+/**
+ * Settings → Connect your AI assistant (the "connections" tab).
  *
  * One page for everything that talks to something outside Loci on your
  * behalf. Reading order follows what somebody is most likely here to do: the
@@ -64,10 +102,13 @@ export function ConnectionsPage(props: ConnectionsPageProps) {
   return (
     <div class="mx-auto w-full max-w-2xl space-y-6">
       <header class="space-y-2">
+        {/* "Connections" stays as the eyebrow: the page also holds Telegram,
+            the model provider and the servers Loci calls. */}
         <p class="font-coord text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-          Settings
+          Connections
         </p>
-        <h1 class="text-2xl font-semibold tracking-tight text-foreground">Agent connections</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-foreground">{ASSISTANT_LABEL}</h1>
+        <p class="text-base leading-relaxed text-foreground">{ASSISTANT_SUBTITLE}</p>
         <p class="text-sm leading-relaxed text-muted-foreground">
           Let an agent you already use — Claude Code, Codex, Cursor, Hermes — plan with your Loci
           data. Each connection gets its own key, so you can turn one off without touching the
@@ -75,6 +116,7 @@ export function ConnectionsPage(props: ConnectionsPageProps) {
         </p>
       </header>
 
+      <AssistantExamples />
       <Island>
         <IssuedKeyCard create={create} />
       </Island>

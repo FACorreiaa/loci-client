@@ -5,8 +5,9 @@ import { useAuth } from "~/contexts/AuthContext";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { MUSE_SAFETY_LINE, museMessage } from "~/lib/muse";
 import { CodeBlock } from "~/ui/code-block";
+import { ASSISTANT_LABEL } from "~/components/features/Settings/connections/copy";
 
-/** Where a signed-in reader makes a key: Settings → Connections. */
+/** Where a signed-in reader makes a key: Settings → Connect your AI assistant. */
 const CONNECTIONS_SETTINGS_URL = "/settings?tab=connections";
 
 export default function McpPage() {
@@ -16,7 +17,7 @@ export default function McpPage() {
     {
       icon: KeyRound,
       title: "Create an API key",
-      body: "Open Settings → Connections and create a key. Copy it right away — it's shown only once.",
+      body: `Open Settings → ${ASSISTANT_LABEL} and create a key. Copy it right away — it's shown only once.`,
     },
     {
       icon: Plug,
@@ -127,7 +128,7 @@ export default function McpPage() {
                     href={CONNECTIONS_SETTINGS_URL}
                     class="text-primary underline underline-offset-2"
                   >
-                    Settings → Connections
+                    Settings → {ASSISTANT_LABEL}
                   </a>{" "}
                   under <span class="text-foreground">Other MCP client</span>, name it Muse, and
                   copy it.

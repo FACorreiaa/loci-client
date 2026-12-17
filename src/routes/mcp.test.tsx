@@ -30,13 +30,13 @@ function mount() {
 }
 
 describe("/mcp guide", () => {
-  it("sends a signed-in reader to Settings → Connections", () => {
+  it("sends a signed-in reader to Settings → Connect your AI assistant", () => {
     const root = mount();
     const cta = Array.from(root.querySelectorAll("a")).find((a) =>
       a.textContent?.includes("Create a key"),
     );
     expect(cta?.getAttribute("href")).toBe("/settings?tab=connections");
-    expect(root.textContent).toContain("Settings → Connections");
+    expect(root.textContent).toContain("Settings → Connect your AI assistant");
     expect(root.textContent).not.toContain("API Keys");
   });
 
