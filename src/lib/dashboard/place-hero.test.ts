@@ -6,6 +6,7 @@ import {
   bestDayIndex,
   commonsThumb,
   fitsTitleFont,
+  heroSaysEstimated,
   localDateKey,
   photoCredit,
   placeDayLabel,
@@ -127,6 +128,18 @@ describe("photoCredit", () => {
     expect(photoCredit({ author: "Jane Doe", licence: "CC BY-SA 4.0", modified: true })).toBe(
       "Photo: Jane Doe, CC BY-SA 4.0 (blurred)",
     );
+  });
+});
+
+describe("heroSaysEstimated", () => {
+  it("labels a stub forecast, which has no current conditions", () => {
+    expect(heroSaysEstimated({ estimated: true })).toBe(true);
+  });
+  it("stays quiet when WeatherKit's temperature is on show beside borrowed days", () => {
+    expect(heroSaysEstimated({ estimated: true, current: { tempC: 14 } })).toBe(false);
+  });
+  it("stays quiet when nothing is estimated", () => {
+    expect(heroSaysEstimated({ estimated: false })).toBe(false);
   });
 });
 

@@ -189,7 +189,7 @@ Web shipped it first (`DESIGN.md`, "Place hero"); native follows the same rules.
 - **Hero:** full bleed, ~44% of the screen height. Dominant colour first, then the pre-blurred photo (iOS `AsyncImage`, Android Coil) — no runtime blur — then an obsidian scrim. Title: the bundled Sofia Sans Extra Condensed 800 subset, upper case; any missing glyph sets the whole title in Outfit 700. iOS: `Font.custom(..., relativeTo: .largeTitle)`, `lineLimit(2)`, `minimumScaleFactor`.
 - **Credits:** photo author + licence + "(blurred)", linked to the source page; the weather provider's dark logo linked to its legal page. Both are required.
 - **Days ahead:** range bars on one shared scale (iOS `Canvas`/`GeometryReader`, Compose `Canvas`), today's dot for the current temperature, rain ticks hidden under 20%, one best day: least rain in 10% bands, then the high nearest 22°C, then the earliest. Read dates in `city.time_zone`; never assume `daily[0]` is today.
-- **Degraded states:** no `current` hides the temperature; no photo is obsidian with the contour grid; `weather_is_estimated` says "Estimated weather"; fewer than 3 highlights hides the section.
+- **Degraded states:** no `current` hides the temperature; no photo is obsidian with the contour grid; `weather_is_estimated` marks the days ("estimated" beside their heading) and adds "Estimated weather" to the hero only when there is no `current`; fewer than 3 highlights hides the section.
 - **Highlights images:** Commons originals can be megabytes. Ask `upload.wikimedia.org/.../thumb/...` for a standard width (500 or 960); Commons refuses other widths.
 
 #### Android (Jetpack Compose) spec
@@ -292,7 +292,10 @@ rather than inventing new ones:
   - **Credits row:** at the bottom, DM Sans 11 sp, cream at 75%, one line.
     - The photo credit, "Photo: {author}, {licence} (blurred)", opened with
       `LocalUriHandler` at `photo.source_url`.
-    - "Estimated weather" when `weather_is_estimated` is true.
+    - "Estimated weather" when `weather_is_estimated` is true and there is
+      no `current`. Only WeatherKit sends `current`, and the flag can also mean
+      the days were borrowed from the fallback, so with a temperature on show
+      the label would wrongly cover it.
     - The provider's dark logo, 14 dp high, linked to `attribution.legal_url`.
       If the logo fails to load, show `service_name` as text in its place.
       The photo credit and the provider mark are both required.

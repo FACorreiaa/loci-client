@@ -9,6 +9,7 @@ import { conditionIcon } from "~/components/LocalWeather";
 import { formatCoord } from "~/lib/dashboard/format";
 import {
   fitsTitleFont,
+  heroSaysEstimated,
   photoCredit,
   placeDateLabel,
   placeLocalTime,
@@ -104,7 +105,7 @@ export function PlaceHero(props: { brief: PlaceBriefData; now: Date }) {
             )}
           </Show>
           <span class="flex items-center gap-2">
-            <Show when={props.brief.estimated}>
+            <Show when={heroSaysEstimated(props.brief)}>
               <span>Estimated weather</span>
             </Show>
             <Show when={props.brief.attribution}>
