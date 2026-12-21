@@ -28,8 +28,11 @@ export function createFinishHeal(deps: FinishHealDeps): (trip: Trip) => Promise<
     let finished = false;
     let points = 0;
     try {
-      for (const d of days) {
-        const res = await deps.completeDay({ tripId: trip.id, ...d });
+      for (const dayId of days) {
+        // Always 0. The server judges a marked day by its own marks, but takes
+        // the count at its word on a day with none, so a stale copy here could
+        // stamp a day whose stops were all reopened elsewhere.
+        const res = await deps.completeDay({ tripId: trip.id, dayId, stopsDone: 0 });
         if (res.tripCompleted) {
           finished = true;
           points += res.points;

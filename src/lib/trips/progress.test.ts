@@ -208,7 +208,7 @@ describe("small copy", () => {
 describe("unstampedDays", () => {
   it("nothing left to tick and no finish: every day with stops and no stamp", () =>
     expect(unstampedDays(trip([["done", "skipped"], ["done"]], { completedAt: ["d2"] }))).toEqual([
-      { dayId: "d1", stopsDone: 1 },
+      "d1",
     ]));
   it("none while a stop is open", () =>
     expect(unstampedDays(trip([["done", "open"]]))).toEqual([]));

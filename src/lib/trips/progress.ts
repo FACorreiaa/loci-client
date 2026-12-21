@@ -182,7 +182,7 @@ export function finishOnLine(
 }
 
 /** Days to stamp when nothing is left to tick and the trip is not finished. Reads server marks only. */
-export function unstampedDays(trip: Progressed): { dayId: string; stopsDone: number }[] {
+export function unstampedDays(trip: Progressed): string[] {
   if (trip.finishedAt) return [];
   let total = 0;
   for (const d of trip.days) {
@@ -192,9 +192,7 @@ export function unstampedDays(trip: Progressed): { dayId: string; stopsDone: num
     }
   }
   if (total === 0) return [];
-  return trip.days
-    .filter((d) => d.stops.length > 0 && !d.completedAt)
-    .map((d) => ({ dayId: d.id, stopsDone: d.stops.filter((s) => s.mark === "done").length }));
+  return trip.days.filter((d) => d.stops.length > 0 && !d.completedAt).map((d) => d.id);
 }
 
 export function dayIdOfStop(trip: Pick<Trip, "days">, stopId: string): string | undefined {
