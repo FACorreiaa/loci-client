@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   /** Whether the server has SetStopLocked and SuggestStopOrder. */
   orderSupport: "old" as "new" | "old" | "unknown",
   trip: undefined as unknown,
+  /** How long the trip's own read takes, in ms: 0 answers at once. */
+  tripDelay: 0,
   fetches: 0,
   calls: [] as {
     method: string;
@@ -135,6 +137,7 @@ vi.mock("~/lib/api/trips", async (orig) => {
         queryKey: actual.tripKeys.detail("t1"),
         queryFn: async () => {
           h.fetches++;
+          if (h.tripDelay) await new Promise((r) => setTimeout(r, h.tripDelay));
           return h.trip as never;
         },
       })),
@@ -460,6 +463,7 @@ beforeEach(() => {
   h.capability = "new";
   h.orderSupport = "old";
   h.trip = makeTrip();
+  h.tripDelay = 0;
   h.fetches = 0;
   h.calls = [];
   h.fail = undefined;
@@ -1354,6 +1358,24 @@ describe("trip page: progress", () => {
     await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-stamp"]')).not.toBeNull());
     expect(host.querySelector("h1")).toBe(title);
   });
+  it("a finishing tick heals nothing while the trip is read again", async () => {
+    h.trip = makeTrip({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    await mountOverview();
+    // What the server holds after the tick, read back late.
+    h.trip = makeTrip({
+      finishedAt: "2026-12-17T12:00:00.000Z",
+      days: [day(1, [seen("s1", 0), seen("s2", 1)], { completedAt: "2026-12-17T12:00:00.000Z" })],
+    });
+    h.tripDelay = 60;
+    const reads = h.fetches;
+    click(walked("Stop s2"));
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
+    await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(reads));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-stamp"]')).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    settle();
+    expect(calls("CompleteTripDay")).toHaveLength(0);
+  });
   it("asks CompleteTripDay once for a trip with nothing left and no finish, and says Trip finished", async () => {
     h.trip = makeTrip({
       days: [day(1, [seen("s1", 0), stop("s2", 1, { mark: "skipped" })])],
@@ -1475,8 +1497,10 @@ describe("trip page: ?view=left", () => {
 
 const overviewRow = (id: string) => host.querySelector<HTMLElement>(`main [data-stop-id="${id}"]`)!;
 const seenLine = () => host.querySelector<HTMLElement>('[data-testid="seen-before"]');
-// What the server then holds: the marked stops done from history. With
-// nothing left the page's finish heal asks and reads the trip again.
+// What the server then holds: the marked stops done from history. The page
+// reads the trip again after the mark (answered with the trip returned here,
+// once a test puts it in `h.trip`); with nothing left the finish heal then
+// asks and reads it again through GetTrip.
 const readAfterSeen = (marked: string[]) => {
   const base = answer(6n);
   h.answers.GetTrip = {
@@ -1494,6 +1518,14 @@ const readAfterSeen = (marked: string[]) => {
       ),
     })),
   };
+  const after = (id: string, i: number) =>
+    marked.includes(id) ? stop(id, i, { mark: "done", fromHistory: true }) : stop(id, i);
+  return makeTrip({
+    days: [
+      day(1, [after("s1", 0), stop("s2", 1, { mark: "done" }), stop("s3", 2, { mark: "skipped" })]),
+      day(2, [after("s4", 0)]),
+    ],
+  });
 };
 
 const tapMarkThem = async () => {
@@ -1533,8 +1565,9 @@ describe("trip page: been here", () => {
   });
   it("sends the ids shown, and the toast counts what the server marked", async () => {
     h.answers.MarkSeenStops = { markedStopIds: ["s1", "s4"] };
-    readAfterSeen(["s1", "s4"]);
+    const after = readAfterSeen(["s1", "s4"]);
     await mountOverview();
+    h.trip = after;
     await tapMarkThem();
     await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("2 marked seen"));
     expect(calls("MarkSeenStops").map((c) => c.message)).toMatchObject([
@@ -1573,6 +1606,34 @@ describe("trip page: been here", () => {
     await mountOverview();
     await tapMarkThem();
     await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
+    expect(toasts.filter((t) => t.title === "Trip finished")).toHaveLength(1);
+    expect(calls("CompleteTripDay")).toHaveLength(0);
+  });
+  it("a bulk mark that closes the last stops heals nothing while the trip is read again", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: ["s1", "s4"], tripFinished: true };
+    await mountOverview();
+    // What the server holds after the mark, read back late: finished, days stamped.
+    const stamped = { completedAt: "2026-12-17T12:00:00.000Z" };
+    h.trip = makeTrip({
+      finishedAt: "2026-12-17T12:00:00.000Z",
+      days: [
+        day(
+          1,
+          [seen("s1", 0, { fromHistory: true }), seen("s2", 1), stop("s3", 2, { mark: "skipped" })],
+          stamped,
+        ),
+        day(2, [seen("s4", 0, { fromHistory: true })], stamped),
+      ],
+    });
+    h.tripDelay = 60;
+    const reads = h.fetches;
+    await tapMarkThem();
+    await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
+    await vi.waitFor(() => expect(h.fetches).toBeGreaterThan(reads));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-stamp"]')).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 20));
+    settle();
+    expect(calls("CompleteTripDay")).toHaveLength(0);
     expect(toasts.filter((t) => t.title === "Trip finished")).toHaveLength(1);
   });
   it("Unimplemented hides the line and the suffixes at once, with no toast", async () => {

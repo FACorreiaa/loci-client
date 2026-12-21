@@ -549,10 +549,14 @@ export default function TripEditor() {
       ),
     reread: (id) => void dayApi.fetchTrip(id),
   });
+  // Only a trip as the server sent it: a tick's own cache write looks
+  // "nothing open, not finished" until the read that follows it lands.
   createEffect(
     () => {
       const t = trip();
-      return t && isOwner() && tripProgressOn() && navigator.onLine ? t : undefined;
+      return t && !tripQuery.isFetching && isOwner() && tripProgressOn() && navigator.onLine
+        ? t
+        : undefined;
     },
     (t) => {
       if (t) void healFinish(t);
