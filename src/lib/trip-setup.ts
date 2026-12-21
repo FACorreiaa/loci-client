@@ -7,6 +7,8 @@
 // knows, so both silently became ANY; and the first-run offer required zero
 // profiles, which never happens because the server creates one per user.
 
+import { EXCLUSIVE_TOKEN, type FieldOption, PLACE_FACT_VOCABULARY } from "./place-facts/vocabulary";
+
 /** Curated chips, matched against the interest catalogue by name. */
 export const TRIP_SETUP_INTERESTS = [
   "Food & Dining",
@@ -42,6 +44,95 @@ export function interestIdsFor(
   return out;
 }
 
+/**
+ * "No restrictions" on the dietary question. It clears the other picks and is
+ * never sent: the prompt would read it as a diet called "none".
+ */
+export const NO_DIETARY_NEEDS = EXCLUSIVE_TOKEN;
+
+/**
+ * Dietary needs and vibes are free text on the server (`TEXT[]`, migration
+ * 0008) and reach the itinerary prompt verbatim (getUserPreferencesPrompt).
+ * There is no catalogue RPC for them, so the chips use the tokens the server's
+ * place-fact vocabulary already speaks (placeintel/values.go, mirrored in
+ * place-facts/vocabulary.ts): the same words a scout files about a place, so a
+ * stated need and a reported fact line up.
+ */
+export const TRIP_SETUP_DIETARY: readonly FieldOption[] =
+  PLACE_FACT_VOCABULARY.PLACE_FACT_FIELD_DIETARY.options.map((o) =>
+    o.token === NO_DIETARY_NEEDS ? { ...o, label: "No restrictions" } : o,
+  );
+
+/** The place vibes, minus "touristy": a word for reporting a place, not one anybody asks for in a trip. */
+export const TRIP_SETUP_VIBES: readonly FieldOption[] =
+  PLACE_FACT_VOCABULARY.PLACE_FACT_FIELD_VIBE.options.filter((o) => o.token !== "touristy");
+
+/** A tap on a dietary chip: "No restrictions" clears the rest, and any need clears it. */
+export function toggleDietary(selection: readonly string[], token: string): string[] {
+  if (selection.includes(token)) return selection.filter((t) => t !== token);
+  if (token === NO_DIETARY_NEEDS) return [NO_DIETARY_NEEDS];
+  return [...selection.filter((t) => t !== NO_DIETARY_NEEDS), token];
+}
+
+/** A tap on a vibe chip. No cap: the question is optional and every pick is a hint. */
+export function toggleVibe(selection: readonly string[], token: string): string[] {
+  return selection.includes(token) ? selection.filter((t) => t !== token) : [...selection, token];
+}
+
+/**
+ * What goes in `dietary_needs`. Unanswered keeps what is stored (update
+ * replaces lists wholesale); "No restrictions" clears it; otherwise the chosen
+ * tokens in chip order, unknown ones dropped.
+ */
+export function dietaryNeedsFor(
+  chosen: readonly string[] | undefined,
+  stored: readonly string[] = [],
+): string[] {
+  if (chosen?.includes(NO_DIETARY_NEEDS)) return [];
+  if (!chosen?.length) return [...stored];
+  return TRIP_SETUP_DIETARY.map((o) => o.token).filter(
+    (t) => t !== NO_DIETARY_NEEDS && chosen.includes(t),
+  );
+}
+
+/** What goes in `preferred_vibes`: the chosen tokens in chip order, or what is stored when none were picked. */
+export function vibesFor(
+  chosen: readonly string[] | undefined,
+  stored: readonly string[] = [],
+): string[] {
+  if (!chosen?.length) return [...stored];
+  return TRIP_SETUP_VIBES.map((o) => o.token).filter((t) => chosen.includes(t));
+}
+
+/**
+ * The travel styles the Travel profiles page (routes/profiles) keeps in the
+ * same `preferred_vibes` list, as its first entry. The questionnaire's vibes
+ * sit beside it, so that page reads its style as the first vibe that is one,
+ * and writes the others back untouched instead of replacing the list.
+ */
+export const TRAVEL_STYLES = [
+  "cultural",
+  "culinary",
+  "adventure",
+  "relaxed",
+  "family",
+  "balanced",
+] as const;
+
+const isTravelStyle = (v: string): boolean => (TRAVEL_STYLES as readonly string[]).includes(v);
+
+/** A stored vibes list split into the page's travel style ("balanced" when none) and every other vibe, in order. */
+export function splitVibes(vibes: readonly string[] | null | undefined): {
+  travelStyle: string;
+  otherVibes: string[];
+} {
+  const list = vibes ?? [];
+  return {
+    travelStyle: list.find(isTravelStyle) ?? "balanced",
+    otherVibes: list.filter((v) => !isTravelStyle(v)),
+  };
+}
+
 /** Questionnaire value → the label profile-enums maps to a SearchPace (proto SEARCH_PACE_*). */
 const PACE_LABEL: Record<string, string> = {
   relaxed: "relaxed",
@@ -68,6 +159,9 @@ export interface TripSetupInput {
   mobility: string;
   interests: readonly string[];
   catalogue: readonly CatalogueInterest[];
+  /** Dietary tokens, or just NO_DIETARY_NEEDS; empty or absent when the question was passed over. */
+  dietaryNeeds?: readonly string[];
+  vibes?: readonly string[];
 }
 
 export interface TripSetupProfile {
@@ -78,6 +172,8 @@ export interface TripSetupProfile {
   preferred_transport: string;
   prefer_accessible_pois: boolean;
   interests: string[];
+  preferred_vibes: string[];
+  dietary_needs: string[];
 }
 
 export const TRIP_SETUP_PROFILE_NAME = "My Trip Profile";
@@ -89,8 +185,15 @@ export const TRIP_SETUP_PROFILE_NAME = "My Trip Profile";
  */
 export const SERVER_DEFAULT_PROFILE_NAME = "Default";
 
-/** The default profile the first search will read. */
-export function tripSetupProfile(input: TripSetupInput): TripSetupProfile {
+/**
+ * The default profile the first search will read. `stored` is the profile
+ * being updated, whose dietary needs and vibes stand when those questions were
+ * passed over.
+ */
+export function tripSetupProfile(
+  input: TripSetupInput,
+  stored: Pick<ExistingProfile, "preferred_vibes" | "dietary_needs"> = {},
+): TripSetupProfile {
   return {
     profile_name: TRIP_SETUP_PROFILE_NAME,
     is_default: true,
@@ -99,6 +202,8 @@ export function tripSetupProfile(input: TripSetupInput): TripSetupProfile {
     preferred_transport: MOBILITY_LABEL[input.mobility] ?? "walk",
     prefer_accessible_pois: input.mobility === "wheelchair",
     interests: interestIdsFor(input.interests, input.catalogue),
+    preferred_vibes: vibesFor(input.vibes, stored.preferred_vibes ?? []),
+    dietary_needs: dietaryNeedsFor(input.dietaryNeeds, stored.dietary_needs ?? []),
   };
 }
 
@@ -118,38 +223,32 @@ export type TripSetupSave =
   | {
       mode: "update";
       profileId: string;
-      data: TripSetupProfile & {
-        preferred_vibes: string[];
-        dietary_needs: string[];
-        tags: string[];
-      };
+      data: TripSetupProfile & { tags: string[] };
     };
 
 /**
  * Create or update. An account always has the server's default profile, so
  * creating would leave two: the untouched "Default" and "My Trip Profile".
  * The default profile is updated in place instead. The server replaces
- * list-valued fields wholesale on update, so vibes, dietary needs and tags are
- * carried over, and a name the user chose is kept.
+ * list-valued fields wholesale on update, so tags are carried over, vibes and
+ * dietary needs are carried over unless answered, and a name the user chose
+ * is kept.
  */
 export function tripSetupSave(
   input: TripSetupInput,
   existing: readonly ExistingProfile[],
 ): TripSetupSave {
-  const data = tripSetupProfile(input);
   const target = existing.find((p) => p.is_default);
-  if (!target) return { mode: "create", data };
+  if (!target) return { mode: "create", data: tripSetupProfile(input) };
   return {
     mode: "update",
     profileId: target.id,
     data: {
-      ...data,
+      ...tripSetupProfile(input, target),
       profile_name:
         target.profile_name && target.profile_name !== SERVER_DEFAULT_PROFILE_NAME
           ? target.profile_name
           : TRIP_SETUP_PROFILE_NAME,
-      preferred_vibes: [...(target.preferred_vibes ?? [])],
-      dietary_needs: [...(target.dietary_needs ?? [])],
       tags: (target.tags ?? []).map((t) => t.id),
     },
   };
