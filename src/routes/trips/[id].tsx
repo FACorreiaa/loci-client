@@ -21,7 +21,7 @@ import TripOverviewView from "~/components/trip/TripOverviewView";
 import { hasShutStop } from "~/lib/stop-check";
 import { flattenCommentPages, useTripComments } from "~/lib/api/trip-comments";
 import { fixDayApi, type FixChip } from "~/lib/api/fix-day";
-import { useFixMyDay, useFixMyDayKnown } from "~/lib/api/entitlements";
+import { useFixMyDay, useFixMyDayKnown, useTripProgress } from "~/lib/api/entitlements";
 import { todayOf } from "~/lib/dashboard/today";
 import { fixChipsFor } from "~/lib/fixday/eligible";
 import { useTripProposals } from "~/lib/api/trip-proposals";
@@ -218,6 +218,7 @@ export default function TripEditor() {
   // ---- ?fix= links: open the chips on today's day, never send anything ----
   const fixOn = useFixMyDay();
   const fixKnown = useFixMyDayKnown();
+  const tripProgressOn = useTripProgress();
   // Held with the trip it was taken for: another trip in this same mounted
   // route drops it. Cleared when the traveller leaves the day it opened on.
   const [heldPreset, setFixPreset] = createSignal<
@@ -476,7 +477,13 @@ export default function TripEditor() {
         mark: input.status,
       });
       if (day) {
-        toastForMark(res, { tripId: input.tripId, dayId: day.id, dayNumber: day.dayNumber });
+        toastForMark(res, {
+          tripId: input.tripId,
+          dayId: day.id,
+          dayNumber: day.dayNumber,
+          tripTitle: trip()?.title,
+          progressOn: tripProgressOn(),
+        });
       }
     },
     isConflict: isTripConflict,

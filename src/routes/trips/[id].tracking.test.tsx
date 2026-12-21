@@ -17,6 +17,10 @@ const h = vi.hoisted(() => ({
   navigate: undefined as unknown as ReturnType<typeof import("vite-plus/test").vi.fn>,
 }));
 
+vi.mock("~/lib/api/entitlements", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/entitlements")>()),
+  useTripProgress: () => () => false,
+}));
 vi.mock("~/lib/connect-transport", () => ({
   transport: {
     unary: async (

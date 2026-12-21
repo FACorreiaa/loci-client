@@ -23,6 +23,10 @@ const h = vi.hoisted(() => ({
   locks: [] as Record<string, unknown>[],
 }));
 
+vi.mock("@/lib/api/entitlements", async (orig) => ({
+  ...(await orig<typeof import("@/lib/api/entitlements")>()),
+  useTripProgress: () => () => false,
+}));
 vi.mock("@solidjs/router", () => ({
   A: (p: { children?: unknown }) => <a>{p.children as never}</a>,
   useSearchParams: () => [{ sessionId: "S1" }, () => {}],

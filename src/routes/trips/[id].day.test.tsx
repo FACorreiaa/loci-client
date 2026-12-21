@@ -143,6 +143,7 @@ vi.mock("~/lib/api/entitlements", async (orig) => ({
     h.read();
     return h.fixKnown;
   },
+  useTripProgress: () => () => false,
 }));
 vi.mock("~/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
 vi.mock("~/lib/api/trip-proposals", () => ({

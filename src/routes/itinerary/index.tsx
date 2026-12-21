@@ -124,6 +124,7 @@ import {
 } from "@/lib/trips/live-day-host";
 import { getAuthToken } from "@/lib/auth/tokens";
 import { toastForMark } from "@/lib/trips/mark-toast";
+import { useTripProgress } from "@/lib/api/entitlements";
 import { useTripTracking, noteTripTrackingUnimplemented } from "@/lib/api/trip-capability";
 import { useQueryClient } from "@tanstack/solid-query";
 import {
@@ -640,6 +641,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
   let dateInFlight = false;
   let notesSeeded = false;
   let notesTouched = false;
+  const tripProgressOn = useTripProgress();
   const tripView = createTripView({
     tripId: () => store.tripId || (searchParams.tripId as string | undefined) || undefined,
     sessionId: () =>
@@ -788,7 +790,13 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         mark: input.status,
       });
       if (day) {
-        toastForMark(res, { tripId: input.tripId, dayId: day.id, dayNumber: day.dayNumber });
+        toastForMark(res, {
+          tripId: input.tripId,
+          dayId: day.id,
+          dayNumber: day.dayNumber,
+          tripTitle: tripView.trip()?.title,
+          progressOn: tripProgressOn(),
+        });
       }
       // A tick may move the trip's version on; read it so the next reorder
       // is sent against the right one. A failed read keeps the trip shown.
