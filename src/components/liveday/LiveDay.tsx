@@ -209,8 +209,10 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   // The route's opening day is not the walk's: the walk has no Fix my day.
   const fixRole = () =>
     props.leftovers ? undefined : fixChipsFor(props.trip, props.dayId, new Date());
+  /** Memos, so neither moves with the day (a new object on every tick) or the walk's city. */
+  const inWalk = createMemo(() => !!props.leftovers);
   /** The walk has not drawn its list yet: not built, or waiting for its order. */
-  const walkWaiting = () => !!props.leftovers && (ctl.day() === undefined || ctl.ordering());
+  const walkWaiting = createMemo(() => inWalk() && (ctl.day() === undefined || ctl.ordering()));
 
   let root: HTMLDivElement | undefined;
   let scroller: HTMLDivElement | undefined;
@@ -281,10 +283,10 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     () => {
       // The walk reports itself once built, and never the route's opening day or a city.
       if (walkWaiting()) return undefined;
-      const dayId = props.leftovers ? undefined : props.dayId;
+      const dayId = inWalk() ? undefined : props.dayId;
       return untrack(() => ({
         day: props.trip.days.find((d) => d.id === dayId)?.dayNumber,
-        ...(props.leftovers ? { left: true } : {}),
+        ...(inWalk() ? { left: true } : {}),
         access: props.access,
         stops: ctl.stops().length,
         open: ctl.openCount(),

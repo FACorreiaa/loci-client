@@ -1486,6 +1486,16 @@ describe("trip page: ?view=left", () => {
     await mountDay();
     expect(h.searchWrites).toContainEqual({ next: { city: "lisbon" }, replace: true });
   });
+  it("reports the walk opened once, through its city landing and a tick", async () => {
+    h.search = { view: "left" };
+    await mountDay();
+    await vi.waitFor(() => expect(h.search.city).toBe("lisbon"));
+    click(row("s1").querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 20));
+    settle();
+    expect(h.events.filter((e) => e.event === "live_day_opened")).toHaveLength(1);
+  });
   it("a tick in the walk is sent with the stop's own day", async () => {
     h.search = { view: "left", city: "porto" };
     await mountDay();

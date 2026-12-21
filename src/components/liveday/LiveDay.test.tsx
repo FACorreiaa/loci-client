@@ -1409,6 +1409,16 @@ describe("LiveDay: left to see", () => {
     expect(opened).toMatchObject({ day: undefined, left: true });
     expect(JSON.stringify(opened)).not.toMatch(/Lisbon|Porto/);
   });
+  it("reports the walk once, however many ticks follow", async () => {
+    captured.calls.length = 0;
+    await open();
+    click(row("a").querySelector(".ld-tick"));
+    click(row("f").querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(api.markStop).toHaveBeenCalledTimes(2));
+    await settle();
+    await settle();
+    expect(captured.calls.filter(([n]) => n === "live_day_opened")).toHaveLength(1);
+  });
   it("the day screen without leftovers is unchanged", () => {
     mount();
     expect(host.querySelector("[role=tablist][aria-label='Days of the trip']")).not.toBeNull();
