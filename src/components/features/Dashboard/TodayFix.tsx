@@ -48,6 +48,7 @@ function FixBlock(props: { today: TripToday }) {
         dayId: input.dayId,
         stopId: input.stopId,
         mark: input.status,
+        markedAt: input.markedAt,
       }),
     onSaved: () => void invalidateList(),
     reread: invalidateList,

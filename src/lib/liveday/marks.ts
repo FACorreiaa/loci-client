@@ -35,6 +35,8 @@ export interface MarkInput {
   dayId: string;
   stopId: string;
   status: StopStatus;
+  /** Epoch milliseconds: when the traveller made the choice on this device. */
+  markedAt?: number;
 }
 
 /** Storage that can also be listed and watched, as the browser's can. */
@@ -67,6 +69,8 @@ export interface MarksDeps {
   maySend?(): boolean;
   /** Where unsent ticks are kept; the browser's storage unless told otherwise. */
   store?: TickStore;
+  /** The clock the time of a tick is read from; `Date.now` unless told otherwise. */
+  now?: () => number;
   /** The line the sends wait in; the page's own unless told otherwise. */
   turns?: Turns;
   setTimer?: (run: () => void, ms: number) => unknown;
@@ -137,6 +141,8 @@ export function isUndelivered(err: unknown): boolean {
 interface Want {
   dayId: string;
   status: StopStatus;
+  /** Epoch ms of the choice; missing on an entry from before the time was kept. */
+  at?: number;
   /** The entry on the device for exactly this choice; missing when it could not be written. */
   raw?: string;
 }
@@ -153,7 +159,9 @@ function parseWant(raw: string): Want | undefined {
     const v: unknown = JSON.parse(raw);
     if (!isRecord(v) || typeof v.dayId !== "string") return undefined;
     const status = STATUSES.find((s) => s === v.status);
-    return status && { dayId: v.dayId, status, raw };
+    if (!status) return undefined;
+    const at = typeof v.at === "number" && Number.isFinite(v.at) ? v.at : undefined;
+    return { dayId: v.dayId, status, at, raw };
   } catch {
     return undefined;
   }
@@ -216,7 +224,7 @@ export function createMarks(deps: MarksDeps): Marks {
   const put = (stopId: string, want: Want) => {
     // The id tells one choice from another with the same status.
     const id = `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 10)}.${++made}`;
-    const raw = JSON.stringify({ dayId: want.dayId, status: want.status, id });
+    const raw = JSON.stringify({ dayId: want.dayId, status: want.status, id, at: want.at });
     try {
       store?.setItem(prefix + stopId, raw);
       if (store) want.raw = raw;
@@ -289,7 +297,13 @@ export function createMarks(deps: MarksDeps): Marks {
     }
     let failure: { err: unknown } | undefined;
     try {
-      await deps.mark({ tripId: deps.tripId, dayId: sent.dayId, stopId, status: sent.status });
+      await deps.mark({
+        tripId: deps.tripId,
+        dayId: sent.dayId,
+        stopId,
+        status: sent.status,
+        ...(sent.at !== undefined && { markedAt: sent.at }),
+      });
     } catch (err) {
       failure = { err };
     }
@@ -373,7 +387,7 @@ export function createMarks(deps: MarksDeps): Marks {
     shown: (stopId, serverStatus) => wants.get(stopId)?.status ?? serverStatus,
     unconfirmed: () => new Map([...wants].map(([stopId, want]) => [stopId, want.status])),
     set: (dayId, stopId, status) => {
-      const want: Want = { dayId, status };
+      const want: Want = { dayId, status, at: (deps.now ?? Date.now)() };
       wants.set(stopId, want);
       waiting.delete(stopId);
       put(stopId, want);

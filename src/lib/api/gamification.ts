@@ -4,7 +4,7 @@
 import { useMutation, useQueryClient } from "@tanstack/solid-query";
 import { createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   DailyCheckInRequestSchema,
   FieldBoardMetric,
@@ -254,6 +254,8 @@ export interface MarkStopResult {
   points: number;
   dayFinished: boolean;
   tripFinished: boolean;
+  /** This tick left every stop of the trip done. */
+  everyStop: boolean;
   /** Achievements (and track tiers) this mark earned. */
   unlocked: Achievement[];
 }
@@ -261,6 +263,23 @@ export interface MarkStopResult {
 /** Marks a stop of the caller's own trip done, skipped or open again. */
 /** A tick without an answer by then counts as not delivered, and is kept. */
 const MARK_TIMEOUT_MS = 30_000;
+
+/** The MarkStop call for one tick; `markedAt` is epoch ms, when it was made on the device. */
+export const markStopRequest = (v: {
+  tripId: string;
+  dayId: string;
+  stopId: string;
+  mark: StopMark;
+  markedAt?: number;
+}) =>
+  create(MarkStopRequestSchema, {
+    tripId: v.tripId,
+    dayId: v.dayId,
+    stopId: v.stopId,
+    status: MARKS[v.mark],
+    timezone: timezone(),
+    markedAt: v.markedAt === undefined ? undefined : timestampFromDate(new Date(v.markedAt)),
+  });
 
 export const useMarkStop = () => {
   const queryClient = useQueryClient();
@@ -276,15 +295,10 @@ export const useMarkStop = () => {
       dayId: string;
       stopId: string;
       mark: StopMark;
+      markedAt?: number;
     }): Promise<MarkStopResult> => {
       const res = await client.markStop(
-        create(MarkStopRequestSchema, {
-          tripId: v.tripId,
-          dayId: v.dayId,
-          stopId: v.stopId,
-          status: MARKS[v.mark],
-          timezone: timezone(),
-        }),
+        markStopRequest(v),
         // The next choice for this stop waits for this answer, so there has to
         // be one. A signal, not `timeoutMs`: that adds a header the API's CORS
         // rules would have to allow.
@@ -295,6 +309,7 @@ export const useMarkStop = () => {
         points: res.pointsAwarded,
         dayFinished: res.dayFinished,
         tripFinished: res.tripFinished,
+        everyStop: res.everyStop,
         unlocked: res.unlocked.map(mapAchievement),
       };
     },
@@ -304,6 +319,10 @@ export const useMarkStop = () => {
         void queryClient.invalidateQueries({ queryKey: achievementKeys.all });
       void queryClient.invalidateQueries({ queryKey: gamificationKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["trips", "detail", v.tripId] });
+      // Literal keys, as above: trips.ts imports this file. The card line and the
+      // Continue band read the lists, and a tick changes what GetTripProgress answers.
+      void queryClient.invalidateQueries({ queryKey: ["trips", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["trips", "progress", v.tripId] });
     },
   }));
 };

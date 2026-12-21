@@ -20,6 +20,8 @@ import { cheapestInsert, extraMinutes } from "@/lib/liveday/cheapest-insert";
 import { positionOf } from "@/lib/liveday/day-model";
 import { placesNear, type DayPlace } from "@/lib/liveday/day-places";
 import { directionsFetcher } from "@/lib/liveday/directions";
+import { firstDayOfCity } from "@/lib/liveday/leftovers";
+import { progressOf, stampOf } from "@/lib/trips/progress";
 import { doneSummary, foldSummary } from "@/lib/liveday/fold";
 import { highlightOf } from "@/lib/trips/edit-highlights";
 import { currentOfflineUserId } from "@/lib/trip-offline-cache";
@@ -30,6 +32,7 @@ import ArrivalCard from "./ArrivalCard";
 import BestOrderCard from "./BestOrderCard";
 import { createLiveDay, type LiveDayController } from "./controller";
 import DaySwitcher from "./DaySwitcher";
+import LeftSwitcher from "./LeftSwitcher";
 import MapFrame from "./MapFrame";
 import PlaceCard from "./PlaceCard";
 import { aria, formatDistance, formatTime, MODE_LABEL, pinLabel } from "./format";
@@ -195,12 +198,21 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     surface: () => mapsSurface(typeof navigator === "undefined" ? undefined : navigator.userAgent),
     movedFar: () => props.movedFar,
     orderTools: () => props.orderTools ?? false,
+    orderToolsKnown: () => props.orderToolsKnown ?? true,
+    leftovers: () => props.leftovers && { city: props.leftovers.city },
+    onLeftCity: (k) => props.leftovers?.onCity(k),
     onTrip: (trip) => props.onTrip(trip),
     onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
     track: capture,
   });
 
-  const fixRole = () => fixChipsFor(props.trip, props.dayId, new Date());
+  // The route's opening day is not the walk's: the walk has no Fix my day.
+  const fixRole = () =>
+    props.leftovers ? undefined : fixChipsFor(props.trip, props.dayId, new Date());
+  /** Memos, so neither moves with the day (a new object on every tick) or the walk's city. */
+  const inWalk = createMemo(() => !!props.leftovers);
+  /** The walk has not drawn its list yet: not built, or waiting for its order. */
+  const walkWaiting = createMemo(() => inWalk() && (ctl.day() === undefined || ctl.ordering()));
 
   let root: HTMLDivElement | undefined;
   let scroller: HTMLDivElement | undefined;
@@ -269,9 +281,12 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   // so those reads are deliberately not what re-runs it.
   createEffect(
     () => {
-      const dayId = props.dayId;
+      // The walk reports itself once built, and never the route's opening day or a city.
+      if (walkWaiting()) return undefined;
+      const dayId = inWalk() ? undefined : props.dayId;
       return untrack(() => ({
         day: props.trip.days.find((d) => d.id === dayId)?.dayNumber,
+        ...(inWalk() ? { left: true } : {}),
         access: props.access,
         stops: ctl.stops().length,
         open: ctl.openCount(),
@@ -279,7 +294,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
         start: ctl.start()?.kind ?? "none",
       }));
     },
-    (opened) => capture("live_day_opened", opened),
+    (opened) => {
+      if (opened) capture("live_day_opened", opened);
+    },
   );
 
   // ---- the sheet (phone) ----
@@ -543,7 +560,12 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
   const center = createMemo((): [number, number] | undefined => {
     const first = pins().find((p) => !p.id?.startsWith(PLACE_PIN));
     if (first) return [Number(first.longitude), Number(first.latitude)];
-    const day = props.trip.days.find((d) => d.id === props.dayId);
+    const left = ctl.left();
+    const day = left
+      ? left.cityKey === undefined
+        ? undefined
+        : firstDayOfCity(props.trip, left.cityKey)
+      : props.trip.days.find((d) => d.id === props.dayId);
     const city = day && positionOf({ latitude: day.cityLat, longitude: day.cityLon });
     return city ? [city.longitude, city.latitude] : undefined;
   });
@@ -652,7 +674,9 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     },
   });
 
-  const otherDays = createMemo(() => props.trip.days.filter((d) => d.id !== props.dayId));
+  const otherDays = createMemo(() =>
+    props.leftovers ? [] : props.trip.days.filter((d) => d.id !== props.dayId),
+  );
   const sayMovedToDay = (name: string, toDayId: string) => {
     const day = props.trip.days.find((d) => d.id === toDayId);
     setAnnounce(`${name} moved to day ${day?.dayNumber ?? ""}.`);
@@ -721,11 +745,27 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     const id = ctl.nextStopId();
     return id ? ctl.legTo().get(id) : undefined;
   });
+  /** The walk's close, in words: its end, or that nothing was left to walk. */
+  const walkTitle = () => {
+    if (walkWaiting()) return "Ordering your stops…";
+    const left = ctl.left();
+    if (left?.end) return left.end.title;
+    return ctl.stops().length === 0 ? "Nothing left to see" : "No route yet";
+  };
+  /** The trip's progress as the walk shows it: ticks not yet confirmed included. */
+  const progress = createMemo(() =>
+    progressOf(props.trip, (id, server) => ctl.shownMark(id, server)),
+  );
+  const stamp = () =>
+    progress().everyStop ? stampOf(props.trip, progress(), new Date()) : undefined;
   const hasPositions = () => ctl.stops().some((s) => s.position);
   const summary = () => {
     const all = ctl.stops().length;
     const open = ctl.openCount();
     const count = `${all} ${all === 1 ? "stop" : "stops"}`;
+    // Under "Ordering your stops…" there is nothing to count yet.
+    if (walkWaiting()) return "";
+    if (props.leftovers) return `${open} left`;
     if (ctl.allDone()) return doneSummary(ctl.stops().map((s) => s.status));
     return open === all ? count : `${open} of ${all} left`;
   };
@@ -749,7 +789,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
       selected={selectedId() === p.stop.id}
       canEdit={ctl.canEdit()}
       canReorder={ctl.canReorder()}
-      canRemove={props.api.removeStop !== undefined}
+      canRemove={props.api.removeStop !== undefined && !props.leftovers}
+      leftovers={!!props.leftovers}
       canLock={ctl.canLock()}
       onLock={(locked) => ctl.setLocked(p.stop.id, locked)}
       onSelect={() => select(p.stop.id, "list")}
@@ -917,13 +958,29 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
           onKeyDown={onGrabberKey}
         />
 
-        <DaySwitcher
-          days={props.trip.days}
-          dayId={props.dayId}
-          onPick={props.onDayChange}
-          onOverview={props.onOverview ? leaveForOverview : undefined}
-          waiting={props.overviewWaiting}
-        />
+        <Show
+          when={ctl.left()}
+          fallback={
+            <DaySwitcher
+              days={props.trip.days}
+              dayId={props.dayId}
+              onPick={props.onDayChange}
+              onOverview={props.onOverview ? leaveForOverview : undefined}
+              waiting={props.overviewWaiting}
+            />
+          }
+        >
+          {(left) => (
+            <LeftSwitcher
+              cityName={left().cityName}
+              cities={left().cities}
+              cityKey={left().cityKey ?? ""}
+              onPick={ctl.pickLeftCity}
+              onOverview={props.onOverview ? leaveForOverview : undefined}
+              waiting={props.overviewWaiting}
+            />
+          )}
+        </Show>
 
         <header class="flex min-h-[46px] flex-none items-center gap-3 border-b border-border px-4 py-1">
           <Show
@@ -931,11 +988,13 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             fallback={
               <div class="min-w-0">
                 <p class="text-[0.9375rem] font-semibold leading-tight">
-                  {ctl.allDone()
-                    ? "Day done"
-                    : ctl.stops().length === 0
-                      ? "No stops yet"
-                      : "No route yet"}
+                  {props.leftovers
+                    ? walkTitle()
+                    : ctl.allDone()
+                      ? "Day done"
+                      : ctl.stops().length === 0
+                        ? "No stops yet"
+                        : "No route yet"}
                 </p>
                 <p class="font-coord mt-0.5 truncate text-[0.6875rem] uppercase tracking-wide text-muted-foreground">
                   {summary()}
@@ -971,6 +1030,40 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             )}
           </Show>
         </header>
+
+        <Show when={!walkWaiting() && ctl.left()}>
+          {(left) => (
+            <Show
+              when={left().end?.next}
+              fallback={
+                <Show when={stamp()}>
+                  {(st) => (
+                    <div class="border-b border-border px-4 py-2">
+                      <span
+                        class="font-coord text-[0.6875rem] uppercase tracking-[0.12em] text-muted-foreground"
+                        data-testid="trip-stamp"
+                      >
+                        {st().text}
+                      </span>
+                    </div>
+                  )}
+                </Show>
+              }
+            >
+              {(next) => (
+                <div class="border-b border-border px-4 py-2">
+                  <button
+                    type="button"
+                    class="ld-chip-btn ld-focus"
+                    onClick={() => ctl.pickLeftCity(next().key)}
+                  >
+                    {next().count} left in {next().name}
+                  </button>
+                </div>
+              )}
+            </Show>
+          )}
+        </Show>
 
         <Show when={props.api.fixDay ? fixRole() : undefined}>
           {(role) => (
@@ -1044,12 +1137,21 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
             </Show>
           </div>
 
+          <Show when={ctl.ordering()}>
+            <div
+              class="h-24 w-full animate-pulse bg-muted"
+              aria-busy="true"
+              data-testid="ld-ordering"
+            />
+          </Show>
           <Show
             when={ctl.stops().length > 0}
             fallback={
-              <p class="px-4 py-8 text-center text-sm text-muted-foreground">
-                No stops on this day yet.
-              </p>
+              <Show when={!props.leftovers}>
+                <p class="px-4 py-8 text-center text-sm text-muted-foreground">
+                  No stops on this day yet.
+                </p>
+              </Show>
             }
           >
             <Show

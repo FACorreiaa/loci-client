@@ -54,6 +54,9 @@ export default function SavedRow(props: Props) {
           <Show when={item().kind === "itinerary" && (item() as { stopCount?: number }).stopCount}>
             <span class={meta}>{(item() as { stopCount?: number }).stopCount} stops</span>
           </Show>
+          <Show when={item().kind === "itinerary" && (item() as { progress?: string }).progress}>
+            <span class={meta}>{(item() as { progress?: string }).progress}</span>
+          </Show>
           <Show when={item().kind === "itinerary" && (item() as { offlineId?: string }).offlineId}>
             <span class={`${meta} inline-flex items-center gap-1 text-primary`}>
               <Smartphone class="h-3 w-3" aria-hidden="true" />

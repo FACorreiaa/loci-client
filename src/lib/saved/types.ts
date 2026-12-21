@@ -42,6 +42,8 @@ export interface SavedItineraryItem extends SavedBase {
   cloudId?: string;
   /** Set on a kept trip's row: it opens the trip and carries the row menu. */
   tripId?: string;
+  /** A kept trip's progress line ("7 of 12 seen"), when trip progress is on. */
+  progress?: string;
   /** A bookmark that matches no trip. Listed under "Older saves": open and delete only. */
   legacy?: boolean;
 }

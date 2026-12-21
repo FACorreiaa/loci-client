@@ -1,6 +1,8 @@
-import { For, Show } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { CalendarDays, MapPin } from "~/ui/icons";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
+import TripStampLine from "~/components/trip/TripStampLine";
+import { progressOf } from "~/lib/trips/progress";
 import UserAvatar from "~/components/social/UserAvatar";
 import { CheckSourceNote, CheckStamp, DayVerdictLine } from "~/components/itinerary/LazyCheck";
 import { tallyChecks } from "~/lib/stop-check";
@@ -18,6 +20,7 @@ import type { JSX } from "@solidjs/web";
 export default function SharedTripView(props: { trip: Trip; actions?: JSX.Element }) {
   const dayCount = () => props.trip.days.length;
   const dates = () => formatTripDates(props.trip.days);
+  const progress = createMemo(() => progressOf(props.trip));
   const owner = () => props.trip.owner;
   const hasRoute = () => props.trip.days.some((d) => d.cityLat != null || d.stops.length > 0);
 
@@ -43,6 +46,14 @@ export default function SharedTripView(props: { trip: Trip; actions?: JSX.Elemen
               </span>
             </Show>
           </div>
+          <TripStampLine
+            tone="hero"
+            class="mt-3"
+            finishedAt={props.trip.finishedAt}
+            everyStop={progress().everyStop}
+            everyStopAt={progress().everyStopAt}
+            visits={props.trip.walkVisits}
+          />
         </div>
       </section>
 

@@ -124,6 +124,11 @@ export interface LiveDayProps {
    */
   orderTools?: boolean;
   /**
+   * False while the host has not yet heard whether the server has them; the
+   * leftovers walk waits for the answer within its order wait. Defaults to true.
+   */
+  orderToolsKnown?: boolean;
+  /**
    * The search's other places (restaurants, sights, hotels), for "Food &
    * sights" on the map. Asked once, the first time the traveller turns it on;
    * without it the day offers no such toggle.
@@ -131,4 +136,11 @@ export interface LiveDayProps {
   loadPlaces?: () => Promise<DayPlace[]>;
   /** A chip tapped on another screen (`?fix=`): the day opens with it chosen. Needs `api.fixDay`. */
   fixPreset?: { chip: FixChip; stopId?: string };
+  /**
+   * Present, the screen is the leftovers walk: one city's open and skipped
+   * stops across the trip, in place of `dayId`'s. `city` is the city the
+   * link asks for (a city key); `onCity` is told the city the walk is on, or
+   * the one the traveller picks, so the host can write it into its address.
+   */
+  leftovers?: { city?: string; onCity: (cityKey: string) => void };
 }

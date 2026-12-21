@@ -4,6 +4,7 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import { useAuth } from "~/contexts/AuthContext";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useAllUserItineraries } from "~/lib/api/itineraries";
+import { useTripProgress } from "~/lib/api/entitlements";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { useTrips, type Trip } from "~/lib/api/trips";
 import { listOfflineItineraries, type OfflineItinerary } from "~/lib/itinerary-offline-store";
@@ -25,6 +26,7 @@ export function useSavedItems() {
   // reappear under Older saves), are asked for only on a server that tracks
   // trips, and only the caller's own: every row action is owner-only.
   const tracking = useTripTracking();
+  const progressOn = useTripProgress();
   const wantTrips = () => isAuthenticated() && tracking() === "new";
   const keptQuery = useTrips({ filter: "kept", includeMember: false, enabled: wantTrips });
   const draftsQuery = useTrips({ filter: "drafts", includeMember: false, enabled: wantTrips });
@@ -72,7 +74,9 @@ export function useSavedItems() {
     // hide their twins by id and session only, never by title alone.
     const deleted = deletedQuery.isSuccess ? (deletedQuery.data ?? []) : [];
     const drafts = draftsQuery.isSuccess ? (draftsQuery.data ?? []) : [];
-    const { trips, older } = composeTripRows(keptTrips(), deleted, offline(), cloud(), drafts);
+    const { trips, older } = composeTripRows(keptTrips(), deleted, offline(), cloud(), drafts, {
+      progress: progressOn(),
+    });
     // Older saves trail every kept row, whatever their dates.
     return [
       ...sortSaved([...places, ...trips]),

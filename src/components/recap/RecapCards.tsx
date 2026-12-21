@@ -1,5 +1,7 @@
 import { For, Show, createSignal, onSettled } from "solid-js";
 import { RecapKind, type Recap, type RecapCard } from "~/lib/api/recap";
+import { useTripStampShown } from "~/lib/api/entitlements";
+import { finishOnLine } from "~/lib/trips/progress";
 import { evidenceLine, formatKm, initials, routeBasisCaption, trendLabel } from "~/lib/recap/recap";
 import {
   Contributions,
@@ -234,6 +236,8 @@ function Days(props: { card: Extract<RecapCard["card"], { case: "days" }>["value
           completed: i < props.card.daysCompleted,
           stopsDone: 0,
         }));
+  const shown = useTripStampShown();
+  const finish = () => (shown() ? finishOnLine(props.card, new Date()) : undefined);
   return (
     <div class="rc-card rc-days">
       <div class="rc-center">
@@ -244,6 +248,13 @@ function Days(props: { card: Extract<RecapCard["card"], { case: "days" }>["value
         <p class="rc-headline" style={{ margin: 0 }}>
           {props.card.headline}
         </p>
+        <Show when={finish()}>
+          {(line) => (
+            <p class="rc-headline" data-testid="recap-finish" style={{ margin: 0 }}>
+              {line()}
+            </p>
+          )}
+        </Show>
         <div class="rc-stubs">
           <For each={stubs().slice(0, 12)}>
             {(d, i) => (

@@ -79,6 +79,9 @@ interface Call {
   fail(err: Error): Promise<void>;
 }
 
+/** The clock the setup's ticks are made by. */
+const NOW = 1_700_000_000_000;
+
 /** Marks over a MarkStop the test answers by hand. */
 const setup = (
   store: TickStore = browser().tab(),
@@ -101,6 +104,7 @@ const setup = (
     accountId: "u1",
     // A page of its own, unless the test is about two screens of one page.
     turns: new Map(),
+    now: () => NOW,
     ...opts,
     store,
     isUndelivered: (err) => err instanceof Offline,
@@ -157,7 +161,7 @@ describe("createMarks", () => {
     expect(h.marks.shown("a", "open")).toBe("done");
     expect(h.changes()).toBe(1);
     expect(h.calls.map((c) => c.input)).toEqual([
-      { tripId: "t1", dayId: "d1", stopId: "a", status: "done" },
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: NOW },
     ]);
 
     await h.calls[0].ok();
@@ -219,7 +223,7 @@ describe("createMarks", () => {
     const flushing = reopened.marks.flush();
     await settle();
     expect(reopened.calls.map((c) => c.input)).toEqual([
-      { tripId: "t1", dayId: "d1", stopId: "a", status: "done" },
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: NOW },
     ]);
     await reopened.calls[0].ok();
     await flushing;
@@ -320,6 +324,7 @@ describe("createMarks", () => {
       dayId: "d1",
       stopId: "a",
       status: "done",
+      markedAt: NOW,
     });
   });
 
@@ -731,5 +736,111 @@ describe("isUndelivered", () => {
     expect(isUndelivered(new ConnectError("bug", Code.Unknown))).toBe(false);
     expect(isUndelivered(new ConnectError("bug", Code.Internal))).toBe(false);
     expect(isUndelivered(new Error("anything else"))).toBe(false);
+  });
+});
+
+const deps = (store: TickStore) => ({
+  tripId: "t1",
+  accountId: "u1",
+  turns: new Map() as Turns,
+  store,
+  setTimer: () => undefined,
+  clearTimer: () => {},
+  isUndelivered: (err: unknown) => err instanceof Offline,
+});
+const sink = () => {
+  const sent: MarkInput[] = [];
+  return { sent, mark: async (i: MarkInput) => void sent.push(i) };
+};
+
+describe("the time of a tick", () => {
+  const key = "loci.liveday.marks.v2:u1:t1:a";
+  it("a tick is sent with the time it was made", async () => {
+    const { sent, mark } = sink();
+    const m = createMarks({ ...deps(browser().tab()), now: () => 1_700_000_000_000, mark });
+    m.set("d1", "a", "done");
+    await m.flush();
+    expect(sent).toEqual([
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 },
+    ]);
+  });
+
+  it("a kept tick keeps its time on the device and sends it after a reload, not the time of the retry", async () => {
+    const { data, tab } = browser();
+    let clock = 1_700_000_000_000;
+    const first = createMarks({
+      ...deps(tab()),
+      now: () => clock,
+      maySend: () => false,
+      mark: async () => {
+        throw new Offline("offline");
+      },
+    });
+    first.set("d1", "a", "done");
+    await first.flush();
+    first.close();
+    expect(JSON.parse(data.get(key)!)).toMatchObject({
+      dayId: "d1",
+      status: "done",
+      at: 1_700_000_000_000,
+    });
+    clock += 3 * 86_400_000;
+    const { sent, mark } = sink();
+    const second = createMarks({ ...deps(tab()), now: () => clock, mark });
+    await second.flush();
+    expect(sent).toEqual([
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 },
+    ]);
+  });
+
+  it("an entry stored before this change still sends, with no time", async () => {
+    const { data, tab } = browser();
+    data.set(key, JSON.stringify({ dayId: "d1", status: "done", id: "old.1" }));
+    const { sent, mark } = sink();
+    const m = createMarks({ ...deps(tab()), mark });
+    expect(m.shown("a", "open")).toBe("done");
+    await m.flush();
+    expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "a", status: "done" }]);
+    expect("markedAt" in sent[0]).toBe(false);
+    expect(data.has(key)).toBe(false);
+  });
+
+  it("a time that is not a number is dropped, and the tick is kept", async () => {
+    for (const at of ["yesterday", null, Number.NaN, {}]) {
+      const { data, tab } = browser();
+      data.set(key, JSON.stringify({ dayId: "d1", status: "done", id: "x", at }));
+      const { sent, mark } = sink();
+      const m = createMarks({ ...deps(tab()), mark });
+      await m.flush();
+      expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "a", status: "done" }]);
+      m.close();
+    }
+  });
+
+  it("a newer choice carries its own time, not the older one's", async () => {
+    let clock = 1_000;
+    const { sent, mark } = sink();
+    const m = createMarks({
+      ...deps(browser().tab()),
+      now: () => clock,
+      maySend: () => false,
+      mark,
+    });
+    m.set("d1", "a", "done");
+    clock = 5_000;
+    m.set("d1", "a", "skipped");
+    await m.flush();
+    expect(sent.at(-1)).toMatchObject({ status: "skipped", markedAt: 5_000 });
+  });
+
+  it("another tab's tick is read with its time", async () => {
+    const { data, tab } = browser();
+    const { sent, mark } = sink();
+    const m = createMarks({ ...deps(tab()), mark });
+    data.set(key, JSON.stringify({ dayId: "d1", status: "done", id: "other.1", at: 42_000 }));
+    // The other tab's write is told to this one's watcher by its own store.
+    tab().setItem(key, JSON.stringify({ dayId: "d1", status: "done", id: "other.1", at: 42_000 }));
+    await m.flush();
+    expect(sent.at(-1)).toMatchObject({ markedAt: 42_000 });
   });
 });

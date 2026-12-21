@@ -10,8 +10,9 @@ export interface NextTrip {
   /**
    * `upcoming`: ahead or underway. `latest-kept`: the newest kept trip, on a server that
    * tracks keeping. `latest-updated`: the most recently touched trip, on one that does not.
+   * `pick-up`: nothing is ahead, and an unfinished trip has stops seen and stops left.
    */
-  kind: "upcoming" | "latest-kept" | "latest-updated";
+  kind: "upcoming" | "pick-up" | "latest-kept" | "latest-updated";
 }
 
 export const startOfDay = (d: Date): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -58,15 +59,46 @@ const updatedAtMs = (trip: Trip): number => {
   return Number.isNaN(t) ? 0 : t;
 };
 
+/** `walked` leaves out ticks marked seen from history: they say nothing of this trip being walked. */
+const stopCounts = (trip: Pick<Trip, "days">): { walked: number; left: number } => {
+  let walked = 0;
+  let left = 0;
+  for (const day of trip.days)
+    for (const s of day.stops) {
+      if (s.mark !== "done") left++;
+      else if (!s.fromHistory) walked++;
+    }
+  return { walked, left };
+};
+
+/** Stops not yet seen (open or skipped), as `progressOf` counts them. */
+export const stopsLeft = (trip: Pick<Trip, "days">): number => stopCounts(trip).left;
+
+/** When the latest stop was ticked done on this trip (not marked seen from history); 0 when none was. */
+export const lastTickedMs = (trip: Pick<Trip, "days">): number => {
+  let latest = 0;
+  for (const day of trip.days) {
+    for (const s of day.stops) {
+      if (s.mark !== "done" || s.fromHistory || !s.statusAt) continue;
+      const t = Date.parse(s.statusAt);
+      if (!Number.isNaN(t) && t > latest) latest = t;
+    }
+  }
+  return latest;
+};
+
 /**
  * The trip that belongs at the top: the soonest one that has not ended yet,
  * else the newest kept trip on a server that tracks keeping (none when everything is a
  * draft), else the most recently touched. Undated trips only win when nothing is dated.
+ * With trip progress on, between the first two: the own, unfinished trip ticked most recently
+ * that still has stops left (a finished trip never takes it, even with skipped stops).
  */
 export const pickNextTrip = (
   trips: Trip[],
   now: Date,
   tracking: TripTracking,
+  opts?: { progress?: boolean },
 ): NextTrip | undefined => {
   if (trips.length === 0) return undefined;
   const today = startOfDay(now).getTime();
@@ -77,6 +109,17 @@ export const pickNextTrip = (
     .filter((t) => startOfDay(t.end).getTime() >= today)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
   if (ahead.length > 0) return { trip: ahead[0].trip, kind: "upcoming" };
+
+  if (opts?.progress) {
+    const picked = trips
+      .filter((t) => t.savedAt && !t.owner && !t.finishedAt)
+      .filter((t) => {
+        const c = stopCounts(t);
+        return c.walked > 0 && c.left > 0;
+      })
+      .sort((a, b) => lastTickedMs(b) - lastTickedMs(a) || updatedAtMs(b) - updatedAtMs(a))[0];
+    if (picked) return { trip: picked, kind: "pick-up" };
+  }
 
   if (tracking === "new") {
     // Own trips only: a shared trip carries its owner.

@@ -40,6 +40,10 @@ export interface TripStopRowProps {
   stop: TripStop;
   /** Walked or skipped; apart from the stop, so a tick does not redraw the row. */
   mark?: StopMark;
+  /** "Been here · Mar 2026": the owner saw this open stop on another trip. */
+  seenBefore?: string;
+  /** Done, ticked from another trip rather than walked here. */
+  fromHistory?: boolean;
   index: number;
   isFirst: boolean;
   isLast: boolean;
@@ -105,6 +109,7 @@ export default function TripStopRow(props: TripStopRowProps) {
   const startLabel = () => minutesToHHMM(props.stop.startMinute);
   const mark = () => props.mark ?? "open";
   const markable = () => !!props.onMark && !props.editing;
+  const beenHere = () => (mark() === "done" ? undefined : props.seenBefore);
   const changes = () => props.changes ?? "direct";
   const suggesting = () => changes() === "suggest";
   const [localNoting, setLocalNoting] = createSignal(false);
@@ -243,6 +248,7 @@ export default function TripStopRow(props: TripStopRowProps) {
 
   return (
     <li
+      data-stop-id={props.stop.id}
       data-edit-highlight={props.highlight}
       class={[
         "motion-enter group grid grid-cols-[2.75rem_1fr] gap-x-1 sm:grid-cols-[3.75rem_1fr] sm:gap-x-2",
@@ -317,9 +323,20 @@ export default function TripStopRow(props: TripStopRowProps) {
                 >
                   {props.stop.name}
                 </h3>
-                <Show when={markable() && mark() !== "open"}>
+                <Show when={(markable() && mark() !== "open") || beenHere()}>
                   <p class="font-coord mt-0.5 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                    {mark() === "done" ? "Walked" : "Skipped"}
+                    <Show when={markable() && mark() !== "open"}>
+                      {mark() === "done"
+                        ? props.fromHistory
+                          ? "Seen before"
+                          : "Walked"
+                        : "Skipped"}
+                    </Show>
+                    <Show when={beenHere()}>
+                      <span class={markable() && mark() !== "open" ? "ml-2" : undefined}>
+                        {beenHere()}
+                      </span>
+                    </Show>
                   </p>
                 </Show>
                 <Show when={props.stop.check}>

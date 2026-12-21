@@ -8,13 +8,20 @@ import {
   type SavedItinerary,
 } from "~/lib/saved-itineraries";
 import type { Trip } from "~/lib/api/trips";
+import { cardProgressLine } from "~/lib/trips/progress";
 import type { SavedItineraryItem } from "./types";
+
+export interface ProgressOpts {
+  progress?: boolean;
+  now?: Date;
+}
 
 const normTitle = (s: string | undefined): string =>
   (s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 
 /** Kept trips → rows. Each opens the trip, and the trip's own date is the row's. */
-export function tripsToSaved(trips: Trip[]): SavedItineraryItem[] {
+export function tripsToSaved(trips: Trip[], opts?: ProgressOpts): SavedItineraryItem[] {
+  const now = opts?.now ?? new Date();
   return trips.map((t) => ({
     kind: "itinerary" as const,
     key: `trip:${t.id}`,
@@ -25,6 +32,7 @@ export function tripsToSaved(trips: Trip[]): SavedItineraryItem[] {
     stopCount: t.days.reduce((n, d) => n + d.stops.length, 0) || undefined,
     tripId: t.id,
     href: `/trips/${t.id}`,
+    ...(opts?.progress ? { progress: cardProgressLine(t, now) } : {}),
   }));
 }
 
@@ -123,6 +131,7 @@ export function composeTripRows(
   offline: OfflineItinerary[],
   bookmarks: CloudBookmark[],
   drafts: Trip[] = [],
+  opts?: ProgressOpts,
 ): ItineraryRows {
   const copyOf = new Map<string, OfflineItinerary>();
   const known = [...kept, ...hidden, ...drafts];
@@ -135,7 +144,7 @@ export function composeTripRows(
     if (!owner) rest.push(o);
     else if (kept.includes(owner) && !copyOf.has(owner.id)) copyOf.set(owner.id, o);
   }
-  const trips = tripsToSaved(kept).map((row) => {
+  const trips = tripsToSaved(kept, opts).map((row) => {
     const copy = row.tripId ? copyOf.get(row.tripId) : undefined;
     return copy ? { ...row, offlineId: copy.id } : row;
   });

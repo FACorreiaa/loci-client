@@ -18,6 +18,8 @@ export interface Entitlements {
   exportFull: boolean;
   /** The server's switch for Fix my day. The only one: no build or env flag. */
   fixMyDay: boolean;
+  /** The server's switch for trip progress (Pick up, Finished stamp). The only one. */
+  tripProgress: boolean;
 }
 
 export const entitlementsKey = ["entitlements"] as const;
@@ -32,6 +34,7 @@ export function mapEntitlements(raw: Record<string, unknown>): Entitlements {
     advancedFilters: Boolean(raw.advancedFilters),
     exportFull: Boolean(raw.exportFull),
     fixMyDay: Boolean(raw.fixMyDay),
+    tripProgress: Boolean(raw.tripProgress),
   };
 }
 
@@ -97,4 +100,43 @@ export function noteFixMyDayOff(qc: QueryClient, err: unknown): boolean {
     old ? { ...old, fixMyDay: false } : old,
   );
   return true;
+}
+
+/** Trip progress is on. False while loading or signed out; keeps the last answer. */
+export function useTripProgress(): () => boolean {
+  const query = useEntitlements();
+  return () => query.data?.tripProgress === true;
+}
+
+/** The switch has been answered, so a link can stop waiting (as `useFixMyDayKnown`). */
+export function useTripProgressKnown(): () => boolean {
+  const query = useEntitlements();
+  return () => !query.isPending || query.fetchStatus !== "fetching";
+}
+
+/**
+ * Flips the cached switch off when a trip progress call answers `Unimplemented`.
+ * Returns whether it was that error. A signed-out `null` stays `null`.
+ */
+export function noteTripProgressOff(qc: QueryClient, err: unknown): boolean {
+  if (!(err instanceof ConnectError) || err.code !== Code.Unimplemented) return false;
+  qc.setQueryData<Entitlements | null>(entitlementsKey, (old) =>
+    old ? { ...old, tripProgress: false } : old,
+  );
+  return true;
+}
+
+/**
+ * Whether the Finished stamp is drawn. A signed-out visitor (`null`) cannot read
+ * the switch, so sees it whenever the server sent a finish (owner's P1); a
+ * signed-in one follows `tripProgress`; still loading (`undefined`) draws nothing.
+ */
+export function stampShown(data: Entitlements | null | undefined): boolean {
+  if (data === undefined) return false;
+  return data === null ? true : data.tripProgress;
+}
+
+export function useTripStampShown(): () => boolean {
+  const query = useEntitlements();
+  return () => stampShown(query.data);
 }
