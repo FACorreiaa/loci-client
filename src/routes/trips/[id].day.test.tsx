@@ -10,7 +10,10 @@ import { expectNoStrays, stubMapbox, type MapboxStub } from "~/test/mapbox-stub"
 const h = vi.hoisted(() => ({
   /** The address's query, and every write the page makes to it. */
   search: {} as Record<string, string | undefined>,
-  searchWrites: [] as { next: Record<string, string | undefined>; replace?: boolean }[],
+  searchWrites: [] as {
+    next: Record<string, string | undefined>;
+    replace?: boolean;
+  }[],
   bump: undefined as unknown as () => void,
   read: undefined as unknown as () => number,
   /** What a call answers with, by method name; the default is a bare trip. */
@@ -21,7 +24,11 @@ const h = vi.hoisted(() => ({
   orderSupport: "old" as "new" | "old" | "unknown",
   trip: undefined as unknown,
   fetches: 0,
-  calls: [] as { method: string; message: Record<string, unknown>; signal?: AbortSignal }[],
+  calls: [] as {
+    method: string;
+    message: Record<string, unknown>;
+    signal?: AbortSignal;
+  }[],
   fail: undefined as undefined | Error,
   /** A method whose answer never comes, to look at the page mid-request. */
   hang: undefined as undefined | string,
@@ -41,6 +48,11 @@ const h = vi.hoisted(() => ({
   fixKnown: true,
   /** Every suggestion a co-planner's chip sent. */
   proposed: [] as unknown[],
+  /** Trip progress: the server's switch, and whether it has answered. */
+  progressOn: false,
+  progressKnown: true,
+  /** An error a method throws instead of answering, by method name. */
+  failOn: {} as Record<string, unknown>,
 }));
 
 vi.mock("~/lib/connect-transport", () => ({
@@ -53,6 +65,7 @@ vi.mock("~/lib/connect-transport", () => ({
       message: Record<string, unknown>,
     ) => {
       h.calls.push({ method: method.name, message, signal });
+      if (h.failOn[method.name]) throw h.failOn[method.name];
       if (h.fail) throw h.fail;
       if (h.hang === method.name) {
         await new Promise<void>((r) => {
@@ -108,7 +121,9 @@ vi.mock("~/lib/api/stop-order", async (orig) => ({
   ...(await orig<typeof import("~/lib/api/stop-order")>()),
   useStopOrderSupport: () => () => h.orderSupport,
 }));
-vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
+vi.mock("~/lib/api/trip-capability", () => ({
+  useTripTracking: () => () => h.capability,
+}));
 vi.mock("~/lib/api/trips", async (orig) => {
   const actual = await orig<typeof import("~/lib/api/trips")>();
   const { useAppQuery } = await import("~/lib/api/authed-query");
@@ -133,19 +148,39 @@ vi.mock("~/lib/analytics", async (orig) => ({
 vi.mock("~/contexts/AuthContext", () => ({
   useAuth: () => ({ user: () => (h.signedIn ? { id: "u1" } : undefined) }),
 }));
-vi.mock("~/lib/api/entitlements", async (orig) => ({
-  ...(await orig<typeof import("~/lib/api/entitlements")>()),
-  useFixMyDay: () => () => {
-    h.read();
-    return h.fixOn;
-  },
-  useFixMyDayKnown: () => () => {
-    h.read();
-    return h.fixKnown;
-  },
-  useTripProgress: () => () => false,
+vi.mock("~/lib/api/entitlements", async (orig) => {
+  const actual = await orig<typeof import("~/lib/api/entitlements")>();
+  return {
+    ...actual,
+    useFixMyDay: () => () => {
+      h.read();
+      return h.fixOn;
+    },
+    useFixMyDayKnown: () => () => {
+      h.read();
+      return h.fixKnown;
+    },
+    useTripProgress: () => () => {
+      h.read();
+      return h.progressOn;
+    },
+    useTripProgressKnown: () => () => {
+      h.read();
+      return h.progressKnown;
+    },
+    noteTripProgressOff: (...args: Parameters<typeof actual.noteTripProgressOff>) => {
+      const off = actual.noteTripProgressOff(...args);
+      if (off) {
+        h.progressOn = false;
+        h.bump();
+      }
+      return off;
+    },
+  };
+});
+vi.mock("~/lib/api/billing", () => ({
+  useUserSubscription: () => ({ data: undefined }),
 }));
-vi.mock("~/lib/api/billing", () => ({ useUserSubscription: () => ({ data: undefined }) }));
 vi.mock("~/lib/api/trip-proposals", () => ({
   // Undefined is a question still on its way; `h.paused` one that waits for a connection.
   useTripProposals: (_id: unknown, enabled: () => boolean) => ({
@@ -176,7 +211,11 @@ vi.mock("~/lib/api/trip-proposals", () => ({
   },
 }));
 vi.mock("~/lib/api/trip-comments", () => ({
-  useTripComments: () => ({ isPending: false, isLoadingError: false, data: {} }),
+  useTripComments: () => ({
+    isPending: false,
+    isLoadingError: false,
+    data: {},
+  }),
   flattenCommentPages: () => {
     h.read();
     return { comments: h.comments, hasMore: false };
@@ -195,7 +234,9 @@ vi.mock("~/lib/api/recommendations", async (orig) => ({
 vi.mock("~/components/trip/TripExportMenu", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripChecklists", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripPlanPanel", () => ({ default: () => null }));
-vi.mock("~/components/trip/StayTransportSection", () => ({ TripStayTransport: () => null }));
+vi.mock("~/components/trip/StayTransportSection", () => ({
+  TripStayTransport: () => null,
+}));
 vi.mock("~/components/trip/TripMembersBar", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripProposals", () => ({ default: () => null }));
 vi.mock("~/components/trip/TripComments", () => ({
@@ -210,8 +251,12 @@ vi.mock("~/components/trip/TripHistorySheet", () => ({
   ),
 }));
 vi.mock("~/components/social/TripSharePanel", () => ({ default: () => null }));
-vi.mock("~/components/features/Globe/TripGlobe", () => ({ default: () => null }));
-vi.mock("~/components/flights/FindFlightsDialog", () => ({ FindFlightsButton: () => null }));
+vi.mock("~/components/features/Globe/TripGlobe", () => ({
+  default: () => null,
+}));
+vi.mock("~/components/flights/FindFlightsDialog", () => ({
+  FindFlightsButton: () => null,
+}));
 vi.mock("~/components/ranking/HowWasIt", () => ({ default: () => null }));
 vi.mock("~/components/TripMoney", () => ({ default: () => null }));
 vi.mock("~/components/LocalWeather", () => ({ default: () => null }));
@@ -239,6 +284,9 @@ const stop = (id: string, orderIndex: number, over: Record<string, unknown> = {}
   longitude: -9.14,
   ...over,
 });
+/** A stop ticked done on the server. */
+const seen = (id: string, i: number, over = {}) =>
+  stop(id, i, { mark: "done", statusAt: "2026-03-03T12:00:00.000Z", ...over });
 const day = (n: number, stops: unknown[], over: Record<string, unknown> = {}) => ({
   id: `d${n}`,
   dayNumber: n,
@@ -273,7 +321,11 @@ const answer = (version: bigint, order = ["s1", "s2", "s3"]) => ({
       dayNumber: 1,
       stops: order.map((id, i) => ({ id, name: `Stop ${id}`, orderIndex: i })),
     },
-    { id: "d2", dayNumber: 2, stops: [{ id: "s4", name: "Stop s4", orderIndex: 0 }] },
+    {
+      id: "d2",
+      dayNumber: 2,
+      stops: [{ id: "s4", name: "Stop s4", orderIndex: 0 }],
+    },
   ],
 });
 
@@ -303,6 +355,7 @@ const signInAs = (userId: string) =>
   localStorage.setItem("access_token", `x.${btoa(JSON.stringify({ user_id: userId }))}.y`);
 /** The ticks waiting on the device. */
 const keptMarks = () => Object.keys(localStorage).filter((k) => k.startsWith("loci.liveday.marks"));
+const progressText = () => host.querySelector('[data-testid="trip-progress"]')?.textContent ?? "";
 const calls = (method: string) => h.calls.filter((c) => c.method === method);
 const mount = async () => {
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -336,7 +389,9 @@ const removeRow = async (id: string) => {
   settle();
   remove().click();
   settle();
-  await vi.waitFor(() => expect(calls("RemoveStop")).toHaveLength(1), { timeout: 3000 });
+  await vi.waitFor(() => expect(calls("RemoveStop")).toHaveLength(1), {
+    timeout: 3000,
+  });
 };
 const emptied = {
   id: "t1",
@@ -344,7 +399,11 @@ const emptied = {
   title: "Lisbon weekend",
   cityName: "Lisbon",
   days: [
-    { id: "d1", dayNumber: 1, stops: [{ id: "s1", name: "Stop s1", orderIndex: 0 }] },
+    {
+      id: "d1",
+      dayNumber: 1,
+      stops: [{ id: "s1", name: "Stop s1", orderIndex: 0 }],
+    },
     { id: "d2", dayNumber: 2, stops: [] },
   ],
 };
@@ -417,6 +476,9 @@ beforeEach(() => {
   h.fixOn = true;
   h.fixKnown = true;
   h.proposed = [];
+  h.progressOn = false;
+  h.progressKnown = true;
+  h.failOn = {};
   localStorage.clear();
   sessionStorage.clear();
   history.replaceState(null, "", "/trips/t1");
@@ -506,7 +568,10 @@ describe("trip page: Day and Overview", () => {
     await mountDay();
     host.querySelector<HTMLElement>('[data-day-id="d2"]')!.click();
     await vi.waitFor(() => expect(rows()).toEqual(["s4"]));
-    expect(h.searchWrites.at(-1)).toEqual({ next: { day: "2", view: "day" }, replace: true });
+    expect(h.searchWrites.at(-1)).toEqual({
+      next: { day: "2", view: "day" },
+      replace: true,
+    });
   });
 
   it("stays on the day screen when an empty day is picked", async () => {
@@ -628,7 +693,10 @@ describe("trip page: Day and Overview", () => {
     });
 
     it("a co-planner's own suggestions do not send them to Overview", async () => {
-      h.trip = makeTrip({ viewerRole: "co_planner", owner: { id: "u2", username: "ana" } });
+      h.trip = makeTrip({
+        viewerRole: "co_planner",
+        owner: { id: "u2", username: "ana" },
+      });
       h.proposals = [suggestion];
       await mountDay();
       expect(overviewTab().textContent).toBe("Overview");
@@ -666,7 +734,9 @@ describe("trip page: Day and Overview", () => {
       h.trip = makeTrip(together);
       h.proposals = undefined;
       await mount();
-      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 4000 });
+      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), {
+        timeout: 4000,
+      });
       h.proposals = [suggestion];
       h.bump();
       expect(dayScreen()).not.toBeNull();
@@ -678,7 +748,9 @@ describe("trip page: Day and Overview", () => {
       h.proposals = undefined;
       h.paused = true;
       await mount();
-      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 1000 });
+      await vi.waitFor(() => expect(rows().length).toBeGreaterThan(0), {
+        timeout: 1000,
+      });
     });
   });
 
@@ -690,7 +762,11 @@ describe("trip page: Day and Overview", () => {
     expect(rows()).toEqual(["s2", "s3"]);
     expect(host.querySelector(".ld-fold")?.textContent).toContain("1 done");
     await vi.waitFor(() => expect(calls("MarkStop").length).toBe(1));
-    expect(calls("MarkStop")[0].message).toMatchObject({ tripId: "t1", dayId: "d1", stopId: "s1" });
+    expect(calls("MarkStop")[0].message).toMatchObject({
+      tripId: "t1",
+      dayId: "d1",
+      stopId: "s1",
+    });
   });
 
   it("keeps a saved tick and says so when the day is finished", async () => {
@@ -800,7 +876,9 @@ describe("trip page: Day and Overview", () => {
         updatedAt: "2026-12-03T10:00:00.000Z",
         days: [
           day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)]),
-          day(2, [stop("s4", 0, { mark: "done" })], { completedAt: "2026-12-03T10:00:00.000Z" }),
+          day(2, [stop("s4", 0, { mark: "done" })], {
+            completedAt: "2026-12-03T10:00:00.000Z",
+          }),
         ],
       });
       const reads = h.fetches;
@@ -840,7 +918,9 @@ describe("trip page: Day and Overview", () => {
     click(row("s1").querySelector(".ld-name"));
     click(lockButton("s1"));
     expect(row("s1").querySelector(".ld-lock")).not.toBeNull();
-    await vi.waitFor(() => expect(calls("SetStopLocked").length).toBe(1), { timeout: 2000 });
+    await vi.waitFor(() => expect(calls("SetStopLocked").length).toBe(1), {
+      timeout: 2000,
+    });
     expect(calls("SetStopLocked")[0].message).toMatchObject({
       tripId: "t1",
       stopId: "s1",
@@ -857,7 +937,9 @@ describe("trip page: Day and Overview", () => {
       .dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
     settle();
     expect(rows()).toEqual(["s2", "s1", "s3"]);
-    await vi.waitFor(() => expect(calls("ReorderStops").length).toBe(1), { timeout: 2000 });
+    await vi.waitFor(() => expect(calls("ReorderStops").length).toBe(1), {
+      timeout: 2000,
+    });
     expect(calls("ReorderStops")[0].message).toMatchObject({
       tripId: "t1",
       dayId: "d1",
@@ -937,7 +1019,9 @@ const tomorrow = () => new Date(Date.now() + 86_400_000);
 const tripWithToday = (over: Record<string, unknown> = {}) =>
   makeTrip({
     days: [
-      day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)], { date: isoOf(new Date()) }),
+      day(1, [stop("s1", 0), stop("s2", 1), stop("s3", 2)], {
+        date: isoOf(new Date()),
+      }),
       day(2, [stop("s4", 0)], { date: isoOf(tomorrow()) }),
     ],
     ...over,
@@ -992,7 +1076,11 @@ describe("trip page: Fix my day chips on Overview", () => {
   it("the result row stays after the fixed trip lands in the cache", async () => {
     h.trip = tripWithToday();
     h.search = { view: "overview" };
-    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 6n, summary: "Moved your afternoon." };
+    h.answers.FixDay = {
+      priorVersion: 5n,
+      appliedVersion: 6n,
+      summary: "Moved your afternoon.",
+    };
     await mountOverview();
     await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
     click(q("fix-chip-raining"));
@@ -1025,7 +1113,11 @@ describe("trip page: Overview chips stay with the day they were drawn under", ()
     vi.setSystemTime(today);
     h.trip = tripWithToday();
     h.search = { view: "overview" };
-    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 5n, summary: "Nothing to fix." };
+    h.answers.FixDay = {
+      priorVersion: 5n,
+      appliedVersion: 5n,
+      summary: "Nothing to fix.",
+    };
     await mountOverview();
     await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
     vi.setSystemTime(new Date(today.getTime() + 86_400_000));
@@ -1042,7 +1134,11 @@ describe("trip page: Overview chips stay with the day they were drawn under", ()
       days: [day(1, [stop("s1", 0), stop("s2", 1)], { date: isoOf(today) })],
     });
     h.search = { view: "overview" };
-    h.answers.FixDay = { priorVersion: 5n, appliedVersion: 5n, summary: "Nothing to fix." };
+    h.answers.FixDay = {
+      priorVersion: 5n,
+      appliedVersion: 5n,
+      summary: "Nothing to fix.",
+    };
     await mountOverview();
     await vi.waitFor(() => expect(q("fix-chip-raining")).not.toBeNull());
     vi.setSystemTime(new Date(today.getTime() + 86_400_000));
@@ -1169,7 +1265,9 @@ describe("trip page: ?fix= links", () => {
     expect(host.querySelector('[aria-pressed="true"][data-testid^="fix-chip"]')).toBeNull();
     expect(writes()).toBe(0);
     // Nothing but the fix param was written.
-    expect(h.searchWrites.find((w) => "fix" in w.next)?.next).toEqual({ fix: undefined });
+    expect(h.searchWrites.find((w) => "fix" in w.next)?.next).toEqual({
+      fix: undefined,
+    });
   });
 
   it("a stop that is not on today's day makes ?swap=&fix=closed an ordinary swap link", async () => {
@@ -1180,5 +1278,104 @@ describe("trip page: ?fix= links", () => {
     expect(h.search.view).toBe("overview");
     expect(q("fix-picker")).toBeNull();
     expect(writes()).toBe(0);
+  });
+});
+
+describe("trip page: progress", () => {
+  beforeEach(() => {
+    signInAs("u1");
+    h.progressOn = true;
+    h.search = { view: "overview" };
+  });
+  it("shows the count, and it moves with a tick before the server answers", async () => {
+    h.trip = makeTrip({
+      days: [day(1, [seen("s1", 0), stop("s2", 1), stop("s3", 2)])],
+    });
+    h.hang = "MarkStop";
+    await mountOverview();
+    expect(progressText()).toContain("1 of 3 seen");
+    click(walked("Stop s2"));
+    await vi.waitFor(() => expect(progressText()).toContain("2 of 3 seen"));
+    h.answerNow?.();
+  });
+  it("shows the stamp once the trip is finished, and what it earned", async () => {
+    h.trip = makeTrip({
+      finishedAt: "2026-03-03T12:00:00.000Z",
+      days: [
+        day(1, [seen("s1", 0), stop("s2", 1, { mark: "skipped" })], {
+          completedAt: "2026-03-03T12:00:00.000Z",
+        }),
+      ],
+    });
+    h.answers.GetTripProgress = {
+      earned: [{ id: "unfinished-business", title: "Unfinished Business" }],
+    };
+    await mountOverview();
+    expect(host.querySelector('[data-testid="trip-stamp"]')?.textContent).toMatch(
+      /^Finished \d Mar/,
+    );
+    expect(progressText()).toContain("1 left");
+    await vi.waitFor(() => expect(progressText()).toContain("Earned here: Unfinished Business"));
+  });
+  it("shows none of it with the switch off, and asks nothing", async () => {
+    h.progressOn = false;
+    h.trip = makeTrip({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    await mountOverview();
+    expect(host.querySelector('[data-testid="trip-progress"]')).toBeNull();
+    expect(calls("GetTripProgress")).toHaveLength(0);
+    expect(calls("CompleteTripDay")).toHaveLength(0);
+  });
+  it("someone else's trip shows the count, no Pick up, and asks nothing", async () => {
+    h.trip = makeTrip({
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+      days: [day(1, [seen("s1", 0), stop("s2", 1)])],
+    });
+    await mountOverview();
+    expect(progressText()).toContain("1 of 2 seen");
+    expect(progressText()).not.toContain("Pick up");
+    expect(calls("GetTripProgress")).toHaveLength(0);
+  });
+  it("a finishing tick does not redraw Overview", async () => {
+    h.trip = makeTrip({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    await mountOverview();
+    const title = host.querySelector("h1");
+    h.trip = makeTrip({
+      finishedAt: "2026-12-17T12:00:00.000Z",
+      days: [
+        day(1, [seen("s1", 0), seen("s2", 1)], {
+          completedAt: "2026-12-17T12:00:00.000Z",
+        }),
+      ],
+    });
+    click(walked("Stop s2"));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-stamp"]')).not.toBeNull());
+    expect(host.querySelector("h1")).toBe(title);
+  });
+  it("asks CompleteTripDay once for a trip with nothing left and no finish, and says Trip finished", async () => {
+    h.trip = makeTrip({
+      days: [day(1, [seen("s1", 0), stop("s2", 1, { mark: "skipped" })])],
+    });
+    h.answers.CompleteTripDay = { tripCompleted: true };
+    // The page reads the trip again after the heal: the server now says it is finished.
+    h.answers.GetTrip = { ...answer(6n), title: "Lisbon weekend" };
+    await mountOverview();
+    await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
+    expect(calls("CompleteTripDay").map((c) => c.message)).toMatchObject([
+      { tripId: "t1", dayId: "d1", stopsDone: 1 },
+    ]);
+    await qc.invalidateQueries();
+    settle();
+    expect(calls("CompleteTripDay")).toHaveLength(1);
+  });
+  it("draws no error and switches off when the server answers Unimplemented", async () => {
+    h.trip = makeTrip({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    h.failOn.GetTripProgress = new ConnectError("no", Code.Unimplemented);
+    // The switch's own query is not mounted here; the entitlements cache is.
+    await mountOverview();
+    await vi.waitFor(() => expect(calls("GetTripProgress")).toHaveLength(1));
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-progress"]')).toBeNull());
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });

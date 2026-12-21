@@ -51,6 +51,9 @@ import {
 } from "~/lib/api/recommendations";
 import PlacePicker from "~/components/trip/PlacePicker";
 import TripHero from "~/components/trip/TripHero";
+import TripProgressLine from "~/components/trip/TripProgressLine";
+import { earnedLine, progressLine, progressOf, stampOf } from "~/lib/trips/progress";
+import { useTripProgressExtras } from "~/lib/api/trip-progress";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
@@ -111,6 +114,10 @@ export interface TripPage {
   comments: () => ReturnType<typeof flattenCommentPages>;
   proposals: () => TripProposal[];
   isOwner: () => boolean;
+  /** Trip progress: the server's switch. */
+  progressOn: () => boolean;
+  /** Pick up where the owner left off. Given only to the owner with the switch on. */
+  onPickUp?: () => void;
   canSuggest: () => boolean;
   changes: () => "direct" | "suggest" | "none";
   shared: () => boolean;
@@ -218,11 +225,21 @@ export default function TripOverview(props: { page: TripPage }) {
 
   const suggest = async (change: SuggestedChange, onDone?: () => void) => {
     try {
-      const p = await propose.mutate({ tripId: page.tripId(), baseVersion: version(), change });
+      const p = await propose.mutate({
+        tripId: page.tripId(),
+        baseVersion: version(),
+        change,
+      });
       onDone?.();
-      showToast({ id: `suggested-${p.id}`, title: "Suggestion sent to the planner" });
+      showToast({
+        id: `suggested-${p.id}`,
+        title: "Suggestion sent to the planner",
+      });
     } catch {
-      showToast({ id: `suggest-failed-${page.tripId()}`, title: "Couldn't send that suggestion" });
+      showToast({
+        id: `suggest-failed-${page.tripId()}`,
+        title: "Couldn't send that suggestion",
+      });
     }
   };
 
@@ -261,7 +278,10 @@ export default function TripOverview(props: { page: TripPage }) {
       onMutationError(err);
       // A conflict has its banner; anything else needs saying.
       if (!isTripConflict(err)) {
-        showToast({ id: `note-failed-${stop.id}`, title: "Could not save the note. Try again." });
+        showToast({
+          id: `note-failed-${stop.id}`,
+          title: "Could not save the note. Try again.",
+        });
       }
       return false;
     }
@@ -270,7 +290,11 @@ export default function TripOverview(props: { page: TripPage }) {
   const addDayAtEnd = () => {
     const last = trip()?.days.at(-1);
     void addDay
-      .mutate({ tripId: page.tripId(), baseVersion: version(), afterDayId: last?.id })
+      .mutate({
+        tripId: page.tripId(),
+        baseVersion: version(),
+        afterDayId: last?.id,
+      })
       .catch(onMutationError);
   };
 
@@ -297,19 +321,34 @@ export default function TripOverview(props: { page: TripPage }) {
     const j = index + dir;
     if (j < 0 || j >= ids.length) return;
     if (!isOwner()) {
-      void suggest({ kind: "moveStop", stopId: ids[index], toDayId: day.id, toIndex: j });
+      void suggest({
+        kind: "moveStop",
+        stopId: ids[index],
+        toDayId: day.id,
+        toIndex: j,
+      });
       return;
     }
     [ids[index], ids[j]] = [ids[j], ids[index]];
     reorder
-      .mutate({ tripId: page.tripId(), dayId: day.id, orderedStopIds: ids, baseVersion: version() })
+      .mutate({
+        tripId: page.tripId(),
+        dayId: day.id,
+        orderedStopIds: ids,
+        baseVersion: version(),
+      })
       .catch(onMutationError);
   };
 
   const renameStop = (stop: TripStop, name: string) => {
     if (name === stop.name || !name.trim()) return;
     rename
-      .mutate({ tripId: page.tripId(), stopId: stop.id, name, baseVersion: version() })
+      .mutate({
+        tripId: page.tripId(),
+        stopId: stop.id,
+        name,
+        baseVersion: version(),
+      })
       .catch(onMutationError);
   };
 
@@ -350,7 +389,12 @@ export default function TripOverview(props: { page: TripPage }) {
       return;
     }
     add
-      .mutate({ tripId: page.tripId(), dayId: day.id, baseVersion: version(), stop })
+      .mutate({
+        tripId: page.tripId(),
+        dayId: day.id,
+        baseVersion: version(),
+        stop,
+      })
       .catch(onMutationError);
   };
 
@@ -387,7 +431,12 @@ export default function TripOverview(props: { page: TripPage }) {
       return;
     }
     replace
-      .mutate({ tripId: page.tripId(), currentStop: stop, baseVersion: version(), replacement })
+      .mutate({
+        tripId: page.tripId(),
+        currentStop: stop,
+        baseVersion: version(),
+        replacement,
+      })
       .then(() => {
         setReplacingStopID(null);
       })
@@ -437,6 +486,16 @@ export default function TripOverview(props: { page: TripPage }) {
     const t = trip();
     return t && replaceEqualDeep(was, planOf(t));
   });
+  // Read from the live trip and the shown ticks, never from the keyed plan,
+  // which holds no marks: the count moves with a tick before the server answers.
+  const progress = createMemo(() => {
+    const t = trip();
+    if (!t) return undefined;
+    const p = progressOf(t, (id, server) => marks.shown(id, server));
+    const now = new Date();
+    return { left: p.left, line: progressLine(p, now), stamp: stampOf(t, p, now) };
+  });
+  const extras = useTripProgressExtras(page.tripId, () => page.progressOn() && isOwner());
   const serverMarks = createMemo(
     () => new Map(trip()?.days.flatMap((d) => d.stops.map((s) => [s.id, s.mark ?? "open"]))),
   );
@@ -519,6 +578,18 @@ export default function TripOverview(props: { page: TripPage }) {
                   : undefined
               }
             />
+
+            <Show when={page.progressOn() ? progress() : undefined}>
+              {(p) => (
+                <TripProgressLine
+                  line={p().line}
+                  stamp={p().stamp}
+                  left={p().left}
+                  earned={extras.isSuccess ? earnedLine(extras.data?.earned ?? []) : undefined}
+                  onPickUp={page.onPickUp}
+                />
+              )}
+            </Show>
 
             <Show when={ended()}>
               <a

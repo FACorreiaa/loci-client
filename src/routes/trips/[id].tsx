@@ -47,7 +47,9 @@ import {
   type TripViewName,
 } from "~/lib/trips/live-day-host";
 import { readUpTo, rememberRead, unreadCount } from "~/lib/trips/comments-read";
-import { toastForMark } from "~/lib/trips/mark-toast";
+import { toastForFinish, toastForMark } from "~/lib/trips/mark-toast";
+import { createFinishHeal } from "~/lib/trips/finish-heal";
+import { tripProgressApi } from "~/lib/api/trip-progress";
 import { getAuthToken } from "~/lib/auth/tokens";
 
 /** Per-trip edit-mode memory, so a reload mid-edit does not drop you back into read mode. */
@@ -259,7 +261,12 @@ export default function TripEditor() {
       setFixPreset({ tripId: hit.t.id, chip, stopId: hit.swap });
       // Used up: a remount with the same link must not open the picker again.
       setSearchParams(
-        { fix: undefined, swap: undefined, view: "day", day: String(today.day.dayNumber) },
+        {
+          fix: undefined,
+          swap: undefined,
+          view: "day",
+          day: String(today.day.dayNumber),
+        },
         { replace: true },
       );
     },
@@ -500,6 +507,27 @@ export default function TripEditor() {
     },
   );
 
+  // A trip whose stops were all ticked before the server stamped days has no
+  // finish: ask once per trip per page load, for the owner with the switch on.
+  const healFinish = createFinishHeal({
+    completeDay: (i) => tripProgressApi.completeDay(i),
+    onFinished: (t, points) =>
+      toastForFinish(
+        { tripFinished: true, everyStop: false, points },
+        { tripId: t.id, tripTitle: t.title, progressOn: true },
+      ),
+    reread: (id) => void dayApi.fetchTrip(id),
+  });
+  createEffect(
+    () => {
+      const t = trip();
+      return t && isOwner() && tripProgressOn() && navigator.onLine ? t : undefined;
+    },
+    (t) => {
+      if (t) void healFinish(t);
+    },
+  );
+
   // Everything below the day screen: its own chunk, its state kept here.
   const overview: TripPage = {
     tripId: () => params.id!,
@@ -509,6 +537,11 @@ export default function TripEditor() {
     comments,
     proposals,
     isOwner,
+    progressOn: tripProgressOn,
+    // Task 7 opens the walk here; until then it is the day screen.
+    get onPickUp() {
+      return isOwner() && tripProgressOn() ? () => showView("day") : undefined;
+    },
     canSuggest,
     changes,
     shared,
