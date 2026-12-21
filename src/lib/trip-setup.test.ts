@@ -7,12 +7,18 @@ import {
 
 import { labelToSearchPace, labelToTransport } from "./api/profile-enums";
 import {
+  TRIP_SETUP_DIETARY,
   TRIP_SETUP_INTERESTS,
+  TRIP_SETUP_VIBES,
+  dietaryNeedsFor,
   interestIdsFor,
   isUntouchedProfile,
   postSignInTarget,
   safeNextPath,
   shouldOfferTripSetup,
+  splitVibes,
+  toggleDietary,
+  toggleVibe,
   tripSetupHref,
   tripSetupProfile,
   tripSetupSave,
@@ -102,6 +108,81 @@ describe("trip setup payload", () => {
   });
 });
 
+describe("trip setup food & feel", () => {
+  it("offers the server's place-fact tokens, not free text", () => {
+    // placeintel/values.go: the words a scout files about a place.
+    expect(TRIP_SETUP_DIETARY.map((o) => o.token)).toEqual([
+      "vegetarian",
+      "vegan",
+      "gluten_free",
+      "halal",
+      "kosher",
+      "none",
+    ]);
+    expect(TRIP_SETUP_DIETARY.at(-1)?.label).toBe("No restrictions");
+    expect(TRIP_SETUP_VIBES.map((o) => o.token)).toEqual([
+      "cosy",
+      "lively",
+      "romantic",
+      "local",
+      "quiet",
+      "work_friendly",
+      "outdoorsy",
+    ]);
+  });
+
+  it("lets No restrictions stand alone", () => {
+    expect(toggleDietary(["vegan", "halal"], "none")).toEqual(["none"]);
+    expect(toggleDietary(["none"], "vegan")).toEqual(["vegan"]);
+    expect(toggleDietary(["vegan", "halal"], "vegan")).toEqual(["halal"]);
+    expect(toggleVibe(["local"], "cosy")).toEqual(["local", "cosy"]);
+    expect(toggleVibe(["local", "cosy"], "cosy")).toEqual(["local"]);
+  });
+
+  it("sends chosen needs and vibes as tokens in chip order, never 'none'", () => {
+    expect(dietaryNeedsFor(["gluten_free", "vegetarian", "paleo"], ["halal"])).toEqual([
+      "vegetarian",
+      "gluten_free",
+    ]);
+    expect(dietaryNeedsFor(["none"], ["vegan"])).toEqual([]);
+    expect(dietaryNeedsFor([], ["vegan"])).toEqual(["vegan"]);
+    expect(dietaryNeedsFor(undefined)).toEqual([]);
+  });
+
+  it("puts the answers on a new profile", () => {
+    const profile = tripSetupProfile({
+      budget: "2",
+      pace: "moderate",
+      mobility: "walking",
+      interests: [],
+      catalogue,
+      dietaryNeeds: ["vegan"],
+      vibes: ["quiet", "cosy"],
+    });
+    expect(profile.dietary_needs).toEqual(["vegan"]);
+    expect(profile.preferred_vibes).toEqual(["cosy", "quiet"]);
+    const none = tripSetupProfile({
+      budget: "2",
+      pace: "moderate",
+      mobility: "walking",
+      interests: [],
+      catalogue,
+      dietaryNeeds: ["none"],
+    });
+    expect(none.dietary_needs).toEqual([]);
+    expect(none.preferred_vibes).toEqual([]);
+  });
+
+  it("keeps travel profile styles and questionnaire vibes apart in one list", () => {
+    expect(splitVibes(["cosy", "culinary", "local"])).toEqual({
+      travelStyle: "culinary",
+      otherVibes: ["cosy", "local"],
+    });
+    expect(splitVibes(["cosy"])).toEqual({ travelStyle: "balanced", otherVibes: ["cosy"] });
+    expect(splitVibes(null)).toEqual({ travelStyle: "balanced", otherVibes: [] });
+  });
+});
+
 const serverDefault = {
   id: "p-default",
   profile_name: "Default",
@@ -164,6 +245,28 @@ describe("trip setup save", () => {
         tags: ["tag-1"],
         interests: ["int-hist"],
       },
+    });
+  });
+
+  it("replaces stored needs and vibes only when answered", () => {
+    const stored = { ...serverDefault, dietary_needs: ["halal"], preferred_vibes: ["lively"] };
+    const answered = tripSetupSave(
+      { ...input, dietaryNeeds: ["vegetarian"], vibes: ["romantic"] },
+      [stored],
+    );
+    expect(answered).toMatchObject({
+      mode: "update",
+      data: {
+        dietary_needs: ["vegetarian"],
+        preferred_vibes: ["romantic"],
+        interests: ["int-hist"],
+      },
+    });
+    const cleared = tripSetupSave({ ...input, dietaryNeeds: ["none"] }, [stored]);
+    expect(cleared).toMatchObject({ data: { dietary_needs: [], preferred_vibes: ["lively"] } });
+    const passedOver = tripSetupSave({ ...input, dietaryNeeds: [], vibes: [] }, [stored]);
+    expect(passedOver).toMatchObject({
+      data: { dietary_needs: ["halal"], preferred_vibes: ["lively"] },
     });
   });
 
