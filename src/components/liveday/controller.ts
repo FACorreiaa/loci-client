@@ -91,6 +91,12 @@ export interface LiveDayInput {
   /** The server locks stops and suggests orders (see `useStopOrderSupport`). */
   orderTools?: () => boolean;
   /**
+   * False while the host has not yet heard whether the server has the order
+   * tools. The walk waits for that answer within its `ORDER_WAIT_MS`. Left
+   * out, `orderTools` is taken as known.
+   */
+  orderToolsKnown?: () => boolean;
+  /**
    * Present, the screen is the leftovers walk (see `LiveDayProps.leftovers`):
    * `city` is the city key the host's link asks for.
    */
@@ -247,6 +253,8 @@ export function createLiveDay(p: LiveDayInput) {
   /** Bumped by every build: an order that answers an older one is dropped. */
   let build = 0;
   let orderTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A walk waiting to hear whether the server has the order tools, within its wait. */
+  let probeWait: { build: number; ask: () => void; keep: () => void } | undefined;
   onCleanup(() => {
     build += 1;
     clearTimeout(orderTimer);
@@ -259,6 +267,7 @@ export function createLiveDay(p: LiveDayInput) {
         build += 1;
         clearTimeout(orderTimer);
         walk = undefined;
+        probeWait = undefined;
         setSession(undefined);
         setOrdering(false);
         setNotNow(new Set<string>());
@@ -269,6 +278,7 @@ export function createLiveDay(p: LiveDayInput) {
 
       const mine = ++build;
       clearTimeout(orderTimer);
+      probeWait = undefined;
       setNotNow(new Set<string>());
       const trip = untrack(p.trip);
       const left = leftoverStops(trip);
@@ -302,6 +312,7 @@ export function createLiveDay(p: LiveDayInput) {
         if (settled || mine !== build) return;
         settled = true;
         clearTimeout(orderTimer);
+        probeWait = undefined;
         setSession({ tripId: id, cityKey, order, comeBack });
         setOrdering(false);
         if (asked === cityKey) return;
@@ -315,20 +326,38 @@ export function createLiveDay(p: LiveDayInput) {
       const api = untrack(p.api);
       const request = plan.request;
       const tools = p.orderTools ? untrack(p.orderTools) : false;
-      if (!request || !untrack(p.online) || !tools || !api.suggestStopOrder) {
+      const known = p.orderToolsKnown ? untrack(p.orderToolsKnown) : true;
+      if (!request || !untrack(p.online) || !api.suggestStopOrder || (!tools && known)) {
         open(leftoverOrder(plan));
         return;
       }
+      const ask = () => {
+        void (async () => {
+          try {
+            open(leftoverOrder(plan, await api.suggestStopOrder!(request)));
+          } catch (err) {
+            logger.warn("[liveday] leftovers order failed", err);
+            open(leftoverOrder(plan));
+          }
+        })();
+      };
       setOrdering(true);
+      // One wait from here, whether for the server's answer or for word that it can give one.
       orderTimer = setTimeout(() => open(leftoverOrder(plan)), ORDER_WAIT_MS);
-      void (async () => {
-        try {
-          open(leftoverOrder(plan, await api.suggestStopOrder!(request)));
-        } catch (err) {
-          logger.warn("[liveday] leftovers order failed", err);
-          open(leftoverOrder(plan));
-        }
-      })();
+      if (tools) ask();
+      else probeWait = { build: mine, ask, keep: () => open(leftoverOrder(plan)) };
+    },
+  );
+
+  // The answer about the order tools came in while the walk waits for it.
+  createEffect(
+    () => ({ tools: p.orderTools?.() ?? false, known: p.orderToolsKnown?.() ?? true }),
+    ({ tools, known }) => {
+      const wait = probeWait;
+      if (!wait || wait.build !== build || (!tools && !known)) return;
+      probeWait = undefined;
+      if (tools) wait.ask();
+      else wait.keep();
     },
   );
 

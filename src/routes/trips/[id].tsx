@@ -632,6 +632,7 @@ export default function TripEditor() {
           access={dayAccessOf(t(), holdsSession(!!user(), getAuthToken()))}
           api={dayApi}
           orderTools={stopOrder() === "new"}
+          orderToolsKnown={stopOrder() !== "unknown"}
           loadPlaces={() => loadTripPlaces(t())}
           onTrip={() => {}}
           onMarkSaved={markSaved}

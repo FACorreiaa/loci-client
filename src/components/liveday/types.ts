@@ -124,6 +124,11 @@ export interface LiveDayProps {
    */
   orderTools?: boolean;
   /**
+   * False while the host has not yet heard whether the server has them; the
+   * leftovers walk waits for the answer within its order wait. Defaults to true.
+   */
+  orderToolsKnown?: boolean;
+  /**
    * The search's other places (restaurants, sights, hotels), for "Food &
    * sights" on the map. Asked once, the first time the traveller turns it on;
    * without it the day offers no such toggle.

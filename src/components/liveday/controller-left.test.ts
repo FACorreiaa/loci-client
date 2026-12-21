@@ -60,11 +60,18 @@ const twoCities = (): Trip =>
 let dispose: (() => void) | undefined;
 
 const setup = (
-  opts: { leftovers?: { city?: string }; online?: boolean; trip?: Trip },
+  opts: {
+    leftovers?: { city?: string };
+    online?: boolean;
+    trip?: Trip;
+    /** What the host has heard about the order tools (`useStopOrderSupport`). */
+    probe?: "new" | "old" | "unknown";
+  },
   api: Partial<LiveDayApi> = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? twoCities());
   const [left, setLeft] = createSignal<{ city?: string } | undefined>(opts.leftovers);
+  const [probe, setProbe] = createSignal(opts.probe ?? "new");
   const onLeftCity = vi.fn();
   let ctl!: LiveDayController;
   dispose = createRoot((d) => {
@@ -90,7 +97,8 @@ const setup = (
           },
         })),
       surface: () => "desktop",
-      orderTools: () => true,
+      orderTools: () => probe() === "new",
+      orderToolsKnown: () => probe() !== "unknown",
       leftovers: left,
       onLeftCity,
       onTrip: setTrip,
@@ -102,6 +110,7 @@ const setup = (
     ctl,
     setTrip: (f: (t: Trip) => Trip) => setTrip((t) => f(t)),
     setLeft,
+    setProbe,
     onLeftCity,
   };
 };
@@ -233,6 +242,70 @@ it("a refetch while the order is on its way neither asks again nor cancels the w
   await settle();
   expect(ctl.ordering()).toBe(false);
   expect(ctl.stops().map((s) => s.id)).toEqual(["f", "a", "c"]);
+});
+
+const answered: OrderAnswer = { orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 };
+
+it("waits for word on the order tools, and orders once it is yes", async () => {
+  const suggestStopOrder = vi.fn(async () => answered);
+  const { ctl, setProbe } = setup({ leftovers: {}, probe: "unknown" }, { suggestStopOrder });
+  await settle();
+  expect(ctl.ordering()).toBe(true);
+  expect(suggestStopOrder).not.toHaveBeenCalled();
+  setProbe("new");
+  await settle();
+  expect(suggestStopOrder).toHaveBeenCalledTimes(1);
+  expect(ctl.ordering()).toBe(false);
+  expect(ctl.stops().map((s) => s.id)).toEqual(["f", "a", "c"]);
+});
+
+it("a server without the order tools opens in trip order and asks nothing", async () => {
+  const suggestStopOrder = vi.fn(async () => answered);
+  const { ctl, setProbe } = setup({ leftovers: {}, probe: "unknown" }, { suggestStopOrder });
+  await settle();
+  setProbe("old");
+  await settle();
+  expect(suggestStopOrder).not.toHaveBeenCalled();
+  expect(ctl.ordering()).toBe(false);
+  expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
+});
+
+it("no word on the order tools within 3 s: trip order, and nothing reshuffles later", async () => {
+  const suggestStopOrder = vi.fn(async () => answered);
+  const { ctl, setProbe } = setup({ leftovers: {}, probe: "unknown" }, { suggestStopOrder });
+  await settle();
+  await vi.advanceTimersByTimeAsync(ORDER_WAIT_MS);
+  expect(ctl.ordering()).toBe(false);
+  expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
+  setProbe("new");
+  await settle();
+  expect(suggestStopOrder).not.toHaveBeenCalled();
+  expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
+});
+
+it("word that comes late leaves the order only what is left of the 3 s", async () => {
+  let answer!: (a: OrderAnswer) => void;
+  const { ctl, setProbe } = setup(
+    { leftovers: {}, probe: "unknown" },
+    { suggestStopOrder: () => new Promise((r) => (answer = r)) },
+  );
+  await settle();
+  await vi.advanceTimersByTimeAsync(2000);
+  setProbe("new");
+  await settle();
+  expect(ctl.ordering()).toBe(true);
+  await vi.advanceTimersByTimeAsync(ORDER_WAIT_MS - 2000);
+  expect(ctl.ordering()).toBe(false);
+  answer(answered);
+  await settle();
+  expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
+});
+
+it("offline does not wait for word on the order tools", async () => {
+  const { ctl } = setup({ leftovers: {}, online: false, probe: "unknown" });
+  await settle();
+  expect(ctl.ordering()).toBe(false);
+  expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
 });
 
 it("Done sends the tick with the stop's real day, and the stop stays, folded", async () => {
