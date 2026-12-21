@@ -525,8 +525,10 @@ export default function TripOverview(props: { page: TripPage }) {
         .map((s) => [s.stopId, beenHereLabel(s.visitedAt)] as const),
     );
   });
-  // An unsent reopen must not keep saying "Seen before".
+  // An unsent reopen must not keep saying "Seen before"; nor the switch off, nor anyone but the owner.
   const fromHistoryOf = (stopId: string): boolean =>
+    page.progressOn() &&
+    isOwner() &&
     markOf(stopId) === "done" &&
     trip()?.days.some((d) => d.stops.some((s) => s.id === stopId && s.fromHistory)) === true;
   const [seenBusy, setSeenBusy] = createSignal(false);

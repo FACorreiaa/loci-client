@@ -1665,6 +1665,15 @@ describe("trip page: been here", () => {
     );
     expect(overviewRow("s1").textContent).not.toContain("Seen before");
   });
+  it("with the switch off a stop ticked from history reads Walked, not Seen before", async () => {
+    h.progressOn = false;
+    h.trip = makeTrip({
+      days: [day(1, [seen("s1", 0, { fromHistory: true }), stop("s2", 1)])],
+    });
+    await mountOverview();
+    expect(overviewRow("s1").textContent).toContain("Walked");
+    expect(overviewRow("s1").textContent).not.toContain("Seen before");
+  });
   it("a co-planner sees none of it, and nothing is asked", async () => {
     h.trip = {
       ...(h.trip as object),
