@@ -95,6 +95,10 @@ export interface TripStop {
    * changes it; a whole-trip save never does.
    */
   locked?: boolean;
+  /** Read side only: when the tick was made (ISO). Absent while the stop is open. */
+  statusAt?: string;
+  /** Read side only: the tick came from the traveller's history (`true` or absent). */
+  fromHistory?: boolean;
   /**
    * Where the stop is. The server fills these from the place behind `poiId`;
    * a stop with no place (pasted from a map link) carries its own, and those
@@ -247,6 +251,10 @@ export interface Trip {
   updatedAt: string;
   /** When the trip was kept. The server owns it; undefined means a draft. */
   savedAt?: string;
+  /** Read side only: when the trip was finished (ISO). Absent while unfinished. */
+  finishedAt?: string;
+  /** Read side only: how many visits the leftovers walk made. Absent when 0. */
+  walkVisits?: number;
   /** Who besides the owner may open it. Absent on trips built locally (private). */
   visibility?: TripVisibility;
   /** Owner reads only, once shared by link. */
@@ -404,6 +412,8 @@ export const mapTrip = (p: ProtoTripDraft): Trip => ({
   createdAt: p.createdAt ? timestampDate(p.createdAt).toISOString() : new Date().toISOString(),
   updatedAt: p.updatedAt ? timestampDate(p.updatedAt).toISOString() : new Date().toISOString(),
   savedAt: p.savedAt ? timestampDate(p.savedAt).toISOString() : undefined,
+  finishedAt: p.finishedAt ? timestampDate(p.finishedAt).toISOString() : undefined,
+  walkVisits: p.walkVisits || undefined,
   legs: (p.legs ?? []).map((l) => ({
     id: l.id,
     fromName: l.fromName,
@@ -448,6 +458,8 @@ export const mapTrip = (p: ProtoTripDraft): Trip => ({
       recommendationTrace: fromProtoRecommendationTrace(s.recommendationTrace),
       mark: stopMarkOf(s.status),
       locked: s.locked || undefined,
+      statusAt: s.statusAt ? timestampDate(s.statusAt).toISOString() : undefined,
+      fromHistory: s.fromHistory || undefined,
       check: stopCheckFromWire(s.check),
       ...stopPin(s),
       place: s.poi
@@ -581,6 +593,7 @@ export const tripKeys = {
     ["trips", "list", "filter", filter, includeMember ? "with-member" : "own"] as const,
   versions: (id: string) => ["trips", "versions", id] as const,
   detail: (id: string) => ["trips", "detail", id] as const,
+  progress: (id: string) => ["trips", "progress", id] as const,
   shared: (code: string) => ["trips", "shared", code] as const,
   friendFeed: () => ["trips", "friends", "feed"] as const,
   friendTrip: (id: string) => ["trips", "friends", "trip", id] as const,

@@ -104,12 +104,25 @@ export function withStopMark<T extends Pick<Trip, "days">>(
   trip: T,
   stopId: string,
   mark: "open" | "done" | "skipped",
+  at: string = new Date().toISOString(),
 ): T {
   return {
     ...trip,
     days: trip.days.map((d) =>
       d.stops.some((s) => s.id === stopId)
-        ? { ...d, stops: d.stops.map((s) => (s.id === stopId ? { ...s, mark } : s)) }
+        ? {
+            ...d,
+            stops: d.stops.map((s) =>
+              s.id === stopId
+                ? {
+                    ...s,
+                    mark,
+                    statusAt: mark === "open" ? undefined : at,
+                    fromHistory: undefined,
+                  }
+                : s,
+            ),
+          }
         : d,
     ),
   };
@@ -123,11 +136,18 @@ export function withStopMark<T extends Pick<Trip, "days">>(
 export const planOf = (trip: Trip): Trip => ({
   ...trip,
   savedAt: undefined,
+  finishedAt: undefined,
+  walkVisits: undefined,
   updatedAt: "",
   days: trip.days.map((d) => ({
     ...d,
     completedAt: undefined,
-    stops: d.stops.map((s) => ({ ...s, mark: undefined })),
+    stops: d.stops.map((s) => ({
+      ...s,
+      mark: undefined,
+      statusAt: undefined,
+      fromHistory: undefined,
+    })),
   })),
 });
 

@@ -254,6 +254,8 @@ export interface MarkStopResult {
   points: number;
   dayFinished: boolean;
   tripFinished: boolean;
+  /** This tick left every stop of the trip done. */
+  everyStop: boolean;
   /** Achievements (and track tiers) this mark earned. */
   unlocked: Achievement[];
 }
@@ -295,6 +297,7 @@ export const useMarkStop = () => {
         points: res.pointsAwarded,
         dayFinished: res.dayFinished,
         tripFinished: res.tripFinished,
+        everyStop: res.everyStop,
         unlocked: res.unlocked.map(mapAchievement),
       };
     },
@@ -304,6 +307,10 @@ export const useMarkStop = () => {
         void queryClient.invalidateQueries({ queryKey: achievementKeys.all });
       void queryClient.invalidateQueries({ queryKey: gamificationKeys.all });
       void queryClient.invalidateQueries({ queryKey: ["trips", "detail", v.tripId] });
+      // Literal keys, as above: trips.ts imports this file. The card line and the
+      // Continue band read the lists, and a tick changes what GetTripProgress answers.
+      void queryClient.invalidateQueries({ queryKey: ["trips", "list"] });
+      void queryClient.invalidateQueries({ queryKey: ["trips", "progress", v.tripId] });
     },
   }));
 };

@@ -9,6 +9,7 @@ import {
   holdsSession,
   itineraryScreen,
   openingDayId,
+  planOf,
   viewFromParam,
   withStopMark,
 } from "./live-day-host";
@@ -21,6 +22,13 @@ const day = (n: number, stops: string[], over: object = {}) => ({
   ...over,
 });
 const trip = (days: ReturnType<typeof day>[]) => ({ days }) as unknown as Trip;
+const tripWith = (over: { stops: Record<string, unknown>[] }) =>
+  ({
+    id: "t",
+    days: [
+      { id: "d1", dayNumber: 1, stops: over.stops.map((s) => ({ ...stop(String(s.id)), ...s })) },
+    ],
+  }) as unknown as Trip;
 const TODAY = new Date(2026, 11, 3, 15);
 
 describe("openingDayId", () => {
@@ -135,6 +143,46 @@ describe("the small ones", () => {
     expect(next.days[1]).toBe(t.days[1]);
     expect(t.days[0].stops[1].mark).toBeUndefined();
   });
+
+  it("planOf drops everything a tick changes, so a finishing tick is the same plan", () => {
+    const before = tripWith({ stops: [{ id: "s1" }] });
+    const after = {
+      ...before,
+      finishedAt: "2026-03-03T10:00:00.000Z",
+      walkVisits: 1,
+      days: before.days.map((d) => ({
+        ...d,
+        completedAt: "2026-03-03T10:00:00.000Z",
+        stops: d.stops.map((s) => ({
+          ...s,
+          mark: "done" as const,
+          statusAt: "2026-03-03T10:00:00.000Z",
+          fromHistory: true,
+        })),
+      })),
+    };
+    expect(planOf(after)).toEqual(planOf(before));
+  });
+
+  it("withStopMark dates a tick and clears a history tick", () => {
+    const t = withStopMark(
+      tripWith({ stops: [{ id: "s1", fromHistory: true, mark: "done" }] }),
+      "s1",
+      "done",
+      "2026-04-12T09:00:00.000Z",
+    );
+    expect(t.days[0].stops[0]).toMatchObject({
+      mark: "done",
+      statusAt: "2026-04-12T09:00:00.000Z",
+    });
+    expect(t.days[0].stops[0].fromHistory).toBeUndefined();
+  });
+
+  it("withStopMark reopening clears the tick time", () =>
+    expect(
+      withStopMark(tripWith({ stops: [{ id: "s1", mark: "done", statusAt: "x" }] }), "s1", "open")
+        .days[0].stops[0].statusAt,
+    ).toBeUndefined());
 });
 
 describe("itineraryScreen", () => {

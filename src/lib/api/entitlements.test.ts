@@ -13,6 +13,7 @@ import {
   entitlementsKey,
   mapEntitlements,
   noteFixMyDayOff,
+  noteTripProgressOff,
   useFixMyDay,
   useFixMyDayKnown,
   type Entitlements,
@@ -41,6 +42,27 @@ describe("entitlements", () => {
     qc.setQueryData(entitlementsKey, { ...mapEntitlements({}), fixMyDay: true });
     expect(noteFixMyDayOff(qc, new ConnectError("x", Code.Internal))).toBe(false);
     expect(qc.getQueryData<Entitlements>(entitlementsKey)?.fixMyDay).toBe(true);
+  });
+  it("reads tripProgress, false when absent", () => {
+    expect(mapEntitlements({ tripProgress: true }).tripProgress).toBe(true);
+    expect(mapEntitlements({}).tripProgress).toBe(false);
+  });
+  it("Unimplemented flips the cached trip progress switch off, and leaves fixMyDay", () => {
+    qc.setQueryData(entitlementsKey, {
+      ...mapEntitlements({}),
+      tripProgress: true,
+      fixMyDay: true,
+    });
+    expect(noteTripProgressOff(qc, new ConnectError("off", Code.Unimplemented))).toBe(true);
+    expect(qc.getQueryData<Entitlements>(entitlementsKey)).toMatchObject({
+      tripProgress: false,
+      fixMyDay: true,
+    });
+  });
+  it("any other error leaves the trip progress switch", () => {
+    qc.setQueryData(entitlementsKey, { ...mapEntitlements({}), tripProgress: true });
+    expect(noteTripProgressOff(qc, new ConnectError("x", Code.Internal))).toBe(false);
+    expect(qc.getQueryData<Entitlements>(entitlementsKey)?.tripProgress).toBe(true);
   });
   it("a signed-out null stays null", () => {
     qc.setQueryData(entitlementsKey, null);
