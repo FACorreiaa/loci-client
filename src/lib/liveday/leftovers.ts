@@ -40,6 +40,11 @@ const cityOfDay = (trip: Trip, day: Trip["days"][number]) => {
   return { key: normalizeName(name ?? ""), name: name ?? trip.title };
 };
 
+/** The first day of the trip that is in this city: where the walk's map opens with no pin to go by. */
+export function firstDayOfCity(trip: Trip, cityKey: string): Trip["days"][number] | undefined {
+  return trip.days.find((d) => cityOfDay(trip, d).key === cityKey);
+}
+
 /** Open and skipped stops, in trip order: day number, then order index. */
 export function leftoverStops(trip: Trip): LeftoverStop[] {
   const out: LeftoverStop[] = [];
@@ -215,7 +220,8 @@ export function leftoverEnd(i: {
   statuses: readonly StopStatus[];
   others: readonly LeftoverCity[];
 }): { title: string; next?: LeftoverCity } | undefined {
-  if (i.statuses.includes("open")) return undefined;
+  // No stops is no close: `[].every()` is true, and that is not "All seen".
+  if (i.statuses.length === 0 || i.statuses.includes("open")) return undefined;
   const title = i.statuses.every((s) => s === "done")
     ? `All seen in ${i.cityName}`
     : `Done for now in ${i.cityName}`;

@@ -899,6 +899,11 @@ export function createLiveDay(p: LiveDayInput) {
     stops,
     left,
     ordering,
+    /** The mark a stop shows, ticks not yet confirmed included: for progress read off the trip. */
+    shownMark: (stopId: string, server: StopStatus): StopStatus => {
+      rev();
+      return marks.shown(stopId, server);
+    },
     /** Another city's walk: the host writes it into its address, and that starts it. */
     pickLeftCity: (cityKey: string) => p.onLeftCity?.(cityKey),
     canAdd,

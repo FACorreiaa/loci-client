@@ -44,6 +44,8 @@ export interface StopRowProps {
   onMoveToDay: (dayId: string) => void;
   onRemove: () => void;
   onGrab: (e: PointerEvent) => void;
+  /** The leftovers walk: the second action reads "Not now". */
+  leftovers?: boolean;
   /** A fix or an edit just added or changed this stop. */
   highlight?: "added" | "changed";
 }
@@ -64,6 +66,7 @@ export default function StopRow(props: StopRowProps) {
     const s = props.stop;
     if (s.status === "done") return "Done";
     if (s.status === "skipped") return "Skipped";
+    if (s.comeBack) return "skipped last time";
     if (!s.position) return "No position yet, so it is not on the route";
     if (s.doubtful) return "Couldn't check position";
     return undefined;
@@ -198,7 +201,7 @@ export default function StopRow(props: StopRowProps) {
                 onClick={() => props.onMark("skipped")}
               >
                 <SkipForward class="h-4 w-4" aria-hidden="true" />
-                Skip
+                {props.leftovers ? "Not now" : "Skip"}
               </button>
             }
           >

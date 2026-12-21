@@ -15,6 +15,7 @@ import type { Fix } from "@/lib/liveday/arrival";
 import type { LocationState } from "@/lib/liveday/origin";
 import { saveStartPrefs } from "@/lib/liveday/origin";
 import type { DayPlace } from "@/lib/liveday/day-places";
+import { withStopMark } from "@/lib/trips/live-day-host";
 import { clearEditHighlights, setEditHighlights } from "@/lib/trips/edit-highlights";
 import LiveDay from "./LiveDay";
 import type { LiveDayAccess, LiveDayApi, LiveDayProps, LiveLocation } from "./types";
@@ -24,6 +25,14 @@ const fixSwitch = vi.hoisted(() => ({ on: true }));
 vi.mock("~/lib/api/entitlements", () => ({
   useFixMyDay: () => () => fixSwitch.on,
   noteFixMyDayOff: () => false,
+}));
+
+const captured = vi.hoisted(() => ({ calls: [] as [string, Record<string, unknown>][] }));
+vi.mock("~/lib/analytics", async (orig) => ({
+  ...(await orig<typeof import("~/lib/analytics")>()),
+  capture: (name: string, props: Record<string, unknown>) => {
+    captured.calls.push([name, props]);
+  },
 }));
 
 // mapbox-gl needs WebGL; the panel does not need the map. What the screen
@@ -201,6 +210,7 @@ const mount = (
     loadPlaces?: () => Promise<DayPlace[]>;
     fixDay?: LiveDayApi["fixDay"];
     fixPreset?: LiveDayProps["fixPreset"];
+    leftovers?: LiveDayProps["leftovers"];
   } = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
@@ -231,6 +241,7 @@ const mount = (
           // No street answers in tests: every leg is an estimate.
           fetchLegs={() => Promise.reject(new Error("no network in tests"))}
           fixPreset={opts.fixPreset}
+          leftovers={opts.leftovers}
         />
       </QueryClientProvider>
     ),
@@ -1252,5 +1263,156 @@ describe("Fix my day on the live day", () => {
     } finally {
       fixSwitch.on = true;
     }
+  });
+});
+
+// ---- left to see ----
+
+const mark = (id: string, order: number, m?: string, lat?: number, lon?: number) =>
+  ({
+    id,
+    poiId: "",
+    orderIndex: order,
+    name: id.toUpperCase(),
+    notes: "",
+    mark: m,
+    latitude: lat,
+    longitude: lon,
+  }) as unknown as TripStop;
+
+/** Lisbon (days 1 and 3) and Porto (day 2), each with an open and a skipped stop. */
+const twoCities = (): Trip => ({
+  ...makeTrip(),
+  title: "Portugal",
+  cityName: "Lisbon",
+  days: [
+    {
+      id: "d1",
+      dayNumber: 1,
+      stops: [
+        mark("a", 0, undefined, 38.72, -9.14),
+        mark("b", 1, "done", 38.73, -9.15),
+        mark("c", 2, "skipped", 38.71, -9.13),
+      ],
+    },
+    {
+      id: "d2",
+      dayNumber: 2,
+      cityName: "Porto",
+      stops: [mark("d", 0, undefined, 41.15, -8.61), mark("e", 1, "skipped")],
+    },
+    { id: "d3", dayNumber: 3, stops: [mark("f", 0, undefined, 38.7, -9.2)] },
+  ],
+});
+
+const settle = async () => {
+  await Promise.resolve();
+  flush();
+};
+
+describe("LiveDay: left to see", () => {
+  const onCity = vi.fn();
+  beforeEach(() => onCity.mockClear());
+  const open = async (over: Parameters<typeof mount>[0] = {}) => {
+    mount({ trip: twoCities(), leftovers: { onCity }, ...over });
+    await vi.waitFor(() => expect(names().length).toBeGreaterThan(0));
+  };
+  it("is titled Left to see with the city, and counts what is left", async () => {
+    await open();
+    expect(host.textContent).toContain("Left to see · Lisbon");
+    expect(host.textContent).toContain("3 left");
+    expect(host.querySelector("[role=tablist][aria-label='Days of the trip']")).toBeNull();
+  });
+  it("offers the cities only when two have something left", async () => {
+    await open();
+    const tabs = [...host.querySelectorAll<HTMLElement>("[data-left-city]")];
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Lisbon 3", "Porto 2"]);
+    click(tabs[1]);
+    expect(onCity).toHaveBeenCalledWith("porto");
+  });
+  it("a one-city trip has no switcher", async () => {
+    mount({ leftovers: { onCity } });
+    await vi.waitFor(() => expect(names().length).toBeGreaterThan(0));
+    expect(host.querySelector("[data-left-city]")).toBeNull();
+  });
+  it("a come-back row says skipped last time", async () => {
+    await open();
+    expect(row("c").textContent).toContain("skipped last time");
+    expect(row("a").textContent).not.toContain("skipped last time");
+  });
+  it("the second action reads Not now, and Skip is gone", async () => {
+    await open();
+    click(row("a").querySelector(".ld-name"));
+    expect(row("a").textContent).toContain("Not now");
+    expect(button("Skip")).toBeUndefined();
+  });
+  it("has no Add stop, Best order, Fix my day chips, grab handles, Move to day or Remove", async () => {
+    await open({ orderTools: true, fixDay: vi.fn() });
+    click(row("a").querySelector(".ld-name"));
+    for (const label of ["Add stop", "Best order", "Remove"]) expect(button(label)).toBeUndefined();
+    expect(chips()).toBeNull();
+    expect(row("a").textContent).not.toContain("Move to");
+    const grips = [...row("a").querySelectorAll<HTMLButtonElement>("[data-act=grip]")];
+    expect(grips.every((g) => g.disabled)).toBe(true);
+  });
+  it("shows the pulse while the order is on its way, then the list", async () => {
+    let answer!: (a: { orderedIds: string[]; beforeMeters: number; afterMeters: number }) => void;
+    api.suggestStopOrder = vi.fn(() => new Promise((r) => (answer = r)));
+    mount({ trip: twoCities(), leftovers: { onCity }, orderTools: true });
+    await settle();
+    expect(host.querySelector('[data-testid="ld-ordering"][aria-busy="true"]')).not.toBeNull();
+    expect(names()).toEqual([]);
+    expect(host.textContent).not.toContain("Nothing left to see");
+    answer({ orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 });
+    await vi.waitFor(() => expect(names()).toEqual(["f", "a", "c"]));
+  });
+  it("draws no end state before the walk is built", () => {
+    mount({ trip: twoCities(), leftovers: { onCity } });
+    expect(host.textContent).not.toContain("Nothing left to see");
+    expect(host.textContent).not.toContain("All seen");
+  });
+  it("ends with All seen in Lisbon and a way to Porto", async () => {
+    await open();
+    for (const id of ["a", "c", "f"]) click(row(id).querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(host.textContent).toContain("All seen in Lisbon"));
+    click(
+      [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("2 left in Porto")),
+    );
+    expect(onCity).toHaveBeenCalledWith("porto");
+  });
+  it("ends a finished trip with the Every stop stamp", async () => {
+    const t = { ...twoCities(), finishedAt: "2026-04-12T12:00:00.000Z" } as Trip;
+    const lastOne = ["a", "c", "d", "e"].reduce(
+      (trip, id) => withStopMark(trip, id, "done", "2026-04-12T12:00:00.000Z"),
+      t,
+    );
+    mount({ trip: lastOne, leftovers: { onCity } });
+    await vi.waitFor(() => expect(names()).toEqual(["f"]));
+    click(row("f").querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(host.textContent).toContain("All seen in Lisbon"));
+    expect(host.querySelector('[data-testid="trip-stamp"]')?.textContent).toMatch(/^Every stop · /);
+  });
+  it("a trip with nothing left says so", async () => {
+    const none = ["a", "c", "d", "e", "f"].reduce(
+      (trip, id) => withStopMark(trip, id, "done"),
+      twoCities(),
+    );
+    mount({ trip: none, leftovers: { onCity } });
+    await vi.waitFor(() => expect(host.textContent).toContain("Nothing left to see"));
+    expect(names()).toEqual([]);
+  });
+  it("reports the walk as left, with no day number and no city", async () => {
+    captured.calls.length = 0;
+    await open();
+    const opened = captured.calls.find(([n]) => n === "live_day_opened")![1];
+    expect(opened).toMatchObject({ day: undefined, left: true });
+    expect(JSON.stringify(opened)).not.toMatch(/Lisbon|Porto/);
+  });
+  it("the day screen without leftovers is unchanged", () => {
+    mount();
+    expect(host.querySelector("[role=tablist][aria-label='Days of the trip']")).not.toBeNull();
+    expect(host.textContent).not.toContain("Left to see");
+    click(row(names()[0]!).querySelector(".ld-name"));
+    expect(button("Skip")).toBeDefined();
   });
 });

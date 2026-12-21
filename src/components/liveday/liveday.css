@@ -152,6 +152,17 @@
   line-height: 18px;
   text-align: center;
 }
+/* The walk's title, in the place the day tabs start. */
+.ld-tabs__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: 8px;
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .ld-tab {
   position: relative;
   flex: none;
@@ -177,7 +188,12 @@
   color: hsl(var(--foreground));
   font-weight: 600;
 }
-.ld-tab[aria-selected="true"]::after {
+.ld-tab[aria-pressed="true"] {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+.ld-tab[aria-selected="true"]::after,
+.ld-tab[aria-pressed="true"]::after {
   content: "";
   position: absolute;
   right: 10px;

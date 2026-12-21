@@ -1397,7 +1397,7 @@ describe("trip page: ?view=left", () => {
   it("opens the walk for the owner with the switch on, on the city asked for", async () => {
     h.search = { view: "left", city: "porto" };
     await mountDay();
-    // Task 8 adds the title assertion
+    expect(text()).toContain("Left to see · Porto");
     expect(rows()).toEqual(["s4"]);
   });
   it("waits for the switch before it draws anything", async () => {
@@ -1411,7 +1411,7 @@ describe("trip page: ?view=left", () => {
     h.progressKnown = true;
     h.progressOn = true;
     h.bump();
-    // Task 8 adds the title assertion
+    await vi.waitFor(() => expect(text()).toContain("Left to see · Lisbon"));
     await vi.waitFor(() => expect(rows()).toEqual(["s1", "s2"]));
   });
   it("is a plain link with the switch off", async () => {

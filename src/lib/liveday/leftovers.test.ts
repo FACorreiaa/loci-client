@@ -5,6 +5,7 @@ import {
   chooseLeftoverCity,
   comeBackIds,
   leftoverCities,
+  firstDayOfCity,
   leftoverEnd,
   leftoverOrder,
   leftoverOrderPlan,
@@ -220,7 +221,26 @@ describe("leftoverStatus", () => {
     expect(leftoverStatus("skipped", false, false)).toBe("skipped"));
 });
 
+describe("firstDayOfCity", () => {
+  it("is the first day whose city is the walk's", () => {
+    const trip = {
+      title: "T",
+      cityName: "Lisbon",
+      days: [
+        { id: "d1", stops: [] },
+        { id: "d2", cityName: "Porto", stops: [] },
+        { id: "d3", stops: [] },
+      ],
+    } as unknown as Parameters<typeof firstDayOfCity>[0];
+    expect(firstDayOfCity(trip, "lisbon")?.id).toBe("d1");
+    expect(firstDayOfCity(trip, "porto")?.id).toBe("d2");
+    expect(firstDayOfCity(trip, "faro")).toBeUndefined();
+  });
+});
+
 describe("leftoverEnd", () => {
+  it("nothing for no statuses: that is not All seen", () =>
+    expect(leftoverEnd({ cityName: "Lisbon", statuses: [], others: [] })).toBeUndefined());
   it("nothing while a stop is open", () =>
     expect(
       leftoverEnd({ cityName: "Lisbon", statuses: ["open", "done"], others: [] }),
