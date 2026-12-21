@@ -118,19 +118,33 @@ const draft = create(TripDraftSchema, {
   id: "t1",
   finishedAt: at,
   walkVisits: 2,
-  days: [{ id: "d1", dayNumber: 1, stops: [
-    { id: "s1", name: "A", status: TripStopStatus.DONE, statusAt: at, fromHistory: true },
-    { id: "s2", name: "B" },
-  ] }],
+  days: [
+    {
+      id: "d1",
+      dayNumber: 1,
+      stops: [
+        { id: "s1", name: "A", status: TripStopStatus.DONE, statusAt: at, fromHistory: true },
+        { id: "s2", name: "B" },
+      ],
+    },
+  ],
 });
 it("reads the finish, the visits and each stop's tick time", () => {
   const t = mapTrip(draft);
   expect(t.finishedAt).toBe("2026-03-03T10:00:00.000Z");
   expect(t.walkVisits).toBe(2);
-  expect(t.days[0].stops[0]).toMatchObject({ statusAt: "2026-03-03T10:00:00.000Z", fromHistory: true });
+  expect(t.days[0].stops[0]).toMatchObject({
+    statusAt: "2026-03-03T10:00:00.000Z",
+    fromHistory: true,
+  });
 });
 it("leaves them out when the server sent none", () => {
-  const t = mapTrip(create(TripDraftSchema, { id: "t2", days: [{ id: "d1", dayNumber: 1, stops: [{ id: "s2", name: "B" }] }] }));
+  const t = mapTrip(
+    create(TripDraftSchema, {
+      id: "t2",
+      days: [{ id: "d1", dayNumber: 1, stops: [{ id: "s2", name: "B" }] }],
+    }),
+  );
   expect(t.finishedAt).toBeUndefined();
   expect(t.walkVisits).toBeUndefined();
   expect(t.days[0].stops[0].statusAt).toBeUndefined();
@@ -148,7 +162,10 @@ it("reads tripProgress, false when absent", () => {
 it("Unimplemented flips the cached trip progress switch off, and leaves fixMyDay", () => {
   qc.setQueryData(entitlementsKey, { ...mapEntitlements({}), tripProgress: true, fixMyDay: true });
   expect(noteTripProgressOff(qc, new ConnectError("off", Code.Unimplemented))).toBe(true);
-  expect(qc.getQueryData<Entitlements>(entitlementsKey)).toMatchObject({ tripProgress: false, fixMyDay: true });
+  expect(qc.getQueryData<Entitlements>(entitlementsKey)).toMatchObject({
+    tripProgress: false,
+    fixMyDay: true,
+  });
 });
 it("any other error leaves the trip progress switch", () => {
   qc.setQueryData(entitlementsKey, { ...mapEntitlements({}), tripProgress: true });
@@ -162,18 +179,38 @@ it("any other error leaves the trip progress switch", () => {
 ```ts
 it("planOf drops everything a tick changes, so a finishing tick is the same plan", () => {
   const before = tripWith({ stops: [{ id: "s1" }] });
-  const after = { ...before, finishedAt: "2026-03-03T10:00:00.000Z", walkVisits: 1,
-    days: before.days.map((d) => ({ ...d, completedAt: "2026-03-03T10:00:00.000Z",
-      stops: d.stops.map((s) => ({ ...s, mark: "done" as const, statusAt: "2026-03-03T10:00:00.000Z", fromHistory: true })) })) };
+  const after = {
+    ...before,
+    finishedAt: "2026-03-03T10:00:00.000Z",
+    walkVisits: 1,
+    days: before.days.map((d) => ({
+      ...d,
+      completedAt: "2026-03-03T10:00:00.000Z",
+      stops: d.stops.map((s) => ({
+        ...s,
+        mark: "done" as const,
+        statusAt: "2026-03-03T10:00:00.000Z",
+        fromHistory: true,
+      })),
+    })),
+  };
   expect(planOf(after)).toEqual(planOf(before));
 });
 it("withStopMark dates a tick and clears a history tick", () => {
-  const t = withStopMark(tripWith({ stops: [{ id: "s1", fromHistory: true, mark: "done" }] }), "s1", "done", "2026-04-12T09:00:00.000Z");
+  const t = withStopMark(
+    tripWith({ stops: [{ id: "s1", fromHistory: true, mark: "done" }] }),
+    "s1",
+    "done",
+    "2026-04-12T09:00:00.000Z",
+  );
   expect(t.days[0].stops[0]).toMatchObject({ mark: "done", statusAt: "2026-04-12T09:00:00.000Z" });
   expect(t.days[0].stops[0].fromHistory).toBeUndefined();
 });
 it("withStopMark reopening clears the tick time", () =>
-  expect(withStopMark(tripWith({ stops: [{ id: "s1", mark: "done", statusAt: "x" }] }), "s1", "open").days[0].stops[0].statusAt).toBeUndefined());
+  expect(
+    withStopMark(tripWith({ stops: [{ id: "s1", mark: "done", statusAt: "x" }] }), "s1", "open")
+      .days[0].stops[0].statusAt,
+  ).toBeUndefined());
 ```
 
 Use the file's existing trip builder; if it has none that takes stop overrides, add `tripWith` beside its helpers.
@@ -221,26 +258,47 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 export type MarkOf = (stopId: string, server: StopMark) => StopMark;
 export interface TripProgress {
   total: number;
-  seen: number;      // done
+  seen: number; // done
   open: number;
   skipped: number;
-  left: number;      // open + skipped
-  lastWalkedAt?: string;  // latest statusAt among done stops that are not fromHistory
-  everyStop: boolean;     // finishedAt set, total > 0, seen === total
-  everyStopAt?: string;   // latest statusAt of any stop, when everyStop
+  left: number; // open + skipped
+  lastWalkedAt?: string; // latest statusAt among done stops that are not fromHistory
+  everyStop: boolean; // finishedAt set, total > 0, seen === total
+  everyStopAt?: string; // latest statusAt of any stop, when everyStop
 }
 type Progressed = Pick<Trip, "days" | "finishedAt" | "walkVisits">;
 export function progressOf(trip: Progressed, markOf?: MarkOf): TripProgress;
-export function stampDate(iso: string, now: Date, timeZone?: string): string;      // "3 Mar", "3 Mar 2025"
-export function cardProgressLine(trip: Progressed, now: Date, timeZone?: string): string | undefined;
+export function stampDate(iso: string, now: Date, timeZone?: string): string; // "3 Mar", "3 Mar 2025"
+export function cardProgressLine(
+  trip: Progressed,
+  now: Date,
+  timeZone?: string,
+): string | undefined;
 export function progressLine(p: TripProgress, now: Date, timeZone?: string): string | undefined;
-export interface TripStamp { text: string; tail?: string }
+export interface TripStamp {
+  text: string;
+  tail?: string;
+}
 /** The stamp's words from the three facts alone, for a page that holds no trip. */
-export function stampText(i: { finishedAt?: string; everyStop?: boolean; everyStopAt?: string; visits?: number }, now: Date, timeZone?: string): string | undefined;
-export function stampOf(trip: Progressed, p: TripProgress, now: Date, timeZone?: string): TripStamp | undefined;
+export function stampText(
+  i: { finishedAt?: string; everyStop?: boolean; everyStopAt?: string; visits?: number },
+  now: Date,
+  timeZone?: string,
+): string | undefined;
+export function stampOf(
+  trip: Progressed,
+  p: TripProgress,
+  now: Date,
+  timeZone?: string,
+): TripStamp | undefined;
 export function beenHereLabel(iso: string | undefined, timeZone?: string): string; // "Been here · Mar 2026", "Been here"
-export function earnedLine(earned: readonly Pick<AchievementSummary, "title" | "kind" | "tier">[]): string | undefined;
-export function finishOnLine(card: { finishedOn: string; visits: number; everyStop: boolean }, now: Date): string | undefined;
+export function earnedLine(
+  earned: readonly Pick<AchievementSummary, "title" | "kind" | "tier">[],
+): string | undefined;
+export function finishOnLine(
+  card: { finishedOn: string; visits: number; everyStop: boolean },
+  now: Date,
+): string | undefined;
 export function unstampedDays(trip: Progressed): { dayId: string; stopsDone: number }[];
 export function dayIdOfStop(trip: Pick<Trip, "days">, stopId: string): string | undefined;
 export const pickUpHref = (tripId: string): string => `/trips/${tripId}?view=left`;
@@ -256,43 +314,86 @@ const UTC = "UTC";
 
 describe("progressOf", () => {
   it("counts done as seen and skipped as left", () =>
-    expect(progressOf(trip([["done", "done"], ["open", "skipped"]]))).toMatchObject({ total: 4, seen: 2, open: 1, skipped: 1, left: 2, everyStop: false }));
+    expect(
+      progressOf(
+        trip([
+          ["done", "done"],
+          ["open", "skipped"],
+        ]),
+      ),
+    ).toMatchObject({ total: 4, seen: 2, open: 1, skipped: 1, left: 2, everyStop: false }));
   it("a travel day with no stops adds nothing", () =>
     expect(progressOf(trip([["done"], []])).total).toBe(1));
   it("reads unsent ticks through markOf", () =>
-    expect(progressOf(trip([["open", "open"]]), (id, s) => (id === "s1" ? "done" : s)).seen).toBe(1));
+    expect(progressOf(trip([["open", "open"]]), (id, s) => (id === "s1" ? "done" : s)).seen).toBe(
+      1,
+    ));
   it("last walked ignores history ticks", () =>
-    expect(progressOf(trip([["done", "done"]], { statusAt: { s1: "2026-03-03T10:00:00Z", s2: "2026-05-01T10:00:00Z" }, fromHistory: ["s2"] })).lastWalkedAt).toBe("2026-03-03T10:00:00Z"));
+    expect(
+      progressOf(
+        trip([["done", "done"]], {
+          statusAt: { s1: "2026-03-03T10:00:00Z", s2: "2026-05-01T10:00:00Z" },
+          fromHistory: ["s2"],
+        }),
+      ).lastWalkedAt,
+    ).toBe("2026-03-03T10:00:00Z"));
   it("every stop needs the finish and every stop done", () => {
-    expect(progressOf(trip([["done"]], { finishedAt: "2026-04-12T10:00:00Z" })).everyStop).toBe(true);
+    expect(progressOf(trip([["done"]], { finishedAt: "2026-04-12T10:00:00Z" })).everyStop).toBe(
+      true,
+    );
     expect(progressOf(trip([["done"]])).everyStop).toBe(false);
-    expect(progressOf(trip([["done", "skipped"]], { finishedAt: "2026-04-12T10:00:00Z" })).everyStop).toBe(false);
+    expect(
+      progressOf(trip([["done", "skipped"]], { finishedAt: "2026-04-12T10:00:00Z" })).everyStop,
+    ).toBe(false);
     expect(progressOf(trip([[]], { finishedAt: "2026-04-12T10:00:00Z" })).everyStop).toBe(false);
   });
 });
 
 describe("stampDate", () => {
-  it("this year has no year", () => expect(stampDate("2026-03-03T10:00:00Z", now, UTC)).toBe("3 Mar"));
-  it("another year carries it", () => expect(stampDate("2025-03-03T10:00:00Z", now, UTC)).toBe("3 Mar 2025"));
-  it("reads the date in the zone given", () => expect(stampDate("2026-03-03T23:30:00Z", now, "Asia/Tokyo")).toBe("4 Mar"));
+  it("this year has no year", () =>
+    expect(stampDate("2026-03-03T10:00:00Z", now, UTC)).toBe("3 Mar"));
+  it("another year carries it", () =>
+    expect(stampDate("2025-03-03T10:00:00Z", now, UTC)).toBe("3 Mar 2025"));
+  it("reads the date in the zone given", () =>
+    expect(stampDate("2026-03-03T23:30:00Z", now, "Asia/Tokyo")).toBe("4 Mar"));
 });
 
 describe("cardProgressLine", () => {
-  it("nothing with no ticks", () => expect(cardProgressLine(trip([["open", "open"]]), now, UTC)).toBeUndefined());
-  it("nothing with only skips", () => expect(cardProgressLine(trip([["skipped"]]), now, UTC)).toBeUndefined());
-  it("counts while under way", () => expect(cardProgressLine(trip([["done", "open", "skipped"]]), now, UTC)).toBe("1 of 3 seen"));
+  it("nothing with no ticks", () =>
+    expect(cardProgressLine(trip([["open", "open"]]), now, UTC)).toBeUndefined());
+  it("nothing with only skips", () =>
+    expect(cardProgressLine(trip([["skipped"]]), now, UTC)).toBeUndefined());
+  it("counts while under way", () =>
+    expect(cardProgressLine(trip([["done", "open", "skipped"]]), now, UTC)).toBe("1 of 3 seen"));
   it("the finish wins over the count", () =>
-    expect(cardProgressLine(trip([["done", "skipped"]], { finishedAt: "2026-03-03T10:00:00Z" }), now, UTC)).toBe("Finished 3 Mar"));
+    expect(
+      cardProgressLine(
+        trip([["done", "skipped"]], { finishedAt: "2026-03-03T10:00:00Z" }),
+        now,
+        UTC,
+      ),
+    ).toBe("Finished 3 Mar"));
   it("every stop", () =>
-    expect(cardProgressLine(trip([["done"]], { finishedAt: "2026-03-03T10:00:00Z" }), now, UTC)).toBe("Every stop"));
+    expect(
+      cardProgressLine(trip([["done"]], { finishedAt: "2026-03-03T10:00:00Z" }), now, UTC),
+    ).toBe("Every stop"));
 });
 
 describe("progressLine", () => {
-  it("nothing with no ticks", () => expect(progressLine(progressOf(trip([["open"]])), now, UTC)).toBeUndefined());
+  it("nothing with no ticks", () =>
+    expect(progressLine(progressOf(trip([["open"]])), now, UTC)).toBeUndefined());
   it("count and last walk", () =>
-    expect(progressLine(progressOf(trip([["done", "open"]], { statusAt: { s1: "2026-03-03T10:00:00Z" } })), now, UTC)).toBe("1 of 2 seen · last walked 3 Mar"));
+    expect(
+      progressLine(
+        progressOf(trip([["done", "open"]], { statusAt: { s1: "2026-03-03T10:00:00Z" } })),
+        now,
+        UTC,
+      ),
+    ).toBe("1 of 2 seen · last walked 3 Mar"));
   it("only history ticks have no last walk", () =>
-    expect(progressLine(progressOf(trip([["done", "open"]], { fromHistory: ["s1"] })), now, UTC)).toBe("1 of 2 seen"));
+    expect(
+      progressLine(progressOf(trip([["done", "open"]], { fromHistory: ["s1"] })), now, UTC),
+    ).toBe("1 of 2 seen"));
 });
 
 describe("stampOf", () => {
@@ -300,18 +401,36 @@ describe("stampOf", () => {
   const stamp = (t: ReturnType<typeof trip>) => stampOf(t, progressOf(t), now, UTC);
   it("nothing until finished", () => expect(stamp(trip([["done"]]))).toBeUndefined());
   it("finished with skips left", () =>
-    expect(stamp(trip([["done", "skipped", "skipped", "skipped"]], { ...fin, walkVisits: 2 }))).toEqual({ text: "Finished 3 Mar · over 2 visits", tail: "3 left" }));
-  it("one visit is not said", () => expect(stamp(trip([["done", "skipped"]], { ...fin, walkVisits: 1 }))?.text).toBe("Finished 3 Mar"));
+    expect(
+      stamp(trip([["done", "skipped", "skipped", "skipped"]], { ...fin, walkVisits: 2 })),
+    ).toEqual({ text: "Finished 3 Mar · over 2 visits", tail: "3 left" }));
+  it("one visit is not said", () =>
+    expect(stamp(trip([["done", "skipped"]], { ...fin, walkVisits: 1 }))?.text).toBe(
+      "Finished 3 Mar",
+    ));
   it("an open stop on a finished trip is a new stop", () =>
     expect(stamp(trip([["done", "open", "skipped"]], fin))?.tail).toBe("1 new stop"));
-  it("two are plural", () => expect(stamp(trip([["done", "open", "open"]], fin))?.tail).toBe("2 new stops"));
+  it("two are plural", () =>
+    expect(stamp(trip([["done", "open", "open"]], fin))?.tail).toBe("2 new stops"));
   it("every stop is dated by its last tick", () =>
-    expect(stamp(trip([["done", "done"]], { ...fin, walkVisits: 3, statusAt: { s1: "2026-03-03T10:00:00Z", s2: "2026-04-12T10:00:00Z" } }))).toEqual({ text: "Every stop · 12 Apr · over 3 visits" }));
+    expect(
+      stamp(
+        trip([["done", "done"]], {
+          ...fin,
+          walkVisits: 3,
+          statusAt: { s1: "2026-03-03T10:00:00Z", s2: "2026-04-12T10:00:00Z" },
+        }),
+      ),
+    ).toEqual({ text: "Every stop · 12 Apr · over 3 visits" }));
   it("every stop with no tick time falls back to the finish date", () =>
     expect(stamp(trip([["done"]], fin))?.text).toBe("Every stop · 3 Mar"));
   it("stampText needs only the finish, every stop and the visits", () => {
-    expect(stampText({ finishedAt: "2026-03-03T10:00:00Z", visits: 2 }, now, UTC)).toBe("Finished 3 Mar · over 2 visits");
-    expect(stampText({ finishedAt: "2026-03-03T10:00:00Z", everyStop: true }, now, UTC)).toBe("Every stop · 3 Mar");
+    expect(stampText({ finishedAt: "2026-03-03T10:00:00Z", visits: 2 }, now, UTC)).toBe(
+      "Finished 3 Mar · over 2 visits",
+    );
+    expect(stampText({ finishedAt: "2026-03-03T10:00:00Z", everyStop: true }, now, UTC)).toBe(
+      "Every stop · 3 Mar",
+    );
     expect(stampText({ everyStop: true, visits: 3 }, now, UTC)).toBeUndefined();
   });
   it("stampOf says what stampText says", () => {
@@ -321,23 +440,37 @@ describe("stampOf", () => {
 });
 
 describe("small copy", () => {
-  it("been here names the month", () => expect(beenHereLabel("2026-03-14T10:00:00Z", UTC)).toBe("Been here · Mar 2026"));
+  it("been here names the month", () =>
+    expect(beenHereLabel("2026-03-14T10:00:00Z", UTC)).toBe("Been here · Mar 2026"));
   it("been here without a date", () => expect(beenHereLabel(undefined)).toBe("Been here"));
   it("earned line names a track's tier", () =>
-    expect(earnedLine([{ title: "Unfinished Business", kind: "moment", tier: "none" }, { title: "Trailhead", kind: "track", tier: "silver" }])).toBe("Earned here: Unfinished Business · Trailhead Silver"));
+    expect(
+      earnedLine([
+        { title: "Unfinished Business", kind: "moment", tier: "none" },
+        { title: "Trailhead", kind: "track", tier: "silver" },
+      ]),
+    ).toBe("Earned here: Unfinished Business · Trailhead Silver"));
   it("nothing earned, nothing said", () => expect(earnedLine([])).toBeUndefined());
   it("recap line", () => {
-    expect(finishOnLine({ finishedOn: "2026-03-03", visits: 2, everyStop: false }, now)).toBe("Finished 3 Mar · over 2 visits");
-    expect(finishOnLine({ finishedOn: "2026-03-03", visits: 1, everyStop: true }, now)).toBe("Every stop · 3 Mar");
+    expect(finishOnLine({ finishedOn: "2026-03-03", visits: 2, everyStop: false }, now)).toBe(
+      "Finished 3 Mar · over 2 visits",
+    );
+    expect(finishOnLine({ finishedOn: "2026-03-03", visits: 1, everyStop: true }, now)).toBe(
+      "Every stop · 3 Mar",
+    );
     expect(finishOnLine({ finishedOn: "", visits: 0, everyStop: false }, now)).toBeUndefined();
   });
 });
 
 describe("unstampedDays", () => {
   it("nothing left to tick and no finish: every day with stops and no stamp", () =>
-    expect(unstampedDays(trip([["done", "skipped"], ["done"]], { completedAt: ["d2"] }))).toEqual([{ dayId: "d1", stopsDone: 1 }]));
-  it("none while a stop is open", () => expect(unstampedDays(trip([["done", "open"]]))).toEqual([]));
-  it("none once finished", () => expect(unstampedDays(trip([["done"]], { finishedAt: "2026-03-03T10:00:00Z" }))).toEqual([]));
+    expect(unstampedDays(trip([["done", "skipped"], ["done"]], { completedAt: ["d2"] }))).toEqual([
+      { dayId: "d1", stopsDone: 1 },
+    ]));
+  it("none while a stop is open", () =>
+    expect(unstampedDays(trip([["done", "open"]]))).toEqual([]));
+  it("none once finished", () =>
+    expect(unstampedDays(trip([["done"]], { finishedAt: "2026-03-03T10:00:00Z" }))).toEqual([]));
   it("none on a trip with no stops", () => expect(unstampedDays(trip([[]]))).toEqual([]));
 });
 
@@ -358,7 +491,7 @@ Expected: FAIL: cannot resolve `./progress`.
 - `finishOnLine` reads `finishedOn` as a plain `YYYY-MM-DD` by its parts (format it as UTC noon), so no zone can move it a day.
 - `stampOf` builds its `text` with `stampText`, passing `everyStop` and `everyStopAt` from the progress and `visits` from `walkVisits`; it adds only the tail.
 - `stampOf` tail: `open > 0` gives `"{open} new stop(s)"`, else `skipped > 0` gives `"{skipped} left"`, else none.
-- `earnedLine` writes a track's tier as a capitalised word after its title (`Trailhead Silver`), not `achievementLabel`'s `Trailhead · Silver`, because ` · ` separates the achievements here.
+- `earnedLine` writes a track's tier as a capitalised word after its title (`Trailhead Silver`), not `achievementLabel`'s `Trailhead · Silver`, because `·` separates the achievements here.
 - `unstampedDays` reads the server's marks (`s.mark ?? "open"`), never unsent ticks.
 
 - [ ] **Step 4: Run the tests and the typecheck**
@@ -393,22 +526,56 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 ```ts
 export const LEFT_CITY_RADIUS_KM = 30;
 export const leftDayId = (cityKey: string): string => `left:${cityKey}`;
-export interface LeftoverStop { id: string; dayId: string; cityKey: string; cityName: string; skipped: boolean; position?: Coord }
-export interface LeftoverCity { key: string; name: string; count: number }
+export interface LeftoverStop {
+  id: string;
+  dayId: string;
+  cityKey: string;
+  cityName: string;
+  skipped: boolean;
+  position?: Coord;
+}
+export interface LeftoverCity {
+  key: string;
+  name: string;
+  count: number;
+}
 /** Open and skipped stops, in trip order: day number, then order index. */
 export function leftoverStops(trip: Trip): LeftoverStop[];
 /** Cities that still have leftovers, in trip order. */
 export function leftoverCities(left: readonly LeftoverStop[]): LeftoverCity[];
-export function chooseLeftoverCity(left: readonly LeftoverStop[], opts?: { asked?: string; fix?: Coord }): string | undefined;
+export function chooseLeftoverCity(
+  left: readonly LeftoverStop[],
+  opts?: { asked?: string; fix?: Coord },
+): string | undefined;
 export function comeBackIds(left: readonly LeftoverStop[], cityKey: string): Set<string>;
-export interface LeftoverOrderPlan { request?: OrderRequest; tripOrder: string[] }
-export function leftoverOrderPlan(left: readonly LeftoverStop[], cityKey: string, origin?: Coord): LeftoverOrderPlan;
+export interface LeftoverOrderPlan {
+  request?: OrderRequest;
+  tripOrder: string[];
+}
+export function leftoverOrderPlan(
+  left: readonly LeftoverStop[],
+  cityKey: string,
+  origin?: Coord,
+): LeftoverOrderPlan;
 export function leftoverOrder(plan: LeftoverOrderPlan, answer?: OrderAnswer): string[];
 /** `cityKey` is undefined when the trip had nothing left as the walk opened. */
-export interface LeftoverSession { tripId: string; cityKey: string | undefined; order: readonly string[]; comeBack: ReadonlySet<string> }
-export function leftoversDayOf(trip: Trip, session: { cityKey: string; order: readonly string[] }, opts?: DayModelOptions): LiveDay | undefined;
+export interface LeftoverSession {
+  tripId: string;
+  cityKey: string | undefined;
+  order: readonly string[];
+  comeBack: ReadonlySet<string>;
+}
+export function leftoversDayOf(
+  trip: Trip,
+  session: { cityKey: string; order: readonly string[] },
+  opts?: DayModelOptions,
+): LiveDay | undefined;
 export function leftoverStatus(shown: StopStatus, comeBack: boolean, notNow: boolean): StopStatus;
-export function leftoverEnd(i: { cityName: string; statuses: readonly StopStatus[]; others: readonly LeftoverCity[] }): { title: string; next?: LeftoverCity } | undefined;
+export function leftoverEnd(i: {
+  cityName: string;
+  statuses: readonly StopStatus[];
+  others: readonly LeftoverCity[];
+}): { title: string; next?: LeftoverCity } | undefined;
 ```
 
 - [ ] **Step 1: Write the failing tests**
@@ -419,8 +586,10 @@ Fixture: a two-city trip. Day 1 Lisbon (`a` open at 38.72,-9.14; `b` done; `c` s
 describe("leftoverStops", () => {
   it("takes open and skipped, in trip order, with each stop's own day", () =>
     expect(leftoverStops(t).map((s) => [s.id, s.dayId, s.cityKey, s.skipped])).toEqual([
-      ["a", "d1", "lisbon", false], ["c", "d1", "lisbon", true],
-      ["d", "d2", "porto", false], ["e", "d2", "porto", true],
+      ["a", "d1", "lisbon", false],
+      ["c", "d1", "lisbon", true],
+      ["d", "d2", "porto", false],
+      ["e", "d2", "porto", true],
       ["f", "d3", "lisbon", false],
     ]));
   it("orders a day by orderIndex, not array position", () => {
@@ -429,7 +598,10 @@ describe("leftoverStops", () => {
   });
 });
 it("cities keep trip order and count their leftovers", () =>
-  expect(leftoverCities(leftoverStops(t))).toEqual([{ key: "lisbon", name: "Lisbon", count: 3 }, { key: "porto", name: "Porto", count: 2 }]));
+  expect(leftoverCities(leftoverStops(t))).toEqual([
+    { key: "lisbon", name: "Lisbon", count: 3 },
+    { key: "porto", name: "Porto", count: 2 },
+  ]));
 
 describe("chooseLeftoverCity", () => {
   const left = leftoverStops(t);
@@ -439,8 +611,11 @@ describe("chooseLeftoverCity", () => {
   it("a fix more than 30 km from every leftover changes nothing", () =>
     expect(chooseLeftoverCity(left, { fix: { latitude: 40.2, longitude: -8.4 } })).toBe("lisbon"));
   it("an asked city with leftovers wins over the fix", () =>
-    expect(chooseLeftoverCity(left, { asked: "lisbon", fix: { latitude: 41.16, longitude: -8.6 } })).toBe("lisbon"));
-  it("an asked city with none left is ignored", () => expect(chooseLeftoverCity(left, { asked: "faro" })).toBe("lisbon"));
+    expect(
+      chooseLeftoverCity(left, { asked: "lisbon", fix: { latitude: 41.16, longitude: -8.6 } }),
+    ).toBe("lisbon"));
+  it("an asked city with none left is ignored", () =>
+    expect(chooseLeftoverCity(left, { asked: "faro" })).toBe("lisbon"));
   it("nothing left, no city", () => expect(chooseLeftoverCity([])).toBeUndefined());
 });
 
@@ -452,12 +627,24 @@ describe("leftoverOrderPlan and leftoverOrder", () => {
   it("asks for the city's placed stops, none fixed, from the origin", () => {
     const plan = leftoverOrderPlan(left, "lisbon", { latitude: 38.7, longitude: -9.1 });
     expect(plan.tripOrder).toEqual(["a", "c", "f"]);
-    expect(plan.request?.points.map((p) => [p.id, p.fixed])).toEqual([["a", false], ["c", false], ["f", false]]);
+    expect(plan.request?.points.map((p) => [p.id, p.fixed])).toEqual([
+      ["a", false],
+      ["c", false],
+      ["f", false],
+    ]);
     expect(plan.request?.origin).toEqual({ latitude: 38.7, longitude: -9.1 });
   });
-  it("one placed stop asks nothing", () => expect(leftoverOrderPlan(left, "porto").request).toBeUndefined());
+  it("one placed stop asks nothing", () =>
+    expect(leftoverOrderPlan(left, "porto").request).toBeUndefined());
   it("more than 25 sends the 25 nearest the origin", () => {
-    const many = Array.from({ length: 30 }, (_, i): LeftoverStop => ({ id: `s${i}`, dayId: "d1", cityKey: "x", cityName: "X", skipped: false, position: { latitude: 38 + i * 0.01, longitude: -9 } }));
+    const many = Array.from({ length: 30 }, (_, i): LeftoverStop => ({
+      id: `s${i}`,
+      dayId: "d1",
+      cityKey: "x",
+      cityName: "X",
+      skipped: false,
+      position: { latitude: 38 + i * 0.01, longitude: -9 },
+    }));
     const plan = leftoverOrderPlan(many, "x", { latitude: 38.3, longitude: -9 });
     expect(plan.request?.points).toHaveLength(25);
     expect(plan.request?.points.some((p) => p.id === "s0")).toBe(false);
@@ -465,13 +652,19 @@ describe("leftoverOrderPlan and leftoverOrder", () => {
   });
   it("the answer leads and the rest follow in trip order", () => {
     const plan = leftoverOrderPlan(left, "lisbon");
-    expect(leftoverOrder(plan, { orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 })).toEqual(["f", "a", "c"]);
+    expect(
+      leftoverOrder(plan, { orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 }),
+    ).toEqual(["f", "a", "c"]);
   });
   it("no answer, or one that is not the same stops, is trip order", () => {
     const plan = leftoverOrderPlan(left, "lisbon");
     expect(leftoverOrder(plan)).toEqual(["a", "c", "f"]);
-    expect(leftoverOrder(plan, { orderedIds: ["f", "a"], beforeMeters: 0, afterMeters: 0 })).toEqual(["a", "c", "f"]);
-    expect(leftoverOrder(plan, { orderedIds: ["f", "a", "zz"], beforeMeters: 0, afterMeters: 0 })).toEqual(["a", "c", "f"]);
+    expect(
+      leftoverOrder(plan, { orderedIds: ["f", "a"], beforeMeters: 0, afterMeters: 0 }),
+    ).toEqual(["a", "c", "f"]);
+    expect(
+      leftoverOrder(plan, { orderedIds: ["f", "a", "zz"], beforeMeters: 0, afterMeters: 0 }),
+    ).toEqual(["a", "c", "f"]);
   });
   it("an unplaced stop follows the ordered ones", () => {
     const plan = leftoverOrderPlan(left, "porto");
@@ -483,36 +676,65 @@ describe("leftoversDayOf", () => {
   it("is a day of the session's stops, in its order, under the left: id", () => {
     const day = leftoversDayOf(t, { cityKey: "lisbon", order: ["f", "a", "c"] });
     expect(day).toMatchObject({ tripId: t.id, dayId: "left:lisbon", city: "Lisbon" });
-    expect(day?.stops.map((s) => [s.id, s.status])).toEqual([["f", "open"], ["a", "open"], ["c", "skipped"]]);
+    expect(day?.stops.map((s) => [s.id, s.status])).toEqual([
+      ["f", "open"],
+      ["a", "open"],
+      ["c", "skipped"],
+    ]);
   });
   it("keeps a stop that was ticked done since the walk opened", () => {
     const later = withStopMark(t, "a", "done");
-    expect(leftoversDayOf(later, { cityKey: "lisbon", order: ["f", "a", "c"] })?.stops.map((s) => s.status)).toEqual(["open", "done", "skipped"]);
+    expect(
+      leftoversDayOf(later, { cityKey: "lisbon", order: ["f", "a", "c"] })?.stops.map(
+        (s) => s.status,
+      ),
+    ).toEqual(["open", "done", "skipped"]);
   });
   it("drops a stop that left the trip, without failing", () => {
-    const edited = { ...t, days: t.days.map((d) => ({ ...d, stops: d.stops.filter((s) => s.id !== "a") })) };
-    expect(leftoversDayOf(edited, { cityKey: "lisbon", order: ["f", "a", "c"] })?.stops.map((s) => s.id)).toEqual(["f", "c"]);
+    const edited = {
+      ...t,
+      days: t.days.map((d) => ({ ...d, stops: d.stops.filter((s) => s.id !== "a") })),
+    };
+    expect(
+      leftoversDayOf(edited, { cityKey: "lisbon", order: ["f", "a", "c"] })?.stops.map((s) => s.id),
+    ).toEqual(["f", "c"]);
   });
   it("carries the stay in that city as the hotel", () => {
-    const stayed = { ...t, stays: [{ cityName: "Lisbon", name: "Casa", latitude: 38.71, longitude: -9.14 }] } as Trip;
+    const stayed = {
+      ...t,
+      stays: [{ cityName: "Lisbon", name: "Casa", latitude: 38.71, longitude: -9.14 }],
+    } as Trip;
     expect(leftoversDayOf(stayed, { cityKey: "lisbon", order: ["a"] })?.hotel?.name).toBe("Casa");
     expect(leftoversDayOf(stayed, { cityKey: "porto", order: ["d"] })?.hotel).toBeUndefined();
   });
 });
 
 describe("leftoverStatus", () => {
-  it("a come-back stop shows open", () => expect(leftoverStatus("skipped", true, false)).toBe("open"));
+  it("a come-back stop shows open", () =>
+    expect(leftoverStatus("skipped", true, false)).toBe("open"));
   it("until Not now folds it", () => expect(leftoverStatus("skipped", true, true)).toBe("skipped"));
   it("done stays done", () => expect(leftoverStatus("done", true, false)).toBe("done"));
-  it("a stop skipped in this walk stays skipped", () => expect(leftoverStatus("skipped", false, false)).toBe("skipped"));
+  it("a stop skipped in this walk stays skipped", () =>
+    expect(leftoverStatus("skipped", false, false)).toBe("skipped"));
 });
 
 describe("leftoverEnd", () => {
-  it("nothing while a stop is open", () => expect(leftoverEnd({ cityName: "Lisbon", statuses: ["open", "done"], others: [] })).toBeUndefined());
+  it("nothing while a stop is open", () =>
+    expect(
+      leftoverEnd({ cityName: "Lisbon", statuses: ["open", "done"], others: [] }),
+    ).toBeUndefined());
   it("all seen, and the next city", () =>
-    expect(leftoverEnd({ cityName: "Lisbon", statuses: ["done", "done"], others: [{ key: "porto", name: "Porto", count: 3 }] })).toEqual({ title: "All seen in Lisbon", next: { key: "porto", name: "Porto", count: 3 } }));
+    expect(
+      leftoverEnd({
+        cityName: "Lisbon",
+        statuses: ["done", "done"],
+        others: [{ key: "porto", name: "Porto", count: 3 }],
+      }),
+    ).toEqual({ title: "All seen in Lisbon", next: { key: "porto", name: "Porto", count: 3 } }));
   it("some left for another time", () =>
-    expect(leftoverEnd({ cityName: "Lisbon", statuses: ["done", "skipped"], others: [] })).toEqual({ title: "Done for now in Lisbon" }));
+    expect(leftoverEnd({ cityName: "Lisbon", statuses: ["done", "skipped"], others: [] })).toEqual({
+      title: "Done for now in Lisbon",
+    }));
 });
 ```
 
@@ -581,7 +803,13 @@ export function useTripProgressExtras(tripId: () => string | undefined, enabled:
 ```ts
 export function toastForMark(
   res: { tripFinished: boolean; dayFinished: boolean; points: number; everyStop?: boolean },
-  at: { tripId: string; dayId: string; dayNumber: number; tripTitle?: string; progressOn?: boolean },
+  at: {
+    tripId: string;
+    dayId: string;
+    dayNumber: number;
+    tripTitle?: string;
+    progressOn?: boolean;
+  },
 ): void;
 export function toastForFinish(
   res: { tripFinished: boolean; everyStop: boolean; points?: number },
@@ -593,7 +821,11 @@ export function toastForFinish(
 
 ```ts
 export interface FinishHealDeps {
-  completeDay(i: { tripId: string; dayId: string; stopsDone: number }): Promise<{ tripCompleted: boolean; points: number }>;
+  completeDay(i: {
+    tripId: string;
+    dayId: string;
+    stopsDone: number;
+  }): Promise<{ tripCompleted: boolean; points: number }>;
   onFinished(trip: Trip, points: number): void;
   /** Read the trip again: a day, and maybe the trip, is stamped now. */
   reread(tripId: string): void;
@@ -609,18 +841,37 @@ export function createFinishHeal(deps: FinishHealDeps): (trip: Trip) => Promise<
 ```ts
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 it("MarkSeenStops carries the ids shown and the device zone", () =>
-  expect(markSeenRequest({ tripId: "t1", stopIds: ["s1", "s2"] })).toMatchObject({ tripId: "t1", stopIds: ["s1", "s2"], timezone: zone }));
+  expect(markSeenRequest({ tripId: "t1", stopIds: ["s1", "s2"] })).toMatchObject({
+    tripId: "t1",
+    stopIds: ["s1", "s2"],
+    timezone: zone,
+  }));
 it("CompleteTripDay carries the day, its done count and the device zone", () =>
-  expect(completeDayRequest({ tripId: "t1", dayId: "d1", stopsDone: 3 })).toMatchObject({ tripId: "t1", dayId: "d1", stopsDone: 3, timezone: zone }));
+  expect(completeDayRequest({ tripId: "t1", dayId: "d1", stopsDone: 3 })).toMatchObject({
+    tripId: "t1",
+    dayId: "d1",
+    stopsDone: 3,
+    timezone: zone,
+  }));
 ```
 
 `src/lib/trips/mark-toast.test.ts` (clear with `dismissToast` in `afterEach`; read `toasts`):
 
 ```ts
-const at = { tripId: "t1", dayId: "d2", dayNumber: 2, tripTitle: "Lisbon in spring", progressOn: true };
+const at = {
+  tripId: "t1",
+  dayId: "d2",
+  dayNumber: 2,
+  tripTitle: "Lisbon in spring",
+  progressOn: true,
+};
 it("a paid trip finish names the points", () => {
   toastForMark({ tripFinished: true, dayFinished: true, points: 40 }, at);
-  expect(toasts[0]).toMatchObject({ id: "field-trip-t1", title: "Trip finished · +40 field score", action: { label: "Field", href: "/field" } });
+  expect(toasts[0]).toMatchObject({
+    id: "field-trip-t1",
+    title: "Trip finished · +40 field score",
+    action: { label: "Field", href: "/field" },
+  });
 });
 it("a finish that pays nothing says only that", () => {
   toastForMark({ tripFinished: true, dayFinished: true, points: 0 }, at);
@@ -637,7 +888,10 @@ it("every stop names the trip, and is the only toast", () => {
   expect(toasts[0].id).toBe("trip-every-t1");
 });
 it("every stop is not said with the switch off", () => {
-  toastForMark({ tripFinished: false, dayFinished: false, points: 0, everyStop: true }, { ...at, progressOn: false });
+  toastForMark(
+    { tripFinished: false, dayFinished: false, points: 0, everyStop: true },
+    { ...at, progressOn: false },
+  );
   expect(toasts).toHaveLength(0);
 });
 it("a tick that finishes nothing raises nothing", () => {
@@ -645,7 +899,10 @@ it("a tick that finishes nothing raises nothing", () => {
   expect(toasts).toHaveLength(0);
 });
 it("toastForFinish: a bulk mark's finish", () => {
-  toastForFinish({ tripFinished: true, everyStop: false }, { tripId: "t1", tripTitle: "Lisbon in spring", progressOn: true });
+  toastForFinish(
+    { tripFinished: true, everyStop: false },
+    { tripId: "t1", tripTitle: "Lisbon in spring", progressOn: true },
+  );
   expect(toasts[0].title).toBe("Trip finished");
 });
 ```
@@ -653,16 +910,28 @@ it("toastForFinish: a bulk mark's finish", () => {
 `src/lib/trips/finish-heal.test.ts`:
 
 ```ts
-const done = tripOf([["done", "skipped"], ["done"]]);          // no finishedAt, no completedAt
+const done = tripOf([["done", "skipped"], ["done"]]); // no finishedAt, no completedAt
 it("asks for each unstamped day, in order, with its done count", async () => {
   const calls: unknown[] = [];
-  const heal = createFinishHeal({ completeDay: async (i) => (calls.push(i), { tripCompleted: false, points: 0 }), onFinished: vi.fn(), reread: vi.fn() });
+  const heal = createFinishHeal({
+    completeDay: async (i) => (calls.push(i), { tripCompleted: false, points: 0 }),
+    onFinished: vi.fn(),
+    reread: vi.fn(),
+  });
   await heal(done);
-  expect(calls).toEqual([{ tripId: "t1", dayId: "d1", stopsDone: 1 }, { tripId: "t1", dayId: "d2", stopsDone: 1 }]);
+  expect(calls).toEqual([
+    { tripId: "t1", dayId: "d1", stopsDone: 1 },
+    { tripId: "t1", dayId: "d2", stopsDone: 1 },
+  ]);
 });
 it("says the trip finished once, and reads it again", async () => {
-  const onFinished = vi.fn(); const reread = vi.fn();
-  const heal = createFinishHeal({ completeDay: async (i) => ({ tripCompleted: i.dayId === "d2", points: 0 }), onFinished, reread });
+  const onFinished = vi.fn();
+  const reread = vi.fn();
+  const heal = createFinishHeal({
+    completeDay: async (i) => ({ tripCompleted: i.dayId === "d2", points: 0 }),
+    onFinished,
+    reread,
+  });
   await heal(done);
   expect(onFinished).toHaveBeenCalledTimes(1);
   expect(reread).toHaveBeenCalledWith("t1");
@@ -670,7 +939,8 @@ it("says the trip finished once, and reads it again", async () => {
 it("never asks twice for one trip, even when the finish is still absent", async () => {
   const completeDay = vi.fn(async () => ({ tripCompleted: false, points: 0 }));
   const heal = createFinishHeal({ completeDay, onFinished: vi.fn(), reread: vi.fn() });
-  await heal(done); await heal(done);
+  await heal(done);
+  await heal(done);
   expect(completeDay).toHaveBeenCalledTimes(2);
 });
 it("asks nothing while a stop is open, and that trip can still heal later", async () => {
@@ -682,9 +952,12 @@ it("asks nothing while a stop is open, and that trip can still heal later", asyn
   expect(completeDay).toHaveBeenCalledTimes(1);
 });
 it("a failed call stops there and is not retried", async () => {
-  const completeDay = vi.fn(async () => { throw new Error("down"); });
+  const completeDay = vi.fn(async () => {
+    throw new Error("down");
+  });
   const heal = createFinishHeal({ completeDay, onFinished: vi.fn(), reread: vi.fn() });
-  await heal(done); await heal(done);
+  await heal(done);
+  await heal(done);
   expect(completeDay).toHaveBeenCalledTimes(1);
 });
 ```
@@ -745,22 +1018,43 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 ```ts
 describe("pick up (decision 8)", () => {
   const ticked = (id: string, at: string, extra = {}) =>
-    makeTrip({ id, savedAt: "2026-01-01T00:00:00Z", days: [day([{ mark: "done", statusAt: at }, { mark: "open" }])], ...extra });
+    makeTrip({
+      id,
+      savedAt: "2026-01-01T00:00:00Z",
+      days: [day([{ mark: "done", statusAt: at }, { mark: "open" }])],
+      ...extra,
+    });
   it("an upcoming trip still wins", () => {
     const ahead = makeTrip({ id: "ahead", dates: ["2026-09-20"] });
-    expect(pickNextTrip([ticked("old", "2026-03-03T10:00:00Z"), ahead], now, "new", { progress: true })?.kind).toBe("upcoming");
+    expect(
+      pickNextTrip([ticked("old", "2026-03-03T10:00:00Z"), ahead], now, "new", { progress: true })
+        ?.kind,
+    ).toBe("upcoming");
   });
   it("with nothing upcoming, the most recently ticked unfinished trip", () => {
-    const got = pickNextTrip([ticked("a", "2026-03-03T10:00:00Z"), ticked("b", "2026-05-01T10:00:00Z")], now, "new", { progress: true });
+    const got = pickNextTrip(
+      [ticked("a", "2026-03-03T10:00:00Z"), ticked("b", "2026-05-01T10:00:00Z")],
+      now,
+      "new",
+      { progress: true },
+    );
     expect(got).toMatchObject({ kind: "pick-up", trip: { id: "b" } });
   });
   it("a finished trip never takes the band, even with skips left", () => {
-    const fin = makeTrip({ id: "fin", savedAt: "2026-01-01T00:00:00Z", finishedAt: "2026-06-01T10:00:00Z",
-      days: [day([{ mark: "done", statusAt: "2026-06-01T10:00:00Z" }, { mark: "skipped" }])] });
+    const fin = makeTrip({
+      id: "fin",
+      savedAt: "2026-01-01T00:00:00Z",
+      finishedAt: "2026-06-01T10:00:00Z",
+      days: [day([{ mark: "done", statusAt: "2026-06-01T10:00:00Z" }, { mark: "skipped" }])],
+    });
     expect(pickNextTrip([fin], now, "new", { progress: true })?.kind).toBe("latest-kept");
   });
   it("a trip with no ticks, or nothing left, is not picked up", () => {
-    const none = makeTrip({ id: "none", savedAt: "2026-01-01T00:00:00Z", days: [day([{ mark: "open" }])] });
+    const none = makeTrip({
+      id: "none",
+      savedAt: "2026-01-01T00:00:00Z",
+      days: [day([{ mark: "open" }])],
+    });
     expect(pickNextTrip([none], now, "new", { progress: true })?.kind).toBe("latest-kept");
   });
   it("someone else's trip and a draft are not picked up", () => {
@@ -769,7 +1063,9 @@ describe("pick up (decision 8)", () => {
     expect(pickNextTrip([theirs, draft], now, "new", { progress: true })?.kind).not.toBe("pick-up");
   });
   it("with the switch off the pick is what it was", () =>
-    expect(pickNextTrip([ticked("a", "2026-03-03T10:00:00Z")], now, "new")?.kind).toBe("latest-kept"));
+    expect(pickNextTrip([ticked("a", "2026-03-03T10:00:00Z")], now, "new")?.kind).toBe(
+      "latest-kept",
+    ));
 });
 ```
 
@@ -788,7 +1084,7 @@ it("a kept trip's row carries its progress line when the switch is on", () => {
 
 ```ts
 it("a pick-up says how many are left and links into the walk", () => {
-  mount({ kind: "pick-up", trip: tripWith(["done", "open", "skipped", "open", "open", "open"]) });   // 5 left
+  mount({ kind: "pick-up", trip: tripWith(["done", "open", "skipped", "open", "open", "open"]) }); // 5 left
   expect(host.textContent).toContain("5 left");
   const link = host.querySelector("a")!;
   expect(link.textContent).toContain("Pick up where you left off");
@@ -879,7 +1175,9 @@ it("under way: the count, the last walk and the Pick up button", () => {
   const onPickUp = vi.fn();
   mount({ line: "7 of 12 seen · last walked 3 Mar", left: 5, onPickUp });
   expect(host.textContent).toContain("7 of 12 seen · last walked 3 Mar");
-  const button = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Pick up where you left off"))!;
+  const button = [...host.querySelectorAll("button")].find((b) =>
+    b.textContent?.includes("Pick up where you left off"),
+  )!;
   button.click();
   expect(onPickUp).toHaveBeenCalledTimes(1);
 });
@@ -890,17 +1188,29 @@ it("no Pick up with nothing left, or for someone who cannot walk it", () => {
   expect(host.querySelector("button")).toBeNull();
 });
 it("finished: the stamp, what is left, and a short Pick up", () => {
-  mount({ stamp: { text: "Finished 3 Mar · over 2 visits", tail: "3 left" }, left: 3, onPickUp: vi.fn() });
-  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toBe("Finished 3 Mar · over 2 visits");
+  mount({
+    stamp: { text: "Finished 3 Mar · over 2 visits", tail: "3 left" },
+    left: 3,
+    onPickUp: vi.fn(),
+  });
+  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toBe(
+    "Finished 3 Mar · over 2 visits",
+  );
   expect(host.textContent).toContain("3 left");
-  expect([...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Pick up")).toBe(true);
+  expect(
+    [...host.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Pick up"),
+  ).toBe(true);
 });
 it("the stamp replaces the count line", () => {
   mount({ line: "12 of 12 seen", stamp: { text: "Every stop · 12 Apr" }, left: 0 });
   expect(host.textContent).not.toContain("12 of 12 seen");
 });
 it("earned here links to the achievements page", () => {
-  mount({ stamp: { text: "Every stop · 12 Apr" }, left: 0, earned: "Earned here: Unfinished Business · Trailhead Silver" });
+  mount({
+    stamp: { text: "Every stop · 12 Apr" },
+    left: 0,
+    earned: "Earned here: Unfinished Business · Trailhead Silver",
+  });
   const a = host.querySelector("a")!;
   expect(a.getAttribute("href")).toBe("/achievements");
   expect(a.textContent).toBe("Earned here: Unfinished Business · Trailhead Silver");
@@ -936,11 +1246,19 @@ describe("trip page: progress", () => {
   it("shows the stamp once the trip is finished, and what it earned", async () => {
     h.trip = makeTrip({
       finishedAt: "2026-03-03T12:00:00.000Z",
-      days: [day(1, [seen("s1", 0), stop("s2", 1, { mark: "skipped" })], { completedAt: "2026-03-03T12:00:00.000Z" })],
+      days: [
+        day(1, [seen("s1", 0), stop("s2", 1, { mark: "skipped" })], {
+          completedAt: "2026-03-03T12:00:00.000Z",
+        }),
+      ],
     });
-    h.answers.GetTripProgress = { earned: [{ id: "unfinished-business", title: "Unfinished Business" }] };
+    h.answers.GetTripProgress = {
+      earned: [{ id: "unfinished-business", title: "Unfinished Business" }],
+    };
     await mountOverview();
-    expect(host.querySelector('[data-testid="trip-stamp"]')?.textContent).toMatch(/^Finished \d Mar/);
+    expect(host.querySelector('[data-testid="trip-stamp"]')?.textContent).toMatch(
+      /^Finished \d Mar/,
+    );
     expect(progressText()).toContain("1 left");
     await vi.waitFor(() => expect(progressText()).toContain("Earned here: Unfinished Business"));
   });
@@ -953,8 +1271,12 @@ describe("trip page: progress", () => {
     expect(calls("CompleteTripDay")).toHaveLength(0);
   });
   it("someone else's trip shows the count, no Pick up, and asks nothing", async () => {
-    h.trip = makeTrip({ ...together, owner: { id: "u2", displayName: "Ana" }, viewerRole: "co_planner",
-      days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    h.trip = makeTrip({
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+      days: [day(1, [seen("s1", 0), stop("s2", 1)])],
+    });
     await mountOverview();
     expect(progressText()).toContain("1 of 2 seen");
     expect(progressText()).not.toContain("Pick up");
@@ -964,8 +1286,10 @@ describe("trip page: progress", () => {
     h.trip = makeTrip({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
     await mountOverview();
     const title = host.querySelector("h1");
-    h.trip = makeTrip({ finishedAt: "2026-12-17T12:00:00.000Z",
-      days: [day(1, [seen("s1", 0), seen("s2", 1)], { completedAt: "2026-12-17T12:00:00.000Z" })] });
+    h.trip = makeTrip({
+      finishedAt: "2026-12-17T12:00:00.000Z",
+      days: [day(1, [seen("s1", 0), seen("s2", 1)], { completedAt: "2026-12-17T12:00:00.000Z" })],
+    });
     click(walked("Stop s2"));
     await vi.waitFor(() => expect(host.querySelector('[data-testid="trip-stamp"]')).not.toBeNull());
     expect(host.querySelector("h1")).toBe(title);
@@ -975,7 +1299,9 @@ describe("trip page: progress", () => {
     h.answers.CompleteTripDay = { tripCompleted: true };
     await mountOverview();
     await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
-    expect(calls("CompleteTripDay").map((c) => c.message)).toMatchObject([{ tripId: "t1", dayId: "d1", stopsDone: 1 }]);
+    expect(calls("CompleteTripDay").map((c) => c.message)).toMatchObject([
+      { tripId: "t1", dayId: "d1", stopsDone: 1 },
+    ]);
     await qc.invalidateQueries();
     settle();
     expect(calls("CompleteTripDay")).toHaveLength(1);
@@ -1005,7 +1331,8 @@ const progress = createMemo(() => {
 const extras = useTripProgressExtras(page.tripId, () => page.progressOn() && isOwner());
 ```
 
-  Draw `<Show when={page.progressOn() && progress()}>` directly after `<TripHero …/>`, passing `line`, `stamp` (from `trip()`, so it follows `finishedAt`), `left`, `earned` (`earnedLine(extras.data?.earned ?? [])`, read only when `extras.isSuccess`) and `onPickUp={page.onPickUp}`. Every read of the trip here goes through `trip()`; `t` inside the keyed block is the plan and has no marks.
+Draw `<Show when={page.progressOn() && progress()}>` directly after `<TripHero …/>`, passing `line`, `stamp` (from `trip()`, so it follows `finishedAt`), `left`, `earned` (`earnedLine(extras.data?.earned ?? [])`, read only when `extras.isSuccess`) and `onPickUp={page.onPickUp}`. Every read of the trip here goes through `trip()`; `t` inside the keyed block is the plan and has no marks.
+
 - **`routes/trips/[id].tsx`:** `const progressOn = useTripProgress()`; `overview.progressOn = progressOn`; `overview.onPickUp` is `undefined` for now when not the owner or the switch is off, and otherwise a function Task 7 fills (until then it calls `showView("day")`).
 - **Size.** `/trips/[id]` may not be raised. If `pnpm size` puts it over after this task, load `~/lib/trips/finish-heal` and `~/lib/api/trip-progress` with one dynamic `import()` inside the heal effect's apply (they are needed only after the trip is read), and keep `progress.ts` out of the route file: the header's texts are built in `TripOverview`, which is its own chunk.
 - **The heal:** one `createFinishHeal` per mounted route, with `completeDay: tripProgressApi.completeDay`, `onFinished: (t, points) => toastForFinish({ tripFinished: true, everyStop: false, points }, { tripId: t.id, tripTitle: t.title, progressOn: true })` and `reread: (id) => void dayApi.fetchTrip(id)`. Run it from an effect whose compute returns the trip only when `isOwner() && progressOn() && navigator.onLine !== false`, and whose apply calls `void heal(t)`.
@@ -1052,14 +1379,14 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 
 **Every `dayId` read in `controller.ts`, and what it becomes in leftovers mode:**
 
-| Read today | In leftovers mode |
-|---|---|
-| `day` memo: `liveDayOf(trip, p.dayId())` and `q.order(base.dayId)` | `leftoversDayOf(trip, session)`, stops in the session's order; the reorder queue is not consulted |
-| `loadStartPrefs(tripId(), p.dayId())`, `saveStartPrefs(...)` | keyed `leftDayId(session.cityKey)` |
-| `mark`: `marks.set(untrack(p.dayId), …)` | `marks.set(dayIdOfStop(trip, stopId), …)`; see the come-back rule below |
-| `reorder`, `moveToDay`, `remove`, `addStop`, `setLocked`, `suggestOrder`, `acceptSuggestion` | all already stop at `canReorder`, which is false |
-| `canAdd` (`canEdit() && !!api.addStop`, no `canReorder`) | false: add `&& !leftOn()` |
-| `suggestion` memo (`s.dayId !== p.dayId()`) | never set, since `suggestOrder` cannot run |
+| Read today                                                                                   | In leftovers mode                                                                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `day` memo: `liveDayOf(trip, p.dayId())` and `q.order(base.dayId)`                           | `leftoversDayOf(trip, session)`, stops in the session's order; the reorder queue is not consulted |
+| `loadStartPrefs(tripId(), p.dayId())`, `saveStartPrefs(...)`                                 | keyed `leftDayId(session.cityKey)`                                                                |
+| `mark`: `marks.set(untrack(p.dayId), …)`                                                     | `marks.set(dayIdOfStop(trip, stopId), …)`; see the come-back rule below                           |
+| `reorder`, `moveToDay`, `remove`, `addStop`, `setLocked`, `suggestOrder`, `acceptSuggestion` | all already stop at `canReorder`, which is false                                                  |
+| `canAdd` (`canEdit() && !!api.addStop`, no `canReorder`)                                     | false: add `&& !leftOn()`                                                                         |
+| `suggestion` memo (`s.dayId !== p.dayId()`)                                                  | never set, since `suggestOrder` cannot run                                                        |
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1088,8 +1415,19 @@ it("opens on the city's open and skipped stops, with skipped shown open", async 
   const { ctl } = setup({ leftovers: {} });
   await settle();
   expect(ctl.day()?.dayId).toBe("left:lisbon");
-  expect(ctl.stops().map((s) => [s.id, s.status, s.comeBack === true])).toEqual([["a", "open", false], ["c", "open", true], ["f", "open", false]]);
-  expect(ctl.left()).toMatchObject({ cityKey: "lisbon", cityName: "Lisbon", cities: [{ key: "lisbon", count: 3 }, { key: "porto", count: 2 }] });
+  expect(ctl.stops().map((s) => [s.id, s.status, s.comeBack === true])).toEqual([
+    ["a", "open", false],
+    ["c", "open", true],
+    ["f", "open", false],
+  ]);
+  expect(ctl.left()).toMatchObject({
+    cityKey: "lisbon",
+    cityName: "Lisbon",
+    cities: [
+      { key: "lisbon", count: 3 },
+      { key: "porto", count: 2 },
+    ],
+  });
 });
 it("tells the host the city it chose", async () => {
   const { onLeftCity } = setup({ leftovers: {} });
@@ -1097,7 +1435,18 @@ it("tells the host the city it chose", async () => {
   expect(onLeftCity).toHaveBeenCalledWith("lisbon");
 });
 it("never reorders, adds or locks", async () => {
-  const { ctl } = setup({ leftovers: {} }, { addStop: vi.fn(), setStopLocked: vi.fn(), suggestStopOrder: async () => ({ orderedIds: ["a", "c", "f"], beforeMeters: 1, afterMeters: 1 }) });
+  const { ctl } = setup(
+    { leftovers: {} },
+    {
+      addStop: vi.fn(),
+      setStopLocked: vi.fn(),
+      suggestStopOrder: async () => ({
+        orderedIds: ["a", "c", "f"],
+        beforeMeters: 1,
+        afterMeters: 1,
+      }),
+    },
+  );
   await settle();
   expect(ctl.canReorder()).toBe(false);
   expect(ctl.canAdd()).toBe(false);
@@ -1106,7 +1455,15 @@ it("never reorders, adds or locks", async () => {
 });
 it("orders from the server once, with nothing fixed", async () => {
   const asked: OrderRequest[] = [];
-  const { ctl } = setup({ leftovers: {} }, { suggestStopOrder: async (r) => (asked.push(r), { orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 }) });
+  const { ctl } = setup(
+    { leftovers: {} },
+    {
+      suggestStopOrder: async (r) => (
+        asked.push(r),
+        { orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 }
+      ),
+    },
+  );
   await settle();
   expect(asked).toHaveLength(1);
   expect(asked[0].points.every((p) => !p.fixed)).toBe(true);
@@ -1120,13 +1477,23 @@ it("offline opens in trip order and asks nothing", async () => {
   expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
 });
 it("an order call that fails opens in trip order", async () => {
-  const { ctl } = setup({ leftovers: {} }, { suggestStopOrder: async () => { throw new Error("down"); } });
+  const { ctl } = setup(
+    { leftovers: {} },
+    {
+      suggestStopOrder: async () => {
+        throw new Error("down");
+      },
+    },
+  );
   await settle();
   expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
 });
 it("waits 3 s at most; a later answer does not reshuffle", async () => {
   let answer!: (a: OrderAnswer) => void;
-  const { ctl } = setup({ leftovers: {} }, { suggestStopOrder: () => new Promise((r) => (answer = r)) });
+  const { ctl } = setup(
+    { leftovers: {} },
+    { suggestStopOrder: () => new Promise((r) => (answer = r)) },
+  );
   await settle();
   expect(ctl.ordering()).toBe(true);
   expect(ctl.day()).toBeUndefined();
@@ -1144,7 +1511,7 @@ it("Done sends the tick with the stop's real day, and the stop stays, folded", a
   ctl.mark("f", "done");
   await settle();
   expect(sent).toEqual([{ tripId: "t1", dayId: "d3", stopId: "f", status: "done" }]);
-  setTrip((t) => withStopMark(t, "f", "done"));          // the refetch after the tick
+  setTrip((t) => withStopMark(t, "f", "done")); // the refetch after the tick
   await settle();
   expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
   expect(ctl.foldedStops().map((s) => s.id)).toEqual(["f"]);
@@ -1157,7 +1524,7 @@ it("Not now on a come-back stop sends nothing and folds the row", async () => {
   await settle();
   expect(markStop).not.toHaveBeenCalled();
   expect(ctl.foldedStops().map((s) => s.id)).toEqual(["c"]);
-  ctl.mark("c", "open");                                   // bring it back: still nothing sent
+  ctl.mark("c", "open"); // bring it back: still nothing sent
   await settle();
   expect(markStop).not.toHaveBeenCalled();
   expect(ctl.openStops().map((s) => s.id)).toContain("c");
@@ -1198,10 +1565,16 @@ it("ends the city: all seen, and what is left elsewhere", async () => {
   await settle();
   setTrip((t) => withStopMark(withStopMark(t, "d", "done"), "e", "done"));
   await settle();
-  expect(ctl.left()?.end).toEqual({ title: "All seen in Porto", next: { key: "lisbon", name: "Lisbon", count: 3 } });
+  expect(ctl.left()?.end).toEqual({
+    title: "All seen in Porto",
+    next: { key: "lisbon", name: "Lisbon", count: 3 },
+  });
 });
 it("a trip with nothing left has no city and no stops", async () => {
-  const none = ["a", "c", "d", "e", "f"].reduce((trip, id) => withStopMark(trip, id, "done"), twoCities());
+  const none = ["a", "c", "d", "e", "f"].reduce(
+    (trip, id) => withStopMark(trip, id, "done"),
+    twoCities(),
+  );
   const { ctl, onLeftCity } = setup({ leftovers: {}, trip: none });
   await settle();
   expect(ctl.left()?.cityKey).toBeUndefined();
@@ -1257,11 +1630,15 @@ describe("trip page: ?view=left", () => {
     h.progressOn = false;
     await mountDay();
     expect(text()).not.toContain("Left to see");
-    expect(rows()).toContain("s1");   // day 1, as the same link opens with no ?view=
+    expect(rows()).toContain("s1"); // day 1, as the same link opens with no ?view=
   });
   it("is a plain link for a co-planner", async () => {
     h.search = { view: "left" };
-    h.trip = twoCities({ ...together, owner: { id: "u2", displayName: "Ana" }, viewerRole: "co_planner" });
+    h.trip = twoCities({
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+    });
     await mountDay();
     expect(text()).not.toContain("Left to see");
   });
@@ -1271,14 +1648,21 @@ describe("trip page: ?view=left", () => {
     h.progressOn = false;
     h.bump();
     await vi.waitFor(() => expect(text()).not.toContain("Left to see"));
-    expect(rows()).toContain("s1");   // day 1, as the same link opens with no ?view=
+    expect(rows()).toContain("s1"); // day 1, as the same link opens with no ?view=
   });
   it("Pick up on Overview writes view=left and clears the city", async () => {
     h.trip = twoCities({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
     h.search = { view: "overview", city: "porto" };
     await mountOverview();
-    click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Pick up where you left off")));
-    expect(h.searchWrites.at(-1)).toEqual({ next: { view: "left", city: undefined }, replace: undefined });
+    click(
+      [...host.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Pick up where you left off"),
+      ),
+    );
+    expect(h.searchWrites.at(-1)).toEqual({
+      next: { view: "left", city: undefined },
+      replace: undefined,
+    });
   });
   it("the walk's city lands in the address without a new history entry", async () => {
     h.search = { view: "left" };
@@ -1368,19 +1752,19 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 
 **Every `props.dayId` read in `LiveDay.tsx`, and what it becomes in leftovers mode:**
 
-| Read today | In leftovers mode |
-|---|---|
-| `createLiveDay({ dayId })` | unchanged; also pass `leftovers: () => props.leftovers && { city: props.leftovers.city }` and `onLeftCity: (k) => props.leftovers?.onCity(k)` |
-| `fixRole()` and `<FixBlock>` | not drawn |
-| `live_day_opened` analytics (`day` number) | `day: undefined`, plus `left: true`; no city name |
-| `<DaySwitcher>` | `<LeftSwitcher>` |
-| `otherDays` (move to another day) | `[]` |
-| `dayNumber()` in the add panel | not reached: `ctl.canAdd()` is false |
-| `useRowDrag` `enabled` | already false through `ctl.canReorder()` |
-| `canRemove` on `StopRow` | false |
-| `center` (line 546: the day's `cityLat`/`cityLon` when no pin gives one) | the first trip day whose city is the walk's |
-| `useRowDrag` `targets` (line 635: other days' `data-day-id`) | never read: the drag is off, and `LeftSwitcher` draws no `data-day-id` |
-| `loadPlaces` ("Food & sights") | unchanged |
+| Read today                                                               | In leftovers mode                                                                                                                             |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createLiveDay({ dayId })`                                               | unchanged; also pass `leftovers: () => props.leftovers && { city: props.leftovers.city }` and `onLeftCity: (k) => props.leftovers?.onCity(k)` |
+| `fixRole()` and `<FixBlock>`                                             | not drawn                                                                                                                                     |
+| `live_day_opened` analytics (`day` number)                               | `day: undefined`, plus `left: true`; no city name                                                                                             |
+| `<DaySwitcher>`                                                          | `<LeftSwitcher>`                                                                                                                              |
+| `otherDays` (move to another day)                                        | `[]`                                                                                                                                          |
+| `dayNumber()` in the add panel                                           | not reached: `ctl.canAdd()` is false                                                                                                          |
+| `useRowDrag` `enabled`                                                   | already false through `ctl.canReorder()`                                                                                                      |
+| `canRemove` on `StopRow`                                                 | false                                                                                                                                         |
+| `center` (line 546: the day's `cityLat`/`cityLon` when no pin gives one) | the first trip day whose city is the walk's                                                                                                   |
+| `useRowDrag` `targets` (line 635: other days' `data-day-id`)             | never read: the drag is off, and `LeftSwitcher` draws no `data-day-id`                                                                        |
+| `loadPlaces` ("Food & sights")                                           | unchanged                                                                                                                                     |
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1443,12 +1827,17 @@ it("ends with All seen in Lisbon and a way to Porto", async () => {
   await open();
   for (const id of ["a", "c", "f"]) click(row(id).querySelector(".ld-tick"));
   await vi.waitFor(() => expect(host.textContent).toContain("All seen in Lisbon"));
-  click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("2 left in Porto")));
+  click(
+    [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("2 left in Porto")),
+  );
   expect(onCity).toHaveBeenCalledWith("porto");
 });
 it("ends a finished trip with the Every stop stamp", async () => {
   const t = { ...twoCities(), finishedAt: "2026-04-12T12:00:00.000Z" } as Trip;
-  const lastOne = ["a", "c", "d", "e"].reduce((trip, id) => withStopMark(trip, id, "done", "2026-04-12T12:00:00.000Z"), t);
+  const lastOne = ["a", "c", "d", "e"].reduce(
+    (trip, id) => withStopMark(trip, id, "done", "2026-04-12T12:00:00.000Z"),
+    t,
+  );
   mount({ trip: lastOne, leftovers: { onCity } });
   await vi.waitFor(() => expect(names()).toEqual(["f"]));
   click(row("f").querySelector(".ld-tick"));
@@ -1456,7 +1845,10 @@ it("ends a finished trip with the Every stop stamp", async () => {
   expect(host.querySelector('[data-testid="trip-stamp"]')?.textContent).toMatch(/^Every stop · /);
 });
 it("a trip with nothing left says so and keeps the way to Overview", async () => {
-  const none = ["a", "c", "d", "e", "f"].reduce((trip, id) => withStopMark(trip, id, "done"), twoCities());
+  const none = ["a", "c", "d", "e", "f"].reduce(
+    (trip, id) => withStopMark(trip, id, "done"),
+    twoCities(),
+  );
   mount({ trip: none, leftovers: { onCity } });
   await settle();
   expect(host.textContent).toContain("Nothing left to see");
@@ -1530,9 +1922,17 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 
 ```ts
 it("withSeenStops ticks the stops as seen before", () => {
-  const t = withSeenStops(tripWith({ stops: [{ id: "s1" }, { id: "s2" }] }), ["s2"], "2026-12-17T12:00:00.000Z");
+  const t = withSeenStops(
+    tripWith({ stops: [{ id: "s1" }, { id: "s2" }] }),
+    ["s2"],
+    "2026-12-17T12:00:00.000Z",
+  );
   expect(t.days[0].stops[0].mark).toBeUndefined();
-  expect(t.days[0].stops[1]).toMatchObject({ mark: "done", fromHistory: true, statusAt: "2026-12-17T12:00:00.000Z" });
+  expect(t.days[0].stops[1]).toMatchObject({
+    mark: "done",
+    fromHistory: true,
+    statusAt: "2026-12-17T12:00:00.000Z",
+  });
 });
 ```
 
@@ -1570,7 +1970,8 @@ it("cannot be tapped while it runs or offline", () => {
 
 ```ts
 describe("trip page: been here", () => {
-  const overviewRow = (id: string) => host.querySelector<HTMLElement>(`main [data-stop-id="${id}"]`)!;
+  const overviewRow = (id: string) =>
+    host.querySelector<HTMLElement>(`main [data-stop-id="${id}"]`)!;
   const seenLine = () => host.querySelector<HTMLElement>('[data-testid="seen-before"]');
   const tapMarkThem = async () => {
     await vi.waitFor(() => expect(seenLine()).not.toBeNull());
@@ -1582,7 +1983,11 @@ describe("trip page: been here", () => {
     h.search = { view: "overview" };
     h.trip = makeTrip({
       days: [
-        day(1, [stop("s1", 0), stop("s2", 1, { mark: "done" }), stop("s3", 2, { mark: "skipped" })]),
+        day(1, [
+          stop("s1", 0),
+          stop("s2", 1, { mark: "done" }),
+          stop("s3", 2, { mark: "skipped" }),
+        ]),
         day(2, [stop("s4", 0)]),
       ],
     });
@@ -1606,7 +2011,9 @@ describe("trip page: been here", () => {
     await mountOverview();
     await tapMarkThem();
     await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("2 marked seen"));
-    expect(calls("MarkSeenStops").map((c) => c.message)).toMatchObject([{ tripId: "t1", stopIds: ["s1", "s3", "s4"] }]);
+    expect(calls("MarkSeenStops").map((c) => c.message)).toMatchObject([
+      { tripId: "t1", stopIds: ["s1", "s3", "s4"] },
+    ]);
     expect(overviewRow("s1").textContent).toContain("Seen before");
     expect(overviewRow("s2").textContent).toContain("Walked");
     expect(overviewRow("s3").textContent).not.toContain("Seen before");
@@ -1619,7 +2026,9 @@ describe("trip page: been here", () => {
     await toasts.find((t) => t.id === "seen-t1")!.action!.run!();
     settle();
     await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(2));
-    expect(calls("MarkStop").map((c) => [c.message.dayId, c.message.stopId, c.message.status])).toEqual([
+    expect(
+      calls("MarkStop").map((c) => [c.message.dayId, c.message.stopId, c.message.status]),
+    ).toEqual([
       ["d1", "s1", TripStopStatus.OPEN],
       ["d2", "s4", TripStopStatus.OPEN],
     ]);
@@ -1650,11 +2059,20 @@ describe("trip page: been here", () => {
     h.failOn = { MarkSeenStops: new ConnectError("x", Code.Internal) };
     await mountOverview();
     await tapMarkThem();
-    await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("We couldn't mark those places. Nothing was changed."));
+    await vi.waitFor(() =>
+      expect(toasts.map((t) => t.title)).toContain(
+        "We couldn't mark those places. Nothing was changed.",
+      ),
+    );
     expect(overviewRow("s1").textContent).not.toContain("Seen before");
   });
   it("a co-planner sees none of it, and nothing is asked", async () => {
-    h.trip = { ...h.trip, ...together, owner: { id: "u2", displayName: "Ana" }, viewerRole: "co_planner" } as never;
+    h.trip = {
+      ...h.trip,
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+    } as never;
     await mountOverview();
     expect(seenLine()).toBeNull();
     expect(text()).not.toContain("Been here");
@@ -1680,7 +2098,7 @@ Expected: FAIL.
     2. `const res = await tripProgressApi.markSeen({ tripId, stopIds: [...seenBefore().keys()] })`.
     3. `marks.drop(res.markedStopIds)`, then `page.seenMarked(res.markedStopIds)`.
     4. `celebrateUnlocks(res.unlocked)`; invalidate `achievementKeys.all` when it is not empty.
-    5. With `res.markedStopIds.length > 0`: `showToast({ id: \`seen-${tripId}\`, title: \`${n} marked seen\`, ttlMs: TRIP_EDIT_UNDO_TTL_MS, action: { label: "Undo", run } })`, where `run` calls `marks.set(dayIdOfStop(trip(), id), id, "open")` for each marked id whose day is found. Then `toastForFinish(res, { tripId, tripTitle, progressOn: true })`.
+    5. With `res.markedStopIds.length > 0`: `showToast({ id: \`seen-${tripId}\`, title: \`${n} marked seen\`, ttlMs: TRIP_EDIT_UNDO_TTL_MS, action: { label: "Undo", run } })`, where `run`calls`marks.set(dayIdOfStop(trip(), id), id, "open")`for each marked id whose day is found. Then`toastForFinish(res, { tripId, tripTitle, progressOn: true })`.
     6. With none marked: `void extras.refetch()` and no toast.
     7. On an error: `noteTripProgressOff(queryClient, err)`; when that answers false, `showToast({ id: \`seen-${tripId}\`, title: "We couldn't mark those places. Nothing was changed." })`. Never log the request.
 - **`routes/trips/[id].tsx`:** `overview.seenMarked = (ids) => { queryClient.setQueryData(tripKeys.detail(params.id!), (old) => old ? withSeenStops(old, ids) : old); void queryClient.invalidateQueries({ queryKey: tripKeys.detail(params.id!) }); void queryClient.invalidateQueries({ queryKey: tripKeys.progress(params.id!) }); void queryClient.invalidateQueries({ queryKey: tripKeys.list() }); }`.
@@ -1741,12 +2159,16 @@ it("the stamp shows to a signed-out visitor, and follows the switch for a signed
 it("draws the stamp from the three facts alone", () => {
   h.shown = true;
   mount({ finishedAt: "2026-03-03T12:00:00Z", visits: 2 });
-  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(/^Finished \d Mar · over 2 visits$/);
+  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(
+    /^Finished \d Mar · over 2 visits$/,
+  );
 });
 it("every stop", () => {
   h.shown = true;
   mount({ finishedAt: "2026-03-03T12:00:00Z", everyStop: true });
-  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(/^Every stop · \d Mar$/);
+  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(
+    /^Every stop · \d Mar$/,
+  );
 });
 it("nothing without a finish, and nothing when it is not to be shown", () => {
   h.shown = true;
@@ -1763,8 +2185,12 @@ it("nothing without a finish, and nothing when it is not to be shown", () => {
 ```ts
 it("a finished trip carries its stamp line, and nothing else about progress", () => {
   h.shown = true;
-  mount(tripWith({ finishedAt: "2026-03-03T12:00:00Z", walkVisits: 2, marks: ["done", "skipped"] }));
-  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(/^Finished \d Mar · over 2 visits$/);
+  mount(
+    tripWith({ finishedAt: "2026-03-03T12:00:00Z", walkVisits: 2, marks: ["done", "skipped"] }),
+  );
+  expect(host.querySelector("[data-testid=trip-stamp]")?.textContent).toMatch(
+    /^Finished \d Mar · over 2 visits$/,
+  );
   expect(host.textContent).not.toContain("left");
   expect(host.textContent).not.toContain("Pick up");
   expect(host.textContent).not.toContain("seen");
@@ -1786,15 +2212,36 @@ it("no stamp when it is not to be shown", () => {
 ```ts
 it("the days card says when the trip was finished", () => {
   h.shown = true;
-  mount({ daysTotal: 3, daysCompleted: 3, headline: "Every day walked", finishedOn: "2026-03-03", visits: 2, everyStop: false });
+  mount({
+    daysTotal: 3,
+    daysCompleted: 3,
+    headline: "Every day walked",
+    finishedOn: "2026-03-03",
+    visits: 2,
+    everyStop: false,
+  });
   expect(host.textContent).toContain("Finished 3 Mar · over 2 visits");
 });
 it("an old server's card, or the switch off, adds no line", () => {
   h.shown = true;
-  mount({ daysTotal: 3, daysCompleted: 3, headline: "Every day walked", finishedOn: "", visits: 0, everyStop: false });
+  mount({
+    daysTotal: 3,
+    daysCompleted: 3,
+    headline: "Every day walked",
+    finishedOn: "",
+    visits: 0,
+    everyStop: false,
+  });
   expect(host.querySelector("[data-testid=recap-finish]")).toBeNull();
   h.shown = false;
-  mount({ daysTotal: 3, daysCompleted: 3, headline: "x", finishedOn: "2026-03-03", visits: 2, everyStop: false });
+  mount({
+    daysTotal: 3,
+    daysCompleted: 3,
+    headline: "x",
+    finishedOn: "2026-03-03",
+    visits: 2,
+    everyStop: false,
+  });
   expect(host.querySelector("[data-testid=recap-finish]")).toBeNull();
 });
 ```
@@ -1855,23 +2302,46 @@ describe("the time of a tick", () => {
   const key = "loci.liveday.marks.v2:u1:t1:a";
   it("a tick is sent with the time it was made", async () => {
     const sent: MarkInput[] = [];
-    const m = createMarks({ ...deps(tab()), now: () => 1_700_000_000_000, mark: async (i) => void sent.push(i) });
+    const m = createMarks({
+      ...deps(tab()),
+      now: () => 1_700_000_000_000,
+      mark: async (i) => void sent.push(i),
+    });
     m.set("d1", "a", "done");
     await m.flush();
-    expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 }]);
+    expect(sent).toEqual([
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 },
+    ]);
   });
   it("a kept tick keeps its time on the device and sends it after a reload, not the time of the retry", async () => {
     let clock = 1_700_000_000_000;
-    const first = createMarks({ ...deps(tab()), now: () => clock, maySend: () => false, mark: async () => { throw new TypeError("offline"); } });
+    const first = createMarks({
+      ...deps(tab()),
+      now: () => clock,
+      maySend: () => false,
+      mark: async () => {
+        throw new TypeError("offline");
+      },
+    });
     first.set("d1", "a", "done");
     await first.flush();
     first.close();
-    expect(JSON.parse(data.get(key)!)).toMatchObject({ dayId: "d1", status: "done", at: 1_700_000_000_000 });
-    clock += 3 * 86_400_000;                                   // three days later, another page
+    expect(JSON.parse(data.get(key)!)).toMatchObject({
+      dayId: "d1",
+      status: "done",
+      at: 1_700_000_000_000,
+    });
+    clock += 3 * 86_400_000; // three days later, another page
     const sent: MarkInput[] = [];
-    const second = createMarks({ ...deps(tab()), now: () => clock, mark: async (i) => void sent.push(i) });
+    const second = createMarks({
+      ...deps(tab()),
+      now: () => clock,
+      mark: async (i) => void sent.push(i),
+    });
     await second.flush();
-    expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 }]);
+    expect(sent).toEqual([
+      { tripId: "t1", dayId: "d1", stopId: "a", status: "done", markedAt: 1_700_000_000_000 },
+    ]);
   });
   it("an entry stored before this change still sends, with no time", async () => {
     data.set(key, JSON.stringify({ dayId: "d1", status: "done", id: "old.1" }));
@@ -1896,7 +2366,12 @@ describe("the time of a tick", () => {
   it("a newer choice carries its own time, not the older one's", async () => {
     let clock = 1_000;
     const sent: MarkInput[] = [];
-    const m = createMarks({ ...deps(tab()), now: () => clock, maySend: () => false, mark: async (i) => void sent.push(i) });
+    const m = createMarks({
+      ...deps(tab()),
+      now: () => clock,
+      maySend: () => false,
+      mark: async (i) => void sent.push(i),
+    });
     m.set("d1", "a", "done");
     clock = 5_000;
     m.set("d1", "a", "skipped");
@@ -1920,12 +2395,19 @@ describe("the time of a tick", () => {
 ```ts
 const base = { tripId: "t1", dayId: "d1", stopId: "s1", mark: "done" as const };
 it("carries the time the tick was made", () =>
-  expect(timestampDate(markStopRequest({ ...base, markedAt: 1_700_000_000_000 }).markedAt!).getTime()).toBe(1_700_000_000_000));
+  expect(
+    timestampDate(markStopRequest({ ...base, markedAt: 1_700_000_000_000 }).markedAt!).getTime(),
+  ).toBe(1_700_000_000_000));
 it("leaves it out when there is none", () =>
   expect(markStopRequest(base).markedAt).toBeUndefined());
 it("still carries the day, the stop, the status and the device zone", () =>
-  expect(markStopRequest(base)).toMatchObject({ tripId: "t1", dayId: "d1", stopId: "s1", status: TripStopStatus.DONE,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
+  expect(markStopRequest(base)).toMatchObject({
+    tripId: "t1",
+    dayId: "d1",
+    stopId: "s1",
+    status: TripStopStatus.DONE,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  }));
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -2015,10 +2497,10 @@ Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
 
 A separate proto and server change, run as its own plan. Nothing above depends on it.
 
-| Message (file) | Fields to add | Filled by the server when |
-|---|---|---|
-| `loci.share.ItineraryContent` (`share/share.proto`; last field today `stop_count = 6`) | `optional google.protobuf.Timestamp finished_at`, `bool every_stop`, `int32 walk_visits` | the shared itinerary is a kept trip that has a `trips.finished_at`; a legacy bookmark has none and stays empty |
-| `loci.trip.TripInvitePreview` (`trip/members.proto`; last field today `already_member = 11`) | `optional google.protobuf.Timestamp finished_at`, `bool every_stop`, `int32 walk_visits` | the invited trip has a `trips.finished_at` |
+| Message (file)                                                                               | Fields to add                                                                            | Filled by the server when                                                                                      |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `loci.share.ItineraryContent` (`share/share.proto`; last field today `stop_count = 6`)       | `optional google.protobuf.Timestamp finished_at`, `bool every_stop`, `int32 walk_visits` | the shared itinerary is a kept trip that has a `trips.finished_at`; a legacy bookmark has none and stays empty |
+| `loci.trip.TripInvitePreview` (`trip/members.proto`; last field today `already_member = 11`) | `optional google.protobuf.Timestamp finished_at`, `bool every_stop`, `int32 walk_visits` | the invited trip has a `trips.finished_at`                                                                     |
 
 Take the next free field numbers and verify them against the tag before writing. The names and meanings are those of `TripDraft.finished_at = 26` and `walk_visits = 27` and `DaysCard.every_stop = 8`, so the three facts mean the same thing on every page. Both reads are public, like `/t/[code]`: the finish date is the one exact date allowed there, and nothing from history (`from_history`) goes out.
 
