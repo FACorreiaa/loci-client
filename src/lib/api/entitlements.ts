@@ -125,3 +125,18 @@ export function noteTripProgressOff(qc: QueryClient, err: unknown): boolean {
   );
   return true;
 }
+
+/**
+ * Whether the Finished stamp is drawn. A signed-out visitor (`null`) cannot read
+ * the switch, so sees it whenever the server sent a finish (owner's P1); a
+ * signed-in one follows `tripProgress`; still loading (`undefined`) draws nothing.
+ */
+export function stampShown(data: Entitlements | null | undefined): boolean {
+  if (data === undefined) return false;
+  return data === null ? true : data.tripProgress;
+}
+
+export function useTripStampShown(): () => boolean {
+  const query = useEntitlements();
+  return () => stampShown(query.data);
+}

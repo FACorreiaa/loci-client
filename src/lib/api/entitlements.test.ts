@@ -12,6 +12,7 @@ import { queryClient, queryUtils } from "../query-client";
 import {
   entitlementsKey,
   mapEntitlements,
+  stampShown,
   noteFixMyDayOff,
   noteTripProgressOff,
   useFixMyDay,
@@ -126,5 +127,12 @@ describe("useFixMyDayKnown", () => {
     expect(out.known()).toBe(true);
     expect(out.switchOn()).toBe(true);
     dispose();
+  });
+
+  it("the stamp shows to a signed-out visitor, and follows the switch for a signed-in one", () => {
+    expect(stampShown(null)).toBe(true);
+    expect(stampShown(undefined)).toBe(false);
+    expect(stampShown({ ...mapEntitlements({}), tripProgress: true })).toBe(true);
+    expect(stampShown({ ...mapEntitlements({}), tripProgress: false })).toBe(false);
   });
 });
