@@ -61,7 +61,7 @@
     "/pricing": 266568,
     "/privacy": 260426,
     "/profile": 295613,
-    "/profiles": 266390,
+    "/profiles": 268300,
     "/r/[code]": 273976,
     "/recap/trip/[tripId]": 275040,
     "/recap/year/[year]": 275167,
@@ -78,11 +78,11 @@
     "/share/[code]": 261479,
     "/support": 258786,
     "/t/[code]": 274207,
-    "/trip-setup": 262734,
+    "/trip-setup": 265000,
     "/trips/[id]": 287752,
     "/trips": 316570,
     "/u/[username]": 279611,
     "/visited": 266358
   },
-  "totalJs": 1856103
+  "totalJs": 1857500
 }
