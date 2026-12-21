@@ -22,9 +22,13 @@ import {
   useUpdateSearchProfileMutation,
 } from "~/lib/api/profiles";
 import {
+  TRIP_SETUP_DIETARY,
   TRIP_SETUP_INTERESTS,
+  TRIP_SETUP_VIBES,
   markTripSetupSeen,
   safeNextPath,
+  toggleDietary,
+  toggleVibe,
   tripSetupSave,
 } from "~/lib/trip-setup";
 
@@ -54,7 +58,7 @@ const MOBILITY: Choice[] = [
   { value: "wheelchair", label: "Step-free / accessible", icon: Accessibility },
 ];
 
-const STEPS = ["Budget", "Pace", "Getting around", "Interests"] as const;
+const STEPS = ["Budget", "Pace", "Getting around", "Interests", "Food & feel"] as const;
 
 export default function TripSetup() {
   const navigate = useNavigate();
@@ -97,12 +101,15 @@ export default function TripSetup() {
   const [pace, setPace] = createSignal("moderate");
   const [mobility, setMobility] = createSignal("walking");
   const [interests, setInterests] = createSignal<string[]>([]);
+  // Both optional: passed over, the stored lists stand.
+  const [dietaryNeeds, setDietaryNeeds] = createSignal<string[]>([]);
+  const [vibes, setVibes] = createSignal<string[]>([]);
 
   const toggleInterest = (i: string) =>
     setInterests((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
 
   // Interests are required only when there is a catalogue to pick from; a
-  // failed catalogue load must not trap the user on the last step.
+  // failed catalogue load must not trap the user there. Food & feel is optional.
   const canNext = () => {
     if (step() === 3) return interests().length > 0 || chips().length === 0;
     return true;
@@ -126,6 +133,8 @@ export default function TripSetup() {
           mobility: mobility(),
           interests: interests(),
           catalogue: catalogue(),
+          dietaryNeeds: dietaryNeeds(),
+          vibes: vibes(),
         },
         profiles,
       );
@@ -204,20 +213,34 @@ export default function TripSetup() {
             <div class="flex flex-wrap gap-2">
               <For each={chips()}>
                 {(i) => (
-                  <button
-                    type="button"
-                    onClick={() => toggleInterest(i)}
-                    class={`rounded-full border px-3 py-1.5 text-sm transition ${
-                      interests().includes(i)
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "hover:bg-accent"
-                    }`}
-                  >
-                    {i}
-                  </button>
+                  <Chip
+                    label={i}
+                    selected={interests().includes(i)}
+                    onToggle={() => toggleInterest(i)}
+                  />
                 )}
               </For>
             </div>
+          </Question>
+        </Show>
+
+        <Show when={step() === 4}>
+          <Question
+            title="Food & feel"
+            subtitle="Both optional. We'll plan meals and pick places around them."
+          >
+            <ChipGroup
+              title="Any dietary needs?"
+              options={TRIP_SETUP_DIETARY}
+              selected={dietaryNeeds()}
+              onToggle={(token) => setDietaryNeeds((prev) => toggleDietary(prev, token))}
+            />
+            <ChipGroup
+              title="What kind of places feel right?"
+              options={TRIP_SETUP_VIBES}
+              selected={vibes()}
+              onToggle={(token) => setVibes((prev) => toggleVibe(prev, token))}
+            />
           </Question>
         </Show>
       </div>
@@ -280,6 +303,48 @@ function Question(props: { title: string; subtitle?: string; children: any }) {
       </Show>
       <div class="mt-6">{props.children}</div>
     </div>
+  );
+}
+
+function Chip(props: { label: string; selected: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.selected ? "true" : "false"}
+      onClick={() => props.onToggle()}
+      class={`min-h-11 rounded-full border px-4 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+        props.selected
+          ? "border-primary bg-primary font-medium text-primary-foreground"
+          : "hover:bg-accent"
+      }`}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+/** Vocabulary chips under a sub-heading: the label shows, the token is what gets stored. */
+function ChipGroup(props: {
+  title: string;
+  options: readonly { token: string; label: string }[];
+  selected: readonly string[];
+  onToggle: (token: string) => void;
+}) {
+  return (
+    <section class="mb-6" aria-label={props.title}>
+      <h2 class="mb-3 text-base font-medium">{props.title}</h2>
+      <div class="flex flex-wrap gap-2">
+        <For each={props.options}>
+          {(o) => (
+            <Chip
+              label={o.label}
+              selected={props.selected.includes(o.token)}
+              onToggle={() => props.onToggle(o.token)}
+            />
+          )}
+        </For>
+      </div>
+    </section>
   );
 }
 

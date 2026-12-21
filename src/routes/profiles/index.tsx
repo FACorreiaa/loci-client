@@ -27,6 +27,7 @@ import {
 } from "~/lib/api/profiles";
 import { useInterests } from "~/lib/api/interests";
 import { useTags } from "~/lib/api/tags";
+import { splitVibes } from "~/lib/trip-setup";
 import { ProtectedRoute } from "~/contexts/AuthContext";
 import type {
   SearchProfile,
@@ -49,6 +50,10 @@ interface Profile {
   tags: ProfileTag[];
   budget: string;
   travelStyle: string;
+  /** Vibes that are not a travel style (the trip questionnaire's), kept on save. */
+  otherVibes: string[];
+  /** Not edited here, but update replaces the list, so it goes back as it came. */
+  dietaryNeeds: string[];
   accessibility: string[];
   isDefault: boolean;
   isPublic: boolean;
@@ -67,6 +72,8 @@ interface ProfileForm {
   tags: string[];
   budget: string;
   travelStyle: string;
+  otherVibes: string[];
+  dietaryNeeds: string[];
   accessibility: string[];
   isDefault: boolean;
   isPublic: boolean;
@@ -112,8 +119,10 @@ const mapToDisplay = (p: SearchProfile): Profile => ({
   budget: levelToBudget(p.budget_level),
   // formToApi writes the travel style into preferred_vibes, so read it back
   // from there. Reading preferred_pace meant the label lookup never matched
-  // and the card rendered undefined.
-  travelStyle: p.preferred_vibes?.[0] || "balanced",
+  // and the card rendered undefined. The trip questionnaire's vibes ("cosy")
+  // share the list, so the style is the first entry that is one.
+  ...splitVibes(p.preferred_vibes),
+  dietaryNeeds: p.dietary_needs ?? [],
   accessibility: [
     ...(p.prefer_accessible_pois ? ["Wheelchair Accessible"] : []),
     ...(p.prefer_dog_friendly ? ["Dog Friendly"] : []),
@@ -139,6 +148,8 @@ function ProfilesPageContent() {
     tags: [],
     budget: "medium",
     travelStyle: "balanced",
+    otherVibes: [],
+    dietaryNeeds: [],
     accessibility: [],
     isDefault: false,
     isPublic: false,
@@ -164,7 +175,9 @@ function ProfilesPageContent() {
     budget_level: budgetToLevel(f.budget),
     prefer_accessible_pois: f.accessibility.includes("Wheelchair Accessible"),
     prefer_dog_friendly: f.accessibility.includes("Dog Friendly"),
-    preferred_vibes: f.travelStyle ? [f.travelStyle] : [],
+    // The list is replaced on save, so the questionnaire's vibes go back too.
+    preferred_vibes: [...(f.travelStyle ? [f.travelStyle] : []), ...f.otherVibes],
+    dietary_needs: f.dietaryNeeds,
     interests: f.interests,
     tags: f.tags,
   });
@@ -254,6 +267,8 @@ function ProfilesPageContent() {
           tags: profile.tags.map((t) => t.id),
           budget: profile.budget,
           travelStyle: profile.travelStyle,
+          otherVibes: profile.otherVibes,
+          dietaryNeeds: profile.dietaryNeeds,
           accessibility: profile.accessibility,
           isDefault: false,
           isPublic: profile.isPublic,
@@ -274,6 +289,8 @@ function ProfilesPageContent() {
       tags: [],
       budget: "medium",
       travelStyle: "balanced",
+      otherVibes: [],
+      dietaryNeeds: [],
       accessibility: [],
       isDefault: false,
       isPublic: false,
@@ -289,6 +306,8 @@ function ProfilesPageContent() {
       tags: profile.tags.map((t) => t.id),
       budget: profile.budget,
       travelStyle: profile.travelStyle,
+      otherVibes: [...profile.otherVibes],
+      dietaryNeeds: [...profile.dietaryNeeds],
       accessibility: [...profile.accessibility],
       isDefault: profile.isDefault,
       isPublic: profile.isPublic,

@@ -1,5 +1,5 @@
 import { fetchPreferenceProfilesRPC } from "~/lib/api/profiles";
-import { postSignInTarget, readTripSetupSeen } from "~/lib/trip-setup";
+import { postSignInTarget, readTripSetupSeen } from "~/lib/trip-setup-offer";
 
 /**
  * Where a sign-in lands: `returnTo` (home when absent), or, for a brand-new
