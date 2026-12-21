@@ -14,6 +14,13 @@ const trip = (over: Partial<Trip> = {}): Trip =>
     ...over,
   }) as unknown as Trip;
 
+const now = new Date("2026-12-01T00:00:00Z");
+const dayOf = (marks: string[]) => ({
+  id: "d1",
+  dayNumber: 1,
+  stops: marks.map((mark, i) => ({ id: `s${i}`, mark })),
+});
+
 const bm = (id: string, title: string, session_id?: string) => ({
   id,
   title,
@@ -212,5 +219,19 @@ describe("drafts on Saved", () => {
       [],
     );
     expect(ids(out)).toEqual([]);
+  });
+});
+
+describe("progress on a row", () => {
+  it("a kept trip's row carries its progress line when the switch is on", () => {
+    const t = trip({
+      savedAt: "2026-01-01T00:00:00.000Z",
+      days: [dayOf(["done", "open"])] as never,
+    });
+    expect(tripsToSaved([t], { progress: true, now })[0].progress).toBe("1 of 2 seen");
+    expect(tripsToSaved([t])[0].progress).toBeUndefined();
+    expect(composeTripRows([t], [], [], [], [], { progress: true, now }).trips[0].progress).toBe(
+      "1 of 2 seen",
+    );
   });
 });

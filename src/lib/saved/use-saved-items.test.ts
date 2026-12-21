@@ -35,6 +35,7 @@ vi.mock("~/lib/api/itineraries", () => ({
     data: { itineraries: state.cloud },
   }),
 }));
+vi.mock("~/lib/api/entitlements", () => ({ useTripProgress: () => () => false }));
 vi.mock("~/lib/api/trip-capability", () => ({
   useTripTracking: () => () => {
     flip.version?.();

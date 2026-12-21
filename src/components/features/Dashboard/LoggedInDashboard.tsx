@@ -4,6 +4,7 @@
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { useFavoritesList } from "~/lib/api/favorites";
 import { useTrips } from "~/lib/api/trips";
+import { useTripProgress } from "~/lib/api/entitlements";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { pickNextTrip } from "~/lib/dashboard/next-trip";
 import { pickToday } from "~/lib/dashboard/today";
@@ -34,7 +35,10 @@ export default function LoggedInDashboard() {
   const favoritesQuery = useFavoritesList();
 
   const tracking = useTripTracking();
-  const next = createMemo(() => pickNextTrip(tripsQuery.data ?? [], new Date(), tracking()));
+  const progressOn = useTripProgress();
+  const next = createMemo(() =>
+    pickNextTrip(tripsQuery.data ?? [], new Date(), tracking(), { progress: progressOn() }),
+  );
   // On a trip day, today leads and the prompt box follows.
   const today = createMemo(() => pickToday(tripsQuery.data ?? [], new Date()));
   const settled = () => !tripsQuery.isLoading && !favoritesQuery.isLoading;

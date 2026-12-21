@@ -11,6 +11,8 @@ import {
   type Trip,
   type TripFilter,
 } from "~/lib/api/trips";
+import { useTripProgress } from "~/lib/api/entitlements";
+import { cardProgressLine } from "~/lib/trips/progress";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
 import { Button } from "~/ui/button";
@@ -37,6 +39,7 @@ const asFilter = (v: unknown): TripFilter => (v === "drafts" || v === "deleted" 
 export default function TripsList() {
   const qc = useQueryClient();
   const tracking = useTripTracking();
+  const progressOn = useTripProgress();
   const [params, setParams] = useSearchParams();
   const [renaming, setRenaming] = createSignal<string>();
   const setKept = useSetTripKept();
@@ -194,7 +197,12 @@ export default function TripsList() {
                   href={`/trips/${trip.id}`}
                   class="group block min-h-52 overflow-hidden loci-card-interactive rounded-xl"
                 >
-                  <CardBody trip={trip} index={index()} menu={chips() && !trip.owner}>
+                  <CardBody
+                    trip={trip}
+                    index={index()}
+                    menu={chips() && !trip.owner}
+                    progress={progressOn() ? cardProgressLine(trip, new Date()) : undefined}
+                  >
                     <span class="grid h-9 w-9 place-items-center rounded-full border border-border transition group-hover:border-accent group-hover:bg-accent group-hover:text-accent-foreground">
                       <ArrowRight class="h-4 w-4" />
                     </span>
@@ -246,6 +254,8 @@ function CardBody(props: {
   index: number;
   /** The row has a menu at the top right; only then does the header make room for it. */
   menu?: boolean;
+  /** "7 of 12 seen", under the city; none when trip progress is off or nothing was ticked. */
+  progress?: string;
   /** The control at the bottom right: the arrow on a link, Restore on a deleted row. */
   children: unknown;
 }) {
@@ -264,6 +274,11 @@ function CardBody(props: {
         <MapPin class="h-4 w-4 text-accent" />
         {props.trip.cityName || "Open route"}
       </div>
+      <Show when={props.progress}>
+        <p class="mt-2 font-coord text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+          {props.progress}
+        </p>
+      </Show>
       <Show when={props.trip.owner}>
         {(o) => <p class="mt-2 text-sm text-muted-foreground">Planning with {o().displayName}</p>}
       </Show>

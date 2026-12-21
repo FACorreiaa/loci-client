@@ -9,6 +9,7 @@ vi.mock("~/lib/connect-transport", () => ({ transport: {} }));
 
 const h = vi.hoisted(() => ({
   capability: "new" as "new" | "old" | "unknown",
+  progressOn: false,
   filterParam: undefined as string | undefined,
   resetParam: () => {},
   requests: [] as { filter: unknown; includeMember: boolean }[],
@@ -41,6 +42,10 @@ vi.mock("@solidjs/router", async () => {
   };
 });
 vi.mock("~/lib/api/trip-capability", () => ({ useTripTracking: () => () => h.capability }));
+vi.mock("~/lib/api/entitlements", async (orig) => ({
+  ...(await orig<typeof import("~/lib/api/entitlements")>()),
+  useTripProgress: () => () => h.progressOn,
+}));
 vi.mock("~/components/features/Globe/TripGlobe", () => ({ default: () => null }));
 vi.mock("~/components/recap/YearInReviewBanner", () => ({ default: () => null }));
 vi.mock("~/lib/api/trips", async (orig) => {
@@ -78,6 +83,12 @@ const trip = (id: string, over: Record<string, unknown> = {}) =>
     savedAt: "2026-12-01T10:00:00Z",
     ...over,
   }) as unknown as Trip;
+
+const dayOf = (marks: string[]) => ({
+  id: "d1",
+  dayNumber: 1,
+  stops: marks.map((mark, i) => ({ id: `s${i}`, mark })),
+});
 
 let host: HTMLDivElement;
 let dispose: () => void;
@@ -128,6 +139,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   h.capability = "new";
+  h.progressOn = false;
   h.filterParam = undefined;
   h.resetParam();
   h.requests = [];
@@ -271,5 +283,21 @@ describe("My trips", () => {
     expect(chip("Restore")).toBeDefined();
     expect(text()).toContain("Deleted trips are removed after 30 days.");
     expect(host.querySelector('[aria-label="Trip actions"]')).toBeNull();
+  });
+
+  it("a card says how much of the trip was seen", async () => {
+    h.progressOn = true;
+    h.db.kept = [trip("t1", { days: [dayOf(["done", "open"])] })];
+    mount();
+    await flush();
+    expect(text()).toContain("1 of 2 seen");
+  });
+
+  it("a card says nothing of it with the switch off", async () => {
+    h.progressOn = false;
+    h.db.kept = [trip("t1", { days: [dayOf(["done", "open"])] })];
+    mount();
+    await flush();
+    expect(text()).not.toContain("seen");
   });
 });

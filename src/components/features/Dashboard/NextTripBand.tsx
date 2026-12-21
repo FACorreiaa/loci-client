@@ -5,11 +5,13 @@ import {
   daysUntil,
   tripCoords,
   tripDateRange,
+  stopsLeft,
   tripStopCount,
   untilLabel,
   type NextTrip,
 } from "~/lib/dashboard/next-trip";
 import { plural } from "~/lib/dashboard/format";
+import { pickUpHref } from "~/lib/trips/pick-up-href";
 import NextTripWeather from "./NextTripWeather";
 
 interface Props {
@@ -20,7 +22,8 @@ export default function NextTripBand(props: Props) {
   const trip = () => props.next.trip;
 
   const kicker = () => {
-    if (props.next.kind === "latest-kept") return "continue your latest trip";
+    if (props.next.kind === "pick-up" || props.next.kind === "latest-kept")
+      return "continue your latest trip";
     if (props.next.kind === "latest-updated") return "latest route";
     const label = untilLabel(daysUntil(trip(), new Date()));
     return label ? `next trip · ${label}` : "next trip";
@@ -33,10 +36,16 @@ export default function NextTripBand(props: Props) {
     [
       tripDateRange(trip()),
       plural(trip().days.length, "day"),
-      plural(tripStopCount(trip()), "stop"),
+      props.next.kind === "pick-up"
+        ? `${stopsLeft(trip())} left`
+        : plural(tripStopCount(trip()), "stop"),
     ]
       .filter(Boolean)
       .join(" · ");
+
+  const pickUp = () => props.next.kind === "pick-up";
+  const href = () => (pickUp() ? pickUpHref(trip().id) : `/trips/${trip().id}`);
+  const label = () => (pickUp() ? "Pick up where you left off" : "Open");
 
   const coords = createMemo(() => tripCoords(trip()));
 
@@ -53,10 +62,10 @@ export default function NextTripBand(props: Props) {
             {meta()}
           </p>
           <a
-            href={`/trips/${trip().id}`}
+            href={href()}
             class="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline active:scale-[0.98]"
           >
-            Open
+            {label()}
             <ArrowRight class="h-4 w-4" aria-hidden="true" />
           </a>
         </div>

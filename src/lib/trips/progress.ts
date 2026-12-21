@@ -201,4 +201,4 @@ export function dayIdOfStop(trip: Pick<Trip, "days">, stopId: string): string | 
   return trip.days.find((d) => d.stops.some((s) => s.id === stopId))?.id;
 }
 
-export const pickUpHref = (tripId: string): string => `/trips/${tripId}?view=left`;
+export { pickUpHref } from "./pick-up-href";

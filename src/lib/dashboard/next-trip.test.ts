@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Trip, TripDay } from "~/lib/api/trips";
+import type { Trip, TripDay, TripStop } from "~/lib/api/trips";
 import { TripPace } from "@buf/loci_loci-proto.bufbuild_es/loci/trip/trip_pb.js";
 import { pickToday } from "./today";
 import {
@@ -249,4 +249,70 @@ describe("otherTrips", () => {
     expect(otherTrips(trips, undefined)).toHaveLength(4);
     expect(otherTrips(trips, undefined, 10)).toHaveLength(5);
   });
+});
+
+const day = (stops: Partial<TripStop>[]): TripDay => ({
+  id: "d1",
+  dayNumber: 1,
+  stops: stops.map((s, i) => ({
+    id: `s${i}`,
+    poiId: "",
+    name: `S${i}`,
+    notes: "",
+    orderIndex: i,
+    ...s,
+  })) as TripStop[],
+});
+
+const ticked = (id: string, at: string, extra = {}) =>
+  makeTrip({
+    id,
+    savedAt: "2026-01-01T00:00:00Z",
+    days: [day([{ mark: "done", statusAt: at }, { mark: "open" }])],
+    ...extra,
+  });
+
+describe("pick up (decision 8)", () => {
+  it("an upcoming trip still wins", () => {
+    const ahead = makeTrip({ id: "ahead", dates: ["2026-09-20"] });
+    expect(
+      pickNextTrip([ticked("old", "2026-03-03T10:00:00Z"), ahead], now, "new", { progress: true })
+        ?.kind,
+    ).toBe("upcoming");
+  });
+  it("with nothing upcoming, the most recently ticked unfinished trip", () => {
+    const got = pickNextTrip(
+      [ticked("a", "2026-03-03T10:00:00Z"), ticked("b", "2026-05-01T10:00:00Z")],
+      now,
+      "new",
+      { progress: true },
+    );
+    expect(got).toMatchObject({ kind: "pick-up", trip: { id: "b" } });
+  });
+  it("a finished trip never takes the band, even with skips left", () => {
+    const fin = makeTrip({
+      id: "fin",
+      savedAt: "2026-01-01T00:00:00Z",
+      finishedAt: "2026-06-01T10:00:00Z",
+      days: [day([{ mark: "done", statusAt: "2026-06-01T10:00:00Z" }, { mark: "skipped" }])],
+    });
+    expect(pickNextTrip([fin], now, "new", { progress: true })?.kind).toBe("latest-kept");
+  });
+  it("a trip with no ticks, or nothing left, is not picked up", () => {
+    const none = makeTrip({
+      id: "none",
+      savedAt: "2026-01-01T00:00:00Z",
+      days: [day([{ mark: "open" }])],
+    });
+    expect(pickNextTrip([none], now, "new", { progress: true })?.kind).toBe("latest-kept");
+  });
+  it("someone else's trip and a draft are not picked up", () => {
+    const theirs = ticked("theirs", "2026-05-01T10:00:00Z", { owner: { id: "u2" } as never });
+    const draft = ticked("draft", "2026-05-01T10:00:00Z", { savedAt: undefined });
+    expect(pickNextTrip([theirs, draft], now, "new", { progress: true })?.kind).not.toBe("pick-up");
+  });
+  it("with the switch off the pick is what it was", () =>
+    expect(pickNextTrip([ticked("a", "2026-03-03T10:00:00Z")], now, "new")?.kind).toBe(
+      "latest-kept",
+    ));
 });
