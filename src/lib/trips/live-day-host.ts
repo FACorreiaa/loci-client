@@ -145,6 +145,28 @@ export function withStopMark<T extends Pick<Trip, "days">>(
   };
 }
 
+/** The trip with these stops ticked as seen before: what a bulk "Mark them seen" does to the page's copy. */
+export function withSeenStops<T extends Pick<Trip, "days">>(
+  trip: T,
+  stopIds: readonly string[],
+  at: string = new Date().toISOString(),
+): T {
+  const ids = new Set(stopIds);
+  return {
+    ...trip,
+    days: trip.days.map((d) =>
+      d.stops.some((s) => ids.has(s.id))
+        ? {
+            ...d,
+            stops: d.stops.map((s) =>
+              ids.has(s.id) ? { ...s, mark: "done", fromHistory: true, statusAt: at } : s,
+            ),
+          }
+        : d,
+    ),
+  };
+}
+
 /**
  * The trip without what a tick changes: the marks, the day a last tick
  * finishes, and the draft the first one keeps. Two trips that differ only by

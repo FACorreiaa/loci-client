@@ -6,6 +6,7 @@ import {
   mayApplySuggestions,
   rememberTrip,
   tripEdits,
+  tripKeys,
   useTrip,
   type Trip,
 } from "~/lib/api/trips";
@@ -50,6 +51,7 @@ import {
   holdsSession,
   openingDayId,
   viewFromParam,
+  withSeenStops,
   withStopMark,
   type TripViewName,
 } from "~/lib/trips/live-day-host";
@@ -582,6 +584,14 @@ export default function TripEditor() {
     commentsShown,
     markStop: (input) => dayApi.markStop(input),
     markSaved,
+    seenMarked: (ids) => {
+      queryClient.setQueryData(tripKeys.detail(params.id!), (old: Trip | undefined) =>
+        old ? withSeenStops(old, ids) : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: tripKeys.detail(params.id!) });
+      void queryClient.invalidateQueries({ queryKey: tripKeys.progress(params.id!) });
+      void queryClient.invalidateQueries({ queryKey: tripKeys.list() });
+    },
     reread: () => dayApi.fetchTrip(params.id!),
     editing,
     setEditing,

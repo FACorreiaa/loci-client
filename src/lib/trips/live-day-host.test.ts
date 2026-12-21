@@ -13,6 +13,7 @@ import {
   openingDayId,
   planOf,
   viewFromParam,
+  withSeenStops,
   withStopMark,
 } from "./live-day-host";
 
@@ -242,5 +243,19 @@ describe("fixFromParam", () => {
     expect(fixFromParam("raining")).toBeUndefined();
     expect(fixFromParam(undefined)).toBeUndefined();
     expect(fixFromParam(["rain"])).toBeUndefined();
+  });
+
+  it("withSeenStops ticks the stops as seen before", () => {
+    const t = withSeenStops(
+      tripWith({ stops: [{ id: "s1" }, { id: "s2" }] }),
+      ["s2"],
+      "2026-12-17T12:00:00.000Z",
+    );
+    expect(t.days[0].stops[0].mark).toBeUndefined();
+    expect(t.days[0].stops[1]).toMatchObject({
+      mark: "done",
+      fromHistory: true,
+      statusAt: "2026-12-17T12:00:00.000Z",
+    });
   });
 });

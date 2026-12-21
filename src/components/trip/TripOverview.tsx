@@ -52,8 +52,20 @@ import {
 import PlacePicker from "~/components/trip/PlacePicker";
 import TripHero from "~/components/trip/TripHero";
 import TripProgressLine from "~/components/trip/TripProgressLine";
-import { earnedLine, progressLine, progressOf, stampOf } from "~/lib/trips/progress";
-import { useTripProgressExtras } from "~/lib/api/trip-progress";
+import {
+  beenHereLabel,
+  dayIdOfStop,
+  earnedLine,
+  progressLine,
+  progressOf,
+  stampOf,
+} from "~/lib/trips/progress";
+import SeenBeforeLine from "~/components/trip/SeenBeforeLine";
+import { useTripProgressExtras, tripProgressApi } from "~/lib/api/trip-progress";
+import { toastForFinish } from "~/lib/trips/mark-toast";
+import { celebrateUnlocks, achievementKeys } from "~/lib/api/achievements";
+import { TRIP_EDIT_UNDO_TTL_MS } from "~/lib/trips/apply-trip-edit";
+import { noteTripProgressOff } from "~/lib/api/entitlements";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useTripTracking } from "~/lib/api/trip-capability";
 import { deleteTripWithUndo } from "~/lib/trips/delete-with-undo";
@@ -128,6 +140,8 @@ export interface TripPage {
   commentsShown: (newest: string) => void;
   markStop: LiveDayApi["markStop"];
   markSaved: (stopId: string, mark: StopMark) => void;
+  /** A bulk "Mark them seen" landed: these stops are done, from history. */
+  seenMarked: (stopIds: string[]) => void;
   reread: () => Promise<unknown>;
   editing: () => boolean;
   setEditing: (on: boolean) => void;
@@ -501,6 +515,65 @@ export default function TripOverview(props: { page: TripPage }) {
   );
   const markOf = (stopId: string): StopMark =>
     marks.shown(stopId, serverMarks().get(stopId) ?? "open");
+  // Open or skipped stops the owner has seen on another trip.
+  const seenBefore = createMemo(() => {
+    if (!extras.isSuccess || !page.progressOn() || !isOwner()) return new Map<string, string>();
+    const here = serverMarks();
+    return new Map(
+      (extras.data?.seenBefore ?? [])
+        .filter((s) => here.has(s.stopId) && markOf(s.stopId) !== "done")
+        .map((s) => [s.stopId, beenHereLabel(s.visitedAt)] as const),
+    );
+  });
+  // An unsent reopen must not keep saying "Seen before".
+  const fromHistoryOf = (stopId: string): boolean =>
+    markOf(stopId) === "done" &&
+    trip()?.days.some((d) => d.stops.some((s) => s.id === stopId && s.fromHistory)) === true;
+  const [seenBusy, setSeenBusy] = createSignal(false);
+  const markSeen = async () => {
+    const t = trip();
+    if (!t || seenBusy()) return;
+    setSeenBusy(true);
+    try {
+      await marks.flush();
+      const res = await tripProgressApi.markSeen({
+        tripId: t.id,
+        stopIds: [...seenBefore().keys()],
+      });
+      marks.drop(res.markedStopIds);
+      if (res.markedStopIds.length > 0) page.seenMarked(res.markedStopIds);
+      celebrateUnlocks(res.unlocked);
+      if (res.unlocked.length > 0) {
+        void queryClient.invalidateQueries({ queryKey: achievementKeys.all });
+      }
+      if (res.markedStopIds.length > 0) {
+        const undo = () => {
+          for (const id of res.markedStopIds) {
+            const dayId = trip() ? dayIdOfStop(trip()!, id) : undefined;
+            if (dayId) marks.set(dayId, id, "open");
+          }
+        };
+        showToast({
+          id: `seen-${t.id}`,
+          title: `${res.markedStopIds.length} marked seen`,
+          ttlMs: TRIP_EDIT_UNDO_TTL_MS,
+          action: { label: "Undo", run: undo },
+        });
+        toastForFinish(res, { tripId: t.id, tripTitle: t.title, progressOn: true });
+      } else {
+        void extras.refetch();
+      }
+    } catch (err) {
+      if (!noteTripProgressOff(queryClient, err)) {
+        showToast({
+          id: `seen-${t.id}`,
+          title: "We couldn't mark those places. Nothing was changed.",
+        });
+      }
+    } finally {
+      setSeenBusy(false);
+    }
+  };
   const dayWithMarks = (day: TripDay): TripDay => ({
     ...day,
     completedAt: trip()?.days.find((d) => d.id === day.id)?.completedAt,
@@ -748,6 +821,13 @@ export default function TripOverview(props: { page: TripPage }) {
               <TripPreferences constraints={t.constraints} onChange={updateConstraints} />
             </Show>
 
+            <SeenBeforeLine
+              count={seenBefore().size}
+              busy={seenBusy()}
+              online={online()}
+              onMark={() => void markSeen()}
+            />
+
             <For each={t.days}>
               {(day) => (
                 <>
@@ -792,6 +872,8 @@ export default function TripOverview(props: { page: TripPage }) {
                           <TripStopRow
                             stop={stop}
                             mark={markOf(stop.id)}
+                            seenBefore={seenBefore().get(stop.id)}
+                            fromHistory={fromHistoryOf(stop.id)}
                             index={i()}
                             isFirst={i() === 0}
                             isLast={i() === day.stops.length - 1}

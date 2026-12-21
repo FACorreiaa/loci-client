@@ -5,6 +5,7 @@ import { render } from "@solidjs/web";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { expectNoStrays, stubMapbox, type MapboxStub } from "~/test/mapbox-stub";
 
 const h = vi.hoisted(() => ({
@@ -1469,5 +1470,140 @@ describe("trip page: ?view=left", () => {
     click(row("s4").querySelector(".ld-tick"));
     await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
     expect(calls("MarkStop")[0].message).toMatchObject({ tripId: "t1", dayId: "d2", stopId: "s4" });
+  });
+});
+
+const overviewRow = (id: string) => host.querySelector<HTMLElement>(`main [data-stop-id="${id}"]`)!;
+const seenLine = () => host.querySelector<HTMLElement>('[data-testid="seen-before"]');
+// What the server then holds: the marked stops done from history. With
+// nothing left the page's finish heal asks and reads the trip again.
+const readAfterSeen = (marked: string[]) => {
+  const base = answer(6n);
+  h.answers.GetTrip = {
+    ...base,
+    days: base.days.map((d) => ({
+      ...d,
+      stops: d.stops.map((s) =>
+        marked.includes(s.id)
+          ? { ...s, status: TripStopStatus.DONE, fromHistory: true }
+          : s.id === "s2"
+            ? { ...s, status: TripStopStatus.DONE }
+            : s.id === "s3"
+              ? { ...s, status: TripStopStatus.SKIPPED }
+              : s,
+      ),
+    })),
+  };
+};
+
+const tapMarkThem = async () => {
+  await vi.waitFor(() => expect(seenLine()).not.toBeNull());
+  click(seenLine()!.querySelector("button"));
+};
+
+describe("trip page: been here", () => {
+  beforeEach(() => {
+    signInAs("u1");
+    h.progressOn = true;
+    h.search = { view: "overview" };
+    h.trip = makeTrip({
+      days: [
+        day(1, [
+          stop("s1", 0),
+          stop("s2", 1, { mark: "done" }),
+          stop("s3", 2, { mark: "skipped" }),
+        ]),
+        day(2, [stop("s4", 0)]),
+      ],
+    });
+    h.answers.GetTripProgress = {
+      seenBefore: [
+        { stopId: "s1", visitedAt: timestampFromDate(new Date("2026-03-14T12:00:00Z")) },
+        { stopId: "s2" },
+        { stopId: "s3" },
+        { stopId: "s4" },
+      ],
+    };
+  });
+  it("an open stop seen elsewhere says Been here with the month; a done one never does", async () => {
+    await mountOverview();
+    await vi.waitFor(() => expect(overviewRow("s1").textContent).toContain("Been here · Mar 2026"));
+    expect(overviewRow("s2").textContent).not.toContain("Been here");
+    expect(seenLine()!.textContent).toContain("You've already seen 3 of these places.");
+  });
+  it("sends the ids shown, and the toast counts what the server marked", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: ["s1", "s4"] };
+    readAfterSeen(["s1", "s4"]);
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("2 marked seen"));
+    expect(calls("MarkSeenStops").map((c) => c.message)).toMatchObject([
+      { tripId: "t1", stopIds: ["s1", "s3", "s4"] },
+    ]);
+    expect(overviewRow("s1").textContent).toContain("Seen before");
+    expect(overviewRow("s2").textContent).toContain("Walked");
+    expect(overviewRow("s3").textContent).not.toContain("Seen before");
+  });
+  it("Undo reopens exactly the marked stops, each on its own day", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: ["s1", "s4"] };
+    readAfterSeen(["s1", "s4"]);
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() => expect(toasts.some((t) => t.id === "seen-t1")).toBe(true));
+    await toasts.find((t) => t.id === "seen-t1")!.action!.run!();
+    settle();
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(2));
+    expect(
+      calls("MarkStop").map((c) => [c.message.dayId, c.message.stopId, c.message.status]),
+    ).toEqual([
+      ["d1", "s1", TripStopStatus.OPEN],
+      ["d2", "s4", TripStopStatus.OPEN],
+    ]);
+  });
+  it("with nothing marked there is no toast and the line is read again", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: [] };
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() => expect(calls("GetTripProgress")).toHaveLength(2));
+    expect(toasts).toHaveLength(0);
+  });
+  it("a finish from the bulk mark says Trip finished once", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: ["s1"], tripFinished: true };
+    readAfterSeen(["s1"]);
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
+    expect(toasts.filter((t) => t.title === "Trip finished")).toHaveLength(1);
+  });
+  it("Unimplemented hides the line and the suffixes at once, with no toast", async () => {
+    h.failOn = { MarkSeenStops: new ConnectError("off", Code.Unimplemented) };
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() => expect(seenLine()).toBeNull());
+    expect(text()).not.toContain("Been here");
+    expect(toasts).toHaveLength(0);
+  });
+  it("another failure says so and changes nothing", async () => {
+    h.failOn = { MarkSeenStops: new ConnectError("x", Code.Internal) };
+    await mountOverview();
+    await tapMarkThem();
+    await vi.waitFor(() =>
+      expect(toasts.map((t) => t.title)).toContain(
+        "We couldn't mark those places. Nothing was changed.",
+      ),
+    );
+    expect(overviewRow("s1").textContent).not.toContain("Seen before");
+  });
+  it("a co-planner sees none of it, and nothing is asked", async () => {
+    h.trip = {
+      ...(h.trip as object),
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+    };
+    await mountOverview();
+    expect(seenLine()).toBeNull();
+    expect(text()).not.toContain("Been here");
+    expect(calls("GetTripProgress")).toHaveLength(0);
   });
 });
