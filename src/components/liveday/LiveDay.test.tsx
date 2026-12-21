@@ -205,12 +205,14 @@ const mount = (
     access?: LiveDayAccess;
     location?: LiveLocation;
     trip?: Trip;
-    online?: boolean;
+    /** A value, or an accessor to take the connection away and give it back. */
+    online?: boolean | (() => boolean);
     orderTools?: boolean;
     loadPlaces?: () => Promise<DayPlace[]>;
     fixDay?: LiveDayApi["fixDay"];
     fixPreset?: LiveDayProps["fixPreset"];
     leftovers?: LiveDayProps["leftovers"];
+    onOverview?: () => void;
   } = {},
 ) => {
   const [trip, setTrip] = createSignal(opts.trip ?? makeTrip());
@@ -234,7 +236,7 @@ const mount = (
               })),
             }))
           }
-          online={opts.online ?? true}
+          online={typeof opts.online === "function" ? opts.online() : (opts.online ?? true)}
           orderTools={opts.orderTools}
           loadPlaces={opts.loadPlaces}
           location={opts.location ?? makeLocation().location}
@@ -242,6 +244,7 @@ const mount = (
           fetchLegs={() => Promise.reject(new Error("no network in tests"))}
           fixPreset={opts.fixPreset}
           leftovers={opts.leftovers}
+          onOverview={opts.onOverview}
         />
       </QueryClientProvider>
     ),
@@ -1406,9 +1409,45 @@ describe("LiveDay: left to see", () => {
       (trip, id) => withStopMark(trip, id, "done"),
       twoCities(),
     );
-    mount({ trip: none, leftovers: { onCity } });
+    mount({ trip: none, leftovers: { onCity }, onOverview: vi.fn() });
     await vi.waitFor(() => expect(host.textContent).toContain("Nothing left to see"));
     expect(names()).toEqual([]);
+    // Nothing left keeps the way to Overview.
+    expect(host.querySelector('[data-testid="ld-overview"]')).not.toBeNull();
+  });
+  it("keeps a tick made offline on the device, then sends it with its stop's own day and time", async () => {
+    signInAs("ana");
+    // The connection is gone: the tick's one try fails, and it waits on the device.
+    api.markStop.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const [net, setNet] = createSignal(false);
+    await open({ online: net });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const tickedAt = new Date("2026-12-17T10:00:00Z").getTime();
+    vi.setSystemTime(tickedAt);
+    // f is on day 3: neither the walk's own "left:" day nor the screen's opening day.
+    click(row("f").querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(api.markStop).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(host.textContent).toContain("Ticks are kept on this device and sent later.");
+    const kept = Object.keys(localStorage).filter((k) => k.startsWith("loci.liveday.marks"));
+    expect(kept).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem(kept[0])!)).toMatchObject({
+      dayId: "d3",
+      status: "done",
+      at: tickedAt,
+    });
+    // Back online half an hour later: the kept tick goes out with the time it was made.
+    vi.setSystemTime(tickedAt + 30 * 60_000);
+    setNet(true);
+    flush();
+    await vi.waitFor(() => expect(api.markStop).toHaveBeenCalledTimes(2));
+    const sent = { tripId: "t1", dayId: "d3", stopId: "f", status: "done", markedAt: tickedAt };
+    expect(api.markStop).toHaveBeenNthCalledWith(1, sent);
+    expect(api.markStop).toHaveBeenNthCalledWith(2, sent);
+    await vi.waitFor(() => {
+      flush();
+      expect(host.textContent).not.toContain("kept on this device");
+    });
   });
   it("reports the walk as left, with no day number and no city", async () => {
     captured.calls.length = 0;
