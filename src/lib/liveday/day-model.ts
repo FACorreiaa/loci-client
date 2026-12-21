@@ -20,7 +20,7 @@ import { positionOf } from "./estimate";
 
 export { positionOf };
 
-const cityOf = (trip: Trip, day: TripDay) => day.cityName || trip.cityName || undefined;
+export const cityOf = (trip: Trip, day: TripDay) => day.cityName || trip.cityName || undefined;
 
 const isLocked = (stop: SourceStop) => stop.locked === true;
 

@@ -33,6 +33,8 @@ export interface LiveStop {
   /** The position could not be trusted: see `isDoubtful` in day-model.ts. */
   doubtful: boolean;
   city?: string;
+  /** Skipped on an earlier walk, offered again by the leftovers walk. */
+  comeBack?: boolean;
 }
 
 export interface LiveHotel {
