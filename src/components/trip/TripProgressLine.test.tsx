@@ -73,9 +73,9 @@ describe("TripProgressLine", () => {
     const a = host.querySelector("a")!;
     expect(a.getAttribute("href")).toBe("/achievements");
     expect(a.textContent).toBe("Earned here: Unfinished Business · Trailhead Silver");
-    // A 44 px target, its extra height taken back by margins so the line sits where it did.
-    expect(a.classList).toContain("min-h-11");
-    expect(a.classList).toContain("inline-flex");
-    expect(a.classList).toContain("-my-3");
+    // A 44 px target (8 + 20 + 16) from padding, taken back by margins so the line sits where
+    // it did; padding, not a min height, so a wrapped line still grows its row.
+    for (const c of ["pt-2", "pb-4", "-mt-2", "-mb-4"]) expect(a.classList).toContain(c);
+    expect(a.classList).not.toContain("min-h-11");
   });
 });
