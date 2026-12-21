@@ -21,7 +21,12 @@ import TripOverviewView from "~/components/trip/TripOverviewView";
 import { hasShutStop } from "~/lib/stop-check";
 import { flattenCommentPages, useTripComments } from "~/lib/api/trip-comments";
 import { fixDayApi, type FixChip } from "~/lib/api/fix-day";
-import { useFixMyDay, useFixMyDayKnown, useTripProgress } from "~/lib/api/entitlements";
+import {
+  useFixMyDay,
+  useFixMyDayKnown,
+  useTripProgress,
+  useTripProgressKnown,
+} from "~/lib/api/entitlements";
 import { todayOf } from "~/lib/dashboard/today";
 import { fixChipsFor } from "~/lib/fixday/eligible";
 import { useTripProposals } from "~/lib/api/trip-proposals";
@@ -36,7 +41,9 @@ import {
   useStopOrderSupport,
 } from "~/lib/api/stop-order";
 import {
+  allowedView,
   chooseView,
+  cityFromParam,
   dayAccessOf,
   dayIdFromParam,
   fixFromParam,
@@ -221,6 +228,7 @@ export default function TripEditor() {
   const fixOn = useFixMyDay();
   const fixKnown = useFixMyDayKnown();
   const tripProgressOn = useTripProgress();
+  const progressKnown = useTripProgressKnown();
   // Held with the trip it was taken for: another trip in this same mounted
   // route drops it. Cleared when the traveller leaves the day it opened on.
   const [heldPreset, setFixPreset] = createSignal<
@@ -292,12 +300,21 @@ export default function TripEditor() {
     return t ? dayIdFromParam(t, searchParams.day) : undefined;
   };
   const dayId = () => askedDayId() ?? opening()?.dayId ?? trip()?.days[0]?.id;
+  /**
+   * The view the link asks for and may have. `?view=left` (the leftovers walk)
+   * is the owner's with the switch on; for anyone else it is a plain link.
+   */
+  const askedView = () =>
+    allowedView(viewFromParam(searchParams.view), {
+      owner: isOwner(),
+      progressOn: tripProgressOn(),
+    });
   // A co-planner's suggestion is announced with a plain link to the trip, and
   // only Overview shows it. So for an owner who may have some, a plain link
   // waits for the answer before it opens on anything: never long, never
   // offline, and never again once the trip is on screen.
   const linkSays = () =>
-    viewFromParam(searchParams.view) !== undefined ||
+    askedView() !== undefined ||
     typeof searchParams.swap === "string" ||
     fixPending() ||
     hasFragment() ||
@@ -356,11 +373,17 @@ export default function TripEditor() {
     const t = trip();
     if (!t || !dayId()) return "overview";
     const begun = started();
-    return viewFromParam(searchParams.view) ?? (begun?.id === t.id ? begun.view : "overview");
+    return askedView() ?? (begun?.id === t.id ? begun.view : "overview");
   });
-  /** The trip is here, but not yet what its link opens on. */
+  /**
+   * The trip is here, but not yet what its link opens on. A walk's link waits
+   * for the switch: it must not flash another view first.
+   */
   const undecided = () =>
-    !!trip() && (fixPending() || (!viewFromParam(searchParams.view) && !started()));
+    !!trip() &&
+    (fixPending() ||
+      (searchParams.view === "left" && !progressKnown()) ||
+      (!askedView() && !started()));
 
   // ---- comments read, for the count on the day screen ----
   const account = () => (holdsSession(!!user(), getAuthToken()) ? currentOfflineUserId() : null);
@@ -384,7 +407,7 @@ export default function TripEditor() {
   const showView = (next: TripViewName) => {
     // Leaving the day ends a link's preset: coming back must not open it again.
     if (next === "overview") setFixPreset(undefined);
-    setSearchParams({ view: next });
+    setSearchParams({ view: next, city: undefined });
   };
   /**
    * Another day, picked on the day screen. The view is written with it: the
@@ -395,7 +418,12 @@ export default function TripEditor() {
     // Another day ends a link's preset too: coming back must not open it again.
     setFixPreset(undefined);
     const day = trip()?.days.find((d) => d.id === id);
-    if (day) setSearchParams({ day: String(day.dayNumber), view: "day" }, { replace: true });
+    if (day) {
+      setSearchParams(
+        { day: String(day.dayNumber), view: "day", city: undefined },
+        { replace: true },
+      );
+    }
   };
 
   /**
@@ -538,9 +566,13 @@ export default function TripEditor() {
     proposals,
     isOwner,
     progressOn: tripProgressOn,
-    // Task 7 opens the walk here; until then it is the day screen.
+    // The walk picks its city itself: an old `?city=` must not choose it.
     get onPickUp() {
-      return isOwner() && tripProgressOn() ? () => showView("day") : undefined;
+      return isOwner() && tripProgressOn()
+        ? () => {
+            setSearchParams({ view: "left", city: undefined });
+          }
+        : undefined;
     },
     canSuggest,
     changes,
@@ -569,8 +601,9 @@ export default function TripEditor() {
   // every saved trip: a reorder must not remount the map.
   return (
     <Show
-      // A `?fix=` link is decided before either view is drawn (see `undecided`).
-      when={view() === "day" && !fixPending() ? trip() : undefined}
+      // A `?fix=` link, and a walk's before the switch answers, are decided
+      // before either view is drawn (see `undecided`).
+      when={(view() === "day" || view() === "left") && !undecided() ? trip() : undefined}
       fallback={
         <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
           <Show when={tripQuery.isLoading || undecided()}>
@@ -606,6 +639,16 @@ export default function TripEditor() {
           overviewWaiting={overviewWaiting()}
           aboveTabBar={!!user()}
           fixPreset={fixPreset()}
+          leftovers={
+            view() === "left"
+              ? {
+                  city: cityFromParam(searchParams.city),
+                  onCity: (key) => {
+                    setSearchParams({ city: key }, { replace: true });
+                  },
+                }
+              : undefined
+          }
         />
       )}
     </Show>

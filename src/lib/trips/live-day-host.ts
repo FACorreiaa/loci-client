@@ -9,7 +9,8 @@
 import type { FixChip } from "@/lib/api/fix-day";
 import type { Trip, TripDay } from "@/lib/api/trips";
 
-export type TripViewName = "day" | "overview";
+/** `left` is the leftovers walk: the day screen over one city's open and skipped stops. */
+export type TripViewName = "day" | "overview" | "left";
 export type TripDayAccess = "owner" | "read_only" | "signed_out";
 
 /** A day worth opening the day screen on: it has stops and is not spent travelling. */
@@ -40,7 +41,23 @@ export function dayIdFromParam(trip: Pick<Trip, "days">, param: unknown): string
 }
 
 export const viewFromParam = (param: unknown): TripViewName | undefined =>
-  param === "day" || param === "overview" ? param : undefined;
+  param === "day" || param === "overview" || param === "left" ? param : undefined;
+
+/** The city a `?city=` names, as the walk keys it. */
+export const cityFromParam = (param: unknown): string | undefined =>
+  typeof param === "string" && param !== "" ? param : undefined;
+
+/**
+ * The view a link may open. The walk is the owner's, and only with the switch
+ * on; for anyone else a `?view=left` link is a plain link.
+ */
+export function allowedView(
+  asked: TripViewName | undefined,
+  i: { owner: boolean; progressOn: boolean },
+): TripViewName | undefined {
+  if (asked === "left") return i.owner && i.progressOn ? "left" : undefined;
+  return asked;
+}
 
 const FIX_WORDS: Record<string, FixChip> = {
   late: "running_late",
@@ -57,8 +74,8 @@ export const fixFromParam = (param: unknown): FixChip | undefined =>
   typeof param === "string" && Object.hasOwn(FIX_WORDS, param) ? FIX_WORDS[param] : undefined;
 
 export interface ViewChoiceInput {
-  /** `?view=`, when the link says. */
-  asked?: TripViewName;
+  /** `?view=`, when the link says. The walk is decided before this is asked. */
+  asked?: Exclude<TripViewName, "left">;
   /**
    * The link points at something that lives in Overview: `?swap=`, or a
    * `#fragment`. It goes there unless the link says otherwise.
@@ -73,7 +90,7 @@ export interface ViewChoiceInput {
 }
 
 /** Day or Overview, for a link that may or may not say. */
-export function chooseView(input: ViewChoiceInput): TripViewName {
+export function chooseView(input: ViewChoiceInput): Exclude<TripViewName, "left"> {
   if (input.asked) return input.asked;
   if (input.pointsIntoOverview) return "overview";
   if (input.askedDay) return dayOpens(input.askedDay) ? "day" : "overview";

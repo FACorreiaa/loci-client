@@ -1379,3 +1379,95 @@ describe("trip page: progress", () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 });
+
+const twoCities = (over: Record<string, unknown> = {}) =>
+  makeTrip({
+    days: [
+      day(1, [stop("s1", 0), stop("s2", 1, { mark: "skipped" })]),
+      day(2, [stop("s4", 0, { latitude: 41.15, longitude: -8.61 })], { cityName: "Porto" }),
+    ],
+    ...over,
+  });
+describe("trip page: ?view=left", () => {
+  beforeEach(() => {
+    signInAs("u1");
+    h.progressOn = true;
+    h.trip = twoCities();
+  });
+  it("opens the walk for the owner with the switch on, on the city asked for", async () => {
+    h.search = { view: "left", city: "porto" };
+    await mountDay();
+    // Task 8 adds the title assertion
+    expect(rows()).toEqual(["s4"]);
+  });
+  it("waits for the switch before it draws anything", async () => {
+    h.search = { view: "left" };
+    h.progressKnown = false;
+    h.progressOn = false;
+    await mount();
+    settle();
+    expect(dayScreen()).toBeNull();
+    expect(text()).not.toContain("Lisbon weekend");
+    h.progressKnown = true;
+    h.progressOn = true;
+    h.bump();
+    // Task 8 adds the title assertion
+    await vi.waitFor(() => expect(rows()).toEqual(["s1", "s2"]));
+  });
+  it("is a plain link with the switch off", async () => {
+    h.search = { view: "left" };
+    h.progressOn = false;
+    await mountDay();
+    expect(text()).not.toContain("Left to see");
+    expect(rows()).toContain("s1"); // day 1, as the same link opens with no ?view=
+    // The walk would offer the skipped s2 again; day 1 keeps it folded.
+    expect(rows()).not.toContain("s2");
+  });
+  it("is a plain link for a co-planner", async () => {
+    h.search = { view: "left" };
+    h.trip = twoCities({
+      ...together,
+      owner: { id: "u2", displayName: "Ana" },
+      viewerRole: "co_planner",
+    });
+    await mountDay();
+    expect(text()).not.toContain("Left to see");
+    expect(rows()).not.toContain("s2");
+  });
+  it("the switch going off while the walk is open leaves a plain link, not an error", async () => {
+    h.search = { view: "left" };
+    await mountDay();
+    h.progressOn = false;
+    h.bump();
+    await vi.waitFor(() => expect(text()).not.toContain("Left to see"));
+    await vi.waitFor(() => expect(rows()).not.toContain("s2"));
+    expect(rows()).toContain("s1"); // day 1, as the same link opens with no ?view=
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  });
+  it("Pick up on Overview writes view=left and clears the city", async () => {
+    h.trip = twoCities({ days: [day(1, [seen("s1", 0), stop("s2", 1)])] });
+    h.search = { view: "overview", city: "porto" };
+    await mountOverview();
+    click(
+      [...host.querySelectorAll("button")].find((b) =>
+        b.textContent?.includes("Pick up where you left off"),
+      ),
+    );
+    expect(h.searchWrites.at(-1)).toEqual({
+      next: { view: "left", city: undefined },
+      replace: undefined,
+    });
+  });
+  it("the walk's city lands in the address without a new history entry", async () => {
+    h.search = { view: "left" };
+    await mountDay();
+    expect(h.searchWrites).toContainEqual({ next: { city: "lisbon" }, replace: true });
+  });
+  it("a tick in the walk is sent with the stop's own day", async () => {
+    h.search = { view: "left", city: "porto" };
+    await mountDay();
+    click(row("s4").querySelector(".ld-tick"));
+    await vi.waitFor(() => expect(calls("MarkStop")).toHaveLength(1));
+    expect(calls("MarkStop")[0].message).toMatchObject({ tripId: "t1", dayId: "d2", stopId: "s4" });
+  });
+});

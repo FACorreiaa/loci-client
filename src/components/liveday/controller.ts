@@ -17,6 +17,20 @@ import { liveDayOf, routeOf, type DayModelOptions } from "@/lib/liveday/day-mode
 import { isAborted, round5 } from "@/lib/liveday/directions";
 import { orderAfterOpenMove } from "@/lib/liveday/fold";
 import {
+  chooseLeftoverCity,
+  comeBackIds,
+  leftDayId,
+  leftoverCities,
+  leftoverEnd,
+  leftoverOrder,
+  leftoverOrderPlan,
+  leftoverStatus,
+  leftoverStops,
+  leftoversDayOf,
+  type LeftoverCity,
+  type LeftoverSession,
+} from "@/lib/liveday/leftovers";
+import {
   createLegCache,
   drawLegs,
   estimateLeg,
@@ -56,6 +70,7 @@ import {
   type TravelMode,
 } from "@/lib/liveday/types";
 import { logger } from "@/lib/logger";
+import { dayIdOfStop } from "@/lib/trips/progress";
 import { createTripMarks } from "./trip-marks";
 import type { LiveDayAccess, LiveDayApi, LiveLocation } from "./types";
 
@@ -75,6 +90,13 @@ export interface LiveDayInput {
   movedFar?: () => DayModelOptions["movedFar"];
   /** The server locks stops and suggests orders (see `useStopOrderSupport`). */
   orderTools?: () => boolean;
+  /**
+   * Present, the screen is the leftovers walk (see `LiveDayProps.leftovers`):
+   * `city` is the city key the host's link asks for.
+   */
+  leftovers?: () => { city?: string } | undefined;
+  /** The walk's city, chosen here or picked by the traveller: the host writes it down. */
+  onLeftCity?: (cityKey: string) => void;
   onTrip: (trip: Trip) => void;
   onMarkSaved?: (stopId: string, status: StopStatus) => void;
   /** Records a product event. No coordinates and no place names go in. */
@@ -111,6 +133,12 @@ const NOTICE_TEXT: Record<LiveNotice["kind"], string> = {
 
 const pointKey = (c: Coord) => `${round5(c.latitude)},${round5(c.longitude)}`;
 
+/** The longest the walk waits for the server's order before it opens in trip order. */
+export const ORDER_WAIT_MS = 3000;
+
+/** The walk with no city: the trip had nothing left as it opened. */
+const NOWHERE_LEFT = "left:";
+
 export function createLiveDay(p: LiveDayInput) {
   // The lib modules call back from timers and promises. Each callback bumps
   // this, and every memo that asks them something reads it first.
@@ -123,8 +151,15 @@ export function createLiveDay(p: LiveDayInput) {
 
   const tripId = createMemo(() => p.trip().id);
   const canEdit = createMemo(() => p.access() === "owner");
-  /** Reordering needs the server; ticks do not (they wait on the device). */
-  const canReorder = createMemo(() => canEdit() && p.online());
+  const leftAsk = createMemo(() => p.leftovers?.());
+  /** The leftovers walk: one city's open and skipped stops, in an order fixed as it opens. */
+  const leftOn = createMemo(() => leftAsk() !== undefined);
+  const leftCity = createMemo(() => leftAsk()?.city);
+  /**
+   * Reordering needs the server; ticks do not (they wait on the device). The
+   * walk is never reordered: its stops belong to several days.
+   */
+  const canReorder = createMemo(() => canEdit() && p.online() && !leftOn());
 
   // ---- saving the order ----
 
@@ -193,6 +228,110 @@ export function createLiveDay(p: LiveDayInput) {
     reread: async () => p.onTrip(await p.api().fetchTrip(untrack(tripId))),
   });
 
+  // ---- the leftovers walk ----
+  //
+  // The walk's stops and order are fixed once per session: a refetch (a
+  // tick's, another tab's edit) keeps them, so nothing reshuffles under the
+  // traveller. A new city, another trip, or leaving the walk ends it.
+
+  const [session, setSession] = createSignal<LeftoverSession | undefined>(undefined, {
+    ownedWrite: true,
+  });
+  /** True while the walk waits for the server's order (at most `ORDER_WAIT_MS`). */
+  const [ordering, setOrdering] = createSignal(false, { ownedWrite: true });
+  /** Come-back stops put away with "Not now": shown skipped, nothing sent. */
+  const [notNow, setNotNow] = createSignal<ReadonlySet<string>>(new Set(), { ownedWrite: true });
+
+  /** The walk built last, settled or still waiting for its order. */
+  let walk: { tripId: string; cityKey: string | undefined } | undefined;
+  /** Bumped by every build: an order that answers an older one is dropped. */
+  let build = 0;
+  let orderTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => {
+    build += 1;
+    clearTimeout(orderTimer);
+  });
+
+  createEffect(
+    () => ({ on: leftOn(), id: tripId(), asked: leftCity() }),
+    ({ on, id, asked }) => {
+      if (!on) {
+        build += 1;
+        clearTimeout(orderTimer);
+        walk = undefined;
+        setSession(undefined);
+        setOrdering(false);
+        setNotNow(new Set<string>());
+        return;
+      }
+      // The same walk: what keeps the list through every refetch.
+      if (walk && walk.tripId === id && (asked === undefined || asked === walk.cityKey)) return;
+
+      const mine = ++build;
+      clearTimeout(orderTimer);
+      setNotNow(new Set<string>());
+      const trip = untrack(p.trip);
+      const left = leftoverStops(trip);
+      const cityKey = chooseLeftoverCity(left, {
+        asked,
+        fix: untrack(p.location.fix) ?? undefined,
+      });
+      walk = { tripId: id, cityKey };
+      if (cityKey === undefined) {
+        setSession({ tripId: id, cityKey: undefined, order: [], comeBack: new Set<string>() });
+        setOrdering(false);
+        return;
+      }
+      const comeBack = comeBackIds(left, cityKey);
+      const { tripOrder } = leftoverOrderPlan(left, cityKey);
+      const opening = leftoversDayOf(trip, { cityKey, order: tripOrder });
+      const begin = opening
+        ? resolveStart(
+            opening,
+            untrack(p.location.state),
+            loadStartPrefs(id, leftDayId(cityKey)).choice,
+          )
+        : undefined;
+      // A route that begins at a stop only because there was nowhere else to begin has no origin.
+      const origin =
+        begin && !(begin.kind === "stop" && !begin.chosen) ? begin.position : undefined;
+      const plan = leftoverOrderPlan(left, cityKey, origin);
+
+      let settled = false;
+      const open = (order: string[]) => {
+        if (settled || mine !== build) return;
+        settled = true;
+        clearTimeout(orderTimer);
+        setSession({ tripId: id, cityKey, order, comeBack });
+        setOrdering(false);
+        if (asked === cityKey) return;
+        // After this flush, not inside it: the host reads its own state to
+        // write its address, which an effect's apply must not do.
+        queueMicrotask(() => {
+          if (mine === build) p.onLeftCity?.(cityKey);
+        });
+      };
+
+      const api = untrack(p.api);
+      const request = plan.request;
+      const tools = p.orderTools ? untrack(p.orderTools) : false;
+      if (!request || !untrack(p.online) || !tools || !api.suggestStopOrder) {
+        open(leftoverOrder(plan));
+        return;
+      }
+      setOrdering(true);
+      orderTimer = setTimeout(() => open(leftoverOrder(plan)), ORDER_WAIT_MS);
+      void (async () => {
+        try {
+          open(leftoverOrder(plan, await api.suggestStopOrder!(request)));
+        } catch (err) {
+          logger.warn("[liveday] leftovers order failed", err);
+          open(leftoverOrder(plan));
+        }
+      })();
+    },
+  );
+
   // ---- the day ----
 
   const stopsById = createMemo(() => {
@@ -205,9 +344,36 @@ export function createLiveDay(p: LiveDayInput) {
     return all;
   });
 
-  /** The day as shown: the server's stops in the queue's order, with unsaved ticks on top. */
+  /** The walk's day: the session's stops in its order, each with its own day's status. */
+  const leftDay = (): LiveDay | undefined => {
+    const s = session();
+    if (!s) return undefined;
+    const trip = p.trip();
+    if (s.cityKey === undefined) return { tripId: trip.id, dayId: NOWHERE_LEFT, stops: [] };
+    const base = leftoversDayOf(
+      trip,
+      { cityKey: s.cityKey, order: s.order },
+      { movedFar: p.movedFar?.() },
+    );
+    // Every day of the city left the trip: an empty walk, not one still on its way.
+    if (!base) return { tripId: trip.id, dayId: leftDayId(s.cityKey), stops: [] };
+    const away = notNow();
+    const stops = base.stops.map((st): LiveStop => {
+      const back = s.comeBack.has(st.id);
+      const status = leftoverStatus(marks.shown(st.id, st.status), back, away.has(st.id));
+      return back && status === "open" ? { ...st, status, comeBack: true } : { ...st, status };
+    });
+    return { ...base, stops };
+  };
+
+  /**
+   * The day as shown: the server's stops in the queue's order, with unsaved
+   * ticks on top. In the walk, the walk's day; undefined while it waits for
+   * its order.
+   */
   const day = createMemo((): LiveDay | undefined => {
     rev();
+    if (leftOn()) return leftDay();
     const trip = p.trip();
     const base = liveDayOf(trip, p.dayId());
     if (!base) return undefined;
@@ -246,12 +412,23 @@ export function createLiveDay(p: LiveDayInput) {
 
   // ---- start and mode, remembered per trip day ----
 
-  const [prefs, setPrefs] = createSignal<StartPrefs>(() => loadStartPrefs(tripId(), p.dayId()));
+  /** What the start and mode are remembered under; nothing while the walk waits for its order. */
+  const prefsKey = createMemo((): string | undefined => {
+    if (!leftOn()) return p.dayId();
+    const s = session();
+    if (!s) return undefined;
+    return s.cityKey === undefined ? NOWHERE_LEFT : leftDayId(s.cityKey);
+  });
+  const [prefs, setPrefs] = createSignal<StartPrefs>(() => {
+    const key = prefsKey();
+    return key === undefined ? {} : loadStartPrefs(tripId(), key);
+  });
   const mode = createMemo((): TravelMode => prefs().mode ?? "walk");
 
   const writePrefs = (next: StartPrefs) => {
     setPrefs(next);
-    saveStartPrefs(untrack(tripId), untrack(p.dayId), next);
+    const key = untrack(prefsKey);
+    if (key !== undefined) saveStartPrefs(untrack(tripId), key, next);
   };
 
   /** Where "my location" was when the first leg was last worked out, and when. */
@@ -489,9 +666,41 @@ export function createLiveDay(p: LiveDayInput) {
       .pending()
       .some((a) => a.tempId === stopId);
 
+  /**
+   * A tick in the walk lands on the stop's own day. A come-back stop the
+   * server still has as skipped is put away ("Not now") and brought back
+   * without a call: the server already says what it would be told.
+   */
+  const markLeft = (stopId: string, status: StopStatus): boolean => {
+    const s = untrack(session);
+    if (!s) return false;
+    if (s.comeBack.has(stopId)) {
+      const quiet =
+        status !== "done" &&
+        untrack(stopsById).get(stopId)?.status === "skipped" &&
+        // A tick still on its way says otherwise: this one goes after it.
+        !untrack(() => marks.unconfirmed().has(stopId));
+      setNotNow((was) => {
+        const next = new Set(was);
+        if (status === "skipped") next.add(stopId);
+        else next.delete(stopId);
+        return next;
+      });
+      if (quiet) return true;
+    }
+    const dayId = dayIdOfStop(untrack(p.trip), stopId);
+    if (!dayId) return false;
+    marks.set(dayId, stopId, status);
+    return true;
+  };
+
   const mark = (stopId: string, status: StopStatus, via: "row" | "arrival" = "row") => {
     if (!untrack(canEdit) || isAdding(stopId)) return;
-    marks.set(untrack(p.dayId), stopId, status);
+    if (untrack(leftOn)) {
+      if (!markLeft(stopId, status)) return;
+    } else {
+      marks.set(untrack(p.dayId), stopId, status);
+    }
     p.track("live_day_stop_marked", { status, via });
   };
 
@@ -553,7 +762,7 @@ export function createLiveDay(p: LiveDayInput) {
     return true;
   };
 
-  const canAdd = createMemo(() => canEdit() && !!p.api().addStop);
+  const canAdd = createMemo(() => canEdit() && !!p.api().addStop && !leftOn());
 
   // ---- locking a stop, and "Best order" ----
 
@@ -625,6 +834,31 @@ export function createLiveDay(p: LiveDayInput) {
     p.track("live_day_best_order", { outcome: "taken" });
   };
 
+  /** The walk's city and its close; undefined outside the walk. */
+  const left = createMemo(
+    ():
+      | {
+          cityKey: string | undefined;
+          cityName: string;
+          cities: LeftoverCity[];
+          end?: { title: string; next?: LeftoverCity };
+        }
+      | undefined => {
+      if (!leftOn()) return undefined;
+      const cityKey = session()?.cityKey;
+      // Live, so the counts fall as stops are seen.
+      const cities = leftoverCities(leftoverStops(p.trip()));
+      const cityName = day()?.city ?? cities.find((c) => c.key === cityKey)?.name ?? "";
+      const statuses = stops().map((s) => s.status);
+      // No stops is no close: still ordering, nothing left, or the city's stops all gone.
+      const end =
+        cityKey !== undefined && statuses.length > 0
+          ? leftoverEnd({ cityName, statuses, others: cities.filter((c) => c.key !== cityKey) })
+          : undefined;
+      return { cityKey, cityName, cities, end };
+    },
+  );
+
   const dismissSuggestion = () => {
     if (!untrack(held)) return;
     setHeld(undefined);
@@ -634,6 +868,10 @@ export function createLiveDay(p: LiveDayInput) {
   return {
     day,
     stops,
+    left,
+    ordering,
+    /** Another city's walk: the host writes it into its address, and that starts it. */
+    pickLeftCity: (cityKey: string) => p.onLeftCity?.(cityKey),
     canAdd,
     addStop,
     start,

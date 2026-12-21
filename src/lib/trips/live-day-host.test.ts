@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Trip } from "@/lib/api/trips";
 import {
+  allowedView,
   chooseView,
+  cityFromParam,
   dayAccessOf,
   dayIdFromParam,
   dayOpens,
@@ -107,6 +109,21 @@ describe("the small ones", () => {
     expect(dayIdFromParam(t, "9")).toBeUndefined();
     expect(dayIdFromParam(t, "d2")).toBeUndefined();
     expect(dayIdFromParam(t, undefined)).toBeUndefined();
+  });
+
+  it("reads ?view=left and ?city=", () => {
+    expect(viewFromParam("left")).toBe("left");
+    expect(cityFromParam("porto")).toBe("porto");
+    expect(cityFromParam("")).toBeUndefined();
+    expect(cityFromParam(["a"])).toBeUndefined();
+  });
+
+  it("the walk is for the owner with the switch on; otherwise the link is a plain link", () => {
+    expect(allowedView("left", { owner: true, progressOn: true })).toBe("left");
+    expect(allowedView("left", { owner: false, progressOn: true })).toBeUndefined();
+    expect(allowedView("left", { owner: true, progressOn: false })).toBeUndefined();
+    expect(allowedView("overview", { owner: false, progressOn: false })).toBe("overview");
+    expect(allowedView(undefined, { owner: true, progressOn: true })).toBeUndefined();
   });
 
   it("knows a day worth opening", () => {

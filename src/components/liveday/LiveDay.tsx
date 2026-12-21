@@ -195,6 +195,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     surface: () => mapsSurface(typeof navigator === "undefined" ? undefined : navigator.userAgent),
     movedFar: () => props.movedFar,
     orderTools: () => props.orderTools ?? false,
+    leftovers: () => props.leftovers && { city: props.leftovers.city },
+    onLeftCity: (k) => props.leftovers?.onCity(k),
     onTrip: (trip) => props.onTrip(trip),
     onMarkSaved: (stopId, status) => props.onMarkSaved(stopId, status),
     track: capture,
