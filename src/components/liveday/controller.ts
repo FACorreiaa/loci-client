@@ -875,8 +875,11 @@ export function createLiveDay(p: LiveDayInput) {
       | undefined => {
       if (!leftOn()) return undefined;
       const cityKey = session()?.cityKey;
-      // Live, so the counts fall as stops are seen.
-      const cities = leftoverCities(leftoverStops(p.trip()));
+      // Live, so the counts fall as stops are seen: ticks not yet sent included, as in the header.
+      rev();
+      const cities = leftoverCities(
+        leftoverStops(p.trip(), (id, server) => marks.shown(id, server)),
+      );
       const cityName = day()?.city ?? cities.find((c) => c.key === cityKey)?.name ?? "";
       const statuses = stops().map((s) => s.status);
       // No stops is no close: still ordering, nothing left, or the city's stops all gone.

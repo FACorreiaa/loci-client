@@ -1331,6 +1331,12 @@ describe("LiveDay: left to see", () => {
     click(tabs[1]);
     expect(onCity).toHaveBeenCalledWith("porto");
   });
+  it("counts a tick not yet sent in the cities", async () => {
+    await open({ online: false });
+    click(row("a").querySelector(".ld-tick"));
+    const tabs = [...host.querySelectorAll<HTMLElement>("[data-left-city]")];
+    expect(tabs.map((t) => t.textContent?.trim())).toEqual(["Lisbon 2", "Porto 2"]);
+  });
   it("a one-city trip has no switcher", async () => {
     mount({ leftovers: { onCity } });
     await vi.waitFor(() => expect(names().length).toBeGreaterThan(0));
@@ -1364,6 +1370,8 @@ describe("LiveDay: left to see", () => {
     expect(host.querySelector('[data-testid="ld-ordering"][aria-busy="true"]')).not.toBeNull();
     expect(names()).toEqual([]);
     expect(host.textContent).not.toContain("Nothing left to see");
+    expect(host.textContent).toContain("Ordering your stops…");
+    expect(host.textContent).not.toContain("0 left");
     answer({ orderedIds: ["f", "a", "c"], beforeMeters: 9, afterMeters: 5 });
     await vi.waitFor(() => expect(names()).toEqual(["f", "a", "c"]));
   });

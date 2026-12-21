@@ -59,26 +59,27 @@ const updatedAtMs = (trip: Trip): number => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-const stopCounts = (trip: Pick<Trip, "days">): { seen: number; left: number } => {
-  let seen = 0;
+/** `walked` leaves out ticks marked seen from history: they say nothing of this trip being walked. */
+const stopCounts = (trip: Pick<Trip, "days">): { walked: number; left: number } => {
+  let walked = 0;
   let left = 0;
   for (const day of trip.days)
     for (const s of day.stops) {
-      if (s.mark === "done") seen++;
-      else left++;
+      if (s.mark !== "done") left++;
+      else if (!s.fromHistory) walked++;
     }
-  return { seen, left };
+  return { walked, left };
 };
 
 /** Stops not yet seen (open or skipped), as `progressOf` counts them. */
 export const stopsLeft = (trip: Pick<Trip, "days">): number => stopCounts(trip).left;
 
-/** When the latest stop was ticked done; 0 when none was. */
+/** When the latest stop was ticked done on this trip (not marked seen from history); 0 when none was. */
 export const lastTickedMs = (trip: Pick<Trip, "days">): number => {
   let latest = 0;
   for (const day of trip.days) {
     for (const s of day.stops) {
-      if (s.mark !== "done" || !s.statusAt) continue;
+      if (s.mark !== "done" || s.fromHistory || !s.statusAt) continue;
       const t = Date.parse(s.statusAt);
       if (!Number.isNaN(t) && t > latest) latest = t;
     }
@@ -114,7 +115,7 @@ export const pickNextTrip = (
       .filter((t) => t.savedAt && !t.owner && !t.finishedAt)
       .filter((t) => {
         const c = stopCounts(t);
-        return c.seen > 0 && c.left > 0;
+        return c.walked > 0 && c.left > 0;
       })
       .sort((a, b) => lastTickedMs(b) - lastTickedMs(a) || updatedAtMs(b) - updatedAtMs(a))[0];
     if (picked) return { trip: picked, kind: "pick-up" };

@@ -763,6 +763,8 @@ function Screen(props: LiveDayProps & { trip: Trip }) {
     const all = ctl.stops().length;
     const open = ctl.openCount();
     const count = `${all} ${all === 1 ? "stop" : "stops"}`;
+    // Under "Ordering your stops…" there is nothing to count yet.
+    if (walkWaiting()) return "";
     if (props.leftovers) return `${open} left`;
     if (ctl.allDone()) return doneSummary(ctl.stops().map((s) => s.status));
     return open === all ? count : `${open} of ${all} left`;

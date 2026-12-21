@@ -45,14 +45,20 @@ export function firstDayOfCity(trip: Trip, cityKey: string): Trip["days"][number
   return trip.days.find((d) => cityOfDay(trip, d).key === cityKey);
 }
 
-/** Open and skipped stops, in trip order: day number, then order index. */
-export function leftoverStops(trip: Trip): LeftoverStop[] {
+/**
+ * Open and skipped stops, in trip order: day number, then order index.
+ * `markOf` is the mark to go by, given the server's: by default the server's.
+ */
+export function leftoverStops(
+  trip: Trip,
+  markOf: (stopId: string, server: StopStatus) => StopStatus = (_, server) => server,
+): LeftoverStop[] {
   const out: LeftoverStop[] = [];
   const days = [...trip.days].sort((a, b) => a.dayNumber - b.dayNumber);
   for (const day of days) {
     const city = cityOfDay(trip, day);
     for (const s of [...day.stops].sort((a, b) => a.orderIndex - b.orderIndex)) {
-      const mark = s.mark ?? "open";
+      const mark = markOf(s.id, s.mark ?? "open");
       if (mark === "done") continue;
       out.push({
         id: s.id,

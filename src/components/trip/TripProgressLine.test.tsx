@@ -73,5 +73,9 @@ describe("TripProgressLine", () => {
     const a = host.querySelector("a")!;
     expect(a.getAttribute("href")).toBe("/achievements");
     expect(a.textContent).toBe("Earned here: Unfinished Business · Trailhead Silver");
+    // A 44 px target, its extra height taken back by margins so the line sits where it did.
+    expect(a.classList).toContain("min-h-11");
+    expect(a.classList).toContain("inline-flex");
+    expect(a.classList).toContain("-my-3");
   });
 });

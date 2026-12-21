@@ -306,6 +306,40 @@ describe("pick up (decision 8)", () => {
     });
     expect(pickNextTrip([none], now, "new", { progress: true })?.kind).toBe("latest-kept");
   });
+  it("ticks marked seen from history do not make a trip walked", () => {
+    const history = makeTrip({
+      id: "history",
+      savedAt: "2026-01-01T00:00:00Z",
+      days: [
+        day([
+          { mark: "done", statusAt: "2026-06-01T10:00:00Z", fromHistory: true },
+          { mark: "open" },
+        ]),
+      ],
+    });
+    expect(pickNextTrip([history], now, "new", { progress: true })?.kind).toBe("latest-kept");
+    // Nor do they count as the latest tick: the walked trip is the one to pick up.
+    const got = pickNextTrip(
+      [
+        ticked("walked", "2026-03-03T10:00:00Z"),
+        makeTrip({
+          id: "mixed",
+          savedAt: "2026-01-01T00:00:00Z",
+          days: [
+            day([
+              { mark: "done", statusAt: "2026-02-01T10:00:00Z" },
+              { mark: "done", statusAt: "2026-06-01T10:00:00Z", fromHistory: true },
+              { mark: "open" },
+            ]),
+          ],
+        }),
+      ],
+      now,
+      "new",
+      { progress: true },
+    );
+    expect(got).toMatchObject({ kind: "pick-up", trip: { id: "walked" } });
+  });
   it("someone else's trip and a draft are not picked up", () => {
     const theirs = ticked("theirs", "2026-05-01T10:00:00Z", { owner: { id: "u2" } as never });
     const draft = ticked("draft", "2026-05-01T10:00:00Z", { savedAt: undefined });

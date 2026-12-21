@@ -50,7 +50,11 @@ export default function TripProgressLine(props: {
           </Button>
         </Show>
         <Show when={props.earned}>
-          <a href="/achievements" class="basis-full text-sm text-muted-foreground hover:underline">
+          {/* A 44 px target; the margins take the extra height back, so the line sits where it did. */}
+          <a
+            href="/achievements"
+            class="-my-3 inline-flex min-h-11 basis-full items-center text-sm text-muted-foreground hover:underline"
+          >
             {props.earned}
           </a>
         </Show>
