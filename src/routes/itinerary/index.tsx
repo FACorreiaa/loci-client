@@ -788,6 +788,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
         dayId: input.dayId,
         stopId: input.stopId,
         mark: input.status,
+        markedAt: input.markedAt,
       });
       if (day) {
         toastForMark(res, {

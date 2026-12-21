@@ -314,7 +314,9 @@ it("Done sends the tick with the stop's real day, and the stop stays, folded", a
   await settle();
   ctl.mark("f", "done");
   await settle();
-  expect(sent).toEqual([{ tripId: "t1", dayId: "d3", stopId: "f", status: "done" }]);
+  expect(sent).toEqual([
+    { tripId: "t1", dayId: "d3", stopId: "f", status: "done", markedAt: expect.any(Number) },
+  ]);
   setTrip((t) => withStopMark(t, "f", "done")); // the refetch after the tick
   await settle();
   expect(ctl.stops().map((s) => s.id)).toEqual(["a", "c", "f"]);
@@ -352,7 +354,9 @@ it("Not now on an open stop is an ordinary skip", async () => {
   await settle();
   ctl.mark("a", "skipped");
   await settle();
-  expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "a", status: "skipped" }]);
+  expect(sent).toEqual([
+    { tripId: "t1", dayId: "d1", stopId: "a", status: "skipped", markedAt: expect.any(Number) },
+  ]);
 });
 
 it("Done on a come-back stop sends done", async () => {
@@ -361,7 +365,9 @@ it("Done on a come-back stop sends done", async () => {
   await settle();
   ctl.mark("c", "done");
   await settle();
-  expect(sent).toEqual([{ tripId: "t1", dayId: "d1", stopId: "c", status: "done" }]);
+  expect(sent).toEqual([
+    { tripId: "t1", dayId: "d1", stopId: "c", status: "done", markedAt: expect.any(Number) },
+  ]);
 });
 
 it("Not now on a come-back stop brought back on the server sends the skip and folds", async () => {

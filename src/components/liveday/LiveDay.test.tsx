@@ -441,6 +441,7 @@ describe("LiveDay", () => {
       dayId: "d1",
       stopId: "a",
       status: "done",
+      markedAt: expect.any(Number),
     });
     // What comes next moves on to the next open stop.
     expect(host.querySelector("header")?.textContent).toContain("Casa Milà");
