@@ -1538,9 +1538,19 @@ const readAfterSeen = (marked: string[]) => {
   });
 };
 
-const tapMarkThem = async () => {
+const finishDialog = () => document.querySelector('[role="dialog"]');
+const dialogButton = (label: string) =>
+  [...finishDialog()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+const tapMarkThemOnly = async () => {
   await vi.waitFor(() => expect(seenLine()).not.toBeNull());
   click(seenLine()!.querySelector("button"));
+  settle();
+};
+/** Taps it, and says yes: marking every place seen before finishes this suite's trip. */
+const tapMarkThem = async () => {
+  await tapMarkThemOnly();
+  await vi.waitFor(() => expect(finishDialog()).not.toBeNull());
+  click(dialogButton("Mark and finish"));
 };
 
 describe("trip page: been here", () => {
@@ -1609,6 +1619,32 @@ describe("trip page: been here", () => {
     await tapMarkThem();
     await vi.waitFor(() => expect(calls("GetTripProgress")).toHaveLength(2));
     expect(toasts).toHaveLength(0);
+  });
+  it("asks first when the tap would finish the trip, and Cancel sends nothing", async () => {
+    h.answers.MarkSeenStops = { markedStopIds: ["s1", "s3", "s4"], tripFinished: true };
+    readAfterSeen(["s1", "s3", "s4"]);
+    await mountOverview();
+    await tapMarkThemOnly();
+    await vi.waitFor(() => expect(finishDialog()).not.toBeNull());
+    expect(finishDialog()!.textContent).toContain("This will finish your trip");
+    expect(calls("MarkSeenStops")).toHaveLength(0);
+    click(dialogButton("Cancel"));
+    await vi.waitFor(() => expect(finishDialog()).toBeNull());
+    expect(calls("MarkSeenStops")).toHaveLength(0);
+    await tapMarkThemOnly();
+    await vi.waitFor(() => expect(finishDialog()).not.toBeNull());
+    click(dialogButton("Mark and finish"));
+    await vi.waitFor(() => expect(calls("MarkSeenStops")).toHaveLength(1));
+    await vi.waitFor(() => expect(finishDialog()).toBeNull());
+  });
+  it("does not ask while another stop stays open", async () => {
+    h.answers.GetTripProgress = { seenBefore: [{ stopId: "s1" }] };
+    h.answers.MarkSeenStops = { markedStopIds: ["s1"] };
+    readAfterSeen(["s1"]);
+    await mountOverview();
+    await tapMarkThemOnly();
+    expect(finishDialog()).toBeNull();
+    await vi.waitFor(() => expect(calls("MarkSeenStops")).toHaveLength(1));
   });
   it("a finish from the bulk mark says Trip finished once", async () => {
     h.answers.MarkSeenStops = { markedStopIds: ["s1"], tripFinished: true };

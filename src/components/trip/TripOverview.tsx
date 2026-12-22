@@ -59,6 +59,7 @@ import {
   progressLine,
   progressOf,
   stampOf,
+  finishesTrip,
 } from "~/lib/trips/progress";
 import SeenBeforeLine from "~/components/trip/SeenBeforeLine";
 import { useTripProgressExtras, tripProgressApi } from "~/lib/api/trip-progress";
@@ -114,6 +115,7 @@ import { planOf } from "~/lib/trips/live-day-host";
 // Opened on demand from the More menu, so their code loads only when asked for.
 const RenameTripDialog = lazyChunk(() => import("~/components/trip/RenameTripDialog"));
 const DeleteTripDialog = lazyChunk(() => import("~/components/trip/DeleteTripDialog"));
+const FinishTripDialog = lazyChunk(() => import("~/components/trip/FinishTripDialog"));
 const TripHistorySheet = lazyChunk(() => import("~/components/trip/TripHistorySheet"));
 
 /** What the page keeps for Overview: queries, and state that outlives a look at Day. */
@@ -532,6 +534,7 @@ export default function TripOverview(props: { page: TripPage }) {
     markOf(stopId) === "done" &&
     trip()?.days.some((d) => d.stops.some((s) => s.id === stopId && s.fromHistory)) === true;
   const [seenBusy, setSeenBusy] = createSignal(false);
+  const [askingFinish, setAskingFinish] = createSignal(false);
   const markSeen = async () => {
     const t = trip();
     if (!t || seenBusy()) return;
@@ -575,6 +578,13 @@ export default function TripOverview(props: { page: TripPage }) {
     } finally {
       setSeenBusy(false);
     }
+  };
+  /** Undo cannot take the Finished stamp back, so a tap that would finish the trip asks first. */
+  const askOrMarkSeen = () => {
+    const t = trip();
+    if (t && finishesTrip(t, [...seenBefore().keys()], (id, server) => marks.shown(id, server))) {
+      setAskingFinish(true);
+    } else void markSeen();
   };
   const dayWithMarks = (day: TripDay): TripDay => ({
     ...day,
@@ -827,8 +837,20 @@ export default function TripOverview(props: { page: TripPage }) {
               count={seenBefore().size}
               busy={seenBusy()}
               online={online()}
-              onMark={() => void markSeen()}
+              onMark={askOrMarkSeen}
             />
+            <Show when={askingFinish()}>
+              <Loading>
+                <FinishTripDialog
+                  open
+                  onClose={() => setAskingFinish(false)}
+                  onConfirm={() => {
+                    setAskingFinish(false);
+                    void markSeen();
+                  }}
+                />
+              </Loading>
+            </Show>
 
             <For each={t.days}>
               {(day) => (
