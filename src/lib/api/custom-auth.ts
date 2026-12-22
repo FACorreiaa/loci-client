@@ -10,6 +10,7 @@ import {
   VerifyPhoneRequestSchema,
   OAuthProvider,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/custom_auth/custom_auth_pb.js";
+import { isOAuthReply } from "../auth/oauth-origins";
 import { setAuthToken } from "../auth/tokens";
 import { queryKeys } from "./shared";
 import { clearInvite, pendingInviteCode } from "../invite";
@@ -84,8 +85,7 @@ function waitForOAuthCallback(
     }, 500);
 
     const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type !== "oauth-callback") return;
+      if (!isOAuthReply(event, popup, window.location.origin)) return;
 
       window.removeEventListener("message", handleMessage);
       clearInterval(checkClosed);
