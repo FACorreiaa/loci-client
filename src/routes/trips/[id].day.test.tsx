@@ -1386,7 +1386,7 @@ describe("trip page: progress", () => {
     await mountOverview();
     await vi.waitFor(() => expect(toasts.map((t) => t.title)).toContain("Trip finished"));
     expect(calls("CompleteTripDay").map((c) => c.message)).toMatchObject([
-      { tripId: "t1", dayId: "d1", stopsDone: 1 },
+      { tripId: "t1", dayId: "d1", stopsDone: 0 },
     ]);
     await qc.invalidateQueries();
     settle();

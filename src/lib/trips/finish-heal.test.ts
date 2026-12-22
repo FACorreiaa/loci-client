@@ -19,7 +19,7 @@ function tripOf(marks: StopMark[][]): Trip {
 const done = tripOf([["done", "skipped"], ["done"]]);
 
 describe("createFinishHeal", () => {
-  it("asks for each unstamped day, in order, with its done count", async () => {
+  it("asks for each unstamped day, in order, and leaves the count to the server", async () => {
     const calls: unknown[] = [];
     const heal = createFinishHeal({
       completeDay: async (i) => (calls.push(i), { tripCompleted: false, points: 0 }),
@@ -28,8 +28,8 @@ describe("createFinishHeal", () => {
     });
     await heal(done);
     expect(calls).toEqual([
-      { tripId: "t1", dayId: "d1", stopsDone: 1 },
-      { tripId: "t1", dayId: "d2", stopsDone: 1 },
+      { tripId: "t1", dayId: "d1", stopsDone: 0 },
+      { tripId: "t1", dayId: "d2", stopsDone: 0 },
     ]);
   });
   it("says the trip finished once, and reads it again", async () => {
