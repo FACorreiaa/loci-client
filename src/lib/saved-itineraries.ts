@@ -32,15 +32,28 @@ export interface SavedItinerary {
 export const savedItineraryHref = (sessionId: string, cityName: string): string =>
   `/itinerary?sessionId=${encodeURIComponent(sessionId)}&cityName=${encodeURIComponent(cityName)}&domain=itinerary`;
 
+/** The copy of an older save on this device, for when its trip cannot be had. */
+export interface DeviceCopy {
+  sessionId: string;
+  cityName: string;
+}
+
 /**
- * Where an account bookmark with no copy on this device opens. With a session
- * the planner fetches the whole plan from the server, as it does on any
- * device; without one, the bookmark's own page shows what the server kept.
+ * Where an account bookmark opens: its own page, which turns it into a trip
+ * and goes there. A device copy travels along as the way back, since it opens
+ * offline and the page cannot.
  */
-export const cloudItineraryHref = (c: CloudBookmark): string =>
-  c.session_id
-    ? savedItineraryHref(c.session_id, "")
-    : `/itinerary/saved/${encodeURIComponent(c.id)}`;
+export const cloudItineraryHref = (id: string, copy?: DeviceCopy): string => {
+  const page = `/itinerary/saved/${encodeURIComponent(id)}`;
+  return copy
+    ? `${page}?copy=${encodeURIComponent(copy.sessionId)}&city=${encodeURIComponent(copy.cityName)}`
+    : page;
+};
+
+const attach = (item: SavedItinerary, c: CloudBookmark) => {
+  item.cloudId = c.id;
+  item.href = cloudItineraryHref(c.id, { sessionId: item.offlineId!, cityName: item.cityName });
+};
 
 const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
 const ms = (iso: string | undefined) => {
@@ -60,8 +73,8 @@ const ms = (iso: string | undefined) => {
  * showed up twice: once as a device copy, once as a cloud row with a blank city.
  *
  * A bookmark that kept its session folds into the device copy of that session
- * first, whatever the titles say. Cloud-only bookmarks stay visible and open
- * through cloudItineraryHref.
+ * first, whatever the titles say. Everything with a bookmark opens through
+ * cloudItineraryHref.
  */
 export function mergeSavedItineraries(
   offline: OfflineItinerary[],
@@ -93,7 +106,7 @@ export function mergeSavedItineraries(
       ? items.find((i) => i.offlineId === c.session_id && !i.cloudId)
       : undefined;
     if (sameSession) {
-      sameSession.cloudId = c.id;
+      attach(sameSession, c);
       if (ms(c.created_at) > ms(sameSession.savedAt))
         sameSession.savedAt = c.created_at ?? sameSession.savedAt;
       continue;
@@ -106,7 +119,7 @@ export function mergeSavedItineraries(
         !i.cloudId && (!cloudCity || !norm(i.cityName) || norm(i.cityName) === cloudCity),
     );
     if (existing) {
-      existing.cloudId = c.id;
+      attach(existing, c);
       if (ms(c.created_at) > ms(existing.savedAt))
         existing.savedAt = c.created_at ?? existing.savedAt;
       continue;
@@ -120,7 +133,7 @@ export function mergeSavedItineraries(
       description: c.description || undefined,
       savedAt: c.created_at ?? "",
       cloudId: c.id,
-      href: cloudItineraryHref(c),
+      href: cloudItineraryHref(c.id),
     });
   }
 

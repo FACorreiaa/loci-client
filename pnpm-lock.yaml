@@ -21,8 +21,8 @@ importers:
   .:
     dependencies:
       '@buf/loci_loci-proto.bufbuild_es':
-        specifier: 2.17.0-20261217154902-76d8606664a4.1
-        version: 2.17.0-20261217154902-76d8606664a4.1(@bufbuild/protobuf@2.17.0)
+        specifier: 2.17.0-20261222151446-62fb26d9333b.1
+        version: 2.17.0-20261222151446-62fb26d9333b.1(@bufbuild/protobuf@2.17.0)
       '@bufbuild/protobuf':
         specifier: ^2.17.0
         version: 2.17.0
@@ -666,8 +666,8 @@ packages:
     peerDependencies:
       '@bufbuild/protobuf': ^2.17.0
 
-  '@buf/loci_loci-proto.bufbuild_es@2.17.0-20261217154902-76d8606664a4.1':
-    resolution: {integrity: sha512-pFVAUDd/mE2Sa92nLS1W9GQIW4Gyi1f96BSRWIXflkopsjXsxjtFG6ogctov9qKdZ6nlSiM5V7B+zsv8XHx2mg==}
+  '@buf/loci_loci-proto.bufbuild_es@2.17.0-20261222151446-62fb26d9333b.1':
+    resolution: {integrity: sha512-yct26LLGEOo8Q6MDsYm+weyyTZhje8S18xVdo8y67adeGUJ7Fe477TX7hJAXS1Bc1cjO5Iddh74KzgbQDr5kfA==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.17.0
 
@@ -5916,7 +5916,7 @@ snapshots:
     dependencies:
       '@bufbuild/protobuf': 2.17.0
 
-  '@buf/loci_loci-proto.bufbuild_es@2.17.0-20261217154902-76d8606664a4.1(@bufbuild/protobuf@2.17.0)':
+  '@buf/loci_loci-proto.bufbuild_es@2.17.0-20261222151446-62fb26d9333b.1(@bufbuild/protobuf@2.17.0)':
     dependencies:
       '@buf/bufbuild_protovalidate.bufbuild_es': 2.17.0-20251209175733-2a1774d88802.1(@bufbuild/protobuf@2.17.0)
       '@buf/protocolbuffers_wellknowntypes.bufbuild_es': 2.17.0-20230331140314-f17e05fe4a76.1(@bufbuild/protobuf@2.17.0)

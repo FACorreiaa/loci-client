@@ -46,12 +46,22 @@ describe("mergeSavedItineraries", () => {
     expect(item.href).toBe("/itinerary/saved/c1");
   });
 
-  it("opens a cloud-only bookmark that kept its session in the planner", () => {
+  it("opens a bookmark that kept its session on its own page too", () => {
     const [item] = mergeSavedItineraries(
       [],
       [{ ...cloud("c1", "Porto weekend", "", "2026-09-01T00:00:00Z"), session_id: "s9" }],
     );
-    expect(item.href).toBe("/itinerary?sessionId=s9&cityName=&domain=itinerary");
+    expect(item.href).toBe("/itinerary/saved/c1");
+  });
+
+  it("sends a bookmark with a device copy through its page, with the copy as the way back", () => {
+    for (const session_id of ["s1", undefined]) {
+      const [item] = mergeSavedItineraries(
+        [offline("s1", "Rio", "São Paulo", "2026-09-10T10:00:00Z")],
+        [{ ...cloud("c1", "Rio", "", "2026-09-01T00:00:00Z"), session_id }],
+      );
+      expect(item.href).toBe("/itinerary/saved/c1?copy=s1&city=S%C3%A3o%20Paulo");
+    }
   });
 
   it("folds a bookmark into the device copy of its session even when the titles differ", () => {

@@ -1,7 +1,8 @@
-import { For, Show } from "solid-js";
-import { useNavigate, useParams } from "@solidjs/router";
+import { createEffect, For, Show } from "solid-js";
+import { useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { AlertCircle, ArrowLeft, CalendarDays, Clock, Map, RefreshCw, Trash2 } from "~/ui/icons";
 import { useItinerary, useRemoveItineraryMutation } from "~/lib/api/itineraries";
+import { useOlderSaveTrip } from "~/lib/api/older-save-trip";
 import { savedItineraryHref } from "~/lib/saved-itineraries";
 import { ShareMenu } from "~/components/ShareMenu";
 import { SHARE_HOME_URL } from "~/lib/share";
@@ -18,23 +19,39 @@ const formatDate = (iso: string | undefined) => {
 
 const COST = ["", "Budget", "Moderate", "Pricey", "Luxury"];
 
+const text = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
 /**
- * An itinerary saved to the account with no copy on this device. Whatever the
- * server kept is shown here; when it kept the session the plan came from, the
- * full plan opens in the planner, which fetches it from the server.
+ * Where an older save opens. It becomes a trip, so its stops can be ticked, and
+ * this page goes there. When it cannot (its chat is gone, or there is no
+ * connection) the copy on this device opens instead, and without one,
+ * whatever the server kept is shown here.
  */
 export default function SavedItineraryPage() {
   const params = useParams();
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   // Router 2 decodes params; decoding again would mangle a literal "%".
   const id = () => params.id ?? "";
   // The id is passed as an accessor, so a new route id refetches instead of
   // leaving the first one on screen.
   const query = useItinerary(id);
+  const trip = useOlderSaveTrip(id);
   const remove = useRemoveItineraryMutation();
 
+  // Where this save goes: undefined while asking, "" when it stays here.
+  const next = () => {
+    if (trip.isPending) return undefined;
+    if (trip.data) return `/trips/${encodeURIComponent(trip.data)}`;
+    const copy = text(search.copy);
+    return copy ? savedItineraryHref(copy, text(search.city)) : "";
+  };
+  createEffect(next, (to) => {
+    if (to) navigate(to, { replace: true });
+  });
+
   // Guarded read: `.data` while pending suspends the whole route.
-  const it = () => (query.isSuccess ? query.data : undefined);
+  const it = () => (next() === "" && query.isSuccess ? query.data : undefined);
   const errorMessage = () => {
     const err = query.error;
     return err instanceof Error ? err.message : undefined;
@@ -57,7 +74,7 @@ export default function SavedItineraryPage() {
           Back to Saved
         </a>
 
-        <Show when={query.isPending}>
+        <Show when={next() !== "" || query.isPending}>
           <div class="space-y-3" aria-busy="true" aria-label="Loading">
             <Skeleton class="h-4 w-24" />
             <Skeleton class="h-9 w-2/3" />
@@ -66,7 +83,7 @@ export default function SavedItineraryPage() {
           </div>
         </Show>
 
-        <Show when={query.isError}>
+        <Show when={next() === "" && query.isError}>
           <Show
             when={!notFound()}
             fallback={
