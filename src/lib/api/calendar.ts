@@ -1,3 +1,4 @@
+import { isOAuthReply } from "~/lib/auth/oauth-origins";
 import { useMutation, useQueryClient } from "@tanstack/solid-query";
 import { createClient } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
@@ -51,8 +52,7 @@ function waitForOAuthCallback(popup: Window | null): Promise<{ code: string; sta
       }
     }, 500);
     const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type !== "oauth-callback") return;
+      if (!isOAuthReply(event, popup, window.location.origin)) return;
       window.removeEventListener("message", handleMessage);
       clearInterval(checkClosed);
       popup.close();

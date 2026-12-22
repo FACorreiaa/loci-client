@@ -1,6 +1,7 @@
 import { Component, onSettled } from "solid-js";
 import { useParams } from "@solidjs/router";
 import { oauthCallbackAction } from "~/lib/auth/oauth-callback-action";
+import { postToOpener } from "~/lib/auth/oauth-origins";
 
 /**
  * Where Google and Apple send the browser back to, after the person has agreed.
@@ -13,10 +14,9 @@ import { oauthCallbackAction } from "~/lib/auth/oauth-callback-action";
  * used to be. With the flat path the popup landed on a URL nothing served and
  * the sign-in never completed.
  *
- * It also has to be on the app's own origin: the code is handed back by
- * postMessage to `window.location.origin`, which the opener checks against its
- * own. A callback hosted on the API domain could not talk to the page that
- * opened it.
+ * It also has to be on one of the app's own addresses: the code is handed back
+ * by postMessage, and both sides only deal with those (~/lib/auth/oauth-origins).
+ * A callback hosted on the API domain could not talk to the page that opened it.
  *
  * This page does not exchange the code itself. It either postMessages the
  * opener (web popup) or redirects to loci:// (iOS ASWebAuthenticationSession).
@@ -39,7 +39,7 @@ const OAuthCallback: Component = () => {
     });
 
     if (action.kind === "postMessage" && window.opener) {
-      window.opener.postMessage(action.payload, window.location.origin);
+      postToOpener(window.opener, action.payload, window.location.origin);
       return;
     }
     if (action.kind === "nativeRedirect") {
