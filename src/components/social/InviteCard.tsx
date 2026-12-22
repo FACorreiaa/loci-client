@@ -64,8 +64,8 @@ export default function InviteCard() {
         Invite a friend
       </h2>
       <p class="mt-1 text-sm text-muted-foreground">
-        Anyone who opens your link becomes your friend on Loci. Show the code in person, or send the
-        link from your own phone.
+        Anyone who opens your link becomes your friend on Lugarly. Show the code in person, or send
+        the link from your own phone.
       </p>
       <Show
         when={invite()}

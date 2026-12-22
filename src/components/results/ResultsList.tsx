@@ -139,7 +139,7 @@ export default function ResultsList(props: ResultsListProps) {
                       type="button"
                       class="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       aria-label={`Not for me: ${row.poi.name}`}
-                      title="Not for me — Loci learns from this"
+                      title="Not for me — Lugarly learns from this"
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();

@@ -47,7 +47,7 @@ describe("toImportView", () => {
     expect(new Set(view.places.map((p) => p.key)).size).toBe(3);
   });
 
-  it("names the Loci place that will be saved when it is not the link's name", () => {
+  it("names the Lugarly place that will be saved when it is not the link's name", () => {
     const [manteigaria, ghost, aloma] = toImportView(response()).places;
     expect(savedAs(manteigaria)).toBe("Manteigaria - Fábrica de Pastéis de Nata");
     expect(savedAs(ghost)).toBeUndefined();
@@ -137,7 +137,7 @@ describe("saveImported", () => {
     expect([...next.picked]).toEqual([places[1].key]);
   });
 
-  it("never sends a place without a Loci id", async () => {
+  it("never sends a place without a Lugarly id", async () => {
     const deps = { createList: vi.fn(), addItem: vi.fn(async () => {}) };
     const all = toImportView(response()).places;
     const out = await saveImported(deps, { listId: "L9" }, all);
@@ -149,7 +149,7 @@ describe("saveImported", () => {
 describe("importErrorMessage", () => {
   it("says what went wrong in words", () => {
     expect(
-      importErrorMessage(new ConnectError("not a link Loci can open", Code.InvalidArgument)),
+      importErrorMessage(new ConnectError("not a link Lugarly can open", Code.InvalidArgument)),
     ).toMatch(/public link/);
     expect(
       importErrorMessage(new ConnectError("no places found on that page", Code.FailedPrecondition)),

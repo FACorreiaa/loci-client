@@ -23,7 +23,7 @@
 
   // Loci's own hosts: server payloads link to https://lociai.fyi/… so the
   // same link is a Universal Link on a phone and a page here.
-  var SITE_HOSTS = ["lociai.fyi", "www.lociai.fyi"];
+  var SITE_HOSTS = ["lociai.fyi", "www.lociai.fyi", "lugarly.com", "www.lugarly.com"];
 
   // Only same-site paths: a payload can never send someone off-site.
   // Rejects protocol-relative ("//evil"), anything not starting with a
@@ -79,8 +79,8 @@
       // (Chrome in particular) penalise — and can eventually revoke — a
       // subscription that goes quiet on push.
       event.waitUntil(
-        root.registration.showNotification("Loci", {
-          body: "Tap to open Loci.",
+        root.registration.showNotification("Lugarly", {
+          body: "Tap to open Lugarly.",
           data: { url: "/" },
           icon: ICON,
         }),
@@ -98,7 +98,7 @@
           d.client.postMessage(relayed);
           return undefined;
         }
-        return root.registration.showNotification(payload.title || "Loci", {
+        return root.registration.showNotification(payload.title || "Lugarly", {
           body: payload.body || "",
           tag: payload.sessionId || undefined,
           data: { url: targetUrl(payload) },

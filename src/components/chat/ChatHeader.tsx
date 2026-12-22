@@ -35,7 +35,7 @@ const MASCOT_SRCSET = "/images/brand/mascot-sm.webp 303w, /images/brand/mascot.w
  * the transcript under the scrim can still be scrolled and selected.
  */
 const ChatHeader: Component<ChatHeaderProps> = (props) => {
-  const name = () => props.name ?? "Loci";
+  const name = () => props.name ?? "Lugarly";
   const status = () => props.status ?? "Ready";
   const phase = () => props.phase ?? "idle";
   const hasRing = () => phase() === "working" || phase() === "celebrating";

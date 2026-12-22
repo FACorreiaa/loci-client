@@ -48,7 +48,7 @@ describe("top menu", () => {
       "Nearby",
       "Trips",
       "Calendar",
-      "Ask Loci",
+      "Ask Lugarly",
     ]);
   });
 

@@ -164,8 +164,8 @@ export default function TripsList() {
           <Compass class="mx-auto h-8 w-8 text-accent" />
           <h2 class="mt-5 text-2xl">No route pinned yet</h2>
           <p class="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Start with a city, a mood, or one place you refuse to miss. Loci will sketch the first
-            route and you can make it yours.
+            Start with a city, a mood, or one place you refuse to miss. Lugarly will sketch the
+            first route and you can make it yours.
           </p>
           <a href="/discover" class="mt-6 inline-block">
             <Button>Find your first stop</Button>

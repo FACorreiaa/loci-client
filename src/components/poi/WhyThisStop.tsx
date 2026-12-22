@@ -28,7 +28,7 @@ export default function WhyThisStop(props: WhyThisStopProps) {
     <Show when={text() || hasConfidence() || missing().length > 0}>
       <div class={`mt-1.5 space-y-1 ${props.class ?? ""}`}>
         <Show when={text()}>
-          <p class="trust-chip" title="Why Loci suggested this">
+          <p class="trust-chip" title="Why Lugarly suggested this">
             <Sparkles class="mt-0.5 h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
             <span class="min-w-0">
               <span class="font-medium text-primary">Why this: </span>
@@ -53,7 +53,7 @@ export default function WhyThisStop(props: WhyThisStopProps) {
           <Show when={missing().length > 0}>
             <span
               class="inline-flex items-center gap-1 text-muted-foreground"
-              title="Loci couldn't verify these details"
+              title="Lugarly couldn't verify these details"
             >
               <Info class="h-3 w-3" aria-hidden="true" />
               Unverified: {missing().join(", ")}

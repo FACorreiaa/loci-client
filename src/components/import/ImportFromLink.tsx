@@ -174,7 +174,7 @@ export default function ImportFromLink() {
                         <span class="block text-xs text-muted-foreground">
                           <Show
                             when={p.poiId}
-                            fallback={<>Not found on Loci{p.city ? ` in ${p.city}` : ""}</>}
+                            fallback={<>Not found on Lugarly{p.city ? ` in ${p.city}` : ""}</>}
                           >
                             {[p.category, p.address ?? p.city].filter(Boolean).join(" · ")}
                           </Show>

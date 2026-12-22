@@ -636,7 +636,7 @@ describe("LiveDay", () => {
     expect(names()).toEqual(["a", "b", "c", "n1"]);
   });
 
-  it("adds a place Loci does not know by its name", async () => {
+  it("adds a place Lugarly does not know by its name", async () => {
     mount();
     await openPicker();
     vi.useFakeTimers();

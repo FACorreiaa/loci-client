@@ -6,7 +6,7 @@ import ImportFromLink from "~/components/import/ImportFromLink";
 function ImportPage() {
   return (
     <>
-      <Title>Import from a link · Loci</Title>
+      <Title>Import from a link · Lugarly</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-2xl mx-auto px-4 py-8 sm:py-12">
         <a

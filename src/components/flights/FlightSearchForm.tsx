@@ -225,7 +225,7 @@ export default function FlightSearchForm(props: FlightSearchFormProps) {
         </div>
       </Show>
       <p class="mt-3 text-xs text-muted-foreground">
-        Prices are on the airline sites; Loci only builds your search.
+        Prices are on the airline sites; Lugarly only builds your search.
       </p>
     </div>
   );

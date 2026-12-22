@@ -36,7 +36,7 @@ function TripRecapPage() {
 
   return (
     <main class="min-h-[70vh]">
-      <Title>{`${recap()?.title ?? "Trip"} recap · Loci`}</Title>
+      <Title>{`${recap()?.title ?? "Trip"} recap · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
 
       <Show when={query.isLoading}>

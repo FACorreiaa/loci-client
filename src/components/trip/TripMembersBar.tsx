@@ -47,7 +47,7 @@ export default function TripMembersBar(props: {
   const members = () => props.trip.members ?? [];
   const shareable = (inv: TripInvite): ShareableInvite => ({
     url: inv.url,
-    shareText: `Plan ${props.trip.title} with me on Loci`,
+    shareText: `Plan ${props.trip.title} with me on Lugarly`,
   });
 
   const planTogether = async () => {

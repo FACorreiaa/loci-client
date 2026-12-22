@@ -326,7 +326,7 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
                             class="mt-1 block w-fit rounded-full bg-[var(--muse-user-bubble)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muse-user-text)]"
                             data-testid="hotel-report-pick"
                           >
-                            Loci's pick
+                            Lugarly's pick
                           </span>
                         </Show>
                         <Show when={!hotel.identified}>
@@ -474,8 +474,8 @@ const HotelComparisonCard: Component<HotelComparisonCardProps> = (props) => {
                       when={hotel.stay && cityOf(hotel)}
                       fallback={
                         <p class={`w-full ${quiet}`} data-testid="hotel-report-no-city">
-                          Loci doesn't know which city {name(i())} is in, so it can't go on a trip
-                          from here.
+                          Lugarly doesn't know which city {name(i())} is in, so it can't go on a
+                          trip from here.
                         </p>
                       }
                     >

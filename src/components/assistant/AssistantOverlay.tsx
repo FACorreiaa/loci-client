@@ -197,13 +197,13 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
         ref={dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="Ask Loci"
+        aria-label="Ask Lugarly"
         tabindex="-1"
         onKeyDown={onKeyDown}
         class="flex max-h-[85dvh] w-full flex-col rounded-t-3xl border border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-xl outline-none md:max-h-[70dvh] md:max-w-xl md:rounded-3xl md:pb-0"
       >
         <header class="flex items-center justify-between px-5 pt-3">
-          <h2 class="text-base font-semibold text-[var(--muse-text)]">Ask Loci</h2>
+          <h2 class="text-base font-semibold text-[var(--muse-text)]">Ask Lugarly</h2>
           <div class="flex items-center">
             <button
               type="button"
@@ -386,7 +386,7 @@ const AssistantOverlay: Component<AssistantOverlayProps> = (props) => {
                 }
               }}
               placeholder="Ask anything"
-              aria-label="Ask Loci"
+              aria-label="Ask Lugarly"
               data-testid="assistant-input"
               class="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-[var(--muse-text)] outline-none placeholder:text-[var(--muse-text-secondary)]"
             />

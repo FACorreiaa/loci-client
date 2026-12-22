@@ -65,7 +65,7 @@ export default function ConnectedCalendars() {
       <ul class="space-y-3">
         <For
           each={[
-            { provider: CalendarProvider.GOOGLE, hint: "Read your events and add Loci trips." },
+            { provider: CalendarProvider.GOOGLE, hint: "Read your events and add Lugarly trips." },
             {
               provider: CalendarProvider.CALENDLY,
               hint: "Show booked meetings next to trip days.",

@@ -13,7 +13,7 @@ env:
   NODE_VERSION: "24"
   # A new model cut is a new path on the CDN, never an overwrite
   # (tools/brand/cdn/README.md).
-  MASCOT_3D_URL: https://cdn.lociai.fyi/loci/mascot3d/v1/mascot.glb
+  MASCOT_3D_URL: ""
 
 concurrency:
   group: deploy-beta

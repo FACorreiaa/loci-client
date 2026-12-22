@@ -20,10 +20,10 @@ export default function BoardsHome() {
 
   return (
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <Title>Boards · Loci</Title>
+      <Title>Boards · Lugarly</Title>
       <Meta
         name="description"
-        content="Travellers trading trip reports, itineraries and places on Loci."
+        content="Travellers trading trip reports, itineraries and places on Lugarly."
       />
 
       <header class="mb-6 flex flex-wrap items-end justify-between gap-3">

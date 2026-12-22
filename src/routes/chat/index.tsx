@@ -236,7 +236,7 @@ export default function ChatPage() {
           clears the 110px avatar and its name pill. */}
       <div class="flex-1 flex flex-col order-1 lg:order-2 relative z-10 min-w-0 bg-[var(--muse-canvas)] text-[var(--muse-text)]">
         <ChatHeader
-          name="Loci"
+          name="Lugarly"
           status={chat.muse().status}
           phase={chat.muse().phase}
           onNewChat={chat.newChat}

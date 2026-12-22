@@ -93,10 +93,10 @@ export default function PackDetailPage() {
 
   return (
     <main class="mx-auto w-full max-w-6xl px-4 py-8">
-      <Title>{pack()?.title ? `${pack()!.title} | Loci` : "City Pack | Loci"}</Title>
+      <Title>{pack()?.title ? `${pack()!.title} | Lugarly` : "City Pack | Lugarly"}</Title>
       <Meta
         name="description"
-        content={pack()?.summary ?? "A ready-made city itinerary from Loci."}
+        content={pack()?.summary ?? "A ready-made city itinerary from Lugarly."}
       />
       <Meta property="og:title" content={pack()?.title ?? "City Pack"} />
       <Meta property="og:description" content={pack()?.summary ?? ""} />

@@ -52,7 +52,7 @@ export default function PacksPage() {
 
   return (
     <main class="mx-auto w-full max-w-6xl px-4 py-8">
-      <Title>City Packs — trips already planned | Loci</Title>
+      <Title>City Packs — trips already planned | Lugarly</Title>
       <Meta
         name="description"
         content="Ready-made city itineraries for the right time of year: day-by-day plans with real places, written and checked before they are published."

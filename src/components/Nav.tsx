@@ -63,7 +63,7 @@ const journeyItems = [
   { name: "Nearby", href: "/nearme", icon: MapPin },
   { name: "Trips", href: "/trips", icon: Map },
   { name: "Calendar", href: "/calendar", icon: CalendarDays },
-  { name: "Ask Loci", href: "/chat", icon: MessageCircle },
+  { name: "Ask Lugarly", href: "/chat", icon: MessageCircle },
 ];
 
 // The mobile bar is five columns. Compare and Local food are reached from the
@@ -128,7 +128,7 @@ export default function Nav() {
       <ReportTimezone />
       <nav class="sticky top-0 z-50 island-nav">
         <div class="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 sm:px-6 lg:px-8">
-          <a href="/" class="group flex shrink-0 items-center" aria-label="Loci home">
+          <a href="/" class="group flex shrink-0 items-center" aria-label="Lugarly home">
             <LociMark class="h-8 w-auto sm:hidden" />
             <LociLogo class="hidden h-8 w-auto text-foreground sm:block" />
           </a>
@@ -305,7 +305,7 @@ export default function Nav() {
                   class={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-colors ${holdClass(item.href)} ${active() ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
                 >
                   <Icon class="h-4 w-4" />
-                  {item.name === "Ask Loci" ? "Ask" : item.name}
+                  {item.name === "Ask Lugarly" ? "Ask" : item.name}
                 </a>
               );
             }}

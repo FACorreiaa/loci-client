@@ -39,9 +39,9 @@ export default function TasteAndPrivacy() {
           <p class="font-coord text-[10px] uppercase tracking-[0.18em] text-accent">
             Your taste · your control
           </p>
-          <h3 class="mt-1 text-2xl">How Loci learns</h3>
+          <h3 class="mt-1 text-2xl">How Lugarly learns</h3>
           <p class="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Loci learns from places you keep, remove, visit, and rate. Search text and precise
+            Lugarly learns from places you keep, remove, visit, and rate. Search text and precise
             location are not stored in recommendation traces.
           </p>
         </div>
@@ -74,7 +74,7 @@ export default function TasteAndPrivacy() {
               <span class="flex gap-3">
                 <Database class="mt-0.5 h-5 w-5 text-primary" />
                 <span>
-                  <span class="block text-sm font-semibold">Improve Loci for everyone</span>
+                  <span class="block text-sm font-semibold">Improve Lugarly for everyone</span>
                   <span class="mt-1 block text-xs leading-5 text-muted-foreground">
                     Include de-identified outcomes in aggregate quality measurement. This is
                     separate from personal recommendations.

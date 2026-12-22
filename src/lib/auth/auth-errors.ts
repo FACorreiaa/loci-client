@@ -43,7 +43,7 @@ export interface AuthErrorView {
 }
 
 const GENERIC = "Something went wrong on our side. Please try again in a moment.";
-const OFFLINE = "Could not reach Loci. Check your connection and try again.";
+const OFFLINE = "Could not reach Lugarly. Check your connection and try again.";
 const SLOW = "That took too long. Please try again.";
 const THROTTLED = "Too many attempts. Please wait a few minutes and try again.";
 

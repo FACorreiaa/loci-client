@@ -33,7 +33,7 @@ export default function FriendTripPage() {
 
   return (
     <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Title>{`${trip()?.title ?? "A friend's trip"} · Loci`}</Title>
+      <Title>{`${trip()?.title ?? "A friend's trip"} · Lugarly`}</Title>
       <Show when={tripQuery.isLoading}>
         <div class="grid place-items-center py-24 text-muted-foreground">
           <Loader2 class="h-6 w-6 animate-spin" aria-label="Loading trip" />

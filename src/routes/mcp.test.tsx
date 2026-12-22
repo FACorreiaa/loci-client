@@ -86,6 +86,6 @@ describe("/mcp guide", () => {
     const root = mount();
     expect(root.querySelector('a[href="/pricing"]')).toBeNull();
     expect(root.textContent).not.toContain("See Pro plans");
-    expect(root.textContent).toContain("Loci Pro");
+    expect(root.textContent).toContain("Lugarly Pro");
   });
 });

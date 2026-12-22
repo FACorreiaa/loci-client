@@ -13,11 +13,11 @@ export default function AgentSection() {
         <span class="font-coord text-xs text-muted-foreground">bring your own AI</span>
       </div>
       <h2 class="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-balance">
-        Already live in Claude? Loci comes with you.
+        Already live in Claude? Lugarly comes with you.
       </h2>
       <p class="mt-3 max-w-[58ch] text-muted-foreground">
-        Loci speaks the Model Context Protocol. Connect it to Claude, Codex, Gemini, or Grok and let
-        your own agent search places and build itineraries — on your account.
+        Lugarly speaks the Model Context Protocol. Connect it to Claude, Codex, Gemini, or Grok and
+        let your own agent search places and build itineraries — on your account.
       </p>
 
       <div class="mt-7 grid items-center gap-7 rounded-3xl border border-border bg-card p-6 sm:p-8 lg:grid-cols-[1.2fr_1fr]">

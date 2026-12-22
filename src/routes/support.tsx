@@ -13,12 +13,12 @@ const faqs = [
     a: "Plans stream in stop by stop and usually finish within a minute. If one stalls, ask again. If it keeps happening, email us the city and roughly when you tried.",
   },
   {
-    q: "Loci can't find places near me.",
-    a: "Near me needs location access while you use the app. On iPhone: Settings → Loci → Location → While Using the App.",
+    q: "Lugarly can't find places near me.",
+    a: "Near me needs location access while you use the app. On iPhone: Settings → Lugarly → Location → While Using the App.",
   },
   {
     q: "The mic button is missing or does nothing.",
-    a: "Dictation needs microphone permission. On iPhone: Settings → Loci → Microphone.",
+    a: "Dictation needs microphone permission. On iPhone: Settings → Lugarly → Microphone.",
   },
   {
     q: "How do I export or delete my data, or my account?",
@@ -29,8 +29,8 @@ const faqs = [
 export default function Support() {
   return (
     <>
-      <Title>Support - Loci</Title>
-      <Meta name="description" content="Get help with Loci on the web and iOS." />
+      <Title>Support - Lugarly</Title>
+      <Meta name="description" content="Get help with Lugarly on the web and iOS." />
       <link rel="canonical" href="https://lociai.fyi/support" />
 
       <div class="min-h-screen bg-background text-foreground">

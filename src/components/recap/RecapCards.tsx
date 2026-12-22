@@ -165,7 +165,7 @@ function Route(props: {
       <div class="rc-pass">
         <div class="rc-pass-head rc-kicker">
           <span>Boarding pass</span>
-          <span>Loci</span>
+          <span>Lugarly</span>
         </div>
         <div class="rc-pass-body">
           <Show
@@ -278,7 +278,7 @@ function Taste(props: {
   return (
     <div class="rc-card rc-taste">
       <div class="rc-kicker">
-        {props.card.fromPeriod ? "On this trip, Loci noticed" : "Your taste, so far"}
+        {props.card.fromPeriod ? "On this trip, Lugarly noticed" : "Your taste, so far"}
       </div>
       <div class="rc-postcard">
         <div class="rc-pstamp" aria-hidden="true">
@@ -307,7 +307,7 @@ function Taste(props: {
             )}
           </For>
         </ul>
-        <p class="rc-sign">Your taste, as Loci sees it</p>
+        <p class="rc-sign">Your taste, as Lugarly sees it</p>
       </div>
     </div>
   );

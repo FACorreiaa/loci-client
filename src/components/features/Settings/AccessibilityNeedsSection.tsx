@@ -91,7 +91,7 @@ export default function AccessibilityNeedsSection(props: {
                 props.onChange({ ...props.state, consentGiven: e.currentTarget.checked })
               }
             />
-            <span class="text-sm font-medium">Let Loci store my accessibility needs</span>
+            <span class="text-sm font-medium">Let Lugarly store my accessibility needs</span>
           </label>
         </div>
       </Show>
@@ -171,7 +171,7 @@ export default function AccessibilityNeedsSection(props: {
             rows={3}
             maxlength={NOTES_LIMIT}
             class={selectClass}
-            placeholder="Anything else Loci should know"
+            placeholder="Anything else Lugarly should know"
             aria-describedby="accessibility-notes-count"
             value={needs().notes}
             onInput={(e) => {
@@ -213,7 +213,7 @@ export default function AccessibilityNeedsSection(props: {
             </p>
           </Show>
           <p class="text-xs text-muted-foreground">
-            Deleting also withdraws your consent. Loci will ask again before storing needs.
+            Deleting also withdraws your consent. Lugarly will ask again before storing needs.
           </p>
         </div>
       </Show>

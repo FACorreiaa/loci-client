@@ -22,7 +22,7 @@ function bodyText(): string {
     case "fair_use":
       return FAIR_USE_MESSAGE;
     case "entitlement":
-      return "This feature is included with Loci Pro.";
+      return "This feature is included with Lugarly Pro.";
     default:
       return "";
   }

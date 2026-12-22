@@ -54,7 +54,7 @@ describe("what the panel says", () => {
     expect(eatNearbySummary(1, "Castelo")).toContain("only knows 1 place ");
     expect(eatNearbySummary(2, "Castelo")).toContain("only knows 2 places");
     expect(eatNearbySummary(5, "Castelo")).toBe(
-      "Places Loci knows within a 10-minute walk of Castelo.",
+      "Places Lugarly knows within a 10-minute walk of Castelo.",
     );
   });
 

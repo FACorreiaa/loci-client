@@ -88,7 +88,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
         </h3>
         <p class="text-sm text-muted-foreground mt-1">
           Kept on your account, not in this browser — so they follow you between devices, and
-          anything Loci schedules knows what time it is where you are.
+          anything Lugarly schedules knows what time it is where you are.
         </p>
       </div>
 
@@ -110,7 +110,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
                 />
               </TextFieldRoot>
               <p class="text-xs text-muted-foreground mt-1">
-                This browser can't list zones, so type an IANA name. Loci checks it against the
+                This browser can't list zones, so type an IANA name. Lugarly checks it against the
                 zones the server knows before saving.
               </p>
             </>
@@ -191,7 +191,7 @@ export default function LocaleSettings(props: LocaleSettingsProps) {
           </For>
         </select>
         <p class="text-xs text-muted-foreground mt-1">
-          Loci shows prices in this currency. It does not convert them — a price from a source in
+          Lugarly shows prices in this currency. It does not convert them — a price from a source in
           euros is still that price.
         </p>
       </div>

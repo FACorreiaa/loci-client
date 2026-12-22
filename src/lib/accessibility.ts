@@ -278,7 +278,7 @@ export function accessibilityUpdateFields(s: AccessibilityFormState | undefined)
 }
 
 export const CONSENT_EXPLANATION =
-  "Tell Loci what you need, such as step-free routes, rest breaks or an accessible toilet, " +
+  "Tell Lugarly what you need, such as step-free routes, rest breaks or an accessible toilet, " +
   "and plans are built around it. This is health information: it is kept on this profile only, " +
   "never shown to other travellers or used for ads, and you can delete it at any time.";
 

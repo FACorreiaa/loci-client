@@ -625,7 +625,7 @@ export default function DiscoverPage() {
 
   return (
     <>
-      <Title>Discover - Trending Cities & AI-Curated Travel Experiences | Loci</Title>
+      <Title>Discover - Trending Cities & AI-Curated Travel Experiences | Lugarly</Title>
       <Meta
         name="description"
         content="Explore trending destinations, featured collections, and AI-curated travel experiences. Search for restaurants, hotels, activities, and attractions with intelligent recommendations."
@@ -634,13 +634,16 @@ export default function DiscoverPage() {
         name="keywords"
         content="travel discovery, trending cities, travel search, featured collections, AI recommendations, restaurants, hotels, activities, travel trends"
       />
-      <Meta property="og:title" content="Discover - Trending Cities & Curated Experiences | Loci" />
+      <Meta
+        property="og:title"
+        content="Discover - Trending Cities & Curated Experiences | Lugarly"
+      />
       <Meta
         property="og:description"
         content="Explore trending destinations and AI-curated travel collections. Search for the perfect restaurants, hotels, and activities."
       />
       <Meta property="og:url" content="https://lociai.fyi/discover" />
-      <Meta name="twitter:title" content="Discover - Trending Travel Experiences | Loci" />
+      <Meta name="twitter:title" content="Discover - Trending Travel Experiences | Lugarly" />
       <Meta
         name="twitter:description"
         content="Explore trending cities and AI-curated collections for restaurants, hotels, and activities."

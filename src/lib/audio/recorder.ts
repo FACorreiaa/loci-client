@@ -220,7 +220,7 @@ function asRecorderError(error: unknown): RecorderError {
   switch (name) {
     case "NotAllowedError":
     case "SecurityError":
-      return new RecorderError("denied", "Loci needs permission to use your microphone.");
+      return new RecorderError("denied", "Lugarly needs permission to use your microphone.");
     case "NotFoundError":
     case "OverconstrainedError":
       return new RecorderError("unavailable", "No microphone was found.");

@@ -61,7 +61,7 @@ export default function TripInvitePage() {
 
   return (
     <main class="mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-12">
-      <Title>{`${ownerName()} invited you to plan a trip · Loci`}</Title>
+      <Title>{`${ownerName()} invited you to plan a trip · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
       <section class="loci-card w-full p-8 text-center">
         <Switch>
@@ -137,7 +137,7 @@ export default function TripInvitePage() {
                       </p>
                     </Match>
                     <Match when={!isAuthenticated()}>
-                      <Button onClick={() => signIn("signup")}>Join Loci and the trip</Button>
+                      <Button onClick={() => signIn("signup")}>Join Lugarly and the trip</Button>
                       <Button variant="ghost" onClick={() => signIn("signin")}>
                         I already have an account
                       </Button>

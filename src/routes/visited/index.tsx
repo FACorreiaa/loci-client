@@ -42,7 +42,7 @@ function VisitedContent() {
 
   return (
     <>
-      <Title>Places I've been · Loci</Title>
+      <Title>Places I've been · Lugarly</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
         <a
@@ -61,7 +61,7 @@ function VisitedContent() {
             <h1 class="text-2xl sm:text-3xl font-bold text-foreground">Places I've been</h1>
           </div>
           <p class="text-muted-foreground text-sm sm:text-base">
-            Every place you walked to or marked as been-there. Loci learns your taste from these;
+            Every place you walked to or marked as been-there. Lugarly learns your taste from these;
             remove one and it forgets that too.
           </p>
         </header>
@@ -117,7 +117,7 @@ function VisitedContent() {
                                   type="button"
                                   class="inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-muted hover:text-foreground"
                                   aria-label={`Remove ${place.poiName || "this place"} from places you've been`}
-                                  title="Remove — Loci also forgets what it learned from it"
+                                  title="Remove — Lugarly also forgets what it learned from it"
                                   onClick={() => remove.mutate(place.id)}
                                 >
                                   <Trash2 class="h-3.5 w-3.5" />

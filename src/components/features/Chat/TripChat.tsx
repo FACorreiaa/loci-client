@@ -151,7 +151,7 @@ const TripChat: Component<FloatingChatProps & { trip: FloatingChatTrip }> = (pro
       isLoading={chat.isLoading()}
       sendChatMessage={() => void chat.sendMessage()}
       handleKeyPress={sendOnEnter(() => void chat.sendMessage())}
-      title="Ask Loci"
+      title="Ask Lugarly"
       placeholder="Add a coffee stop on day 2, swap two stops…"
       emptyStateTitle="Change this trip in words"
       emptyStateSubtitle="Say what to add, move or drop."

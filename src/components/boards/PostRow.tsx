@@ -50,7 +50,7 @@ export default function PostRow(props: {
           <Show when={p().attachment}>
             <Paperclip
               class="ml-1 inline h-3.5 w-3.5 text-muted-foreground"
-              aria-label="Has a Loci item attached"
+              aria-label="Has a Lugarly item attached"
             />
           </Show>
           <Show when={p().isAiGenerated}>

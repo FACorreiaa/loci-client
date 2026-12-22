@@ -62,9 +62,15 @@ function asTranscribeError(error: unknown): TranscribeError {
         error.rawMessage || "Dictation is unavailable right now.",
       );
     case Code.InvalidArgument:
-      return new TranscribeError("rejected", "That recording was not in a format Loci can read.");
+      return new TranscribeError(
+        "rejected",
+        "That recording was not in a format Lugarly can read.",
+      );
     case Code.ResourceExhausted:
-      return new TranscribeError("busy", "Loci is behind on voice notes. Try again in a moment.");
+      return new TranscribeError(
+        "busy",
+        "Lugarly is behind on voice notes. Try again in a moment.",
+      );
     default:
       return new TranscribeError("failed", "That recording could not be understood.");
   }

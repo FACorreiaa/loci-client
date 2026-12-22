@@ -75,7 +75,7 @@ const SessionChat: Component<FloatingChatProps> = (props) => {
       isLoading={isLoading()}
       sendChatMessage={sendChatMessage}
       handleKeyPress={sendOnEnter(sendChatMessage)}
-      title="Ask Loci"
+      title="Ask Lugarly"
       placeholder="Ask about places, routes, or your trip…"
     />
   );

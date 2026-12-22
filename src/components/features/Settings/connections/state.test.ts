@@ -130,16 +130,16 @@ describe("museCardMessage", () => {
   it("uses the server's message when there is one", () => {
     expect(
       museCardMessage(
-        { message: "Create a custom connector named Loci. From the server." },
+        { message: "Create a custom connector named Lugarly. From the server." },
         endpoint,
       ),
-    ).toBe("Create a custom connector named Loci. From the server.");
+    ).toBe("Create a custom connector named Lugarly. From the server.");
   });
 
   it("falls back to the client's template when the server has none", () => {
     for (const server of [undefined, null, { message: "" }, { message: "   " }]) {
       const message = museCardMessage(server, endpoint);
-      expect(message).toContain("named Loci");
+      expect(message).toContain("named Lugarly");
       expect(message).toContain(endpoint);
       expect(message).toContain("secure credential prompt");
     }

@@ -33,6 +33,8 @@
    */
   "routes": [
     { "pattern": "lociai.fyi", "custom_domain": true },
-    { "pattern": "www.lociai.fyi", "custom_domain": true }
+    { "pattern": "www.lociai.fyi", "custom_domain": true },
+    { "pattern": "lugarly.com", "custom_domain": true },
+    { "pattern": "www.lugarly.com", "custom_domain": true }
   ]
 }

@@ -5,7 +5,7 @@ import { API_CACHE_PATTERN } from "./sw-api-cache";
 const kept = (url: string) => API_CACHE_PATTERN.test(url);
 
 describe("what the service worker keeps of API answers", () => {
-  it("keeps Loci's own API", () => {
+  it("keeps Lugarly's own API", () => {
     expect(kept("https://api.lociai.fyi/v1/recaps/abc/image.png")).toBe(true);
     expect(kept("https://api-staging.lociai.fyi/v1/recaps/abc/image.png")).toBe(true);
   });

@@ -48,7 +48,7 @@ export default function RevealDialog(props: { list?: AchievementList }) {
             You've already earned {count()} achievement{count() === 1 ? "" : "s"}
           </DialogTitle>
           <DialogDescription>
-            Loci now keeps achievements, and counted everything you did before they existed.
+            Lugarly now keeps achievements, and counted everything you did before they existed.
           </DialogDescription>
         </DialogHeader>
         <Show when={best().length}>

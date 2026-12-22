@@ -41,7 +41,7 @@ export default function PWAInstall() {
     setIsInstalled(true);
     setShowInstallButton(false);
     setShowInstallBanner(false);
-    console.log("Loci PWA was installed");
+    console.log("Lugarly PWA was installed");
   };
 
   onSettled(() => {
@@ -100,7 +100,7 @@ export default function PWAInstall() {
           variant="ghost"
           size="sm"
           class="hidden md:flex items-center gap-2 text-primary hover:bg-primary/10 hover:text-primary"
-          title="Install Loci App"
+          title="Install Lugarly App"
         >
           <Download class="w-4 h-4" />
           Install App
@@ -115,7 +115,7 @@ export default function PWAInstall() {
               <span class="font-display text-lg font-semibold">L</span>
             </div>
             <div class="flex-1 min-w-0">
-              <h3 class="text-sm font-semibold text-foreground">Install Loci App</h3>
+              <h3 class="text-sm font-semibold text-foreground">Install Lugarly App</h3>
               <p class="mt-1 text-xs text-muted-foreground">
                 Get the best experience with our mobile app. Install now for offline access and push
                 notifications.

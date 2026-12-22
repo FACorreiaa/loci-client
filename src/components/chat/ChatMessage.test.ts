@@ -210,7 +210,7 @@ describe("ChatMessage (Muse restyle)", () => {
     expect(host.querySelector("svg")).toBeNull();
     expect(host.querySelector("img")).toBeNull();
     const texts = [...host.querySelectorAll("p, span")].map((el) => el.textContent?.trim());
-    expect(texts).not.toContain("Loci");
+    expect(texts).not.toContain("Lugarly");
     expect(bubble(host).textContent).toContain("Funchal is lovely");
   });
 
@@ -300,7 +300,7 @@ describe("ChatMessage proactive caption (stage C)", () => {
 
   it("falls back to a generic label when a proactive message has none", () => {
     const host = mount({ origin: "proactive", sourceLabel: "  " });
-    expect(caption(host)!.textContent).toBe("From Loci");
+    expect(caption(host)!.textContent).toBe("From Lugarly");
   });
 
   it("shows no caption on replies, or when origin is unset (older messages)", () => {
@@ -328,7 +328,7 @@ describe("ChatHeader (Muse restyle)", () => {
     const dispose = render(() => createComponent(ChatHeader, { onNewChat: () => {} }), host);
     const avatar = host.querySelector<HTMLImageElement>('[data-testid="muse-avatar"]');
     expect(avatar?.getAttribute("src")).toBe("/images/brand/mascot.webp");
-    expect(host.querySelector("h1")?.textContent).toBe("Loci");
+    expect(host.querySelector("h1")?.textContent).toBe("Lugarly");
     expect(host.querySelector('[role="status"] p')?.textContent).toBe("Ready");
     expect(host.textContent).toContain("New chat");
     expect(host.querySelector('[data-testid="muse-ring"]')).toBeNull();
@@ -342,7 +342,7 @@ describe("ChatHeader (Muse restyle)", () => {
       () =>
         createComponent(ChatHeader, {
           onNewChat: () => {},
-          name: "Loci",
+          name: "Lugarly",
           status: "is checking hotels",
           phase: "working",
         }),

@@ -9,13 +9,13 @@ const steps = [
   },
   {
     n: "02 · plot",
-    title: "Loci plots the places",
+    title: "Lugarly plots the places",
     body: "Real places, matched to your taste and time, ordered into a walkable route on a live map.",
   },
   {
     n: "03 · go",
     title: "Reshape and go",
-    body: "Swap a stop, stretch a day, save it. It’s your plan — Loci just drew the first draft.",
+    body: "Swap a stop, stretch a day, save it. It’s your plan — Lugarly just drew the first draft.",
   },
 ];
 
@@ -30,7 +30,7 @@ export default function HowItWorks() {
         Three steps from idea to itinerary.
       </h2>
       <p class="mt-3 max-w-[58ch] text-muted-foreground">
-        No endless tabs, no generic top-ten lists. You describe the trip once; Loci does the
+        No endless tabs, no generic top-ten lists. You describe the trip once; Lugarly does the
         plotting.
       </p>
       <div class="mt-8 grid gap-4 sm:grid-cols-3">

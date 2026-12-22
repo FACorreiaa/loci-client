@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { deriveWhyThis } from "./why-this";
 
 describe("deriveWhyThis", () => {
-  it("leads with what Loci knows about the traveller's taste", () => {
+  it("leads with what Lugarly knows about the traveller's taste", () => {
     expect(
       deriveWhyThis({
         category: "cafe",

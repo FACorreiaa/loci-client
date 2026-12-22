@@ -41,13 +41,13 @@ function YearRecapPage() {
 
   return (
     <main class="min-h-[70vh]">
-      <Title>{`${year() ?? "Your year"} in Loci`}</Title>
+      <Title>{`${year() ?? "Your year"} in Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
 
       <Show when={!year()}>
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
           <h1 class="text-2xl">No year in review here</h1>
-          <p class="mt-2 text-muted-foreground">That isn't a year Loci has a story for.</p>
+          <p class="mt-2 text-muted-foreground">That isn't a year Lugarly has a story for.</p>
           <Button as="a" href="/trips" class="mt-6">
             Your trips
           </Button>
@@ -73,7 +73,7 @@ function YearRecapPage() {
 
       <Show when={recap() && !ready()}>
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
-          <p class="text-xs uppercase tracking-widest text-muted-foreground">{year()} in Loci</p>
+          <p class="text-xs uppercase tracking-widest text-muted-foreground">{year()} in Lugarly</p>
           <h1 class="mt-2 text-2xl">Not quite yet</h1>
           <p class="mt-2 text-muted-foreground">
             {recap()?.ineligibleReason || "Your year in review opens on 1 December."}

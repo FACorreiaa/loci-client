@@ -25,7 +25,7 @@ export default function McpPage() {
     {
       icon: Plug,
       title: "Add the remote server",
-      body: "Point your AI client at Loci's MCP endpoint with your key as a Bearer token. No install needed.",
+      body: "Point your AI client at Lugarly's MCP endpoint with your key as a Bearer token. No install needed.",
     },
     {
       icon: Sparkles,
@@ -36,7 +36,7 @@ export default function McpPage() {
 
   const tools = [
     ["status", "What your key may do and the limits every tool enforces"],
-    ["search_pois", "Keyword + semantic search over Loci's places"],
+    ["search_pois", "Keyword + semantic search over Lugarly's places"],
     ["find_nearby", "Restaurants, hotels, activities, or attractions near a point"],
     ["get_poi_details", "Full details for one place"],
     ["list_itineraries / get_itinerary / update_itinerary", "Read and edit your saved itineraries"],
@@ -47,15 +47,15 @@ export default function McpPage() {
 
   return (
     <>
-      <Title>Connect Claude to Loci over MCP | Loci</Title>
+      <Title>Connect Claude to Lugarly over MCP | Lugarly</Title>
       <Meta
         name="description"
-        content="Connect Claude, Codex, Gemini, and other AI agents to Loci with the Model Context Protocol. Search places, plan itineraries, and manage lists from your favorite AI client."
+        content="Connect Claude, Codex, Gemini, and other AI agents to Lugarly with the Model Context Protocol. Search places, plan itineraries, and manage lists from your favorite AI client."
       />
-      <Meta property="og:title" content="Connect your AI agent to Loci over MCP" />
+      <Meta property="og:title" content="Connect your AI agent to Lugarly over MCP" />
       <Meta
         property="og:description"
-        content="Use Loci's travel data and itinerary planning directly inside Claude, Codex, Gemini, and other MCP clients."
+        content="Use Lugarly's travel data and itinerary planning directly inside Claude, Codex, Gemini, and other MCP clients."
       />
       <Meta property="og:url" content="https://lociai.fyi/mcp" />
       <link rel="canonical" href="https://lociai.fyi/mcp" />
@@ -69,11 +69,12 @@ export default function McpPage() {
                 <Plug class="w-4 h-4" /> Model Context Protocol
               </p>
               <h1 class="text-4xl md:text-6xl font-bold text-foreground mb-4">
-                Bring Loci into your AI agent.
+                Bring Lugarly into your AI agent.
               </h1>
               <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-                Connect Claude, Codex, Gemini, Grok, and any MCP-capable client to Loci. Your agent
-                searches real places, manages your lists, and plans itineraries on your account.
+                Connect Claude, Codex, Gemini, Grok, and any MCP-capable client to Lugarly. Your
+                agent searches real places, manages your lists, and plans itineraries on your
+                account.
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <a
@@ -209,9 +210,9 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
             </div>
             <p class="text-sm text-muted-foreground">
               Data tools are available on every plan (with a daily limit).{" "}
-              <Show when={!fromApp} fallback="Loci Pro">
+              <Show when={!fromApp} fallback="Lugarly Pro">
                 <a href="/pricing" class="text-primary underline underline-offset-2">
-                  Loci Pro
+                  Lugarly Pro
                 </a>
               </Show>{" "}
               unlocks <code class="text-foreground">plan_itinerary</code> and higher limits.
@@ -223,7 +224,7 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
             <section class="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-accent/10 p-8 text-center">
               <h2 class="text-2xl font-bold text-foreground">Ready to connect?</h2>
               <p class="text-muted-foreground mt-2">
-                Create a free account, mint an API key, and plug Loci into your agent.
+                Create a free account, mint an API key, and plug Lugarly into your agent.
               </p>
               <a
                 href="/auth/signup"

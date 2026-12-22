@@ -103,14 +103,14 @@ export function ConnectionsPage(props: ConnectionsPageProps) {
     <div class="mx-auto w-full max-w-2xl space-y-6">
       <header class="space-y-2">
         {/* "Connections" stays as the eyebrow: the page also holds Telegram,
-            the model provider and the servers Loci calls. */}
+            the model provider and the servers Lugarly calls. */}
         <p class="font-coord text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           Connections
         </p>
         <h1 class="text-2xl font-semibold tracking-tight text-foreground">{ASSISTANT_LABEL}</h1>
         <p class="text-base leading-relaxed text-foreground">{ASSISTANT_SUBTITLE}</p>
         <p class="text-sm leading-relaxed text-muted-foreground">
-          Let an agent you already use — Claude Code, Codex, Cursor, Hermes — plan with your Loci
+          Let an agent you already use — Claude Code, Codex, Cursor, Hermes — plan with your Lugarly
           data. Each connection gets its own key, so you can turn one off without touching the
           others.
         </p>

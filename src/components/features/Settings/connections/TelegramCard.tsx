@@ -93,7 +93,7 @@ export function TelegramCard(props: TelegramCardProps) {
   return (
     <SectionCard
       title="Telegram"
-      description="Ask Loci for a plan from a chat and get it back there. Linking proves the chat is yours by having you message the bot — nothing here can link it on your behalf."
+      description="Ask Lugarly for a plan from a chat and get it back there. Linking proves the chat is yours by having you message the bot — nothing here can link it on your behalf."
       aside={
         <Show when={state() === "linked"}>
           <Badge variant="secondary">Connected</Badge>

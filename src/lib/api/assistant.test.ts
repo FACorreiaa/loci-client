@@ -16,12 +16,12 @@ describe("askRequest", () => {
   it("says it can draw trip edits", () => {
     expect(askRequest(params).capabilities).toEqual([AssistantCapability.TRIP_EDIT]);
   });
-  it("an Ask Loci question carries the device zone", () =>
+  it("an Ask Lugarly question carries the device zone", () =>
     expect(askRequest(params).context?.timezone).toBe(zone));
 });
 
 describe("confirmRequest", () => {
-  it("an Ask Loci confirm carries the device zone", () =>
+  it("an Ask Lugarly confirm carries the device zone", () =>
     expect(confirmRequest("p1", 0)).toMatchObject({
       proposalId: "p1",
       optionIndex: 0,

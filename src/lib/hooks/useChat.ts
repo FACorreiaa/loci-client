@@ -1019,7 +1019,7 @@ export function useChat(
   /** Share the current conversation via the Web Share API. */
   const shareMessage = (message: ChatMessage) => {
     const city = message.streamingData?.general_city_data?.city;
-    const title = city ? `Itinerary for ${city}` : "My Loci itinerary";
+    const title = city ? `Itinerary for ${city}` : "My Lugarly itinerary";
     if (navigator.share) {
       navigator.share({ title, text: title, url: window.location.href }).catch(() => {});
     } else {

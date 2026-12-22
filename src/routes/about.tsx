@@ -64,22 +64,22 @@ const ROADMAP = [
 export default function About() {
   return (
     <>
-      <Title>About Loci - The Taste-Aware Travel OS | AI-Powered City Discovery</Title>
+      <Title>About Lugarly - The Taste-Aware Travel OS | AI-Powered City Discovery</Title>
       <Meta
         name="description"
-        content="Learn about Loci, the intelligent travel companion that delivers hyper-personalized city exploration. Powered by Google Gemini AI, PostGIS, and advanced semantic search technology."
+        content="Learn about Lugarly, the intelligent travel companion that delivers hyper-personalized city exploration. Powered by Google Gemini AI, PostGIS, and advanced semantic search technology."
       />
       <Meta
         name="keywords"
-        content="about Loci, travel technology, AI travel companion, Google Gemini, PostGIS, semantic search, personalized travel, city discovery, travel innovation"
+        content="about Lugarly, travel technology, AI travel companion, Google Gemini, PostGIS, semantic search, personalized travel, city discovery, travel innovation"
       />
-      <Meta property="og:title" content="About Loci - The Taste-Aware Travel OS" />
+      <Meta property="og:title" content="About Lugarly - The Taste-Aware Travel OS" />
       <Meta
         property="og:description"
-        content="Discover how Loci uses AI, geospatial intelligence, and semantic search to deliver hyper-personalized city exploration experiences."
+        content="Discover how Lugarly uses AI, geospatial intelligence, and semantic search to deliver hyper-personalized city exploration experiences."
       />
       <Meta property="og:url" content="https://lociai.fyi/about" />
-      <Meta name="twitter:title" content="About Loci - AI-Powered City Discovery" />
+      <Meta name="twitter:title" content="About Lugarly - AI-Powered City Discovery" />
       <Meta
         name="twitter:description"
         content="The intelligent travel companion powered by Google Gemini AI and advanced geospatial technology."
@@ -91,12 +91,12 @@ export default function About() {
         {JSON.stringify({
           "@context": "https://schema.org",
           "@type": "AboutPage",
-          name: "About Loci",
+          name: "About Lugarly",
           description:
-            "Learn about Loci, the intelligent travel companion that delivers hyper-personalized city exploration",
+            "Learn about Lugarly, the intelligent travel companion that delivers hyper-personalized city exploration",
           mainEntity: {
             "@type": "Organization",
-            name: "Loci",
+            name: "Lugarly",
             url: "https://lociai.fyi",
             description:
               "AI-powered travel discovery platform delivering hyper-personalized city exploration recommendations based on user interests, time, location, and an evolving AI engine",
@@ -117,13 +117,13 @@ export default function About() {
         <div class="mx-auto max-w-3xl px-4 py-14 sm:py-20">
           {/* Hero */}
           <header class="mb-16">
-            <p class="kicker mb-4">About Loci</p>
+            <p class="kicker mb-4">About Lugarly</p>
             <h1 class="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground text-balance sm:text-5xl md:text-6xl">
               The plan that knows what changed today.
             </h1>
             <p class="mt-6 max-w-[62ch] text-lg leading-relaxed text-muted-foreground">
-              Loci is a travel companion that learns what you like, where you are and how much time
-              you have, and turns that into a city plan you can trust on the day. Itineraries,
+              Lugarly is a travel companion that learns what you like, where you are and how much
+              time you have, and turns that into a city plan you can trust on the day. Itineraries,
               restaurants and hotels, aligned to you.
             </p>
           </header>
@@ -131,7 +131,7 @@ export default function About() {
           {/* Pillars */}
           <section class="mb-16" aria-labelledby="pillars-heading">
             <h2 id="pillars-heading" class="sr-only">
-              What makes Loci different
+              What makes Lugarly different
             </h2>
             <dl class="divide-y divide-border border-y border-border">
               <For each={PILLARS}>
@@ -145,21 +145,21 @@ export default function About() {
             </dl>
           </section>
 
-          {/* What is Loci */}
+          {/* What is Lugarly */}
           <section class="mb-16" aria-labelledby="what-is-loci">
             <h2 id="what-is-loci" class="font-display text-3xl font-semibold text-foreground">
-              What is Loci?
+              What is Lugarly?
             </h2>
             <div class="mt-5 max-w-[65ch] space-y-5 text-lg leading-relaxed text-foreground">
               <p>
-                Loci is a mobile-first web app that gives hyper-personalised city recommendations
+                Lugarly is a mobile-first web app that gives hyper-personalised city recommendations
                 based on your interests, your time, your location and an engine that keeps learning.
                 Ask it in plain words and the answer streams back as a plan.
               </p>
               <p>
-                Tired of generic city guides? Loci learns your preferences, history, food, art and
-                more, and combines them with the hours you actually have to suggest the spots that
-                fit.
+                Tired of generic city guides? Lugarly learns your preferences, history, food, art
+                and more, and combines them with the hours you actually have to suggest the spots
+                that fit.
               </p>
             </div>
           </section>
@@ -176,7 +176,7 @@ export default function About() {
                 around.
               </p>
               <p>
-                Every city has places waiting to be found. Loci exists to match them to what you
+                Every city has places waiting to be found. Lugarly exists to match them to what you
                 care about and the time you have.
               </p>
             </div>
@@ -232,7 +232,7 @@ export default function About() {
               Ready to see your city differently?
             </h2>
             <p class="mx-auto mt-3 max-w-[48ch] text-muted-foreground">
-              Tell Loci what you like and how long you have. The first plan takes a minute.
+              Tell Lugarly what you like and how long you have. The first plan takes a minute.
             </p>
             <a href="/auth/signup" class="mt-6 inline-block">
               <Button size="lg">Start exploring</Button>

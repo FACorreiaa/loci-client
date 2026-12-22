@@ -41,7 +41,7 @@ export default function MatchChip(props: { match: TasteMatchView; name?: string 
             when={props.match.reasons.length > 0}
             fallback={
               <p class="text-sm text-muted-foreground">
-                Loci scored it from the places you've saved, visited and rated.
+                Lugarly scored it from the places you've saved, visited and rated.
               </p>
             }
           >
@@ -61,7 +61,7 @@ export default function MatchChip(props: { match: TasteMatchView; name?: string 
             class="text-sm font-medium text-accent hover:underline"
             onClick={() => setOpen(false)}
           >
-            Not quite? Tell Loci
+            Not quite? Tell Lugarly
           </a>
         </DialogContent>
       </Dialog>

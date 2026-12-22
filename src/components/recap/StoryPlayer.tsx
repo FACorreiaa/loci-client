@@ -156,7 +156,7 @@ export default function StoryPlayer(props: StoryPlayerProps) {
           </For>
         </div>
         <div class="rc-top">
-          <span class="rc-mark">Loci</span>
+          <span class="rc-mark">Lugarly</span>
           <Show when={paused()}>
             <span>Paused</span>
           </Show>

@@ -43,13 +43,13 @@ export default function NewBoardPage() {
 
   return (
     <main class="mx-auto max-w-xl px-4 py-8 sm:px-6">
-      <Title>New board · Loci</Title>
+      <Title>New board · Lugarly</Title>
       <a href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
         ← Boards
       </a>
       <h1 class="mt-2 text-3xl">Open a board</h1>
       <p class="mt-1 text-muted-foreground">
-        One topic travellers on Loci will want to talk about: a city, a kind of trip, a way of
+        One topic travellers on Lugarly will want to talk about: a city, a kind of trip, a way of
         travelling.
       </p>
 

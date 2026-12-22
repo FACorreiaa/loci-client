@@ -126,12 +126,12 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
       <div>
         <h3 class="text-lg font-semibold text-foreground flex items-center gap-2">
           <Plug class="w-5 h-5 text-primary" />
-          Servers Loci can call
+          Servers Lugarly can call
         </h3>
         <p class="text-sm text-muted-foreground mt-1">
-          The other direction from an API key: these are MCP servers of your own that Loci reaches
-          out to while planning — a Hermes instance, a calendar it can read so a plan avoids the
-          days you are busy.
+          The other direction from an API key: these are MCP servers of your own that Lugarly
+          reaches out to while planning — a Hermes instance, a calendar it can read so a plan avoids
+          the days you are busy.
         </p>
       </div>
 
@@ -301,9 +301,9 @@ export default function OutboundConnections(props: OutboundConnectionsProps) {
                 </button>
               </div>
               <p class="text-sm text-muted-foreground mt-2">
-                Loci stops calling it, and its stored token is deleted. Anything a plan was getting
-                from it — your events, your own tools — stops arriving. You will need the endpoint
-                and token again to reconnect.
+                Lugarly stops calling it, and its stored token is deleted. Anything a plan was
+                getting from it — your events, your own tools — stops arriving. You will need the
+                endpoint and token again to reconnect.
               </p>
               <div class="mt-6 flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setConfirmProvider(null)}>

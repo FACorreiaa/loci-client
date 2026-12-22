@@ -68,7 +68,7 @@ export default function AdminReportsPage() {
 
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Title>Reports · Admin · Loci</Title>
+      <Title>Reports · Admin · Lugarly</Title>
       <Meta name="robots" content="noindex" />
       <a href="/boards/admin" class="text-sm text-muted-foreground hover:text-foreground">
         ← Moderation

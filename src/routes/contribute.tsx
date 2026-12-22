@@ -107,7 +107,7 @@ export default function ContributePage() {
 
   return (
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <Title>Contribute · Loci</Title>
+      <Title>Contribute · Lugarly</Title>
       <Meta
         name="description"
         content="Confirm what algorithms miss about a place: hours, access, noise, crowds and the feel of it."
