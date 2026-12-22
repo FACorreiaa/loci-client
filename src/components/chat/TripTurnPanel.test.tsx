@@ -187,7 +187,7 @@ describe("TripTurnPanel", () => {
   it("draws the notice and passes Try again on", () => {
     mount({ turn: droppedTurn });
     q("trip-notice-retry")!.click();
-    expect(text()).toContain("The connection dropped before Loci answered. Try again.");
+    expect(text()).toContain("The connection dropped before Lugarly answered. Try again.");
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 

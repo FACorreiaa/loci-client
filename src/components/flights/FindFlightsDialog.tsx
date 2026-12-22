@@ -98,7 +98,7 @@ export default function FindFlightsDialog(
         <DialogHeader>
           <DialogTitle>Find flights to {props.city}</DialogTitle>
           <DialogDescription>
-            Where are you flying from? Loci opens the search on partner sites.
+            Where are you flying from? Lugarly opens the search on partner sites.
           </DialogDescription>
         </DialogHeader>
         <Show

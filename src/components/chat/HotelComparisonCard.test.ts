@@ -160,7 +160,7 @@ const allById = (host: HTMLElement, id: string) =>
   [...host.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[];
 
 describe("HotelComparisonCard: the report", () => {
-  it("names the hotels and the city, gives the verdict and marks Loci's pick", () => {
+  it("names the hotels and the city, gives the verdict and marks Lugarly's pick", () => {
     const host = mount();
     expect(byId(host, "hotel-report-title")?.textContent).toBe(
       "Verdi 254 vs Barcelona City North · Barcelona",
@@ -294,7 +294,7 @@ describe("HotelComparisonCard: the report", () => {
     expect(allById(host, "hotel-report-add")[0].textContent).toBe("Add <i>Verdi</i> to trip");
   });
 
-  it("a hotel whose city Loci doesn't know gets no Add button, and says why", () => {
+  it("a hotel whose city Lugarly doesn't know gets no Add button, and says why", () => {
     const r = report();
     r.hotels[1].stay!.cityName = "";
     const host = mount({ report: r });

@@ -10,7 +10,7 @@ const payload = {
 };
 
 describe("push-sw decide", () => {
-  it("relays to a visible Loci tab instead of a system notification", () => {
+  it("relays to a visible Lugarly tab instead of a system notification", () => {
     const visible = { visibilityState: "visible", url: "https://lociai.fyi/nearme" };
     expect(pushSw.decide(payload, [visible])).toEqual({ kind: "relay", client: visible });
   });
@@ -44,11 +44,12 @@ describe("push-sw decide", () => {
     expect(pushSw.targetUrl({ url: "https://evil.example/x" })).toBe("/");
   });
 
-  it("follows Loci's own absolute links as paths", () => {
+  it("follows Lugarly's own absolute links as paths", () => {
     // Server payloads carry https://lociai.fyi/… so the same link opens the
     // app on a phone (Universal Link) and the page here.
     expect(pushSw.targetUrl({ url: "https://lociai.fyi/trips/t1" })).toBe("/trips/t1");
     expect(pushSw.targetUrl({ url: "https://lociai.fyi/u/ana?x=1#y" })).toBe("/u/ana?x=1#y");
+    expect(pushSw.targetUrl({ url: "https://lugarly.com/trips/t1" })).toBe("/trips/t1");
     expect(pushSw.targetUrl({ url: "https://lociai.fyi.evil.example/x" })).toBe("/");
     expect(pushSw.targetUrl({ url: "http://lociai.fyi/x" })).toBe("/");
     expect(pushSw.targetUrl({ url: "https://lociai.fyi//evil.example" })).toBe("/");

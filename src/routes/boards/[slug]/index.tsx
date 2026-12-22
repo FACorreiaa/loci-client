@@ -32,7 +32,7 @@ export default function BoardPage() {
 
   return (
     <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <Title>{`${board()?.name ?? params.slug} · Boards · Loci`}</Title>
+      <Title>{`${board()?.name ?? params.slug} · Boards · Lugarly`}</Title>
       <Show when={board()?.description}>{(d) => <Meta name="description" content={d()} />}</Show>
       <a href="/boards" class="text-sm text-muted-foreground hover:text-foreground">
         ← Boards

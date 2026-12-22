@@ -108,7 +108,7 @@ export default function SavedPage() {
 
   return (
     <>
-      <Title>Saved · Loci</Title>
+      <Title>Saved · Lugarly</Title>
       <Meta
         name="description"
         content="Places and itineraries you kept, on this device and in your account."

@@ -274,7 +274,7 @@ export default function StartRow(props: StartRowProps) {
               class={`${optionClass} mt-1 border-t border-border text-muted-foreground`}
               onClick={() => pick(undefined)}
             >
-              Let Loci choose the start
+              Let Lugarly choose the start
             </button>
           </Show>
         </div>

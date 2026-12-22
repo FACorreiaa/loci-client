@@ -72,7 +72,7 @@ export default function ListDetailPage() {
 
   return (
     <main class="mx-auto w-full max-w-6xl px-4 py-8">
-      <Title>{list()?.name ? `${list()!.name} | Loci` : "List | Loci"}</Title>
+      <Title>{list()?.name ? `${list()!.name} | Lugarly` : "List | Lugarly"}</Title>
 
       <a
         href="/lists"

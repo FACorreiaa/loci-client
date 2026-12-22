@@ -75,7 +75,7 @@ export default function GlobePage() {
 
   return (
     <>
-      <Title>Global view · Loci</Title>
+      <Title>Global view · Lugarly</Title>
 
       {/* The chromeless route renders no Nav, so the page owns its own heading
           and skip target. Visually hidden, still first in the a11y tree. */}

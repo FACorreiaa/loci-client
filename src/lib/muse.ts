@@ -11,7 +11,7 @@
  * copy is for the public /mcp guide, which is read signed out and cannot call
  * the RPC, and for a settings page talking to a server that predates it.
  */
-export const MUSE_APP_NAME = "Loci";
+export const MUSE_APP_NAME = "Lugarly";
 
 export function museMessage(url: string): string {
   return [

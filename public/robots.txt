@@ -1,4 +1,4 @@
-# Loci AI Travel Companion - Robots.txt
+# Lugarly AI Travel Companion - Robots.txt
 # https://lociai.fyi
 
 User-agent: *

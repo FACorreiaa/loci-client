@@ -8,7 +8,7 @@ const links = [
   { label: "Discover", href: "/discover" },
   { label: "Nearby", href: "/nearme" },
   { label: "Trips", href: "/trips" },
-  { label: "Ask Loci", href: "/chat" },
+  { label: "Ask Lugarly", href: "/chat" },
   { label: "Contribute", href: "/contribute" },
   // Was labelled "Privacy" and pointed at /settings, which promised a privacy
   // policy and delivered the settings root. There is no policy page; the page
@@ -81,7 +81,7 @@ export default function Footer() {
         </div>
       </div>
       <div class="border-t border-hero-foreground/15 px-4 py-4 text-center font-coord text-[9px] uppercase tracking-[0.16em] text-hero-foreground">
-        © {new Date().getFullYear()} Loci · Recommendations explain themselves
+        © {new Date().getFullYear()} Lugarly · Recommendations explain themselves
       </div>
     </footer>
   );

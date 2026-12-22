@@ -27,7 +27,7 @@ export interface TripNoticeProps {
 const FALLBACK: Record<TripNoticeData["kind"], string> = {
   edit_limit: EDIT_LIMIT_FALLBACK,
   in_flight: "Still working on your last message. Try again in a moment.",
-  dropped: "The connection dropped before Loci answered. Try again.",
+  dropped: "The connection dropped before Lugarly answered. Try again.",
 };
 
 const pill =

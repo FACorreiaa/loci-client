@@ -10,7 +10,7 @@ import { sharedTripImageUrl } from "~/lib/social/shared-meta";
 import { sharedTripPath, sharedTripUrl } from "~/lib/social/visibility";
 
 const API_BASE_URL = import.meta.env.VITE_CONNECT_BASE_URL || "http://localhost:8000";
-const DEFAULT_DESCRIPTION = "A route planned with Loci. Open it, then make it yours.";
+const DEFAULT_DESCRIPTION = "A route planned with Lugarly. Open it, then make it yours.";
 
 /**
  * A trip opened by its share link. Works signed out: reading is free, and
@@ -50,7 +50,7 @@ export default function SharedTripPage() {
 
   return (
     <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Title>{`${title()} · Loci`}</Title>
+      <Title>{`${title()} · Lugarly`}</Title>
       <Meta name="description" content={description} />
       <Meta property="og:title" content={title()} />
       <Meta property="og:description" content={description} />

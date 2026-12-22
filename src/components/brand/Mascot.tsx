@@ -53,7 +53,7 @@ export function Mascot(props: MascotProps): JSX.Element {
       height={Math.round((width() * pose().height) / pose().width)}
       loading="lazy"
       decoding="async"
-      alt={props.decorative ? "" : (props.alt ?? "Loci, the coral explorer")}
+      alt={props.decorative ? "" : (props.alt ?? "Lugarly, the coral explorer")}
       aria-hidden={props.decorative ? "true" : undefined}
       class={[props.class, { "mascot-idle": props.idle }]}
     />

@@ -26,7 +26,7 @@ export interface ChatInterfaceProps {
 }
 
 export default function ChatInterface(props: ChatInterfaceProps) {
-  const title = () => props.title || "Ask Loci";
+  const title = () => props.title || "Ask Lugarly";
   const placeholder = () => props.placeholder || "Ask about your trip…";
   const emptyStateTitle = () => props.emptyStateTitle || "Start a field note";
   const emptyStateSubtitle = () =>
@@ -70,7 +70,7 @@ export default function ChatInterface(props: ChatInterfaceProps) {
         <button
           onClick={() => props.setShowChat(true)}
           class="fixed bottom-6 right-6 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg motion-settle motion-press hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          aria-label="Open Ask Loci"
+          aria-label="Open Ask Lugarly"
         >
           <MessageCircle class="h-6 w-6" />
         </button>

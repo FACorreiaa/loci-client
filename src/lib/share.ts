@@ -40,7 +40,7 @@ export interface SharePayload {
   text?: string;
 }
 
-export const SIGNATURE = "Generated from Loci";
+export const SIGNATURE = "Generated from Lugarly";
 export const SHARE_HOME_URL = "https://lociai.fyi";
 /** The mark attached to a native share. PNG: the widest accepted by share targets. */
 export const SHARE_IMAGE_PATH = "/images/brand/icon-192.png";

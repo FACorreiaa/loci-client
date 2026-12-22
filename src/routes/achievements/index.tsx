@@ -69,7 +69,7 @@ function AchievementsPage() {
 
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Title>Achievements · Loci</Title>
+      <Title>Achievements · Lugarly</Title>
       <Show when={own()}>
         <RevealDialog list={list()} />
       </Show>
@@ -85,8 +85,8 @@ function AchievementsPage() {
         <Show when={list()}>
           {(l) => (
             <p class="mt-2 text-muted-foreground">
-              {l().earned} of {l().total} earned. Everything you do in Loci counts: cities, walked
-              stops, notes, photos, reviews.
+              {l().earned} of {l().total} earned. Everything you do in Lugarly counts: cities,
+              walked stops, notes, photos, reviews.
             </p>
           )}
         </Show>

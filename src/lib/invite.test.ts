@@ -12,7 +12,7 @@ import {
 
 const inv = {
   url: "https://lociai.fyi/invite/Ab-_12cd34EF",
-  shareText: "I'm using Loci to plan places that fit. Join me:",
+  shareText: "I'm using Lugarly to plan places that fit. Join me:",
 };
 
 function setShare(share: ((d: ShareData) => Promise<void>) | undefined) {
@@ -45,7 +45,7 @@ describe("shareInvite", () => {
     const share = vi.fn(async () => {});
     setShare(share);
     expect(await shareInvite(inv)).toBe("shared");
-    expect(share).toHaveBeenCalledWith({ title: "Loci", text: inv.shareText, url: inv.url });
+    expect(share).toHaveBeenCalledWith({ title: "Lugarly", text: inv.shareText, url: inv.url });
   });
 
   it("tells a dismissed sheet from a broken one", async () => {

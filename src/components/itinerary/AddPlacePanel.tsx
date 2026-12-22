@@ -178,7 +178,7 @@ export default function AddPlacePanel(props: AddPlacePanelProps) {
                           {[
                             place.category,
                             place.address || place.city,
-                            place.poiId ? undefined : "New to Loci",
+                            place.poiId ? undefined : "New to Lugarly",
                           ]
                             .filter(Boolean)
                             .join(" · ")}

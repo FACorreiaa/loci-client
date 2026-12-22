@@ -177,7 +177,7 @@ export default function ListsPage() {
 
   return (
     <>
-      <Title>My Lists - Organize Your Travel | Loci</Title>
+      <Title>My Lists - Organize Your Travel | Lugarly</Title>
       <Meta
         name="description"
         content="Create and manage custom lists of your favorite places, itineraries, and travel plans."

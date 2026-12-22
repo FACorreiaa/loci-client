@@ -24,7 +24,7 @@ const cats = [
   {
     icon: MapPin,
     title: "Near me, now",
-    body: "Standing somewhere new? Loci plots what’s worth the next hour.",
+    body: "Standing somewhere new? Lugarly plots what’s worth the next hour.",
     meta: "lat · lon · radius",
   },
 ];
@@ -40,7 +40,7 @@ export default function WhatItFinds() {
         Every kind of place, in one route.
       </h2>
       <p class="mt-3 max-w-[58ch] text-muted-foreground">
-        Loci pulls from a geospatial database of real places — then fills the gaps with AI when a
+        Lugarly pulls from a geospatial database of real places — then fills the gaps with AI when a
         corner of the map is thin.
       </p>
       <div class="mt-8 grid gap-3.5 sm:grid-cols-2">

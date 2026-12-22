@@ -185,7 +185,7 @@ export default function CalendarPage() {
                 selectedBlocks().length > 0 || (overlayByDay().get(selectedKey()) ?? []).length > 0
               }
               fallback={
-                <p class="mt-3 text-sm text-muted-foreground">No Loci trips on this day.</p>
+                <p class="mt-3 text-sm text-muted-foreground">No Lugarly trips on this day.</p>
               }
             >
               <ul class="mt-4 space-y-2">

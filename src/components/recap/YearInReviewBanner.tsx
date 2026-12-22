@@ -20,7 +20,7 @@ export default function YearInReviewBanner() {
       >
         <Sparkles class="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <span class="min-w-0 flex-1">
-          <span class="block font-medium">Your {year} in Loci</span>
+          <span class="block font-medium">Your {year} in Lugarly</span>
           <span class="block text-sm text-muted-foreground">
             {ready()?.subtitle || "The cities, the trips and how your taste moved."}
           </span>

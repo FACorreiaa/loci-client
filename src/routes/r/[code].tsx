@@ -10,7 +10,7 @@ import { SHARE_HOME_URL } from "~/lib/share";
 import { capture } from "~/lib/analytics";
 
 const API_BASE_URL = import.meta.env.VITE_CONNECT_BASE_URL || "http://localhost:8000";
-const DEFAULT_DESCRIPTION = "A trip, told in cards. Plan your own with Loci.";
+const DEFAULT_DESCRIPTION = "A trip, told in cards. Plan your own with Lugarly.";
 
 /**
  * A recap (a trip's or a year's) opened from its share link. Works signed out, and shows only
@@ -39,7 +39,7 @@ export default function SharedRecapPage() {
 
   return (
     <main class="min-h-[70vh]">
-      <Title>{`${title()} · Loci`}</Title>
+      <Title>{`${title()} · Lugarly`}</Title>
       <Meta name="description" content={description} />
       <Meta property="og:title" content={title()} />
       <Meta property="og:description" content={description} />

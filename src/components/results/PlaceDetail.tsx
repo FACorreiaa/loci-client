@@ -448,7 +448,7 @@ export default function PlaceDetail(props: PlaceDetailProps) {
                       when={pin().length > 0}
                       fallback={
                         <p class="text-sm text-muted-foreground">
-                          Loci does not have a verified location for this {meta().singular}.
+                          Lugarly does not have a verified location for this {meta().singular}.
                         </p>
                       }
                     >

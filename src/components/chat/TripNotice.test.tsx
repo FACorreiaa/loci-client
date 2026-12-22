@@ -57,7 +57,7 @@ describe("TripNotice", () => {
 
   it("in flight and dropped offer Try again", () => {
     mount({ notice: { kind: "dropped", message: "" }, onRetry });
-    expect(text()).toContain("The connection dropped before Loci answered. Try again.");
+    expect(text()).toContain("The connection dropped before Lugarly answered. Try again.");
     q("trip-notice-retry")!.click();
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(q("trip-notice-plans")).toBeNull();

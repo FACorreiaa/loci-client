@@ -153,7 +153,7 @@ function FriendsPage() {
       <Show when={movedToField()}>
         <MovedToField />
       </Show>
-      <Title>People · Loci</Title>
+      <Title>People · Lugarly</Title>
       <header class="mb-6">
         <p class="font-coord mb-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
           Your travel circle

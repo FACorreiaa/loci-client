@@ -117,7 +117,7 @@ export default function EatNearbyPanel(props: EatNearbyPanelProps) {
         when={hasCoords()}
         fallback={
           <p class="text-sm text-muted-foreground">
-            Loci doesn't know where {props.stopName} is on the map, so it can't look around it.
+            Lugarly doesn't know where {props.stopName} is on the map, so it can't look around it.
           </p>
         }
       >

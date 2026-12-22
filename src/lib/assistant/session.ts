@@ -120,10 +120,10 @@ function failureFor(err: unknown): string {
   if (err instanceof ConnectError) {
     switch (err.code) {
       case Code.Unimplemented:
-        return "Ask Loci isn't available yet. The chat still is.";
+        return "Ask Lugarly isn't available yet. The chat still is.";
       case Code.Unauthenticated:
         return "Sign in again to ask.";
     }
   }
-  return "I couldn't reach Loci. Try again.";
+  return "I couldn't reach Lugarly. Try again.";
 }

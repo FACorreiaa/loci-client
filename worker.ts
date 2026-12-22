@@ -20,14 +20,14 @@ interface OgPayload {
   noindex?: boolean;
 }
 
-const shareTitle = (og: OgPayload): string => `${og.title} · Loci`;
+const shareTitle = (og: OgPayload): string => `${og.title} · Lugarly`;
 
 /** Everything but the <title>, which replaces index.html's own (see fetch). */
 function buildMetaHtml(og: OgPayload): string {
   return [
     `<meta name="description" content="${escapeAttr(og.description)}" />`,
     `<meta property="og:type" content="website" />`,
-    `<meta property="og:site_name" content="Loci" />`,
+    `<meta property="og:site_name" content="Lugarly" />`,
     `<meta property="og:title" content="${escapeAttr(og.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(og.description)}" />`,
     `<meta property="og:url" content="${escapeAttr(og.url)}" />`,
@@ -49,7 +49,8 @@ async function resolveShareOg(pathname: string, apiBase: string): Promise<OgPayl
     const meta = await fetchSharedTripMeta(apiBase, code);
     return {
       title: meta?.title ?? "A shared trip",
-      description: meta?.description ?? "A route planned with Loci. Open it, then make it yours.",
+      description:
+        meta?.description ?? "A route planned with Lugarly. Open it, then make it yours.",
       url: sharedTripUrl(code),
       image: sharedTripImageUrl(apiBase, code),
     };
@@ -61,7 +62,7 @@ async function resolveShareOg(pathname: string, apiBase: string): Promise<OgPayl
     const meta = await fetchSharedRecapMeta(apiBase, code);
     return {
       title: meta?.title ?? "A trip recap",
-      description: meta?.description ?? "A trip, told in cards. Plan your own with Loci.",
+      description: meta?.description ?? "A trip, told in cards. Plan your own with Lugarly.",
       url: `https://lociai.fyi${recapSharePath(code)}`,
       image: meta?.image ?? recapImageUrl(apiBase, code, "og"),
       noindex: true,

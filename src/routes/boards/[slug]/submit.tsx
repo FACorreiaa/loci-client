@@ -54,7 +54,7 @@ export default function SubmitPostPage() {
 
   return (
     <main class="mx-auto max-w-xl px-4 py-8 sm:px-6">
-      <Title>{`Post to ${board()?.name ?? params.slug} · Loci`}</Title>
+      <Title>{`Post to ${board()?.name ?? params.slug} · Lugarly`}</Title>
       <a
         href={`/boards/${encodeURIComponent(params.slug)}`}
         class="text-sm text-muted-foreground hover:text-foreground"
@@ -127,7 +127,7 @@ export default function SubmitPostPage() {
           </TextFieldRoot>
 
           <div>
-            <Label class="mb-2 block">Loci item (optional)</Label>
+            <Label class="mb-2 block">Lugarly item (optional)</Label>
             <AttachmentPicker value={attachment()} onChange={setAttachment} />
           </div>
 

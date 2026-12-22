@@ -70,7 +70,7 @@ export default function PublicLandingPage() {
   const runSearch = async (override?: string) => {
     const query = (override ?? message()).trim();
     if (!query) {
-      setSearchError("Tell Loci where you're headed first.");
+      setSearchError("Tell Lugarly where you're headed first.");
       return;
     }
     if (isLoading()) return;
@@ -154,7 +154,7 @@ export default function PublicLandingPage() {
           <div class="flex flex-col items-center text-center lg:items-start lg:text-left">
             <a href="#how" class="hero-pill">
               <span class="hero-pill-dot" aria-hidden="true" />
-              Loci · cities, with friends
+              Lugarly · cities, with friends
               <ArrowRight class="hero-pill-arrow" aria-hidden="true" />
             </a>
             <h1
@@ -236,18 +236,18 @@ export default function PublicLandingPage() {
             <picture>
               <source
                 type="image/avif"
-                srcset="/images/hero/explore-scene-640.avif 640w, /images/hero/explore-scene-936.avif 936w"
+                srcset="/images/hero/explore-day-640.avif 640w, /images/hero/explore-day-936.avif 936w"
                 sizes="(min-width: 1024px) 34rem, 92vw"
               />
               <img
-                src="/images/hero/explore-scene-936.webp"
-                srcset="/images/hero/explore-scene-640.webp 640w, /images/hero/explore-scene-936.webp 936w"
+                src="/images/hero/explore-day-936.webp"
+                srcset="/images/hero/explore-day-640.webp 640w, /images/hero/explore-day-936.webp 936w"
                 sizes="(min-width: 1024px) 34rem, 92vw"
                 width="936"
                 height="1024"
                 fetchpriority="high"
                 decoding="async"
-                alt="Loci, a small coral explorer with a backpack and a glowing map, looking out over a city at dusk"
+                alt="The Lugarly app showing a day in Barcelona stop by stop, with the Lugarly explorer standing beside it"
               />
             </picture>
           </figure>
@@ -295,7 +295,7 @@ export default function PublicLandingPage() {
                     Someone who has already read the map.
                   </h2>
                   <p class="mt-4 text-sm leading-6 text-muted-foreground">
-                    Loci reads the reviews, the opening hours, and the walk between one place and
+                    Lugarly reads the reviews, the opening hours, and the walk between one place and
                     the next, so the plan you get is one you can actually follow.
                   </p>
                 </div>
@@ -318,8 +318,8 @@ export default function PublicLandingPage() {
                   One city or six, across a weekend or a month.
                 </h2>
                 <p class="mt-4 text-sm leading-6 text-muted-foreground">
-                  Loci plans routes between real places, works out the legs between them, and keeps
-                  the whole thing editable.
+                  Lugarly plans routes between real places, works out the legs between them, and
+                  keeps the whole thing editable.
                 </p>
               </div>
               <SvgGlobe />

@@ -130,7 +130,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
       setApiKey("");
       setTouched(false);
       props.onNotification(
-        `Saved. Loci answers with ${providerLabel(name)} from now on.`,
+        `Saved. Lugarly answers with ${providerLabel(name)} from now on.`,
         "success",
       );
     } catch (err) {
@@ -167,7 +167,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
       setProvider("");
       setTouched(false);
       setChosenMode("loci");
-      props.onNotification("Key removed. Loci's own model answers again.", "success");
+      props.onNotification("Key removed. Lugarly's own model answers again.", "success");
     } catch (err) {
       props.onNotification(
         err instanceof Error ? err.message : "Couldn't remove the key.",
@@ -179,15 +179,15 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
   return (
     <SectionCard
       title="Model provider"
-      description="Who does the thinking when Loci itself writes a plan — in chat, on Telegram, in the app."
+      description="Who does the thinking when Lugarly itself writes a plan — in chat, on Telegram, in the app."
     >
       {/* The one thing people most often want here is the one thing that
           cannot work, so say it before the form rather than after a failure. */}
       <div class="rounded-lg border border-border bg-muted/40 p-4 text-sm leading-relaxed text-muted-foreground">
         <span class="font-medium text-foreground">Have a Claude or ChatGPT subscription?</span> A
-        subscription only works inside the app you pay for; Loci's server can't sign in with it.
-        Connect that agent above over MCP and it calls Loci for you. To have Loci itself answer with
-        your model, paste a pay-as-you-go API key here.
+        subscription only works inside the app you pay for; Lugarly's server can't sign in with it.
+        Connect that agent above over MCP and it calls Lugarly for you. To have Lugarly itself
+        answer with your model, paste a pay-as-you-go API key here.
       </div>
 
       <Show
@@ -224,7 +224,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
                 aria-hidden="true"
               />
               <p class="text-sm text-muted-foreground">
-                Not available on this server — it has no encryption key configured, and Loci will
+                Not available on this server — it has no encryption key configured, and Lugarly will
                 not store a provider key it cannot encrypt.
               </p>
             </div>
@@ -236,7 +236,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
               <RadioGroupItemInput />
               <RadioGroupItemControl class="mt-0.5" />
               <RadioGroupItemLabel class="cursor-pointer">
-                <span class="block text-sm font-medium text-foreground">Use Loci's AI</span>
+                <span class="block text-sm font-medium text-foreground">Use Lugarly's AI</span>
                 <span class="block text-xs text-muted-foreground">
                   Nothing to set up. Counts against your plan's daily quota.
                 </span>
@@ -255,7 +255,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
             </RadioGroupItem>
           </RadioGroup>
 
-          {/* Choosing Loci's AI while a key is stored does nothing on its own;
+          {/* Choosing Lugarly's AI while a key is stored does nothing on its own;
               the key keeps routing until it is removed, and saying so beats a
               radio that looks like it switched something. */}
           <Show when={mode() === "loci" && credential()}>
@@ -263,7 +263,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
               <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
                 <p class="text-sm text-muted-foreground">
                   Your {providerLabel(stored().provider)} key is still stored and still answering.
-                  Remove it to go back to Loci's model.
+                  Remove it to go back to Lugarly's model.
                 </p>
                 <Button
                   variant="outline"
@@ -292,7 +292,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
                       <Show when={credential()?.lastErrorAt}>
                         {(errorAt) => <> ({formatDateTime(errorAt())})</>}
                       </Show>
-                      . Loci's own model is answering in the meantime.
+                      . Lugarly's own model is answering in the meantime.
                     </p>
                     <p class="mt-0.5 break-words">{credential()?.lastError}</p>
                   </div>
@@ -434,7 +434,7 @@ export function ModelProviderCard(props: ModelProviderCardProps) {
           <DialogHeader>
             <DialogTitle>Remove your key?</DialogTitle>
             <DialogDescription>
-              Loci deletes the stored key and goes back to answering with its own model, which
+              Lugarly deletes the stored key and goes back to answering with its own model, which
               counts against your daily quota again. You can store a new key any time.
             </DialogDescription>
           </DialogHeader>

@@ -28,7 +28,7 @@ export async function shareInvite(inv: ShareableInvite): Promise<NativeShareResu
   if (typeof navigator === "undefined" || typeof navigator.share !== "function") {
     return "unavailable";
   }
-  const data: ShareData = { title: "Loci", text: inv.shareText, url: inv.url };
+  const data: ShareData = { title: "Lugarly", text: inv.shareText, url: inv.url };
   if (typeof navigator.canShare === "function" && !navigator.canShare(data)) {
     return "unavailable";
   }

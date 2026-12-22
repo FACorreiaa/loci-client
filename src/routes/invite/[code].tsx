@@ -54,7 +54,7 @@ export default function InvitePage() {
 
   return (
     <main class="mx-auto grid min-h-[60vh] max-w-md place-items-center px-4 py-12">
-      <Title>{`${inviter()?.displayName ?? "A friend"} invited you · Loci`}</Title>
+      <Title>{`${inviter()?.displayName ?? "A friend"} invited you · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
       <section class="loci-card w-full p-8 text-center">
         <Switch>
@@ -75,7 +75,7 @@ export default function InvitePage() {
               }
             >
               <Button class="mt-6" onClick={() => navigate("/auth/signup")}>
-                Join Loci
+                Join Lugarly
               </Button>
             </Show>
           </Match>
@@ -85,7 +85,7 @@ export default function InvitePage() {
                 <UserAvatar user={u()} size="lg" class="mx-auto" />
                 <h1 class="mt-4 text-2xl">{u().displayName} wants to travel with you</h1>
                 <p class="mt-2 text-muted-foreground">
-                  Friends on Loci see each other's shared trips and can copy them.
+                  Friends on Lugarly see each other's shared trips and can copy them.
                 </p>
                 <div class="mt-6 flex flex-col gap-2">
                   <Switch>
@@ -102,7 +102,7 @@ export default function InvitePage() {
                       </Button>
                     </Match>
                     <Match when={!isAuthenticated()}>
-                      <Button onClick={() => join("signup")}>Join Loci and connect</Button>
+                      <Button onClick={() => join("signup")}>Join Lugarly and connect</Button>
                       <Button variant="ghost" onClick={() => join("signin")}>
                         I already have an account
                       </Button>

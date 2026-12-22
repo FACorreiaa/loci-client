@@ -43,7 +43,7 @@ function issued(viaMuse: boolean): CreatedApiKey {
       safe: '{"headers":{"Authorization":"Bearer ${LOCI_KEY}"}}',
       safeNote: "Keeps the key out of the file.",
       exportLine: `export LOCI_KEY=${KEY}`,
-      prompt: `Connect to Loci at ${MCP_ENDPOINT} with the header Authorization: Bearer ${KEY}.`,
+      prompt: `Connect to Lugarly at ${MCP_ENDPOINT} with the header Authorization: Bearer ${KEY}.`,
     },
     viaMuse,
   };

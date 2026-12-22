@@ -121,7 +121,7 @@ function FieldPage() {
 
   return (
     <main class="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <Title>Field · Loci</Title>
+      <Title>Field · Lugarly</Title>
 
       <header class="mb-8">
         <p class="font-coord mb-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
@@ -219,7 +219,7 @@ function FieldPage() {
 
           <Match when={scope() === "friends" && !board()?.friendsAvailable}>
             <Quiet>
-              Your following board opens once you follow someone on Loci.{" "}
+              Your following board opens once you follow someone on Lugarly.{" "}
               <a href="/friends?tab=add" class="underline">
                 Invite someone you travel with
               </a>

@@ -417,7 +417,7 @@ export function buildItineraryIcs(
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Loci//Trip Kit//EN",
+    "PRODID:-//Lugarly//Trip Kit//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeIcsText(input.title || `${input.cityName} Trip`)}`,

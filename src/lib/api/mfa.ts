@@ -135,7 +135,7 @@ export const useRegenerateRecoveryCodes = () => {
 /** Formats recovery codes for the "download" button. */
 export const recoveryCodesAsText = (codes: string[]): string =>
   [
-    "Loci recovery codes",
+    "Lugarly recovery codes",
     "",
     "Each code works once. Keep them somewhere you can reach without your phone.",
     "",

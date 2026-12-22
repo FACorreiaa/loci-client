@@ -550,7 +550,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
     if (!message().trim() || !cityName().trim()) {
       setStore((d) => {
         d.error = new Error(
-          "Tell Loci where you're going and we'll plot it. Try a search to start.",
+          "Tell Lugarly where you're going and we'll plot it. Try a search to start.",
         );
       });
       return;
@@ -1547,7 +1547,7 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
                 onRetry={() => connect()}
               />
               <a href="/chat" class="block text-center text-sm text-primary hover:underline">
-                Ask Loci in chat instead
+                Ask Lugarly in chat instead
               </a>
             </div>
           }

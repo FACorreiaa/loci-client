@@ -4,7 +4,7 @@
    No model is asked. Two sources, both already there:
    - places the generation found for this city that are not on
      the trip (the "More to explore" cards), and
-   - whatever Loci has stored around the day's stops.
+   - whatever Lugarly has stored around the day's stops.
    Food is left out; that is what "Eat nearby" on a stop is for.
    ============================================================ */
 

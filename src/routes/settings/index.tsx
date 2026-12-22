@@ -78,7 +78,7 @@ const TABS = [
   // over MCP, your Telegram chat, your own model key, MCP servers Loci calls.
   // Labelled for what it does for you; "connections" stays the id and URL.
   { id: "connections", label: ASSISTANT_LABEL, hint: ASSISTANT_SUBTITLE, icon: Plug },
-  { id: "memory", label: "What Loci remembers", icon: Brain },
+  { id: "memory", label: "What Lugarly remembers", icon: Brain },
   // Reachable only through the dashboard's quick-settings modal until now, so
   // "where do I turn these off" had no answer on the settings page.
   { id: "notifications", label: "Notifications", icon: Bell },
@@ -102,10 +102,10 @@ const triggerFileInput = () => {
 // knows about them.
 const renderMemoryLink = () => (
   <div class="loci-card rounded-3xl p-6 sm:p-8">
-    <h3 class="text-lg font-semibold text-foreground mb-2">What Loci remembers about you</h3>
+    <h3 class="text-lg font-semibold text-foreground mb-2">What Lugarly remembers about you</h3>
     <p class="text-sm text-muted-foreground mb-5">
-      Everything Loci has learned about your travel taste, the actions that taught it, and a delete
-      button on each one.
+      Everything Lugarly has learned about your travel taste, the actions that taught it, and a
+      delete button on each one.
     </p>
     <a
       href="/settings/memory"

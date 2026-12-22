@@ -6,9 +6,9 @@ const URL = "https://api.lociai.fyi/mcp";
 describe("museMessage", () => {
   // Pinned whole: the wording is shared across every app's "Connect Muse"
   // card and with apikey.MuseMessage on the server, so a reword is a choice.
-  it("is the shared template with Loci's name and URL", () => {
+  it("is the shared template with Lugarly's name and URL", () => {
     expect(museMessage(URL)).toBe(
-      "Create a custom connector named Loci. It is a remote MCP server using streamable HTTP at https://api.lociai.fyi/mcp. " +
+      "Create a custom connector named Lugarly. It is a remote MCP server using streamable HTTP at https://api.lociai.fyi/mcp. " +
         'It needs the header "Authorization: Bearer <key>". ' +
         "Ask me for the key through your secure credential prompt, not in this chat. " +
         "Then list its tools to check that it works.",
@@ -17,7 +17,7 @@ describe("museMessage", () => {
 
   it("names the app, the URL and the secure credential prompt", () => {
     const message = museMessage(URL);
-    expect(message).toContain("Loci");
+    expect(message).toContain("Lugarly");
     expect(message).toContain(URL);
     expect(message).toContain("secure credential prompt");
   });

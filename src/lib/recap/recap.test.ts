@@ -98,7 +98,7 @@ describe("shared recap preview", () => {
     });
     expect(meta).toEqual({
       title: "Fernando's Lisbon recap",
-      description: "23 places · 41 km · 5 days. Plan your own trip with Loci.",
+      description: "23 places · 41 km · 5 days. Plan your own trip with Lugarly.",
       image: "https://api.lociai.fyi/recap-img/abc/og.png",
     });
     expect(sharedRecapMeta(api, "abc", {})).toBeUndefined();
@@ -214,9 +214,9 @@ describe("year in review", () => {
 describe("recap names", () => {
   it("names trips and years for a sentence", () => {
     expect(recapName({ title: "Lisbon", kind: 1 })).toBe("Lisbon recap");
-    expect(recapName({ title: "Your 2026", kind: 2, year: 2026 })).toBe("2026 in Loci");
+    expect(recapName({ title: "Your 2026", kind: 2, year: 2026 })).toBe("2026 in Lugarly");
     expect(recapName({ title: "Your 2026", kind: "RECAP_KIND_YEAR", year: 2026 })).toBe(
-      "2026 in Loci",
+      "2026 in Lugarly",
     );
   });
 
@@ -227,6 +227,6 @@ describe("recap names", () => {
       title: "Your 2026",
       owner: { displayName: "Ana" },
     });
-    expect(meta?.title).toBe("Ana's 2026 in Loci");
+    expect(meta?.title).toBe("Ana's 2026 in Lugarly");
   });
 });

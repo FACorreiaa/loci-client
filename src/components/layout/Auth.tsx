@@ -85,7 +85,7 @@ const AuthLayout: Component<{ children: any; showBackButton?: boolean; onBack?: 
 
             <div class="loci-card p-5 sm:p-6 lg:p-7 text-card-foreground">
               <div class="flex items-center gap-2 mb-6">
-                {/* From lg up the lockup beside this card already says "Loci";
+                {/* From lg up the lockup beside this card already says "Lugarly";
                     below lg that panel is hidden, so the card carries the logo. */}
                 <LociLogo class="h-7 sm:h-8 w-auto lg:hidden" />
                 <span class="text-xs px-2 py-1 rounded-full ml-auto bg-primary/10 border border-primary/30 text-primary">

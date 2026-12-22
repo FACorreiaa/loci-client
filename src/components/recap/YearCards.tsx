@@ -259,7 +259,7 @@ const SCALLOP = (() => {
 export function Percentile(props: { card: Card<"percentile"> }) {
   return (
     <div class="rc-card rc-pct">
-      <div class="rc-kicker rc-ykick">Of every Loci traveller this year</div>
+      <div class="rc-kicker rc-ykick">Of every Lugarly traveller this year</div>
       <div class="rc-pseal">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <polygon points={SCALLOP} fill="var(--rc-coral-deep)" />

@@ -165,12 +165,12 @@ export default function Pricing() {
 
   return (
     <>
-      <Title>Pricing — Free & Pro | Loci AI Travel Companion</Title>
+      <Title>Pricing — Free & Pro | Lugarly AI Travel Companion</Title>
       <Meta
         name="description"
-        content="Start free with 10 AI planning requests a day. Upgrade to Loci Pro for unlimited planning, full multi-day Trip Kit exports, and MCP itinerary generation."
+        content="Start free with 10 AI planning requests a day. Upgrade to Lugarly Pro for unlimited planning, full multi-day Trip Kit exports, and MCP itinerary generation."
       />
-      <Meta property="og:title" content="Loci Pricing — Free & Pro" />
+      <Meta property="og:title" content="Lugarly Pricing — Free & Pro" />
       <Meta
         property="og:description"
         content="Free plan for casual explorers. Pro at $9.99/mo for full Trip Kit, unlimited AI, and agent planning."
@@ -182,9 +182,9 @@ export default function Pricing() {
         {JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Product",
-          name: "Loci - AI Travel Companion",
+          name: "Lugarly - AI Travel Companion",
           description: "AI-powered travel planning with Trip Kit exports",
-          brand: { "@type": "Brand", name: "Loci" },
+          brand: { "@type": "Brand", name: "Lugarly" },
           offers: [
             {
               "@type": "Offer",
@@ -411,7 +411,7 @@ export default function Pricing() {
                   <Plug class="w-6 h-6 text-primary" />
                 </div>
                 <div>
-                  <h2 class="text-2xl font-bold mb-1">Use Loci inside your AI agent</h2>
+                  <h2 class="text-2xl font-bold mb-1">Use Lugarly inside your AI agent</h2>
                   <p class="text-muted-foreground max-w-xl">
                     Free includes MCP search and list tools. Pro unlocks{" "}
                     <code class="text-sm">plan_itinerary</code> so Claude, Codex, Gemini, and others

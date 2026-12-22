@@ -40,7 +40,7 @@ function Page() {
   const [expanded, setExpanded] = createSignal<string[]>([]);
   return (
     <>
-      <Title>Global view · Loci</Title>
+      <Title>Global view · Lugarly</Title>
       <Accordion collapsible value={expanded()} onChange={setExpanded}>
         <AccordionItem value="activities">
           <AccordionTrigger>Activities</AccordionTrigger>
@@ -57,8 +57,8 @@ describe("Accordion beside a page <Title>", () => {
     await headFlush();
 
     expect(host.querySelector("button")).not.toBeNull();
-    expect(document.title).toBe("Global view · Loci");
-    expect(document.head.querySelector("title")?.textContent).toBe("Global view · Loci");
+    expect(document.title).toBe("Global view · Lugarly");
+    expect(document.head.querySelector("title")?.textContent).toBe("Global view · Lugarly");
   });
 
   it("renders no <title> of its own for useHead to mistake for the document's", () => {

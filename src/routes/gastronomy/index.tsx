@@ -43,7 +43,7 @@ export default function GastronomyPage() {
 
   return (
     <>
-      <Title>{city() ? `Food of ${city()} · Loci` : "Typical gastronomy · Loci"}</Title>
+      <Title>{city() ? `Food of ${city()} · Lugarly` : "Typical gastronomy · Lugarly"}</Title>
       <Meta
         name="description"
         content="Discover a city's typical dishes and the famous places to eat them."

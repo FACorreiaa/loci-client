@@ -41,7 +41,11 @@ export function tripToMarkdown(trip: Trip): string {
   if (trip.constraints.interests?.length) {
     lines.push(`**Interests:** ${trip.constraints.interests.join(", ")}`);
   }
-  lines.push("", `*Exported from Loci · updated ${new Date(trip.updatedAt).toLocaleString()}*`, "");
+  lines.push(
+    "",
+    `*Exported from Lugarly · updated ${new Date(trip.updatedAt).toLocaleString()}*`,
+    "",
+  );
   for (const day of trip.days) {
     lines.push(daySection(day));
   }

@@ -21,7 +21,7 @@ export function GroundedBadge(props: { grounded?: boolean; class?: string }) {
         fallback={
           <span
             class={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-border text-muted-foreground ${props.class ?? ""}`}
-            title="Suggested by AI. Loci could not match this to a place in its database, so the details are unverified."
+            title="Suggested by AI. Lugarly could not match this to a place in its database, so the details are unverified."
           >
             <Sparkles class="w-3 h-3" aria-hidden="true" />
             AI suggestion
@@ -30,7 +30,7 @@ export function GroundedBadge(props: { grounded?: boolean; class?: string }) {
       >
         <span
           class={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary ${props.class ?? ""}`}
-          title="This place is in Loci's database — the recommendation points at a real record."
+          title="This place is in Lugarly's database — the recommendation points at a real record."
         >
           <ShieldCheck class="w-3 h-3" aria-hidden="true" />
           Verified place

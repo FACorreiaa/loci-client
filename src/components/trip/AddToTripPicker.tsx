@@ -111,7 +111,7 @@ export default function AddToTripPicker(props: {
           orderIndex: day.stops.length,
           name: props.poi.name,
           notes:
-            props.poi.recommendation_rationale || props.poi.description_poi || "Added from Loci",
+            props.poi.recommendation_rationale || props.poi.description_poi || "Added from Lugarly",
           recommendationTrace: props.poi.recommendation_trace,
         },
       });

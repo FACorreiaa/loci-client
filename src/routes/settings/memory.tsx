@@ -47,10 +47,10 @@ function MemorySettingsContent() {
 
   return (
     <>
-      <Title>What Loci remembers about you | Loci</Title>
+      <Title>What Lugarly remembers about you | Lugarly</Title>
       <Meta
         name="description"
-        content="Inspect everything Loci has learned about your travel taste, see the evidence behind each conclusion, and delete any of it."
+        content="Inspect everything Lugarly has learned about your travel taste, see the evidence behind each conclusion, and delete any of it."
       />
 
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
@@ -68,7 +68,7 @@ function MemorySettingsContent() {
               <Brain class="w-5 h-5 text-primary" />
             </div>
             <h1 class="text-2xl sm:text-3xl font-bold text-foreground">
-              What Loci remembers about you
+              What Lugarly remembers about you
             </h1>
           </div>
           <p class="text-muted-foreground text-sm sm:text-base">
@@ -106,8 +106,8 @@ function MemorySettingsContent() {
                 when={data().traits.length > 0}
                 fallback={
                   <p class="loci-card rounded-3xl p-8 text-center text-muted-foreground">
-                    Loci has not learned anything about you yet. Save a few places and it will start
-                    noticing patterns.
+                    Lugarly has not learned anything about you yet. Save a few places and it will
+                    start noticing patterns.
                   </p>
                 }
               >
@@ -137,7 +137,7 @@ function MemorySettingsContent() {
               <section class="mt-8 loci-card rounded-3xl p-5 sm:p-6">
                 <h2 class="font-semibold text-foreground mb-1">Take it with you</h2>
                 <p class="text-sm text-muted-foreground mb-4">
-                  Download everything Loci holds about you — trips, lists, favourites, places you
+                  Download everything Lugarly holds about you — trips, lists, favourites, places you
                   have been, and the record above — as a single JSON file.
                 </p>
                 <button

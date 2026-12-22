@@ -35,7 +35,7 @@ const joinDots = (parts: string[]) => parts.filter((p) => p !== "").join(" · ")
 export const describeSharedContent = (content: SharedContent): SharedContentWords => {
   const type = content.metadata?.contentType ?? ShareContentType.UNSPECIFIED;
   const kicker = content.list?.isItinerary ? "An itinerary list" : (kickers[type] ?? "A place");
-  const fallbackTitle = content.metadata?.title || "Shared from Loci";
+  const fallbackTitle = content.metadata?.title || "Shared from Lugarly";
 
   if (content.list) {
     const n = content.list.itemCount;

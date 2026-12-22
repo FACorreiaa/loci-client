@@ -233,7 +233,7 @@ export default function ComparePage() {
 
   return (
     <>
-      <Title>Weekend city compare · Loci</Title>
+      <Title>Weekend city compare · Lugarly</Title>
       <Meta name="description" content="Compare nearby cities for a weekend trip." />
 
       <div class="max-w-6xl mx-auto px-4 py-8 pb-24">

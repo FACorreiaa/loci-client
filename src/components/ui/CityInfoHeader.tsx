@@ -37,7 +37,7 @@ export const CityInfoHeader: Component<CityInfoHeaderProps> = (props) => {
   return (
     <Show when={props.cityData || props.isLoading}>
       <div class={`relative mb-6 overflow-hidden rounded-2xl p-6 md:p-8 ${heroInk}`}>
-        {/* Token-driven hero ground: follows light/dark and the Loci palette. */}
+        {/* Token-driven hero ground: follows light/dark and the Lugarly palette. */}
         <div class="loci-hero absolute inset-0 z-0 rounded-none border-0 shadow-none" />
         <div class="domain-noise absolute inset-0 z-0 opacity-40" aria-hidden="true" />
 

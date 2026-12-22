@@ -1,4 +1,8 @@
-# Loci brand assets
+# Lugarly brand assets
+
+> **Since 2026-12** the art here is the Lugarly set: a folded map in the shape of an L, and the explorer in a
+> bucket hat. It comes from the kit in `marketing/assets/lugarly-kit`, whose README lists every file. The tokens,
+> type and format rules below still hold; what they say about the pin, the dunes and the i-dot describes the Loci set.
 
 Everything the product, the web, and the iOS and Android apps draw the brand
 from. If you are here to add an app icon or a splash screen to a native target,
@@ -47,9 +51,9 @@ UI, **Space Mono** for coordinates and kickers.
 | One-colour print, embossing, stamps         | `logo-mono.svg`, `mark-mono.svg` (`currentColor`)                                                        |
 | Vertical lockup with "EXPLORE YOUR WAY"     | `lockup-on-dark.svg`, `lockup-on-light.svg`                                                              |
 | Mark alone                                  | `mark.svg`                                                                                               |
-| Social card (Open Graph / Twitter)          | `og-image.png` (1200×630) — built by `tools/brand/make-og-card.py`                                       |
+| Social card (Open Graph / Twitter)          | `og-image.png` (1200×630), from the Lugarly kit                                                          |
 | Empty states, onboarding                    | `src/components/brand/Mascot.tsx` (web), `mascot.png` (native)                                           |
-| Landing hero scene                          | `../hero/explore-scene-{640,936}.{avif,webp}` — a crop of the approved art                               |
+| Landing hero scene                          | `../hero/explore-day-{640,936}.{avif,webp}`: the mascot beside a real app screen                         |
 
 ### Format rules
 
@@ -174,7 +178,6 @@ python3 tools/brand/matte-mascot.py <mascot-render> public/images/brand/mascot.p
 cwebp -q 90 -m 6 -alpha_q 100 public/images/brand/mascot.png -o public/images/brand/mascot.webp
 
 # social card — logo-on-dark.svg + the hero scene + the headline, in Outfit
-uv run --with pillow python3 tools/brand/make-og-card.py
 ```
 
 ### The social card

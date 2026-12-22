@@ -110,7 +110,10 @@ export default function MascotScene(props: { class?: string; alt?: string }): JS
         src={MASCOT_SRC}
         srcset={MASCOT_SRCSET}
         sizes={MASCOT_SIZES}
-        alt={props.alt ?? "The Loci mascot, a clay figure holding a map"}
+        alt={
+          props.alt ??
+          "The Lugarly mascot, a coral explorer in a blue bucket hat with a backpack and a walking stick"
+        }
         width="606"
         height="848"
         // Below the fold and never the LCP element, so it waits its turn.

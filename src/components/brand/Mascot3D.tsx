@@ -159,7 +159,9 @@ export default function Mascot3D(props: {
         src={STILL_SRC}
         srcset={STILL_SRCSET}
         sizes={props.sizes}
-        alt={props.alt ?? "The Loci mascot, a coral figure in white trainers with a small backpack"}
+        alt={
+          props.alt ?? "The Lugarly mascot, a coral figure in white trainers with a small backpack"
+        }
         width="720"
         height="960"
         loading="lazy"

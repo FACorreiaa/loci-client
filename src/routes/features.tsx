@@ -145,22 +145,22 @@ export default function Features() {
 
   return (
     <>
-      <Title>Features - AI-Powered Travel Discovery & Personalization | Loci</Title>
+      <Title>Features - AI-Powered Travel Discovery & Personalization | Lugarly</Title>
       <Meta
         name="description"
-        content="Discover Loci's powerful features: AI-powered personalization, semantic search, contextual filtering, interactive maps, smart memory, and time-aware recommendations for perfect travel experiences."
+        content="Discover Lugarly's powerful features: AI-powered personalization, semantic search, contextual filtering, interactive maps, smart memory, and time-aware recommendations for perfect travel experiences."
       />
       <Meta
         name="keywords"
         content="AI travel features, semantic search, personalized recommendations, interactive maps, smart memory, contextual filtering, travel technology, AI itinerary planning"
       />
-      <Meta property="og:title" content="Features - AI-Powered Travel Discovery | Loci" />
+      <Meta property="og:title" content="Features - AI-Powered Travel Discovery | Lugarly" />
       <Meta
         property="og:description"
-        content="Explore Loci's advanced features: AI personalization, semantic search, smart memory, and time-aware recommendations for intelligent travel planning."
+        content="Explore Lugarly's advanced features: AI personalization, semantic search, smart memory, and time-aware recommendations for intelligent travel planning."
       />
       <Meta property="og:url" content="https://lociai.fyi/features" />
-      <Meta name="twitter:title" content="Features - AI-Powered Travel Discovery | Loci" />
+      <Meta name="twitter:title" content="Features - AI-Powered Travel Discovery | Lugarly" />
       <Meta
         name="twitter:description"
         content="AI personalization, semantic search, smart memory, and contextual understanding for your perfect travel experience."
@@ -177,8 +177,8 @@ export default function Features() {
                 AI-powered travel.
               </h1>
               <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-                Discover what makes Loci the smartest way to explore cities. We aim for WCAG AA/AAA
-                contrast in both Light (Latte) and Dark mode so it stays readable everywhere.
+                Discover what makes Lugarly the smartest way to explore cities. We aim for WCAG
+                AA/AAA contrast in both Light (Latte) and Dark mode so it stays readable everywhere.
               </p>
             </div>
           </header>
@@ -337,7 +337,7 @@ export default function Features() {
                   <h3 class="text-xl font-semibold text-card-foreground">Conversation Memory</h3>
                 </div>
                 <p class="text-muted-foreground mb-4">
-                  Unlike traditional chatbots that forget your previous messages, Loci remembers
+                  Unlike traditional chatbots that forget your previous messages, Lugarly remembers
                   your entire conversation history. Ask follow-up questions, reference earlier
                   discussions, and build on previous recommendations naturally.
                 </p>
@@ -392,9 +392,9 @@ export default function Features() {
                   <br />
                   <strong>Later:</strong> "What about something similar but vegetarian?"
                   <br />
-                  <strong>Loci:</strong> Remembers your downtown preference and suggests vegetarian
-                  restaurants in the same area, taking into account your conversation history to
-                  provide exactly what you're looking for.
+                  <strong>Lugarly:</strong> Remembers your downtown preference and suggests
+                  vegetarian restaurants in the same area, taking into account your conversation
+                  history to provide exactly what you're looking for.
                 </p>
               </div>
             </div>
@@ -460,7 +460,7 @@ export default function Features() {
               <a href="/auth/signup" class="inline-block">
                 <button
                   class="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-8 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 transition-colors"
-                  aria-label="Sign up for free to start using Loci features"
+                  aria-label="Sign up for free to start using Lugarly features"
                 >
                   Get Started Free
                 </button>
@@ -468,7 +468,7 @@ export default function Features() {
               <a href="/pricing" class="inline-block">
                 <button
                   class="border border-border text-foreground hover:bg-muted focus:bg-muted font-semibold px-8 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 transition-colors"
-                  aria-label="View pricing plans for Loci"
+                  aria-label="View pricing plans for Lugarly"
                 >
                   View Pricing
                 </button>

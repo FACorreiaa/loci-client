@@ -7,7 +7,7 @@ describe("versionSourceLabel", () => {
     expect(versionSourceLabel("note")).toBe("Note");
     expect(versionSourceLabel("rename")).toBe("Renamed");
     expect(versionSourceLabel("restore")).toBe("Restored");
-    expect(versionSourceLabel("chat")).toBe("Loci");
+    expect(versionSourceLabel("chat")).toBe("Lugarly");
     expect(versionSourceLabel("")).toBe("Saved");
     expect(versionSourceLabel("something-new")).toBe("Saved");
   });

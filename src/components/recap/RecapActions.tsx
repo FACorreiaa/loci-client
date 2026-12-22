@@ -25,7 +25,7 @@ export default function RecapActions(props: {
       const file = new File([blob], `loci-${name()}-${props.card.id}.png`.replace(/\s+/g, "-"), {
         type: "image/png",
       });
-      const res = await shareFiles([file], { title: `${name()} · Loci` });
+      const res = await shareFiles([file], { title: `${name()} · Lugarly` });
       if (res === "shared" || res === "downloaded") capture("recap_shared", { kind: "image" });
     } catch {
       showToast({ id: "recap-image", title: "Couldn't make the image. Try again." });
@@ -46,7 +46,7 @@ export default function RecapActions(props: {
       title: `My ${name()}`,
       cityName: props.recap.title,
       url: res.url,
-      text: `My ${name()}, made with Loci.`,
+      text: `My ${name()}, made with Lugarly.`,
     });
     if (sent === "unavailable" || sent === "failed") {
       const ok = await copyText(res.url);

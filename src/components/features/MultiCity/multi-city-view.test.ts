@@ -167,7 +167,7 @@ describe("multi-city data for the existing views", () => {
 import { isMultiPayload, multiShareText, routeFromTrip } from "./multi-city-view";
 
 describe("saving and reopening a multi-city trip", () => {
-  it("share text groups by city, then day, and credits Loci", () => {
+  it("share text groups by city, then day, and credits Lugarly", () => {
     const text = multiShareText(
       {
         stops: [],
@@ -211,7 +211,7 @@ describe("saving and reopening a multi-city trip", () => {
     expect(text.indexOf("\nLisbon\n")).toBeGreaterThan(-1);
     expect(text.indexOf("Train")).toBeLessThan(text.indexOf("\nPorto\n"));
     expect(text).toContain("Day 2 — Ribeira");
-    expect(text.trim().endsWith("Generated from Loci")).toBe(true);
+    expect(text.trim().endsWith("Generated from Lugarly")).toBe(true);
   });
 
   it("rebuilds the route from a saved trip", () => {

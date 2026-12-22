@@ -10,7 +10,7 @@ export function versionSourceLabel(source: string): string {
     case "restore":
       return "Restored";
     case "chat":
-      return "Loci";
+      return "Lugarly";
     default:
       return "Saved";
   }

@@ -95,7 +95,7 @@ export default function NotificationSettings(props: {
             <div class="min-w-0">
               <Label class="font-medium text-foreground">Recommendations</Label>
               <p class="text-sm text-muted-foreground">
-                Places Loci thinks you'd like, based on what you've saved and rated.
+                Places Lugarly thinks you'd like, based on what you've saved and rated.
               </p>
             </div>
           </div>

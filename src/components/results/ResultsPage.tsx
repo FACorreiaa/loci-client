@@ -190,7 +190,7 @@ export default function ResultsPage(props: ResultsPageProps) {
   // the same thing arriving on the page does.
   const startOrExplain = () => {
     if (!message().trim() || !cityName().trim()) {
-      setError("Tell Loci what you're looking for and where. Try a search to start.");
+      setError("Tell Lugarly what you're looking for and where. Try a search to start.");
       return;
     }
     void startStream(message(), cityName(), undefined, profileId() || undefined);
@@ -605,7 +605,7 @@ export default function ResultsPage(props: ResultsPageProps) {
       await saveItineraryMutation.mutate({
         primary_city_name: resolvedCity(),
         title: title(),
-        description: city?.description || `${title()}, saved from Loci`,
+        description: city?.description || `${title()}, saved from Lugarly`,
         tags: [props.domain],
         is_public: false,
       });
@@ -855,7 +855,7 @@ export default function ResultsPage(props: ResultsPageProps) {
             <SectionHeader
               kicker="Also nearby"
               title="More to explore"
-              subtitle={`Other places Loci found around these ${meta().label.toLowerCase()}`}
+              subtitle={`Other places Lugarly found around these ${meta().label.toLowerCase()}`}
             />
             <ResultsList
               pois={extras()}

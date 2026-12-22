@@ -685,7 +685,7 @@ export default function TripOverview(props: { page: TripPage }) {
                 <span class="min-w-0 flex-1">
                   <span class="block font-medium">Your trip recap</span>
                   <span class="block text-sm text-muted-foreground">
-                    The places, the kilometres and what Loci learned about your taste.
+                    The places, the kilometres and what Lugarly learned about your taste.
                   </span>
                 </span>
                 <span class="text-sm font-medium text-primary">See it</span>

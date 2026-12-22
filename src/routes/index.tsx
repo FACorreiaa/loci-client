@@ -9,7 +9,7 @@ export default function Index() {
 
   return (
     <>
-      <Title>Loci — Explore cities with friends</Title>
+      <Title>Lugarly — Explore cities with friends</Title>
       <Meta
         name="description"
         content="Plan a city trip in one sentence, walk it stop by stop, collect the places you've really been and see how you rank against your friends."
@@ -18,13 +18,13 @@ export default function Index() {
         name="keywords"
         content="AI travel planner, personalized travel, trip planning, travel recommendations, itinerary planner, restaurant finder, travel discovery, AI travel assistant"
       />
-      <Meta property="og:title" content="Loci — Explore cities with friends" />
+      <Meta property="og:title" content="Lugarly — Explore cities with friends" />
       <Meta
         property="og:description"
         content="Plan a city trip in one sentence, walk it stop by stop, collect the places you've really been and see how you rank against your friends."
       />
       <Meta property="og:url" content="https://lociai.fyi" />
-      <Meta name="twitter:title" content="Loci — Explore cities with friends" />
+      <Meta name="twitter:title" content="Lugarly — Explore cities with friends" />
       <Meta
         name="twitter:description"
         content="Plan a city trip in one sentence, walk it stop by stop, collect the places you've really been and see how you rank against your friends."
@@ -36,7 +36,7 @@ export default function Index() {
         {JSON.stringify({
           "@context": "https://schema.org",
           "@type": "Organization",
-          name: "Loci",
+          name: "Lugarly",
           url: "https://lociai.fyi",
           logo: "https://lociai.fyi/images/brand/icon-512.png",
           description:
@@ -50,7 +50,7 @@ export default function Index() {
         {JSON.stringify({
           "@context": "https://schema.org",
           "@type": "WebSite",
-          name: "Loci",
+          name: "Lugarly",
           url: "https://lociai.fyi",
           description: "Explore cities with friends",
           potentialAction: {
@@ -69,7 +69,7 @@ export default function Index() {
         {JSON.stringify({
           "@context": "https://schema.org",
           "@type": "SoftwareApplication",
-          name: "Loci - AI Travel Companion",
+          name: "Lugarly - AI Travel Companion",
           applicationCategory: "TravelApplication",
           operatingSystem: "Web, iOS (beta), Android (coming soon)",
           offers: {

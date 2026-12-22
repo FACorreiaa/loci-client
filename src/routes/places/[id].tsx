@@ -172,7 +172,7 @@ export default function PlaceDetailPage() {
           </Show>
           <Show when={!place()?.description && !saved()?.notes && !hours().length && !price()}>
             <p class="text-sm text-muted-foreground">
-              Loci has no more detail on this place yet. The Location tab has directions.
+              Lugarly has no more detail on this place yet. The Location tab has directions.
             </p>
           </Show>
         </div>

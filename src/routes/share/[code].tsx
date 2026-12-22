@@ -18,7 +18,7 @@ export default function SharedContentPage() {
 
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Title>{`${words()?.title ?? "Shared with you"} · Loci`}</Title>
+      <Title>{`${words()?.title ?? "Shared with you"} · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
 
       <Show when={query.isLoading}>

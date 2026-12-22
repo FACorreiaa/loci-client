@@ -241,7 +241,7 @@ describe("TripEditCard", () => {
     expect(onNavigate).toHaveBeenCalledTimes(1);
   });
 
-  it("no Search instead without a handler (Ask Loci)", () => {
+  it("no Search instead without a handler (Ask Lugarly)", () => {
     mount({ view: applied });
     expect(q("trip-edit-search")).toBeNull();
   });

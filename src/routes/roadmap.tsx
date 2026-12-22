@@ -53,8 +53,8 @@ export default function Roadmap() {
 
   return (
     <>
-      <Title>Product Roadmap - Loci</Title>
-      <Meta name="description" content="Explore Loci's product roadmap and vision." />
+      <Title>Product Roadmap - Lugarly</Title>
+      <Meta name="description" content="Explore Lugarly's product roadmap and vision." />
 
       <div class="min-h-screen bg-background text-foreground selection:bg-primary/30 font-sans transition-colors duration-300">
         <section class="relative bg-gradient-to-r from-primary via-primary/90 to-accent overflow-hidden pb-32 lg:pb-48">
@@ -69,7 +69,7 @@ export default function Roadmap() {
                 Roadmap
               </h1>
               <p class="text-xl sm:text-2xl text-primary-foreground/80 max-w-2xl font-light leading-relaxed">
-                We love travel and mad science. Here is what powers Loci and where we are heading
+                We love travel and mad science. Here is what powers Lugarly and where we are heading
                 next.
               </p>
             </div>
@@ -173,8 +173,8 @@ export default function Roadmap() {
               <div>
                 <h4 class="text-xl font-bold text-foreground mb-2">Voice Interaction</h4>
                 <p class="text-muted-foreground">
-                  Speak to Loci naturally to refine plans while on the go. Perfect for when you need
-                  quick answers without typing.
+                  Speak to Lugarly naturally to refine plans while on the go. Perfect for when you
+                  need quick answers without typing.
                 </p>
               </div>
             </div>
@@ -186,8 +186,8 @@ export default function Roadmap() {
               <div>
                 <h4 class="text-xl font-bold text-foreground mb-2">Social Itineraries</h4>
                 <p class="text-muted-foreground">
-                  Share your perfect trip with friends or publish it to the Loci community to help
-                  others discover hidden gems.
+                  Share your perfect trip with friends or publish it to the Lugarly community to
+                  help others discover hidden gems.
                 </p>
               </div>
             </div>
@@ -237,7 +237,7 @@ export default function Roadmap() {
             <div class="flex flex-col gap-4">
               <a href="/auth/signup">
                 <Button class="bg-background text-primary hover:bg-background/90 font-bold px-8 py-4 rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all text-lg w-full md:w-auto h-auto">
-                  Get Loci for Free
+                  Get Lugarly for Free
                 </Button>
               </a>
               <div class="flex items-center gap-4 opacity-75 grayscale hover:grayscale-0 transition-all cursor-not-allowed">

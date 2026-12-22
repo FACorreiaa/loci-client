@@ -20,7 +20,7 @@ export default function PreviewDiscoverPage() {
 
   return (
     <>
-      <Title>Discover Preview - Loci</Title>
+      <Title>Discover Preview - Lugarly</Title>
       <Meta name="robots" content="noindex" />
 
       <div class="min-h-screen relative transition-colors">

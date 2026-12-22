@@ -38,7 +38,7 @@ describe("buildShareText", () => {
   });
 
   it("signs with plain words, no emoji", () => {
-    expect(SIGNATURE).toBe("Generated from Loci");
+    expect(SIGNATURE).toBe("Generated from Lugarly");
     expect(buildShareText(payload)).not.toMatch(/[\u{1F300}-\u{1FAFF}✨]/u);
   });
 
@@ -85,7 +85,7 @@ describe("buildShareText", () => {
 });
 
 describe("share links", () => {
-  it("carry the text and the Loci link", () => {
+  it("carry the text and the Lugarly link", () => {
     const text = buildShareText(payload);
     expect(twitterShareUrl(payload)).toContain(encodeURIComponent(text));
     expect(twitterShareUrl(payload)).toContain(encodeURIComponent(SHARE_HOME_URL));
@@ -97,7 +97,7 @@ describe("share links", () => {
 
 describe("a prepared share text", () => {
   it("is used as-is (a multi-city trip writes its own, grouped by city)", () => {
-    const text = "Lisbon → Porto\n\nLisbon\nDay 1 — Belém\n\nGenerated from Loci";
+    const text = "Lisbon → Porto\n\nLisbon\nDay 1 — Belém\n\nGenerated from Lugarly";
     expect(buildShareText({ cityName: "Lisbon + Porto", title: "t", url: "u", text })).toBe(text);
   });
 });

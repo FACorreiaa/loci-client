@@ -60,7 +60,7 @@ function JournalPage() {
 
   return (
     <>
-      <Title>{`${journal()?.title || "Trip"} journal · Loci`}</Title>
+      <Title>{`${journal()?.title || "Trip"} journal · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
       <main class="max-w-3xl mx-auto px-4 py-8 sm:py-12">
         <a

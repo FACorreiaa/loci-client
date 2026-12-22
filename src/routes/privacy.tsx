@@ -12,8 +12,8 @@ const sections = [
     title: "What we collect",
     items: [
       "Account: your email address and a user ID, from signing up with email or with Apple or Google.",
-      "What you plan: the trip requests you type or dictate, the itineraries Loci builds, and what you save, list, review or contribute.",
-      "Location: your precise location, only while you use a feature that needs it (places near you, planning from where you are, a walk you start). Loci does not track you in the background otherwise.",
+      "What you plan: the trip requests you type or dictate, the itineraries Lugarly builds, and what you save, list, review or contribute.",
+      "Location: your precise location, only while you use a feature that needs it (places near you, planning from where you are, a walk you start). Lugarly does not track you in the background otherwise.",
       "Voice: when you turn the mic on, the audio is sent to our own transcription server, turned into text and discarded. It is not sent to a third party and not kept.",
       "Usage: product events (screens opened, buttons used, errors) so we can see what works and fix what breaks.",
       "Field score: a record of what earned it (a place saved or kept, a note on a saved place, a trip stop you marked walked or skipped, a day or trip finished, a place visited, a new neighborhood or city, a confirmed report), the city and week each one counts in, and your rank. Older records of daily check-ins, searches and streaks are kept as history and no longer count.",
@@ -27,9 +27,9 @@ const sections = [
       "Friends see your name, username, photo and home city, your trips you share with friends, and on the friends board your weekly field score and rank. They never see your location, your phone number or your email.",
       'City boards: people who are not your friends can see your display name, your rank and your field score for the week in a city where you scored. They never see your saved places, trips, notes or photo. Turn this off in Settings → Notifications ("Show me on city boards").',
       "You can leave your friends' board in Settings → Notifications (\"Show me on my friends' board\"). Blocking someone ends the friendship and hides you from each other, on every board.",
-      "Contacts: if you choose to find friends from your contacts, your phone turns each number and email into a one-way fingerprint (SHA-256) and sends only those. We compare them with Loci accounts that verified that number or email and keep nothing for contacts who are not on Loci.",
+      "Contacts: if you choose to find friends from your contacts, your phone turns each number and email into a one-way fingerprint (SHA-256) and sends only those. We compare them with Lugarly accounts that verified that number or email and keep nothing for contacts who are not on Lugarly.",
       'Phone number: if you choose "Let friends find you by number", we text you a code to check the number is yours, then keep it on your account so people who have it in their contacts can find you. It is never shown to anyone.',
-      "Facebook: if you connect Facebook, we receive your Facebook ID for this app and the list of your Facebook friends who also connected Loci. We use it only to suggest those friends, replace it each time you connect, and never post to Facebook.",
+      "Facebook: if you connect Facebook, we receive your Facebook ID for this app and the list of your Facebook friends who also connected Lugarly. We use it only to suggest those friends, replace it each time you connect, and never post to Facebook.",
       "Visits: when the app records a place you reached (Near me, or walking a trip day), it sends where your phone was at that moment so the visit can be checked before it counts. It is not used to track you.",
     ],
   },
@@ -38,7 +38,7 @@ const sections = [
     items: [
       "To build, save and show your trips, and to sync them between the web and the iOS app.",
       "To check live conditions for the places in a plan: weather, public holidays, natural hazards and exchange rates.",
-      "To learn which places you keep and skip, so suggestions fit your taste. You can see and delete what Loci has learned in Settings → What Loci remembers.",
+      "To learn which places you keep and skip, so suggestions fit your taste. You can see and delete what Lugarly has learned in Settings → What Lugarly remembers.",
       "To fix bugs and decide what to build next.",
     ],
   },
@@ -60,24 +60,26 @@ const sections = [
     title: "Keeping and deleting",
     items: [
       "Your data is kept while your account exists.",
-      "Settings lets you export everything Loci holds about you, or delete your account.",
+      "Settings lets you export everything Lugarly holds about you, or delete your account.",
       "Deleting your account removes your trips, saves and profile, and with them your friendships, field score, badges, verified phone number and Facebook link.",
-      "Disconnect Facebook at any time in your Facebook settings (Apps and websites); deleting your Loci account removes everything we got from it.",
+      "Disconnect Facebook at any time in your Facebook settings (Apps and websites); deleting your Lugarly account removes everything we got from it.",
     ],
   },
   {
     title: "Children",
-    items: ["Loci is not meant for children under 13, and we do not knowingly collect their data."],
+    items: [
+      "Lugarly is not meant for children under 13, and we do not knowingly collect their data.",
+    ],
   },
 ];
 
 export default function Privacy() {
   return (
     <>
-      <Title>Privacy Policy - Loci</Title>
+      <Title>Privacy Policy - Lugarly</Title>
       <Meta
         name="description"
-        content="What Loci collects, why, who else sees it, and how to export or delete your data."
+        content="What Lugarly collects, why, who else sees it, and how to export or delete your data."
       />
       <link rel="canonical" href="https://lociai.fyi/privacy" />
 
@@ -88,8 +90,8 @@ export default function Privacy() {
             <h1 class="text-4xl font-bold">Your trips are yours.</h1>
             <p class="text-muted-foreground">Last updated {UPDATED}.</p>
             <p class="leading-7 text-muted-foreground">
-              This covers the Loci website (lociai.fyi) and the Loci iOS app. It says what we
-              collect, why, and what you can do about it.
+              This covers the Lugarly website (lugarly.com and lociai.fyi) and the Lugarly iOS app.
+              It says what we collect, why, and what you can do about it.
             </p>
           </header>
 

@@ -132,7 +132,7 @@ describe("TripHistorySheet", () => {
 
   it("an empty summary shows Version n", () => {
     expect(document.body.textContent).toContain("Version 6");
-    expect(document.body.textContent).toContain("Loci");
+    expect(document.body.textContent).toContain("Lugarly");
   });
 
   it("the current version has no Restore", () => {

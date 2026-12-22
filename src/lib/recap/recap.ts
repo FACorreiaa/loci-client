@@ -139,7 +139,7 @@ export interface SharedRecapMeta {
  */
 export const recapName = (recap: { title?: string; year?: number; kind?: unknown }): string => {
   const isYear = recap.kind === 2 || recap.kind === "RECAP_KIND_YEAR";
-  if (isYear && recap.year) return `${recap.year} in Loci`;
+  if (isYear && recap.year) return `${recap.year} in Lugarly`;
   return `${recap.title ?? "trip"} recap`;
 };
 
@@ -164,7 +164,7 @@ export const sharedRecapMeta = (
   const summary = recap.cards?.find((c) => c.outro?.summaryLine)?.outro?.summaryLine;
   return {
     title: who ? `${who}'s ${recapName(recap)}` : recapName(recap),
-    description: [summary || recap.subtitle, "Plan your own trip with Loci."]
+    description: [summary || recap.subtitle, "Plan your own trip with Lugarly."]
       .filter(Boolean)
       .join(". "),
     image: recapImageUrl(apiBase, code, "og"),

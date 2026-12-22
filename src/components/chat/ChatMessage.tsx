@@ -108,7 +108,7 @@ const ChatMessage: Component<ChatMessageProps> = (props) => {
   // captioned with where it came from.
   const proactiveLabel = () =>
     !isUser() && props.message.origin === "proactive"
-      ? props.message.sourceLabel?.trim() || "From Loci"
+      ? props.message.sourceLabel?.trim() || "From Lugarly"
       : null;
 
   const itineraryName = () => {

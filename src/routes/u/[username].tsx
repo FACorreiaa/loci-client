@@ -41,7 +41,7 @@ export default function UserProfilePage() {
 
   return (
     <main class="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <Title>{`${profile()?.user.displayName ?? `@${params.username}`} · Loci`}</Title>
+      <Title>{`${profile()?.user.displayName ?? `@${params.username}`} · Lugarly`}</Title>
       <Meta name="robots" content="noindex" />
 
       <Show when={profileQuery.isError}>
@@ -77,7 +77,7 @@ export default function UserProfilePage() {
                     </span>
                   </Show>
                   <Show when={memberSince(p().memberSince)}>
-                    {(d) => <span>On Loci since {d()}</span>}
+                    {(d) => <span>On Lugarly since {d()}</span>}
                   </Show>
                 </p>
               </div>

@@ -28,7 +28,7 @@ import { AssistantMount } from "~/components/assistant/AssistantMount";
 
 const CARD = "https://lociai.fyi/images/brand/og-image.png";
 const CARD_ALT =
-  "Loci — explore cities with friends. Plan a trip in one sentence, walk it " +
+  "Lugarly — explore cities with friends. Plan a trip in one sentence, walk it " +
   "and collect the places you've really been.";
 
 /**
@@ -50,7 +50,7 @@ function SocialDefaults() {
   return (
     <>
       <Meta property="og:type" content="website" />
-      <Meta property="og:site_name" content="Loci" />
+      <Meta property="og:site_name" content="Lugarly" />
       {/* summary_large_image is what makes the 1200x630 card render full-width
           rather than as a small square thumbnail beside the text. */}
       <Meta name="twitter:card" content="summary_large_image" />

@@ -1,10 +1,10 @@
 /* ============================================================
    "Eat nearby": places to eat within a short walk of one stop.
 
-   The list is whatever Loci already has stored around the stop.
+   The list is whatever Lugarly already has stored around the stop.
    Nothing is generated for it, so it can be short, and it can be
    empty. It says so, and always offers Google's own list beside
-   it, because Loci's places are not checked against the world.
+   it, because Lugarly's places are not checked against the world.
    ============================================================ */
 
 import { distanceKm } from "./geo";
@@ -122,11 +122,11 @@ export function filterEatNearby(
 /** What the panel says about how much it found. Never claims more than it has. */
 export function eatNearbySummary(count: number, stopName: string): string {
   if (count === 0)
-    return `Loci doesn't know anywhere to eat within a 10-minute walk of ${stopName} yet.`;
+    return `Lugarly doesn't know anywhere to eat within a 10-minute walk of ${stopName} yet.`;
   if (count < EAT_FEW) {
-    return `Loci only knows ${count} ${count === 1 ? "place" : "places"} to eat within a 10-minute walk of ${stopName}.`;
+    return `Lugarly only knows ${count} ${count === 1 ? "place" : "places"} to eat within a 10-minute walk of ${stopName}.`;
   }
-  return `Places Loci knows within a 10-minute walk of ${stopName}.`;
+  return `Places Lugarly knows within a 10-minute walk of ${stopName}.`;
 }
 
 /**
