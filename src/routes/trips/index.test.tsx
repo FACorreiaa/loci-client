@@ -170,6 +170,17 @@ describe("My trips", () => {
     expect(host.querySelectorAll('a[href^="/trips/"]')).toHaveLength(2);
   });
 
+  it("shows the globe only when a trip has somewhere to plot", async () => {
+    mount();
+    await flush();
+    expect(host.querySelector("#trips-globe-heading")).toBeNull();
+    dispose();
+    h.db.kept = [trip("a", { days: [{ stops: [], cityLat: 38.7, cityLon: -9.1 }] })];
+    mount();
+    await flush();
+    expect(host.querySelector("#trips-globe-heading")).not.toBeNull();
+  });
+
   it("the kept chip requests the KEPT filter", async () => {
     mount();
     await flush();

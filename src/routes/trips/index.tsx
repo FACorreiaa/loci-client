@@ -20,6 +20,7 @@ import { cn } from "~/lib/utils";
 import { lazyChunk } from "~/lib/lazyChunk";
 import TripRowMenu from "~/components/trip/TripRowMenu";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
+import { hasGlobeGeometry } from "~/lib/trips/globe";
 import YearInReviewBanner from "~/components/recap/YearInReviewBanner";
 
 // Opened on demand, so its dialog and form code load only when asked for.
@@ -125,7 +126,7 @@ export default function TripsList() {
       {/* Globe above the grid, not instead of it. The cards answer "which
           trip?"; the globe answers "how far apart are these actually?", which
           a flat card grid cannot express. */}
-      <Show when={trips.data && trips.data.length > 0 && filter() !== "deleted"}>
+      <Show when={trips.data && hasGlobeGeometry(trips.data) && filter() !== "deleted"}>
         <section aria-labelledby="trips-globe-heading" class="mb-8">
           <h2 id="trips-globe-heading" class="sr-only">
             Your trips on a globe

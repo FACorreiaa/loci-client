@@ -1,6 +1,7 @@
 import { For, Show, createMemo } from "solid-js";
 import { CalendarDays, MapPin } from "~/ui/icons";
 import TripGlobe from "~/components/features/Globe/TripGlobe";
+import { hasGlobeGeometry } from "~/lib/trips/globe";
 import TripStampLine from "~/components/trip/TripStampLine";
 import { progressOf } from "~/lib/trips/progress";
 import UserAvatar from "~/components/social/UserAvatar";
@@ -22,7 +23,7 @@ export default function SharedTripView(props: { trip: Trip; actions?: JSX.Elemen
   const dates = () => formatTripDates(props.trip.days);
   const progress = createMemo(() => progressOf(props.trip));
   const owner = () => props.trip.owner;
-  const hasRoute = () => props.trip.days.some((d) => d.cityLat != null || d.stops.length > 0);
+  const hasRoute = () => hasGlobeGeometry([props.trip]);
 
   return (
     <article>
