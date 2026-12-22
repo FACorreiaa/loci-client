@@ -2,7 +2,7 @@ import { For } from "solid-js";
 import { Compass } from "~/ui/icons";
 import { LociLogo } from "~/components/brand/Logo";
 import { capture } from "~/lib/analytics";
-import { DISCORD_URL } from "~/lib/links";
+import { DISCORD_URL, X_PROFILE_URL } from "~/lib/links";
 
 const links = [
   { label: "Discover", href: "/discover" },
@@ -64,6 +64,14 @@ export default function Footer() {
               class="flex min-h-11 items-center text-hero-foreground transition-colors hover:underline hover:underline-offset-4 sm:min-h-0"
             >
               Join us on Discord
+            </a>
+            <a
+              href={X_PROFILE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="flex min-h-11 items-center text-hero-foreground transition-colors hover:underline hover:underline-offset-4 sm:min-h-0"
+            >
+              Fernando on X
             </a>
           </div>
           <div class="mt-8 flex items-center gap-2 border-t border-hero-foreground/15 pt-5 text-xs text-hero-foreground">

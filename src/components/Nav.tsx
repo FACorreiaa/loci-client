@@ -28,7 +28,6 @@ import { Dynamic } from "@solidjs/web";
 import { useAuth } from "~/contexts/AuthContext";
 import { openedFromApp } from "~/lib/from-app";
 import ThemeSelector from "~/components/ThemeSelector";
-import SocialXLink from "~/components/SocialXLink";
 import { Button } from "~/ui/button";
 import { handleLinkPreload } from "~/lib/preload";
 import FriendRequestBadge from "~/components/social/FriendRequestBadge";
@@ -100,6 +99,21 @@ function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
   );
 }
 
+/** The desktop bar's agent link: an icon, so the seven journey links keep one line. */
+function ConnectAgentIcon() {
+  return (
+    <a
+      href="/mcp"
+      onMouseEnter={() => handleLinkPreload("/mcp")}
+      class="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-accent/40 bg-accent/10 text-accent transition-colors hover:border-accent hover:bg-accent/20"
+      title="Connect your agent"
+      aria-label="Connect your agent"
+    >
+      <Plug class="h-4 w-4" aria-hidden="true" />
+    </a>
+  );
+}
+
 export default function Nav() {
   const { isAuthenticated, user, logout, isLoading } = useAuth();
   const location = useLocation();
@@ -122,6 +136,7 @@ export default function Nav() {
     });
   };
 
+  const accountName = () => user()?.display_name || user()?.username || "Traveler";
   const initials = () =>
     (user()?.display_name || user()?.username || user()?.email || "Traveler")
       .slice(0, 1)
@@ -154,18 +169,18 @@ export default function Nav() {
                   <a
                     {...holdFor(item.href)}
                     href={item.href}
+                    title={Icon ? item.name : undefined}
                     onMouseEnter={() => handleLinkPreload(item.href)}
                     class={[
                       `jb-tab flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground ${holdClass(item.href)}`,
                       { "jb-tab-active": link.active() },
                     ]}
                   >
-                    <Show when={Icon}>
-                      <Dynamic component={Icon} class="h-4 w-4" />
-                    </Show>
-                    {item.name}
-                    <Show when={item.href === "/friends"}>
-                      <FriendRequestBadge />
+                    {/* Seven links do not fit a small laptop with both: icons
+                        alone on a tablet, names alone up to xl, then both. */}
+                    <Show when={Icon} fallback={item.name}>
+                      <Dynamic component={Icon} class="h-4 w-4 lg:hidden xl:block" />
+                      <span class="sr-only lg:not-sr-only lg:whitespace-nowrap">{item.name}</span>
                     </Show>
                   </a>
                 );
@@ -174,8 +189,7 @@ export default function Nav() {
           </div>
 
           <div class="ml-auto hidden items-center gap-2 md:flex">
-            <SocialXLink />
-            <ConnectAgentCta />
+            <ConnectAgentIcon />
             <ThemeSelector />
             <Show
               when={!isLoading()}
@@ -204,17 +218,18 @@ export default function Nav() {
                     onClick={() => setAccountOpen((open) => !open)}
                     class="flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1.5 text-sm font-semibold hover:border-accent"
                     aria-expanded={accountOpen() ? "true" : "false"}
+                    aria-label={`Account menu, ${accountName()}`}
                   >
                     <span class="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs text-secondary-foreground">
                       {initials()}
-                    </span>
-                    <span class="max-w-28 truncate">
-                      {user()?.display_name || user()?.username || "Traveler"}
                     </span>
                     <ChevronDown class="h-4 w-4 text-muted-foreground" />
                   </button>
                   <Show when={accountOpen()}>
                     <div class="absolute right-0 top-full mt-2 w-60 rounded-xl border border-border bg-popover p-2 shadow-xl">
+                      <p class="truncate px-3 pt-1 text-sm font-semibold text-foreground">
+                        {accountName()}
+                      </p>
                       <p class="px-3 pb-2 pt-1 font-coord text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         Your field kit
                       </p>
@@ -249,11 +264,9 @@ export default function Nav() {
             </Show>
           </div>
 
-          {/* The desktop row carries its own; this one sits by the menu button. */}
-          <SocialXLink class="-mr-3 ml-auto md:hidden" />
           <button
             type="button"
-            class="grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
+            class="ml-auto grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
             onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen() ? "Close navigation" : "Open navigation"}
           >

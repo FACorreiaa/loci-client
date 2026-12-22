@@ -9,7 +9,6 @@ import AppButtons, {
   storeState,
   type StoreState,
 } from "./AppButtons";
-import SocialXLink, { X_PROFILE_URL } from "~/components/SocialXLink";
 
 let dispose: (() => void) | undefined;
 let host: HTMLElement;
@@ -90,18 +89,5 @@ describe("StoreBadge", () => {
     expect(el.querySelector('[data-state="soon"] img')!.getAttribute("alt")).toBe(
       "App Store — coming soon",
     );
-  });
-});
-
-describe("SocialXLink", () => {
-  it("points at the X profile in a new tab", () => {
-    const el = mount(() => createComponent(SocialXLink, {}));
-    const link = el.querySelector("a")!;
-    expect(link.getAttribute("href")).toBe(X_PROFILE_URL);
-    expect(X_PROFILE_URL).toBe("https://x.com/fatc88");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(link.getAttribute("aria-label")).toBe("Fernando on X");
-    expect(link.textContent).toBe("X");
   });
 });
