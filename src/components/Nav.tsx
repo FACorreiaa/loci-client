@@ -28,7 +28,6 @@ import { Dynamic } from "@solidjs/web";
 import { useAuth } from "~/contexts/AuthContext";
 import { openedFromApp } from "~/lib/from-app";
 import ThemeSelector from "~/components/ThemeSelector";
-import SocialXLink from "~/components/SocialXLink";
 import { Button } from "~/ui/button";
 import { handleLinkPreload } from "~/lib/preload";
 import FriendRequestBadge from "~/components/social/FriendRequestBadge";
@@ -83,19 +82,19 @@ const accountItems = [
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
-function ConnectAgentCta(props: { onClick?: () => void; class?: string }) {
+/** An icon in the desktop bar, so the seven journey links keep one line; named in the mobile menu. */
+function ConnectAgent(props: { onClick?: () => void; named?: boolean }) {
   return (
     <a
       href="/mcp"
       onClick={() => props.onClick?.()}
       onMouseEnter={() => handleLinkPreload("/mcp")}
-      class={`flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-sm font-semibold text-foreground transition-colors hover:border-accent hover:bg-accent/20 ${props.class ?? ""}`}
+      class="flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg border border-accent/40 bg-accent/10 text-sm font-semibold text-foreground hover:border-accent"
+      title="Connect your agent"
+      aria-label="Connect your agent"
     >
-      <span class="rounded-full bg-accent px-1.5 py-0.5 font-coord text-[9px] font-bold uppercase tracking-[0.12em] text-accent-foreground">
-        New
-      </span>
       <Plug class="h-4 w-4 text-accent" />
-      Connect your agent
+      {props.named && "Connect your agent"}
     </a>
   );
 }
@@ -122,10 +121,7 @@ export default function Nav() {
     });
   };
 
-  const initials = () =>
-    (user()?.display_name || user()?.username || user()?.email || "Traveler")
-      .slice(0, 1)
-      .toUpperCase();
+  const accountName = () => user()?.display_name || user()?.username || user()?.email || "Traveler";
 
   return (
     <>
@@ -154,18 +150,18 @@ export default function Nav() {
                   <a
                     {...holdFor(item.href)}
                     href={item.href}
+                    title={Icon ? item.name : undefined}
                     onMouseEnter={() => handleLinkPreload(item.href)}
                     class={[
                       `jb-tab flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground ${holdClass(item.href)}`,
                       { "jb-tab-active": link.active() },
                     ]}
                   >
-                    <Show when={Icon}>
-                      <Dynamic component={Icon} class="h-4 w-4" />
-                    </Show>
-                    {item.name}
-                    <Show when={item.href === "/friends"}>
-                      <FriendRequestBadge />
+                    {/* Seven links do not fit a small laptop with both: icons
+                        alone on a tablet, names alone up to xl, then both. */}
+                    <Show when={Icon} fallback={item.name}>
+                      <Dynamic component={Icon} class="h-4 w-4 lg:hidden xl:block" />
+                      <span class="sr-only lg:not-sr-only lg:whitespace-nowrap">{item.name}</span>
                     </Show>
                   </a>
                 );
@@ -174,8 +170,7 @@ export default function Nav() {
           </div>
 
           <div class="ml-auto hidden items-center gap-2 md:flex">
-            <SocialXLink />
-            <ConnectAgentCta />
+            <ConnectAgent />
             <ThemeSelector />
             <Show
               when={!isLoading()}
@@ -204,17 +199,18 @@ export default function Nav() {
                     onClick={() => setAccountOpen((open) => !open)}
                     class="flex items-center gap-2 rounded-lg border border-border bg-card px-2 py-1.5 text-sm font-semibold hover:border-accent"
                     aria-expanded={accountOpen() ? "true" : "false"}
+                    aria-label={`Account menu, ${accountName()}`}
                   >
                     <span class="grid h-8 w-8 place-items-center rounded-full bg-secondary text-xs text-secondary-foreground">
-                      {initials()}
-                    </span>
-                    <span class="max-w-28 truncate">
-                      {user()?.display_name || user()?.username || "Traveler"}
+                      {accountName().slice(0, 1).toUpperCase()}
                     </span>
                     <ChevronDown class="h-4 w-4 text-muted-foreground" />
                   </button>
                   <Show when={accountOpen()}>
                     <div class="absolute right-0 top-full mt-2 w-60 rounded-xl border border-border bg-popover p-2 shadow-xl">
+                      <p class="truncate px-3 pt-1 text-sm font-semibold text-foreground">
+                        {accountName()}
+                      </p>
                       <p class="px-3 pb-2 pt-1 font-coord text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                         Your field kit
                       </p>
@@ -249,11 +245,9 @@ export default function Nav() {
             </Show>
           </div>
 
-          {/* The desktop row carries its own; this one sits by the menu button. */}
-          <SocialXLink class="-mr-3 ml-auto md:hidden" />
           <button
             type="button"
-            class="grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
+            class="ml-auto grid h-10 w-10 place-items-center rounded-lg border border-border md:hidden"
             onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen() ? "Close navigation" : "Open navigation"}
           >
@@ -284,7 +278,7 @@ export default function Nav() {
                   );
                 }}
               </For>
-              <ConnectAgentCta onClick={closeMobile} class="mt-1 justify-center px-3 py-3" />
+              <ConnectAgent onClick={closeMobile} named />
               <div class="mt-3 flex items-center justify-between border-t border-border pt-3">
                 <ThemeSelector />
                 <Show when={!isAuthenticated()}>
