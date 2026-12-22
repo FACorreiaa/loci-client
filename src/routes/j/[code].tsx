@@ -1,4 +1,4 @@
-import { For, Match, onSettled, Show, Switch } from "solid-js";
+import { For, lazy, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
 import { useNavigate, useParams } from "@solidjs/router";
 import { CalendarDays, Loader2, MapPin } from "~/ui/icons";
@@ -18,6 +18,9 @@ import { formatDateRange } from "~/lib/trip-format";
  * Distinct from /t/{code}, which opens a trip read-only for anyone with the
  * link: this one puts you on the trip.
  */
+// Only a finished trip has a stamp, so only it loads one.
+const TripStampLine = lazy(() => import("~/components/trip/TripStampLine"));
+
 export default function TripInvitePage() {
   const params = useParams<{ code: string }>();
   const navigate = useNavigate();
@@ -93,6 +96,17 @@ export default function TripInvitePage() {
                     {dates() ?? `${i().dayCount} day${i().dayCount === 1 ? "" : "s"}`}
                   </span>
                 </div>
+
+                <Show when={i().finishedAt}>
+                  <Loading>
+                    <TripStampLine
+                      class="mt-3"
+                      finishedAt={i().finishedAt}
+                      everyStop={i().everyStop}
+                      visits={i().walkVisits}
+                    />
+                  </Loading>
+                </Show>
 
                 <ul class="mt-6 flex justify-center -space-x-2" aria-label="Who's going">
                   <For each={i().members.slice(0, 6)}>

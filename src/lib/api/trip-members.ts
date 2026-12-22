@@ -46,6 +46,10 @@ export interface TripInvitePreview {
   role: TripRole;
   joinable: boolean;
   alreadyMember: boolean;
+  /** When the trip was finished. Only while the link works, or for its people. */
+  finishedAt?: string;
+  everyStop: boolean;
+  walkVisits: number;
 }
 
 export const tripInviteKeys = {
@@ -90,6 +94,9 @@ export const useTripInvite = (code: () => string | undefined) =>
         role: roleFromProto(p.role) ?? "co_planner",
         joinable: p.joinable,
         alreadyMember: p.alreadyMember,
+        finishedAt: p.finishedAt ? timestampDate(p.finishedAt).toISOString() : undefined,
+        everyStop: p.everyStop,
+        walkVisits: p.walkVisits,
       };
     },
   }));
