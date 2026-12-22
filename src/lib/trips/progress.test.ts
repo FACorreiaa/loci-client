@@ -13,6 +13,7 @@ import {
   stampDate,
   stampOf,
   stampText,
+  finishesTrip,
   unstampedDays,
 } from "./progress";
 
@@ -215,6 +216,31 @@ describe("unstampedDays", () => {
   it("none once finished", () =>
     expect(unstampedDays(trip([["done"]], { finishedAt: "2026-03-03T10:00:00Z" }))).toEqual([]));
   it("none on a trip with no stops", () => expect(unstampedDays(trip([[]]))).toEqual([]));
+});
+
+describe("finishesTrip", () => {
+  it("when the stops marked are the last ones open", () => {
+    expect(finishesTrip(trip([["open", "done"], ["open"]]), ["s1", "s3"])).toBe(true);
+    expect(finishesTrip(trip([["open", "done"], ["open"]]), ["s1"])).toBe(false);
+  });
+  it("a skipped stop left behind does not hold it back", () =>
+    expect(finishesTrip(trip([["open", "skipped"]]), ["s1"])).toBe(true));
+  it("a day skipped whole does", () =>
+    expect(finishesTrip(trip([["open"], ["skipped"]]), ["s1"])).toBe(false));
+  it("a day already stamped counts as finished, whatever was added since", () =>
+    expect(finishesTrip(trip([["open"], ["open"]], { completedAt: ["d2"] }), ["s1"])).toBe(true));
+  it("a day with no stops is not asked", () =>
+    expect(finishesTrip(trip([["open"], []]), ["s1"])).toBe(true));
+  it("reads the marks as shown, not only the server's", () =>
+    expect(
+      finishesTrip(trip([["open", "open"]]), ["s1"], (id, m) => (id === "s2" ? "done" : m)),
+    ).toBe(true));
+  it("never for a trip already finished, or one with no stops", () => {
+    expect(finishesTrip(trip([["open"]], { finishedAt: "2026-03-03T10:00:00Z" }), ["s1"])).toBe(
+      false,
+    );
+    expect(finishesTrip(trip([[]]), [])).toBe(false);
+  });
 });
 
 describe("dayIdOfStop", () => {

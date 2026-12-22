@@ -195,6 +195,33 @@ export function unstampedDays(trip: Progressed): string[] {
   return trip.days.filter((d) => d.stops.length > 0 && !d.completedAt).map((d) => d.id);
 }
 
+/**
+ * Whether marking these stops done would finish the trip, by the server's rule:
+ * every day with stops is stamped, or has nothing open and at least one done.
+ */
+export function finishesTrip(
+  trip: Progressed,
+  stopIds: readonly string[],
+  markOf?: MarkOf,
+): boolean {
+  if (trip.finishedAt) return false;
+  const marking = new Set(stopIds);
+  const days = trip.days.filter((d) => d.stops.length > 0);
+  return (
+    days.length > 0 &&
+    days.every((d) => {
+      if (d.completedAt) return true;
+      const marks = new Set(
+        d.stops.map((s): StopMark => {
+          const server = s.mark ?? "open";
+          return marking.has(s.id) ? "done" : markOf ? markOf(s.id, server) : server;
+        }),
+      );
+      return marks.has("done") && !marks.has("open");
+    })
+  );
+}
+
 export function dayIdOfStop(trip: Pick<Trip, "days">, stopId: string): string | undefined {
   return trip.days.find((d) => d.stops.some((s) => s.id === stopId))?.id;
 }
