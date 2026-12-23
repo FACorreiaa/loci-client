@@ -27,7 +27,7 @@ export default function McpPage() {
     {
       icon: Sparkles,
       title: "Ask your agent about places",
-      body: "Search POIs, find nearby restaurants, and manage lists, favorites and saved trips, all from your agent.",
+      body: "Search POIs, find nearby restaurants, generate itineraries, and manage lists, favorites and saved trips, all from your agent.",
     },
   ];
 
@@ -39,7 +39,7 @@ export default function McpPage() {
     ["list_itineraries / get_itinerary / update_itinerary", "Read and edit your saved itineraries"],
     ["list_user_lists / get_list / add_poi_to_list", "Work with your saved lists"],
     ["list_favorites / add_favorite", "Read and add favorites"],
-    ["plan_itinerary", "Generate and save a full itinerary (Pro)"],
+    ["plan_itinerary", "Generate and save a full itinerary"],
   ];
 
   return (
@@ -70,7 +70,8 @@ export default function McpPage() {
               </h1>
               <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
                 Connect Claude, Codex, Gemini, Grok, and any MCP-capable client to Lugarly. Your
-                agent searches real places and works with your lists and saved trips.
+                agent searches real places, plans itineraries and works with your lists and saved
+                trips.
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <a
@@ -197,8 +198,9 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
               </For>
             </div>
             <p class="text-sm text-muted-foreground">
-              Every tool except <code class="text-foreground">plan_itinerary</code> works with a
-              free account, up to a daily limit. That one needs Pro, which isn't on sale right now.
+              Every tool works with a free account.{" "}
+              <code class="text-foreground">plan_itinerary</code> needs a key with the Generate
+              permission, and each plan uses one of your 10 AI requests a day.
             </p>
           </section>
 

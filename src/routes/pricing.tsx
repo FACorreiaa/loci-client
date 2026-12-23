@@ -13,7 +13,7 @@ const FEATURES = [
   "Recommendations, maps and saved places",
   "Trip Kit for every day of the trip: Maps, calendar and PDF",
   "City comparison and multi-city trips",
-  "MCP tools for your AI agent: places, lists and saved trips",
+  "MCP tools for your AI agent: places, lists, trips and planning",
 ];
 
 const FAQ = [
