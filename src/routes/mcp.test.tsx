@@ -74,11 +74,12 @@ describe("/mcp guide", () => {
     expect(root.textContent?.toLowerCase()).not.toContain("oauth");
   });
 
-  // Pro is not on sale, so the page may name it but never link to buying it.
+  // Pro is not on sale and every tool is free, so nothing here may name a plan.
   it.each(["/mcp", "/mcp?from=app"])("offers no plan to buy at %s", (url) => {
     window.history.replaceState(null, "", url);
     const root = mount();
     expect(root.querySelector('a[href="/pricing"]')).toBeNull();
-    expect(root.textContent).toContain("isn't on sale right now");
+    expect(root.textContent).toContain("Every tool works with a free account");
+    expect(root.textContent).not.toMatch(/\bPro\b/);
   });
 });
