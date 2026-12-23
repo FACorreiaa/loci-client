@@ -223,6 +223,44 @@ export default function About() {
             </ol>
           </section>
 
+          {/* GeoNames is CC BY 4.0: this credit, the licence link and the note
+              that we changed the data are conditions of using it. */}
+          <section class="mb-16" aria-labelledby="data-sources">
+            <h2 id="data-sources" class="font-display text-3xl font-semibold text-foreground">
+              Data sources
+            </h2>
+            <p class="mt-6 max-w-[62ch] leading-relaxed text-muted-foreground">
+              Town and country names come from{" "}
+              <a
+                class="text-primary underline underline-offset-4"
+                href="https://www.geonames.org"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GeoNames
+              </a>
+              , adapted for Lugarly and used under{" "}
+              <a
+                class="text-primary underline underline-offset-4"
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                CC BY 4.0
+              </a>
+              . Country borders come from{" "}
+              <a
+                class="text-primary underline underline-offset-4"
+                href="https://www.naturalearthdata.com"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Natural Earth
+              </a>
+              .
+            </p>
+          </section>
+
           {/* Call to action */}
           <section class="loci-card p-8 text-center sm:p-10" aria-labelledby="cta-heading">
             <h2
