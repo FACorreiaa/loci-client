@@ -191,9 +191,9 @@ describe("TripTurnPanel", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("the edit limit's notice offers Search instead and the plans", () => {
+  it("the edit limit's notice offers Search instead, and no plans link", () => {
     mount({ turn: limitTurn });
-    expect(q("trip-notice-plans")).not.toBeNull();
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
     q("trip-notice-search")!.click();
     expect(onSearchInstead).toHaveBeenCalledTimes(1);
   });

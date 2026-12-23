@@ -6,8 +6,3 @@
 export function openedFromApp(search: string): boolean {
   return new URLSearchParams(search).get("from") === "app";
 }
-
-/** Same check against the page's own URL; false where there is no window. */
-export function pageOpenedFromApp(): boolean {
-  return typeof window !== "undefined" && openedFromApp(window.location.search);
-}

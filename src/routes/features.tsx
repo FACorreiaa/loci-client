@@ -453,8 +453,7 @@ export default function Features() {
               Ready to Experience These Features?
             </h2>
             <p class="text-muted-foreground mb-6 max-w-2xl mx-auto">
-              Start exploring with our free tier or upgrade to Premium for advanced features and
-              unlimited access.
+              Start exploring for free. No card needed.
             </p>
             <div class="flex flex-col sm:flex-row gap-4 justify-center">
               <a href="/auth/signup" class="inline-block">

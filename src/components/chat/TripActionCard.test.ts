@@ -426,7 +426,6 @@ describe("TripActionCard replace_plan and the re-plan limit", () => {
     expect(byId(host, "trip-action-error")!.textContent).toBe(
       "This suggestion is no longer available.",
     );
-    expect(byId(host, "trip-action-plans")).toBeNull();
   });
 
   it("the re-plan limit stays on the card with Pro plans and Confirm enabled", async () => {
@@ -459,7 +458,7 @@ describe("TripActionCard replace_plan and the re-plan limit", () => {
     expect(byId(host, "trip-action-error")!.textContent).toContain(
       "You've used today's 3 AI re-plans. Try again tomorrow.",
     );
-    expect(byId(host, "trip-action-plans")!.getAttribute("href")).toBe("/pricing");
+    expect(host.querySelector('a[href="/pricing"]')).toBeNull();
     expect((byId(host, "trip-action-confirm") as HTMLButtonElement).disabled).toBe(false);
   });
 });

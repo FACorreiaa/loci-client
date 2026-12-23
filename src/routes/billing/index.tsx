@@ -7,25 +7,15 @@ import {
   ArrowUpRight,
   FileText,
   AlertCircle,
-  Sparkles,
 } from "~/ui/icons";
-import {
-  useUserSubscription,
-  useCreateCheckoutSession,
-  useCreateCustomerPortalSession,
-} from "~/lib/api/billing";
+import { useUserSubscription, useCreateCustomerPortalSession } from "~/lib/api/billing";
 import { Button } from "~/ui/button";
 import { ProtectedRoute } from "~/contexts/AuthContext";
-import {
-  hasCheckoutConfigured,
-  isProPlan,
-  planDisplayName,
-  stripePriceIds,
-} from "~/lib/subscription";
+import { isProPlan, planDisplayName } from "~/lib/subscription";
 
 const FREE_FEATURES = [
   "10 AI planning requests per day",
-  "Day 1 Trip Kit exports",
+  "Full multi-day Trip Kit",
   "MCP data tools",
 ];
 
@@ -38,10 +28,8 @@ const PRO_FEATURES = [
 
 function BillingPageContent() {
   const subscriptionQuery = useUserSubscription();
-  const createCheckoutMutation = useCreateCheckoutSession();
   const createPortalMutation = useCreateCustomerPortalSession();
 
-  const [isUpgrading, setIsUpgrading] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
 
   const subscription = () => subscriptionQuery.data;
@@ -62,43 +50,6 @@ function BillingPageContent() {
     const usage = subscription()?.usage;
     if (!usage || usage.requestsLimit >= 9999 || usage.requestsLimit <= 0) return 0;
     return Math.min((usage.requestsToday / usage.requestsLimit) * 100, 100);
-  };
-
-  const handleUpgrade = async (interval: "monthly" | "annual" = "monthly") => {
-    setError(null);
-    const { monthly, annual } = stripePriceIds();
-    const priceId = interval === "annual" ? annual || monthly : monthly || annual;
-    if (!priceId) {
-      // The operator needs the variable names; the customer needs to know it is
-      // not their fault and not their problem to fix.
-      console.error(
-        "Checkout unavailable: VITE_STRIPE_PRICE_ID_MONTHLY / VITE_STRIPE_PRICE_ID_ANNUAL are unset.",
-      );
-      setError("Upgrading isn't available right now. Nothing is wrong with your account.");
-      return;
-    }
-
-    setIsUpgrading(true);
-    // Land this before the mutation starts: a mutation holds the writes made
-    // in its own frame until it settles.
-    flush();
-    try {
-      const result = await createCheckoutMutation.mutate({
-        priceId,
-        successUrl: `${window.location.origin}/billing?success=true`,
-        cancelUrl: `${window.location.origin}/billing?canceled=true`,
-      });
-      if (result.url) {
-        window.location.href = result.url;
-      } else {
-        setError("Checkout session missing redirect URL.");
-      }
-    } catch (e) {
-      console.error("Failed to create checkout session:", e);
-      setError(e instanceof Error ? e.message : "Checkout failed");
-    } finally {
-      setIsUpgrading(false);
-    }
   };
 
   const handleManageBilling = async () => {
@@ -208,24 +159,6 @@ function BillingPageContent() {
                     </ul>
                   </div>
                 </div>
-
-                <Show when={!pro()}>
-                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white/10 border border-white/20 backdrop-blur">
-                    <div class="flex items-center gap-3">
-                      <Sparkles class="w-5 h-5 text-accent shrink-0" />
-                      <span class="text-sm font-medium">
-                        Unlock full Trip Kit + unlimited AI with Pro
-                      </span>
-                    </div>
-                    <Button
-                      class="bg-primary-foreground text-primary hover:bg-primary-foreground/90"
-                      onClick={() => void handleUpgrade("monthly")}
-                      disabled={isUpgrading()}
-                    >
-                      {isUpgrading() ? "Redirecting..." : "Upgrade to Pro"}
-                    </Button>
-                  </div>
-                </Show>
               </div>
             </div>
           </div>
@@ -264,7 +197,7 @@ function BillingPageContent() {
                 >
                   <span class="flex items-center gap-2 text-sm font-medium">
                     <Zap class="w-4 h-4 text-primary" />
-                    Compare plans
+                    What's included
                   </span>
                   <ArrowUpRight class="w-4 h-4 text-muted-foreground" />
                 </a>
@@ -288,62 +221,6 @@ function BillingPageContent() {
             </div>
           </div>
         </div>
-
-        <Show when={!pro()}>
-          <div class="mt-8">
-            <h2 class="text-xl font-bold text-foreground mb-4">Upgrade to Pro</h2>
-            <div class="loci-card border-2 border-primary/30 p-6 max-w-md">
-              <div class="flex items-center gap-3 mb-3">
-                <Crown class="w-6 h-6 text-primary" />
-                <h3 class="text-lg font-bold text-foreground">Pro</h3>
-              </div>
-              <div class="flex items-baseline gap-1 mb-3">
-                <span class="text-2xl font-bold text-foreground">$9.99</span>
-                <span class="text-muted-foreground">/month</span>
-                <span class="text-sm text-muted-foreground ml-2">or $99.90/year</span>
-              </div>
-              <ul class="space-y-2 mb-4">
-                <For each={PRO_FEATURES}>
-                  {(feature) => (
-                    <li class="flex items-center gap-2 text-sm text-muted-foreground">
-                      <CheckCircle class="w-4 h-4 text-accent" />
-                      {feature}
-                    </li>
-                  )}
-                </For>
-              </ul>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <Button
-                  class="flex-1"
-                  onClick={() => void handleUpgrade("monthly")}
-                  disabled={isUpgrading() || !hasCheckoutConfigured()}
-                >
-                  {isUpgrading() ? "Processing..." : "Pro monthly"}
-                </Button>
-                <Button
-                  variant="outline"
-                  class="flex-1"
-                  onClick={() => void handleUpgrade("annual")}
-                  disabled={isUpgrading() || !hasCheckoutConfigured()}
-                >
-                  Pro annual
-                </Button>
-              </div>
-              <Show when={!hasCheckoutConfigured()}>
-                {/*
-                  Said "Configure VITE_STRIPE_PRICE_ID_MONTHLY / ANNUAL to
-                  enable checkout", to the person trying to buy something. The
-                  environment variable names belong in the logs, not on the
-                  upgrade card.
-                */}
-                <p class="text-xs text-muted-foreground mt-3">
-                  Upgrading isn't available right now. Nothing is wrong with your account — we're
-                  sorting it out.
-                </p>
-              </Show>
-            </div>
-          </div>
-        </Show>
       </div>
     </div>
   );

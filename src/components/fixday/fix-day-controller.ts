@@ -28,7 +28,7 @@ export type FixPhase =
   | { kind: "picking"; stopId?: string }
   | { kind: "working"; chip: FixChip }
   | { kind: "done"; view: TripEditView }
-  | { kind: "said"; text: string; plans?: boolean };
+  | { kind: "said"; text: string };
 
 export interface FixDayDeps {
   fixDay(i: FixDayInput): Promise<FixDayResponse>;
@@ -75,8 +75,8 @@ interface Said {
   outcome: Outcome;
 }
 
-const said = (text: string, outcome: Outcome, plans?: boolean): Said => ({
-  phase: plans ? { kind: "said", text, plans } : { kind: "said", text },
+const said = (text: string, outcome: Outcome): Said => ({
+  phase: { kind: "said", text },
   outcome,
 });
 
@@ -88,7 +88,7 @@ function sayError(err: unknown, switchedOff: (err: unknown) => boolean): Said {
   if (switchedOff(err)) return said(FIX_COPY.off, "off");
   if (editQuotaReason(err) === "edit_daily_limit") {
     const raw = err instanceof ConnectError ? err.rawMessage : "";
-    return said(raw || FIX_COPY.capFallback, "cap", true);
+    return said(raw || FIX_COPY.capFallback, "cap");
   }
   if (isTripConflict(err)) return said(FIX_COPY.conflict, "conflict");
   if (err instanceof ConnectError && err.code === Code.InvalidArgument) {

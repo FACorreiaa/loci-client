@@ -19,12 +19,6 @@ export default function FinalCta() {
           >
             Plot a trip free
           </a>
-          <a
-            href="/pricing"
-            class="inline-flex items-center rounded-lg border border-border px-5 py-2.5 font-medium transition hover:bg-muted/50"
-          >
-            See Pro plans
-          </a>
         </div>
         <AppButtons class="mt-4 justify-center" />
       </div>

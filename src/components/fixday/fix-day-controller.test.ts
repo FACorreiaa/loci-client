@@ -252,7 +252,7 @@ const capError = (raw: string) =>
   );
 
 describe("createFixDay: errors", () => {
-  it("the cap shows the server's message with plans, else the fallback", async () => {
+  it("the cap shows the server's message, else the fallback", async () => {
     const s = setup({
       fixDay: async () => {
         throw capError("You've used your 20 AI edits for today.");
@@ -263,7 +263,6 @@ describe("createFixDay: errors", () => {
     expect(s.fix.phase()).toEqual({
       kind: "said",
       text: "You've used your 20 AI edits for today.",
-      plans: true,
     });
     expect(s.apply).not.toHaveBeenCalled();
 
@@ -274,7 +273,7 @@ describe("createFixDay: errors", () => {
     });
     t.fix.tap("raining");
     await settle();
-    expect(t.fix.phase()).toEqual({ kind: "said", text: EDIT_LIMIT_FALLBACK, plans: true });
+    expect(t.fix.phase()).toEqual({ kind: "said", text: EDIT_LIMIT_FALLBACK });
   });
 
   it("a conflict reads the trip again and retries once with its version and the same request id", async () => {

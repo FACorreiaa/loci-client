@@ -46,16 +46,3 @@ export function planDisplayName(plan?: string | null): string {
   if (isProPlan(plan)) return "Pro";
   return "Free";
 }
-
-/** Stripe price IDs from Vite env (must match server STRIPE_PRICE_ID_*). */
-export function stripePriceIds(): { monthly: string; annual: string } {
-  return {
-    monthly: (import.meta.env.VITE_STRIPE_PRICE_ID_MONTHLY ?? "").trim(),
-    annual: (import.meta.env.VITE_STRIPE_PRICE_ID_ANNUAL ?? "").trim(),
-  };
-}
-
-export function hasCheckoutConfigured(): boolean {
-  const { monthly, annual } = stripePriceIds();
-  return Boolean(monthly || annual);
-}

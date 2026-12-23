@@ -276,11 +276,6 @@ export default function FixChips(props: FixChipsProps): JSX.Element {
             >
               <div class="min-w-0 flex-1">
                 <p class="text-sm">{s().text}</p>
-                <Show when={s().plans}>
-                  <a href="/pricing" data-testid="fix-plans" class={`mt-3 ${secondaryButton}`}>
-                    {FIX_COPY.plans}
-                  </a>
-                </Show>
               </div>
               <CloseButton onClick={() => props.fix.dismiss()} />
             </div>

@@ -4,12 +4,7 @@ import type {
   ConversationMessage,
 } from "@buf/loci_loci-proto.bufbuild_es/loci/chat/chat_pb.js";
 import { isTripConflict, mapTrip, type Trip } from "~/lib/api/trips";
-import {
-  isReplanLimit,
-  tripActionApi,
-  tripActionErrorMessage,
-  type TripActionApi,
-} from "~/lib/api/trip-actions";
+import { tripActionApi, tripActionErrorMessage, type TripActionApi } from "~/lib/api/trip-actions";
 import { ProactiveCaption } from "./ProactiveCaption";
 import { trackFlightClicked } from "~/lib/flights/analytics";
 
@@ -42,8 +37,6 @@ const pill =
 const TripActionCard: Component<TripActionCardProps> = (props) => {
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);
-  // The re-plan cap: the card stays, and also points at Pro.
-  const [atLimit, setAtLimit] = createSignal(false);
   const api = () => props.api ?? tripActionApi;
   const kind = () => props.proposal.action?.kind.case;
   // Hotels found by a search, or the ones a comparison report looked at:
@@ -84,13 +77,11 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
     if (busy() || baseVersion === undefined) return;
     setBusy(true);
     setError(null);
-    setAtLimit(false);
     try {
       const res = await api().apply(props.proposal.id, optionIndex, baseVersion);
       props.onApplied(res.trip ? mapTrip(res.trip) : undefined, res.confirmation);
     } catch (err) {
       setError(tripActionErrorMessage(err));
-      setAtLimit(isReplanLimit(err));
       // A stale trip: have the page refetch it, so the next card (or this
       // one, asked again) applies against the current version.
       // Known by its code, never by its words.
@@ -194,16 +185,6 @@ const TripActionCard: Component<TripActionCardProps> = (props) => {
             >
               {error()}
             </p>
-          </Show>
-
-          <Show when={atLimit()}>
-            <a
-              href="/pricing"
-              data-testid="trip-action-plans"
-              class="text-sm underline underline-offset-2"
-            >
-              See Pro plans
-            </a>
           </Show>
 
           <div class="mt-3 flex flex-wrap gap-2">
