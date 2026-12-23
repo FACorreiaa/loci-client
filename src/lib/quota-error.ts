@@ -3,7 +3,7 @@
 // The server denies over-quota requests with Connect Code.ResourceExhausted and
 // sets the `X-Loci-Quota-Reason` metadata header:
 //   - "free_daily_limit": free-tier user exhausted the 10 requests/day quota
-//     (show an upgrade CTA pointing at /pricing)
+//     (say when it resets; Pro is not on sale, so there is nothing to offer)
 //   - "fair_use": Pro user hit the hidden fair-use cap (NEVER show an upgrade
 //     CTA - just explain that access resets at midnight UTC)
 // Anything else that looks like a 429/resource-exhausted is an ordinary,
@@ -22,7 +22,7 @@ export interface QuotaErrorInfo {
 export const QUOTA_REASON_HEADER = "x-loci-quota-reason";
 
 export const FREE_QUOTA_MESSAGE =
-  "You've used your 10 free requests today. Upgrade to Pro for unlimited requests, or come back tomorrow.";
+  "You've used your 10 free requests today. They reset at midnight UTC.";
 export const FAIR_USE_MESSAGE =
   "We've detected unusually high activity on your account, so requests are paused for now. Your access resets at midnight UTC.";
 

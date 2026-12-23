@@ -141,29 +141,6 @@ export function useUserInvoices(limit: number = 10) {
 }
 
 // Mutations
-export function useCreateCheckoutSession() {
-  const queryClient = useQueryClient();
-
-  return useMutation(() => ({
-    mutationFn: async (params: {
-      priceId: string;
-      successUrl: string;
-      cancelUrl: string;
-      mode?: string;
-    }) => {
-      return paymentClient.createCheckoutSession({
-        priceId: params.priceId,
-        successUrl: params.successUrl,
-        cancelUrl: params.cancelUrl,
-        mode: params.mode || "subscription",
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["user-subscription"] });
-    },
-  }));
-}
-
 export function useCreateCustomerPortalSession() {
   return useMutation(() => ({
     mutationFn: async (params: { returnUrl: string }) => {

@@ -28,13 +28,13 @@ afterEach(() => {
 });
 
 describe("TripNotice", () => {
-  it("the edit limit always offers Pro plans", () => {
+  it("the edit limit offers a search, and no plans link", () => {
     mount({ notice: { kind: "edit_limit", message: "" }, onSearchInstead });
     expect(q("trip-notice")).not.toBeNull();
     expect(text()).toContain(
       "You've used today's AI edits. You can still edit the trip by hand, or try again tomorrow.",
     );
-    expect(q("trip-notice-plans")!.getAttribute("href")).toBe("/pricing");
+    expect(host!.querySelector('a[href="/pricing"]')).toBeNull();
     expect(q("trip-notice-search")).not.toBeNull();
     expect(q("trip-notice-retry")).toBeNull();
     q("trip-notice-search")!.click();
@@ -45,7 +45,6 @@ describe("TripNotice", () => {
     const message = "You've used today's 5 AI edits. Edit the trip by hand, or try again tomorrow.";
     mount({ notice: { kind: "edit_limit", message } });
     expect(text()).toContain(message);
-    expect(q("trip-notice-plans")).not.toBeNull();
     expect(q("trip-notice-search")).toBeNull();
   });
 
@@ -60,7 +59,6 @@ describe("TripNotice", () => {
     expect(text()).toContain("The connection dropped before Lugarly answered. Try again.");
     q("trip-notice-retry")!.click();
     expect(onRetry).toHaveBeenCalledTimes(1);
-    expect(q("trip-notice-plans")).toBeNull();
 
     mount({ notice: { kind: "in_flight", message: "" }, onRetry });
     expect(text()).toContain("Still working on your last message. Try again in a moment.");

@@ -66,7 +66,7 @@ export const parseStreamError = (error: string): ParsedError => {
     return {
       type: "quota_exhausted",
       userMessage: isFree
-        ? "You've used today's free requests. The limit resets at midnight UTC — or upgrade to Pro for a higher one."
+        ? "You've used today's free requests. The limit resets at midnight UTC."
         : "You've hit today's fair-use limit. It resets at midnight UTC.",
       technicalMessage: error,
       canRetry: false,

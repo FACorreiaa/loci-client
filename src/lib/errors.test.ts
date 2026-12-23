@@ -14,7 +14,8 @@ describe("parseStreamError", () => {
     expect(parsed.type).toBe("quota_exhausted");
     expect(parsed.canRetry).toBe(false);
     expect(parsed.userMessage).toMatch(/midnight UTC/i);
-    expect(parsed.userMessage).toMatch(/Pro/);
+    // Pro is not on sale: never offer an upgrade nobody can buy.
+    expect(parsed.userMessage).not.toMatch(/\bPro\b/);
   });
 
   it("keeps the fair-use wording for paid plans", () => {

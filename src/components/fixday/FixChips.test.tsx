@@ -184,11 +184,10 @@ describe("FixChips", () => {
     expect(chip("raining").disabled).toBe(true);
     await settle();
     expect(q("fix-said")?.textContent).toContain("You're on time. Nothing to fix.");
-    expect(q("fix-plans")).toBeNull();
     expect(toasts.length).toBe(0);
   });
 
-  it("the cap shows the message and See Pro plans", async () => {
+  it("the cap shows the message and no plans link", async () => {
     mount({
       fixDay: async () => {
         throw new ConnectError(
@@ -201,9 +200,7 @@ describe("FixChips", () => {
     chip("raining").click();
     await settle();
     expect(q("fix-said")?.textContent).toContain("You've used your 20 AI edits for today.");
-    const plans = q("fix-plans") as HTMLAnchorElement;
-    expect(plans.getAttribute("href")).toBe("/pricing");
-    expect(plans.textContent).toBe(FIX_COPY.plans);
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
   });
 
   it("offline disables every chip and says so", () => {

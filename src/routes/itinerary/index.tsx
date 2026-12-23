@@ -1539,8 +1539,8 @@ function ItineraryView(props: { adopt: (sessionId: string) => void }) {
           fallback={
             <div class="mt-8 space-y-4">
               {/* The shared failure card: it knows a quota error from a
-                  transient one and routes the first to /pricing, where a
-                  plain "Try again" would only spend another request. */}
+                  transient one and offers no "Try again" for the first,
+                  which would only be refused again. */}
               <StreamErrorCard
                 error={store.error?.message ?? ""}
                 title="Couldn't build this itinerary"

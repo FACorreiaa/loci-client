@@ -81,9 +81,6 @@ const TripNotice: Component<TripNoticeProps> = (props) => {
                   </button>
                 </Show>
               </Show>
-              <a href="/pricing" data-testid="trip-notice-plans" class={pill}>
-                See Pro plans
-              </a>
             </Show>
           </div>
         </section>

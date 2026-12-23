@@ -22,7 +22,6 @@ export const FIX_COPY = {
   offline: "Fix my day needs a connection.",
   sent: "Sent to the trip's planner.",
   capFallback: EDIT_LIMIT_FALLBACK,
-  plans: "See Pro plans",
   conflict: "This trip changed. Try again.",
   failed: "Couldn't fix the day. Nothing was changed.",
   off: "Fix my day isn't available right now.",

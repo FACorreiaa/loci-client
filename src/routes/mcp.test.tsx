@@ -74,18 +74,11 @@ describe("/mcp guide", () => {
     expect(root.textContent?.toLowerCase()).not.toContain("oauth");
   });
 
-  it("links to pricing on the web", () => {
-    const root = mount();
-    expect(root.querySelector('a[href="/pricing"]')).not.toBeNull();
-    expect(root.textContent).toContain("See Pro plans");
-  });
-
-  // Opened from the iOS app: no link to web pricing (App Store 3.1.1).
-  it("shows no pricing link when opened from the app", () => {
-    window.history.replaceState(null, "", "/mcp?from=app");
+  // Pro is not on sale, so the page may name it but never link to buying it.
+  it.each(["/mcp", "/mcp?from=app"])("offers no plan to buy at %s", (url) => {
+    window.history.replaceState(null, "", url);
     const root = mount();
     expect(root.querySelector('a[href="/pricing"]')).toBeNull();
-    expect(root.textContent).not.toContain("See Pro plans");
-    expect(root.textContent).toContain("Lugarly Pro");
+    expect(root.textContent).toContain("isn't on sale right now");
   });
 });

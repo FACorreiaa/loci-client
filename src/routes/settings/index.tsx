@@ -1023,11 +1023,11 @@ function SettingsPageContent() {
           <Sparkles class="w-5 h-5 mt-0.5 text-accent flex-shrink-0" />
           <span class="min-w-0">
             <span class="flex items-center gap-1.5 font-medium text-foreground">
-              Compare plans
+              What's included
               <ExternalLink class="w-3.5 h-3.5 opacity-60 group-hover:opacity-100" />
             </span>
             <span class="block text-sm text-muted-foreground mt-0.5">
-              What Pro adds, including higher daily request limits.
+              Everything that comes with a free account.
             </span>
           </span>
         </a>

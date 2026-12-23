@@ -189,8 +189,8 @@ export function useMyPacks() {
 /**
  * Start checkout for a pack.
  *
- * Deliberately not `useCreateCheckoutSession({ mode: "payment" })` from
- * billing.ts: the server ignores the mode on that RPC, because a client that
+ * Deliberately not the subscription RPC, `createCheckoutSession`, with
+ * `mode: "payment"`: the server ignores the mode there, because a client that
  * can name a mode and a price can name its own amount. This one sends only a
  * bundle id and the server resolves the price itself.
  */

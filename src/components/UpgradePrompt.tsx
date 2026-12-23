@@ -64,21 +64,12 @@ export default function UpgradePrompt() {
             </div>
             <p class="mb-5 text-sm leading-relaxed text-muted-foreground">{bodyText()}</p>
             <div class="flex flex-wrap gap-2">
-              <Show when={kind() !== "fair_use"}>
-                <a
-                  href="/pricing"
-                  class="inline-flex flex-1 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                  onClick={() => dismissUpgradePrompt()}
-                >
-                  View Pro plans
-                </a>
-              </Show>
               <button
                 type="button"
                 class="inline-flex flex-1 items-center justify-center rounded-md border border-border px-4 py-2 text-sm text-foreground hover:bg-muted"
                 onClick={() => dismissUpgradePrompt()}
               >
-                {kind() === "fair_use" ? "Got it" : "Not now"}
+                Got it
               </button>
             </div>
           </div>

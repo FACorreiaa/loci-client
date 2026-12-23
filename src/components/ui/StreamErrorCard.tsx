@@ -52,15 +52,6 @@ export function StreamErrorCard(props: StreamErrorCardProps) {
         <p class="text-sm opacity-90">{parsed().userMessage}</p>
 
         <div class="mt-3 flex flex-wrap items-center gap-3">
-          <Show when={isQuota()}>
-            <a
-              href="/pricing"
-              class="text-sm font-medium underline underline-offset-2 hover:no-underline"
-            >
-              See Pro plans
-            </a>
-          </Show>
-
           <Show when={props.onRetry && parsed().canRetry}>
             <button
               type="button"

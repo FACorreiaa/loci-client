@@ -6,15 +6,12 @@ import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { MUSE_SAFETY_LINE, museMessage } from "~/lib/muse";
 import { CodeBlock } from "~/ui/code-block";
 import { ASSISTANT_LABEL } from "~/components/features/Settings/connections/copy";
-import { pageOpenedFromApp } from "~/lib/from-app";
 
 /** Where a signed-in reader makes a key: Settings → Connect your AI assistant. */
 const CONNECTIONS_SETTINGS_URL = "/settings?tab=connections";
 
 export default function McpPage() {
   const { isAuthenticated } = useAuth();
-  // Opened from the iOS app: no link to web pricing (App Store 3.1.1).
-  const fromApp = pageOpenedFromApp();
 
   const steps = [
     {
@@ -30,7 +27,7 @@ export default function McpPage() {
     {
       icon: Sparkles,
       title: "Ask your agent about places",
-      body: "Search POIs, find nearby restaurants, manage lists and favorites, and (on Pro) generate full itineraries — all from your agent.",
+      body: "Search POIs, find nearby restaurants, and manage lists, favorites and saved trips, all from your agent.",
     },
   ];
 
@@ -50,7 +47,7 @@ export default function McpPage() {
       <Title>Connect Claude to Lugarly over MCP | Lugarly</Title>
       <Meta
         name="description"
-        content="Connect Claude, Codex, Gemini, and other AI agents to Lugarly with the Model Context Protocol. Search places, plan itineraries, and manage lists from your favorite AI client."
+        content="Connect Claude, Codex, Gemini, and other AI agents to Lugarly with the Model Context Protocol. Search places and manage lists and saved trips from your favorite AI client."
       />
       <Meta property="og:title" content="Connect your AI agent to Lugarly over MCP" />
       <Meta
@@ -73,8 +70,7 @@ export default function McpPage() {
               </h1>
               <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
                 Connect Claude, Codex, Gemini, Grok, and any MCP-capable client to Lugarly. Your
-                agent searches real places, manages your lists, and plans itineraries on your
-                account.
+                agent searches real places and works with your lists and saved trips.
               </p>
               <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                 <a
@@ -84,14 +80,6 @@ export default function McpPage() {
                   {isAuthenticated() ? "Create a key" : "Get started"}
                   <ArrowRight class="w-4 h-4" />
                 </a>
-                <Show when={!fromApp}>
-                  <a
-                    href="/pricing"
-                    class="inline-flex items-center gap-2 rounded-lg border border-border px-5 py-2.5 font-medium hover:bg-muted/50 transition"
-                  >
-                    See Pro plans
-                  </a>
-                </Show>
               </div>
             </div>
           </header>
@@ -209,13 +197,8 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
               </For>
             </div>
             <p class="text-sm text-muted-foreground">
-              Data tools are available on every plan (with a daily limit).{" "}
-              <Show when={!fromApp} fallback="Lugarly Pro">
-                <a href="/pricing" class="text-primary underline underline-offset-2">
-                  Lugarly Pro
-                </a>
-              </Show>{" "}
-              unlocks <code class="text-foreground">plan_itinerary</code> and higher limits.
+              Every tool except <code class="text-foreground">plan_itinerary</code> works with a
+              free account, up to a daily limit. That one needs Pro, which isn't on sale right now.
             </p>
           </section>
 

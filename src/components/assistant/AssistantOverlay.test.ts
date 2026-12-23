@@ -308,7 +308,7 @@ describe("AssistantOverlay", () => {
     await flush();
     byTest("trip-action-confirm")!.click();
     await flush();
-    expect(byTest("trip-action-plans")).not.toBeNull();
+    expect(document.querySelector('a[href="/pricing"]')).toBeNull();
     expect(byTest("trip-action-error")!.textContent).toContain("AI re-plans");
   });
 });
