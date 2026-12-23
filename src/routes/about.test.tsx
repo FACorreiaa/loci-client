@@ -3,7 +3,7 @@ import { render } from "@solidjs/web";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 // Head tags need a MetaProvider; the page body is what is under test.
-vi.mock("@solidjs/meta", () => ({ Title: () => null, Meta: () => null }));
+vi.mock("@solidjs/meta", () => ({ Link: () => null, Title: () => null, Meta: () => null }));
 
 import About from "./about";
 

@@ -11,7 +11,7 @@ vi.mock("~/lib/api/billing", () => ({
   useUserSubscription: () => ({ data: h.plan ? { plan: h.plan } : undefined }),
 }));
 // Head tags need a MetaProvider; the page body is what is under test.
-vi.mock("@solidjs/meta", () => ({ Title: () => null, Meta: () => null }));
+vi.mock("@solidjs/meta", () => ({ Link: () => null, Title: () => null, Meta: () => null }));
 
 import Pricing from "./pricing";
 

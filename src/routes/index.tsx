@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { useAuth } from "~/contexts/AuthContext";
 import LoggedInDashboard from "~/components/features/Dashboard/LoggedInDashboard";
 import PublicLandingPage from "~/components/features/Home/PublicLandingPage";
@@ -23,13 +23,13 @@ export default function Index() {
         property="og:description"
         content="Plan a city trip in one sentence, walk it stop by stop, collect the places you've really been and see how you rank against your friends."
       />
-      <Meta property="og:url" content="https://lociai.fyi" />
+      <Meta property="og:url" content="https://lugarly.com" />
       <Meta name="twitter:title" content="Lugarly — Explore cities with friends" />
       <Meta
         name="twitter:description"
         content="Plan a city trip in one sentence, walk it stop by stop, collect the places you've really been and see how you rank against your friends."
       />
-      <link rel="canonical" href="https://lociai.fyi" />
+      <Link rel="canonical" href="https://lugarly.com" />
 
       {/* Structured Data - Organization */}
       <script type="application/ld+json">
@@ -37,8 +37,8 @@ export default function Index() {
           "@context": "https://schema.org",
           "@type": "Organization",
           name: "Lugarly",
-          url: "https://lociai.fyi",
-          logo: "https://lociai.fyi/images/brand/icon-512.png",
+          url: "https://lugarly.com",
+          logo: "https://lugarly.com/images/brand/icon-512.png",
           description:
             "City trip planner for exploring cities with friends: plan a trip, walk it and collect the places you've really been.",
           sameAs: ["https://twitter.com/loci"],
@@ -51,13 +51,13 @@ export default function Index() {
           "@context": "https://schema.org",
           "@type": "WebSite",
           name: "Lugarly",
-          url: "https://lociai.fyi",
+          url: "https://lugarly.com",
           description: "Explore cities with friends",
           potentialAction: {
             "@type": "SearchAction",
             target: {
               "@type": "EntryPoint",
-              urlTemplate: "https://lociai.fyi/discover?q={search_term_string}",
+              urlTemplate: "https://lugarly.com/discover?q={search_term_string}",
             },
             "query-input": "required name=search_term_string",
           },

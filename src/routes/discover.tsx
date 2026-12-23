@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/solid-query";
 import { StopBuilder } from "~/components/features/MultiCity/StopBuilder";
 import { formatStopsParam } from "~/components/features/MultiCity/multi-city-view";
 import type { RouteInfo } from "~/lib/streaming/chatStream";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { useUserLocation } from "~/contexts/LocationContext";
 import {
   Search,
@@ -642,13 +642,13 @@ export default function DiscoverPage() {
         property="og:description"
         content="Explore trending destinations and AI-curated travel collections. Search for the perfect restaurants, hotels, and activities."
       />
-      <Meta property="og:url" content="https://lociai.fyi/discover" />
+      <Meta property="og:url" content="https://lugarly.com/discover" />
       <Meta name="twitter:title" content="Discover - Trending Travel Experiences | Lugarly" />
       <Meta
         name="twitter:description"
         content="Explore trending cities and AI-curated collections for restaurants, hotels, and activities."
       />
-      <link rel="canonical" href="https://lociai.fyi/discover" />
+      <Link rel="canonical" href="https://lugarly.com/discover" />
 
       <div class="min-h-screen relative transition-colors">
         {/* Header */}

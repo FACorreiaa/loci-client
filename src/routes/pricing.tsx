@@ -1,4 +1,4 @@
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { For, Show } from "solid-js";
 import { Check, Heart, Plug } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
@@ -48,8 +48,8 @@ export default function Pricing() {
         property="og:description"
         content="Plan trips for free, with 10 AI planning requests a day. No card needed."
       />
-      <Meta property="og:url" content="https://lociai.fyi/pricing" />
-      <link rel="canonical" href="https://lociai.fyi/pricing" />
+      <Meta property="og:url" content="https://lugarly.com/pricing" />
+      <Link rel="canonical" href="https://lugarly.com/pricing" />
 
       <script type="application/ld+json">
         {JSON.stringify({
