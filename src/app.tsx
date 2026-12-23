@@ -26,7 +26,7 @@ import RunWatcher from "~/components/runs/RunWatcher";
 import DeviceCopyReconciler from "~/components/trip/DeviceCopyReconciler";
 import { AssistantMount } from "~/components/assistant/AssistantMount";
 
-const CARD = "https://lociai.fyi/images/brand/og-image.png";
+const CARD = "https://lugarly.com/images/brand/og-image.png";
 const CARD_ALT =
   "Lugarly — explore cities with friends. Plan a trip in one sentence, walk it " +
   "and collect the places you've really been.";

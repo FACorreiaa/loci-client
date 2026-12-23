@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { capture } from "~/lib/analytics";
 import { DISCORD_URL } from "~/lib/links";
 
@@ -31,7 +31,7 @@ export default function Support() {
     <>
       <Title>Support - Lugarly</Title>
       <Meta name="description" content="Get help with Lugarly on the web and iOS." />
-      <link rel="canonical" href="https://lociai.fyi/support" />
+      <Link rel="canonical" href="https://lugarly.com/support" />
 
       <div class="min-h-screen bg-background text-foreground">
         <article class="mx-auto max-w-3xl space-y-10 px-4 py-12">

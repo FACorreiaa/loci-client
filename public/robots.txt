@@ -1,5 +1,5 @@
 # Lugarly AI Travel Companion - Robots.txt
-# https://lociai.fyi
+# https://lugarly.com
 
 User-agent: *
 Allow: /
@@ -20,4 +20,4 @@ Disallow: /recents
 Allow: /auth/signup
 
 # Sitemap location
-Sitemap: https://lociai.fyi/sitemap.xml
+Sitemap: https://lugarly.com/sitemap.xml

@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { useParams, useSearchParams, useNavigate } from "@solidjs/router";
 import { Lock, Loader2, ArrowRight } from "~/ui/icons";
 import ItineraryStreamView from "~/components/itinerary/ItineraryStreamView";
@@ -100,7 +100,8 @@ export default function PackDetailPage() {
       />
       <Meta property="og:title" content={pack()?.title ?? "City Pack"} />
       <Meta property="og:description" content={pack()?.summary ?? ""} />
-      <Meta property="og:url" content={`https://lociai.fyi/packs/${params.slug}`} />
+      <Meta property="og:url" content={`https://lugarly.com/packs/${params.slug}`} />
+      <Link rel="canonical" href={`https://lugarly.com/packs/${params.slug}`} />
 
       <a
         href="/packs"

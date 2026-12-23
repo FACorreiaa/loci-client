@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 
 // Linked from the App Store listing as the privacy policy URL. Keep it in step
 // with loci-ios/loci/loci/PrivacyInfo.xcprivacy and the App Privacy answers in
@@ -81,7 +81,7 @@ export default function Privacy() {
         name="description"
         content="What Lugarly collects, why, who else sees it, and how to export or delete your data."
       />
-      <link rel="canonical" href="https://lociai.fyi/privacy" />
+      <Link rel="canonical" href="https://lugarly.com/privacy" />
 
       <div class="min-h-screen bg-background text-foreground">
         <article class="mx-auto max-w-3xl space-y-10 px-4 py-12">

@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { useSearchParams } from "@solidjs/router";
 import SectionHeader from "~/components/ui/SectionHeader";
 import PackCard from "~/components/packs/PackCard";
@@ -62,7 +62,8 @@ export default function PacksPage() {
         property="og:description"
         content="Ready-made city itineraries for the right time of year. Day one of every pack is free to read."
       />
-      <Meta property="og:url" content="https://lociai.fyi/packs" />
+      <Meta property="og:url" content="https://lugarly.com/packs" />
+      <Link rel="canonical" href="https://lugarly.com/packs" />
 
       <SectionHeader
         kicker="City Packs"

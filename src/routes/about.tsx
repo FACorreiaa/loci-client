@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Title, Meta } from "@solidjs/meta";
+import { Link, Title, Meta } from "@solidjs/meta";
 import { Button } from "~/ui/button";
 
 // Quieter about page. One editorial column on the cream ground, the display
@@ -78,13 +78,13 @@ export default function About() {
         property="og:description"
         content="Discover how Lugarly uses AI, geospatial intelligence, and semantic search to deliver hyper-personalized city exploration experiences."
       />
-      <Meta property="og:url" content="https://lociai.fyi/about" />
+      <Meta property="og:url" content="https://lugarly.com/about" />
       <Meta name="twitter:title" content="About Lugarly - AI-Powered City Discovery" />
       <Meta
         name="twitter:description"
         content="The intelligent travel companion powered by Google Gemini AI and advanced geospatial technology."
       />
-      <link rel="canonical" href="https://lociai.fyi/about" />
+      <Link rel="canonical" href="https://lugarly.com/about" />
 
       {/* Structured Data - AboutPage */}
       <script type="application/ld+json">
@@ -97,7 +97,7 @@ export default function About() {
           mainEntity: {
             "@type": "Organization",
             name: "Lugarly",
-            url: "https://lociai.fyi",
+            url: "https://lugarly.com",
             description:
               "AI-powered travel discovery platform delivering hyper-personalized city exploration recommendations based on user interests, time, location, and an evolving AI engine",
             foundingDate: "2024",
