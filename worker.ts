@@ -1,6 +1,7 @@
 import { fetchSharedTripMeta, sharedTripImageUrl } from "./src/lib/social/shared-meta";
 import { fetchSharedRecapMeta, recapImageUrl, recapSharePath } from "./src/lib/recap/recap";
 import { sharedTripUrl } from "./src/lib/social/visibility";
+import { oauthFormPostRedirect } from "./src/lib/auth/oauth-form-post";
 
 interface Env {
   ASSETS: Fetcher;
@@ -76,6 +77,9 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     const apiBase = env.VITE_CONNECT_BASE_URL || DEFAULT_API_BASE;
+
+    const oauth = await oauthFormPostRedirect(request);
+    if (oauth) return oauth;
 
     if (request.method === "GET") {
       const og = await resolveShareOg(url.pathname, apiBase);
