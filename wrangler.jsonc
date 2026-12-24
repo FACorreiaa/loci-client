@@ -13,7 +13,11 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // Browser navigations skip the Worker and go straight to the assets, which
+    // answer a POST with 405. Apple's sign-in reply is a POST navigation, so
+    // this path has to reach the Worker (src/lib/auth/oauth-form-post.ts).
+    "run_worker_first": ["/auth/oauth/*"]
   },
   "observability": {
     "enabled": true
