@@ -1,6 +1,6 @@
 import { createSignal, For } from "solid-js";
 import { Title, Meta } from "@solidjs/meta";
-import { Search, MapPin, Star, Sparkles } from "~/ui/icons";
+import { Search, MapPin, Star, Compass } from "~/ui/icons";
 import { TOKYO_HOTELS, TOKYO_RESTAURANTS, TOKYO_ACTIVITIES } from "~/data/preview-data";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import { Button } from "~/ui/button";
@@ -28,22 +28,12 @@ export default function PreviewDiscoverPage() {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div class="loci-hero">
             <div class="loci-hero__content p-6 sm:p-8 space-y-6">
-              <span class="loci-chip uppercase tracking-wide text-[10px] sm:text-xs">
-                Live Preview
-              </span>
+              <span class="loci-chip text-xs">Preview</span>
               <div class="flex items-center gap-3">
-                <div class="relative">
-                  <div class="absolute -inset-1 hero-glow blur-md opacity-80" />
-                  <div class="loci-hero__icon">
-                    <Sparkles class="w-6 h-6" />
-                  </div>
+                <div class="loci-hero__icon">
+                  <Compass class="w-6 h-6" />
                 </div>
-                <div>
-                  <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Discover</h1>
-                  <p class="loci-hero__subtitle text-sm mt-1">
-                    AI-curated routes, fresh drops, and local pulse in one place.
-                  </p>
-                </div>
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Discover</h1>
               </div>
 
               {/* Search Bar */}
@@ -64,7 +54,7 @@ export default function PreviewDiscoverPage() {
                         type="text"
                         value="Tokyo, Japan"
                         readonly
-                        class="px-4 py-3 rounded-xl border-2 border-border bg-card/95 text-foreground w-40 md:w-48 backdrop-blur"
+                        class="px-4 py-3 rounded-xl border-2 border-border bg-card/95 text-foreground min-w-0 flex-1 md:w-48 md:flex-none backdrop-blur"
                       />
                       <Button type="submit" class="gap-2">
                         <Search class="w-5 h-5" />

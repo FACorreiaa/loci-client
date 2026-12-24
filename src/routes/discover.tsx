@@ -10,12 +10,11 @@ import {
   Search,
   TrendingUp,
   Star,
-  Sparkles,
+  Compass,
   ChevronRight,
   Calendar,
   Clock,
   MapPin,
-  Smartphone,
   Utensils,
   Bed,
   Target,
@@ -656,18 +655,10 @@ export default function DiscoverPage() {
           <div class="loci-hero">
             <div class="loci-hero__content p-6 sm:p-8 space-y-6">
               <div class="flex items-center gap-3">
-                <div class="relative">
-                  <div class="absolute -inset-1 hero-glow blur-md opacity-80" />
-                  <div class="loci-hero__icon">
-                    <Sparkles class="w-6 h-6" />
-                  </div>
+                <div class="loci-hero__icon">
+                  <Compass class="w-6 h-6" />
                 </div>
-                <div>
-                  <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Discover</h1>
-                  <p class="loci-hero__subtitle text-sm mt-1">
-                    AI-curated routes, fresh drops, and local pulse in one place.
-                  </p>
-                </div>
+                <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">Discover</h1>
               </div>
 
               {/* Search Bar */}
@@ -713,11 +704,11 @@ export default function DiscoverPage() {
                     <div class="flex gap-2">
                       <input
                         type="text"
-                        placeholder="Location (optional)"
+                        placeholder="Location"
                         aria-label="Location (optional)"
                         value={searchLocation()}
                         onInput={(e) => setSearchLocation(e.currentTarget.value)}
-                        class="px-4 py-3 rounded-xl border-2 border-border focus:ring-2 focus:ring-ring focus:border-ring bg-card/95 text-foreground placeholder:text-muted-foreground w-40 md:w-48 backdrop-blur transition-all"
+                        class="px-4 py-3 rounded-xl border-2 border-border focus:ring-2 focus:ring-ring focus:border-ring bg-card/95 text-foreground placeholder:text-muted-foreground min-w-0 flex-1 md:w-48 md:flex-none backdrop-blur transition-all"
                       />
                       <Button
                         type="submit"
@@ -778,10 +769,9 @@ export default function DiscoverPage() {
                   e.g. Évora vs Beja from Porto
                 </span>
               </div>
-              <Show when={discoverData.isError}>
+              <Show when={discoverData.isError && isAuthenticated()}>
                 <p class="text-sm loci-hero__subtitle">
-                  Couldn’t reach the discover service, showing sample data.{" "}
-                  {(discoverData.error as any)?.message || "offline"}
+                  Couldn’t load what’s trending. The places below are examples.
                 </p>
               </Show>
             </div>
@@ -799,9 +789,6 @@ export default function DiscoverPage() {
                     (isSearching() ? "Searching..." : `${searchResults().length} places`)}
                 </p>
               </div>
-              <Show when={searchResults().length > 0}>
-                <div class="text-xs text-primary mb-3">Mode: {streamDomain()}</div>
-              </Show>
               <EditTripCTA tripId={persistedTripId()} cityName={persistedTripCity()} />
               <Show when={multiPlanHref()}>
                 <a
@@ -955,10 +942,7 @@ export default function DiscoverPage() {
 
           {/* Quick Categories */}
           <div class="mb-10">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-lg font-semibold text-foreground">Quick Categories</h2>
-              <p class="text-xs uppercase tracking-wider text-muted-foreground">Tap to auto-fill</p>
-            </div>
+            <h2 class="mb-4 text-lg font-semibold text-foreground">Quick Categories</h2>
             <div class="grid grid-cols-3 md:grid-cols-6 lg:grid-cols-12 gap-3">
               <For each={categories}>
                 {(cat) => (
@@ -983,48 +967,8 @@ export default function DiscoverPage() {
               <div class="space-y-6 my-8">
                 <RegisterBanner
                   title="Sign in to see trending searches and your recent discoveries"
-                  description="Search is open to everyone. Trending, recent history, and personalized highlights unlock once you register."
-                  helper={
-                    <p class="text-xs font-medium text-muted-foreground">
-                      Stay in guest mode to search only.
-                    </p>
-                  }
+                  description="You can search without an account."
                 />
-                <div class="rounded-2xl border border-border bg-primary/5 p-5 sm:p-6">
-                  <div class="flex items-start gap-3">
-                    <div class="p-3 rounded-xl bg-primary/10 text-primary border border-primary/30 shadow-sm">
-                      <Smartphone class="w-5 h-5" />
-                    </div>
-                    <div class="space-y-2">
-                      <p class="text-xs uppercase tracking-[0.16em] font-medium text-muted-foreground">
-                        Native apps incoming
-                      </p>
-                      <h3 class="text-lg font-semibold text-foreground">
-                        iOS + Android with paid-only perks
-                      </h3>
-                      <p class="text-sm text-foreground/85 leading-relaxed">
-                        Join the waitlist to unlock offline brains, background updates twice daily,
-                        and taste profiles synced across devices.
-                      </p>
-                      <div class="flex flex-wrap gap-2 text-xs">
-                        <For
-                          each={[
-                            "Offline maps",
-                            "Push nearby picks",
-                            "Premium taste graph",
-                            "Download itineraries",
-                          ]}
-                        >
-                          {(chip) => (
-                            <span class="px-2.5 py-1.5 rounded-full bg-card/90 border border-primary/30/60 text-foreground font-medium shadow-sm">
-                              {chip}
-                            </span>
-                          )}
-                        </For>
-                      </div>
-                    </div>
-                  </div>
-                </div>
               </div>
             }
           >

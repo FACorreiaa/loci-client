@@ -17,7 +17,7 @@ import {
   untrack,
 } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { AlertTriangle, Plus, Sparkles } from "~/ui/icons";
+import { AlertTriangle, Plus } from "~/ui/icons";
 import TripChecklists from "~/components/trip/TripChecklists";
 import {
   type useTrip,
@@ -681,7 +681,6 @@ export default function TripOverview(props: { page: TripPage }) {
                 href={`/recap/trip/${page.tripId()}`}
                 class="loci-card mb-4 flex items-center gap-3 p-4 transition-colors hover:bg-muted/60"
               >
-                <Sparkles class="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 <span class="min-w-0 flex-1">
                   <span class="block font-medium">Your trip recap</span>
                   <span class="block text-sm text-muted-foreground">

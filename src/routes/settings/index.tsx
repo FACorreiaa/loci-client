@@ -5,7 +5,6 @@ import {
   Tag,
   Heart,
   Users,
-  Camera,
   MapPin,
   Calendar,
   Globe,
@@ -19,7 +18,7 @@ import {
   Brain,
   ShieldCheck,
   CreditCard,
-  Sparkles,
+  ListChecks,
   ExternalLink,
   Plug,
 } from "~/ui/icons";
@@ -409,7 +408,6 @@ function SettingsPageContent() {
           <div class="loci-hero__content p-6 sm:p-8 flex flex-col lg:flex-row gap-6 lg:items-center">
             <div class="flex flex-1 items-start gap-4">
               <div class="relative">
-                <div class="absolute -inset-1 hero-glow blur-lg opacity-80" />
                 <Show
                   when={photoPreview() || userProfile().avatar}
                   fallback={
@@ -448,14 +446,9 @@ function SettingsPageContent() {
                 </button>
               </div>
               <div class="space-y-2">
-                <div class="flex items-center gap-3">
-                  <h1 class="text-2xl sm:text-3xl font-bold leading-tight">
-                    {profile?.username || "Traveler"}
-                  </h1>
-                  <span class="loci-chip uppercase tracking-wide text-[10px] sm:text-xs">
-                    Profile
-                  </span>
-                </div>
+                <h1 class="text-2xl sm:text-3xl font-bold leading-tight">
+                  {profile?.username || "Traveler"}
+                </h1>
                 <div class="flex flex-wrap gap-2 text-sm">
                   <Show when={profile?.email}>
                     <span class="loci-chip">
@@ -476,27 +469,9 @@ function SettingsPageContent() {
                     </span>
                   </Show>
                 </div>
-                <p class="text-sm loci-hero__subtitle max-w-2xl">
-                  {profile?.bio ||
-                    "Fine‑tune your profile so the AI tailors recommendations to your vibe."}
-                </p>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 w-full lg:w-auto">
-              <div class="loci-hero__stat">
-                <div class="loci-hero__stat-label">Tags</div>
-                <div class="text-2xl font-bold">{tags().length || 0}</div>
-                <div class="loci-hero__stat-detail">Personalized filters</div>
-              </div>
-              <div class="loci-hero__stat">
-                <div class="loci-hero__stat-label">Interests</div>
-                <div class="text-2xl font-bold">{interests().length || 0}</div>
-                <div class="loci-hero__stat-detail">Signals for the AI</div>
-              </div>
-              <div class="loci-hero__stat col-span-2 sm:col-span-1">
-                <div class="loci-hero__stat-label">Profiles</div>
-                <div class="text-2xl font-bold">{savedProfiles().length}</div>
-                <div class="loci-hero__stat-detail">Trip styles saved</div>
+                <Show when={profile?.bio}>
+                  <p class="text-sm loci-hero__subtitle max-w-2xl">{profile?.bio}</p>
+                </Show>
               </div>
             </div>
           </div>
@@ -519,14 +494,9 @@ function SettingsPageContent() {
             {/* Personal Information */}
             <div class="loci-card rounded-3xl p-6 sm:p-8">
               <div class="flex items-start justify-between mb-4">
-                <div>
-                  <h3 class="text-lg sm:text-xl font-semibold text-foreground">
-                    Personal Information
-                  </h3>
-                  <p class="text-sm text-muted-foreground">
-                    Keep your profile details sharp so teammates and the AI know who you are.
-                  </p>
-                </div>
+                <h3 class="text-lg sm:text-xl font-semibold text-foreground">
+                  Personal Information
+                </h3>
                 <Button
                   onClick={saveProfile}
                   disabled={updateProfileMutation.isPending}
@@ -689,35 +659,23 @@ function SettingsPageContent() {
 
           <div class="space-y-6">
             <div class="loci-card rounded-3xl p-6 sm:p-8">
-              <div class="flex items-center justify-between mb-3">
-                <div>
-                  <p class="text-xs uppercase tracking-wide text-muted-foreground">
-                    Profile strength
-                  </p>
-                  <h4 class="text-lg font-semibold text-foreground">Completion</h4>
-                </div>
-                <div class="px-3 py-1 rounded-full bg-accent/10 text-accent text-xs font-semibold border border-accent/20">
-                  Smart Fill
-                </div>
-              </div>
+              <h4 class="mb-3 text-lg font-semibold text-foreground">Profile completion</h4>
               {/* Measured, not decorative. A fixed 78% told everybody the same
                   thing however empty their profile was, which makes the bar
                   worse than no bar: it says "nearly done" to somebody who has
                   filled in nothing. */}
               <div class="w-full h-2.5 rounded-full bg-muted overflow-hidden">
                 <div
-                  class="h-full rounded-full bg-gradient-to-r from-primary via-primary to-accent transition-[width] duration-500"
+                  class="h-full rounded-full bg-primary transition-[width] duration-500"
                   style={{ width: `${completion().percent}%` }}
                 />
               </div>
               <p class="text-xs text-muted-foreground mt-2">
                 <Show
                   when={completion().missing.length > 0}
-                  fallback={
-                    <>Everything's filled in. Recommendations have all the signal they can get.</>
-                  }
+                  fallback={<>Everything's filled in.</>}
                 >
-                  {completion().percent}% — add {completion().missing.join(", ")} for sharper
+                  {completion().percent}%. Add {completion().missing.join(", ")} for better
                   recommendations.
                 </Show>
               </p>
@@ -738,42 +696,6 @@ function SettingsPageContent() {
             </div>
 
             <NewsTickerToggle />
-
-            <div class="loci-card rounded-3xl p-6 sm:p-8 space-y-3">
-              <div class="flex items-center gap-2">
-                <Bell class="w-5 h-5 text-primary" />
-                <h4 class="text-sm font-semibold text-foreground">Quick actions</h4>
-              </div>
-              <div class="grid grid-cols-1 gap-2">
-                <button
-                  onClick={triggerFileInput}
-                  class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-background text-foreground border border-border hover:border-accent hover:shadow-sm transition-all"
-                >
-                  <span class="flex items-center gap-2 text-sm font-medium">
-                    <Camera class="w-4 h-4 text-primary" /> Update profile photo
-                  </span>
-                  <ChevronRight class="w-4 h-4 text-muted-foreground" />
-                </button>
-                <button
-                  onClick={() => setActiveTab("tags")}
-                  class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-background text-foreground border border-border hover:border-accent hover:shadow-sm transition-all"
-                >
-                  <span class="flex items-center gap-2 text-sm font-medium">
-                    <Tag class="w-4 h-4 text-primary" /> Curate tags
-                  </span>
-                  <ChevronRight class="w-4 h-4 text-muted-foreground" />
-                </button>
-                <button
-                  onClick={() => setActiveTab("interests")}
-                  class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-background text-foreground border border-border hover:border-accent hover:shadow-sm transition-all"
-                >
-                  <span class="flex items-center gap-2 text-sm font-medium">
-                    <Heart class="w-4 h-4 text-primary" /> Update interests
-                  </span>
-                  <ChevronRight class="w-4 h-4 text-muted-foreground" />
-                </button>
-              </div>
-            </div>
           </div>
         </div>
         <input
@@ -1020,7 +942,7 @@ function SettingsPageContent() {
           href="/pricing"
           class="loci-card group flex items-start gap-3 rounded-lg border border-border p-4 transition-colors hover:border-primary/40"
         >
-          <Sparkles class="w-5 h-5 mt-0.5 text-accent flex-shrink-0" />
+          <ListChecks class="w-5 h-5 mt-0.5 text-accent flex-shrink-0" />
           <span class="min-w-0">
             <span class="flex items-center gap-1.5 font-medium text-foreground">
               What's included
@@ -1083,7 +1005,6 @@ function SettingsPageContent() {
 
   return (
     <div class="min-h-screen relative bg-background">
-      <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_15%_10%,hsl(var(--accent)/0.07),transparent_40%),radial-gradient(circle_at_85%_0%,hsl(var(--primary)/0.06),transparent_32%)]" />
       {/* Mobile-friendly notification */}
       <Show when={notification()}>
         <div

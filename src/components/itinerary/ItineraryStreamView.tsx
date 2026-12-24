@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal } from "solid-js";
-import { Sparkles, Check, AlertTriangle } from "~/ui/icons";
+import { Check, AlertTriangle } from "~/ui/icons";
 import StopCard from "./StopCard";
 import StopCardSkeleton from "./StopCardSkeleton";
 import type { ItineraryStop, StreamPhase } from "@/lib/itinerary/createItineraryStream";
@@ -194,7 +194,6 @@ export default function ItineraryStreamView(props: ItineraryStreamViewProps) {
             <div class="stream-rail-fill" style={{ width: `${progress()}%` }} />
           </div>
           <span class="text-xs font-medium text-muted-foreground inline-flex items-center gap-1.5 shrink-0">
-            <Sparkles class="w-3.5 h-3.5 text-accent animate-pulse" />
             <Show when={hasStops()} fallback="Sketching your days…">
               {everythingEnriched()
                 ? "Finishing up…"

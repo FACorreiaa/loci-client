@@ -8,7 +8,7 @@ import {
   Crown,
   Footprints,
   Leaf,
-  Sparkles,
+  BedDouble,
   TrainFront,
   Zap,
 } from "~/ui/icons";
@@ -41,7 +41,7 @@ type Choice = { value: string; label: string; icon: Component<{ class?: string }
 const BUDGETS: Choice[] = [
   { value: "1", label: "Shoestring", icon: Backpack, hint: "Free & cheap picks" },
   { value: "2", label: "Balanced", icon: Coins, hint: "Mix of value & treats" },
-  { value: "3", label: "Comfortable", icon: Sparkles, hint: "Lean into quality" },
+  { value: "3", label: "Comfortable", icon: BedDouble, hint: "Lean into quality" },
   { value: "4", label: "Luxury", icon: Crown, hint: "Best of everything" },
 ];
 

@@ -39,33 +39,25 @@ const AuthLayout: Component<{ children: any; showBackButton?: boolean; onBack?: 
                 class="font-display text-4xl font-semibold leading-tight text-foreground text-balance"
               >
                 The plan that knows what changed today.
-                <span class="block text-primary">
-                  Itineraries, restaurants, hotels — aligned to you.
-                </span>
               </h2>
-              <p class="text-lg leading-relaxed text-muted-foreground">
-                Your profile learns coffee strength, walking pace, bedtime, and accessibility needs.
-                Every suggestion is annotated and ready for offline.
-              </p>
-              <ul class="grid grid-cols-2 gap-3" role="list">
+              <ul class="space-y-3" role="list">
                 <For
                   each={[
-                    "Two-click rebooks and live tweaks",
-                    "Accessibility and budget cues surfaced",
-                    "Save once, sync across devices",
-                    "Plan together: invite friends to a trip",
+                    "Plans that fit your budget, pace and accessibility needs",
+                    "Trips saved to your account, on every device",
+                    "Invite friends to plan a trip together",
                   ]}
                 >
                   {(item) => (
-                    <li class="flex items-start gap-2 rounded-xl p-3 bg-muted/50 border border-border">
+                    <li class="flex items-start gap-2">
                       <Check class="w-4 h-4 text-primary mt-0.5 shrink-0" aria-hidden="true" />
-                      <span class="text-sm text-foreground">{item}</span>
+                      <span class="text-foreground">{item}</span>
                     </li>
                   )}
                 </For>
               </ul>
               <div class="text-sm text-muted-foreground">
-                No spam. Your data stays yours. Delete anytime in settings.
+                You can delete your account and data in settings.
               </div>
             </div>
           </aside>

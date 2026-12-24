@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { Sparkles, Info } from "~/ui/icons";
+import { Info } from "~/ui/icons";
 
 export interface WhyThisStopProps {
   /** Short rationale text. Hidden when empty. */
@@ -29,7 +29,6 @@ export default function WhyThisStop(props: WhyThisStopProps) {
       <div class={`mt-1.5 space-y-1 ${props.class ?? ""}`}>
         <Show when={text()}>
           <p class="trust-chip" title="Why Lugarly suggested this">
-            <Sparkles class="mt-0.5 h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
             <span class="min-w-0">
               <span class="font-medium text-primary">Why this: </span>
               {text()}

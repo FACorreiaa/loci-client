@@ -1,5 +1,5 @@
 import { createMemo, createSignal, Show, For } from "solid-js";
-import { CalendarPlus, Crown, Download, MapPinned, Lock, Sparkles, CheckCircle2 } from "~/ui/icons";
+import { CalendarPlus, Crown, Download, MapPinned, Lock, CheckCircle2 } from "~/ui/icons";
 import {
   FREE_STOPS_PER_DAY,
   allDays,
@@ -313,17 +313,13 @@ export default function TripKit(props: TripKitProps) {
   return (
     <Show when={props.visible && props.stops.length > 0}>
       <section
-        class="mt-8 rounded-2xl border border-border bg-card shadow-lg overflow-hidden"
+        class="mt-8 rounded-2xl border border-border bg-card overflow-hidden"
         aria-labelledby="trip-kit-heading"
       >
         {/* ── Header ────────────────────────────────────────────────── */}
-        <div class="bg-gradient-to-br from-primary/15 via-accent/10 to-primary/5 px-5 py-4 border-b border-border">
+        <div class="px-5 py-4 border-b border-border">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <p class="text-xs uppercase tracking-[0.18em] text-accent font-semibold mb-1 flex items-center gap-1.5">
-                <Sparkles class="w-3.5 h-3.5" />
-                Trip Kit
-              </p>
               <h2 id="trip-kit-heading" class="text-xl font-bold text-foreground">
                 Take this plan with you
               </h2>

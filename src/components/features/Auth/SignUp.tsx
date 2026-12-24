@@ -184,12 +184,11 @@ const SignUp: Component = () => {
   return (
     <AuthLayout>
       <div class="text-left mb-6 space-y-2">
-        <p class="text-xs uppercase tracking-[0.2em] text-primary">Create account</p>
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-foreground">
-          Build your travel operating profile.
+          Create your account
         </h1>
         <p class="text-muted-foreground text-sm sm:text-base">
-          Save itineraries, sync devices, and keep refining your taste graph.
+          Save trips and open them on any device.
         </p>
       </div>
 
@@ -221,12 +220,12 @@ const SignUp: Component = () => {
 
         <div>
           <label class="block text-xs sm:text-sm font-semibold mb-1 sm:mb-2 text-foreground">
-            Work email
+            Email
           </label>
           <TextFieldRoot>
             <TextField
               type="email"
-              placeholder="john@company.com"
+              placeholder="you@example.com"
               value={formData().email || ""}
               onInput={(e) => {
                 setFormData((prev) => ({ ...prev, email: e.currentTarget.value }));

@@ -10,7 +10,6 @@ import {
   Grid,
   List,
   TrendingUp,
-  Sparkles,
   RotateCcw,
   SortAsc,
   SortDesc,
@@ -480,15 +479,14 @@ export default function CitiesView() {
                 <p class="text-muted-foreground mb-4">
                   {searchQuery() || selectedTimeframe() !== "all"
                     ? "Try adjusting your search or time filter"
-                    : "Start exploring cities to see your activity here!"}
+                    : "Cities you search and plan show up here."}
                 </p>
                 <Show when={!searchQuery() && selectedTimeframe() === "all"}>
                   <a
                     href="/discover"
                     class="inline-flex items-center gap-2 px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
                   >
-                    <Sparkles class="w-4 h-4" />
-                    Start Exploring
+                    Start exploring
                   </a>
                 </Show>
               </div>

@@ -12,7 +12,7 @@ import {
 } from "solid-js";
 import { resultKey, visibleResults } from "~/lib/results/outcome";
 import { useSearchParams } from "@solidjs/router";
-import { Check, Sparkles } from "~/ui/icons";
+import { Check } from "~/ui/icons";
 import { lazyChunk } from "~/lib/lazyChunk";
 import { useChatRPC } from "~/lib/hooks/useChatRPC";
 import { readCompletedSession } from "~/lib/streaming/restore-session";
@@ -750,7 +750,6 @@ export default function ResultsPage(props: ResultsPageProps) {
               <div class="stream-rail-fill" style={{ width: `${progress()}%` }} />
             </div>
             <span class="text-xs font-medium text-muted-foreground inline-flex items-center gap-1.5 shrink-0">
-              <Sparkles class="w-3.5 h-3.5 text-primary animate-pulse" aria-hidden="true" />
               <Show when={list().length > 0} fallback={meta().searching}>
                 {enrichedCount() >= list().length
                   ? "Finishing up…"

@@ -72,7 +72,6 @@
     /* Hero bands are obsidian in both appearances: the brand's home ground. */
     --hero-foreground: 37 45% 94%;
     --hero-gradient: hsl(215 26% 9%);
-    --hero-glow: none;
     --map-line: 209 30% 55%;
     color-scheme: light;
   }
@@ -117,7 +116,6 @@
     --theme-color: #11161d;
     --hero-foreground: 37 45% 94%;
     --hero-gradient: hsl(215 26% 9%);
-    --hero-glow: none;
     --map-line: 212 25% 45%;
     color-scheme: dark;
   }

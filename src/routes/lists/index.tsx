@@ -190,18 +190,10 @@ export default function ListsPage() {
             <div class="loci-hero__content p-6 sm:p-8 space-y-6">
               <div class="flex items-center justify-between flex-wrap gap-4">
                 <div class="flex items-center gap-3">
-                  <div class="relative">
-                    <div class="absolute -inset-1 hero-glow blur-md opacity-80" />
-                    <div class="loci-hero__icon">
-                      <Folder class="w-6 h-6" />
-                    </div>
+                  <div class="loci-hero__icon">
+                    <Folder class="w-6 h-6" />
                   </div>
-                  <div>
-                    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">My Lists</h1>
-                    <p class="loci-hero__subtitle text-sm mt-1">
-                      Organize your saved places and travel plans
-                    </p>
-                  </div>
+                  <h1 class="text-3xl sm:text-4xl font-bold tracking-tight">My Lists</h1>
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <a

@@ -1,7 +1,7 @@
 import { Button } from "@/ui/button";
 import { TextField, TextFieldRoot } from "@/ui/textfield";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { Check, Lock } from "~/ui/icons";
+import { Check } from "~/ui/icons";
 import { Component, createSignal, Show, onSettled, onFlush } from "solid-js";
 import AuthLayout from "../../layout/Auth";
 import { useResetPasswordMutation } from "~/lib/api/auth-connect";
@@ -145,12 +145,7 @@ const ResetPassword: Component = () => {
         }
       >
         <div class="text-left mb-6 space-y-2">
-          <div class="flex items-center gap-2 mb-2">
-            <Lock class="w-5 h-5 text-primary" />
-            <p class="text-xs uppercase tracking-[0.2em] text-primary">Secure reset</p>
-          </div>
           <h1 class="text-2xl font-bold text-foreground tracking-tight">Create new password</h1>
-          <p class="text-muted-foreground">Enter your new password below.</p>
         </div>
 
         <Show when={generalError()}>

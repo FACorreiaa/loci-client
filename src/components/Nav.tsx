@@ -16,7 +16,6 @@ import {
   GitCompare,
   Plug,
   Settings,
-  Sparkles,
   User,
   UserPlus,
   Users,
@@ -184,10 +183,7 @@ export default function Nav() {
                       Sign in
                     </a>
                     <a href="/auth/signup">
-                      <Button class="gap-2 rounded-lg">
-                        <Sparkles class="h-4 w-4" />
-                        Start exploring
-                      </Button>
+                      <Button class="gap-2 rounded-lg">Start exploring</Button>
                     </a>
                   </>
                 }

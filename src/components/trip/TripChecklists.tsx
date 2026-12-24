@@ -1,5 +1,5 @@
 import { createEffect, createSignal, For, Show, snapshot, onFlush } from "solid-js";
-import { Check, Plus, Printer, Trash2, Wallet, Luggage, Sparkles, Info, X } from "~/ui/icons";
+import { Check, Plus, Printer, Trash2, Wallet, Luggage, Info, X } from "~/ui/icons";
 import { useSuggestPacking, type PackingSuggestion } from "~/lib/api/packing";
 import {
   importLegacyChecklist,
@@ -168,10 +168,7 @@ export default function TripChecklists(props: { tripId: string }) {
       <Show when={openSuggestions().length > 0}>
         <section class="no-print rounded-lg border border-accent/30 bg-accent/5 p-4 md:col-span-2">
           <div class="mb-3 flex items-center justify-between gap-3">
-            <h3 class="flex items-center gap-2 font-medium">
-              <Sparkles class="h-4 w-4 text-accent" aria-hidden="true" />
-              Suggested for this trip
-            </h3>
+            <h3 class="font-medium">Suggested for this trip</h3>
             <button
               class="rounded-md border px-2 py-1 text-xs hover:bg-accent/20"
               onClick={acceptAll}

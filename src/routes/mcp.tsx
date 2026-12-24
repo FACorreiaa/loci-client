@@ -1,6 +1,6 @@
 import { For, Show } from "solid-js";
 import { Link, Title, Meta } from "@solidjs/meta";
-import { Plug, KeyRound, Terminal, Sparkles, ArrowRight } from "~/ui/icons";
+import { Plug, KeyRound, Terminal, MessageCircle, ArrowRight } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import { MCP_ENDPOINT } from "~/lib/mcp-endpoint";
 import { MUSE_SAFETY_LINE, museMessage } from "~/lib/muse";
@@ -25,7 +25,7 @@ export default function McpPage() {
       body: "Point your AI client at Lugarly's MCP endpoint with your key as a Bearer token. No install needed.",
     },
     {
-      icon: Sparkles,
+      icon: MessageCircle,
       title: "Ask your agent about places",
       body: "Search POIs, find nearby restaurants, generate itineraries, and manage lists, favorites and saved trips, all from your agent.",
     },
@@ -61,27 +61,22 @@ export default function McpPage() {
         <div class="max-w-5xl mx-auto px-4 py-12 space-y-12">
           {/* Hero */}
           <header class="text-center">
-            <div class="rounded-3xl bg-gradient-to-br from-primary/10 via-accent/10 to-primary/5 border border-border shadow-lg p-10">
-              <p class="text-sm uppercase tracking-[0.2em] text-accent mb-3 flex items-center justify-center gap-2">
-                <Plug class="w-4 h-4" /> Model Context Protocol
-              </p>
-              <h1 class="text-4xl md:text-6xl font-bold text-foreground mb-4">
-                Bring Lugarly into your AI agent.
-              </h1>
-              <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
-                Connect Claude, Codex, Gemini, Grok, and any MCP-capable client to Lugarly. Your
-                agent searches real places, plans itineraries and works with your lists and saved
-                trips.
-              </p>
-              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <a
-                  href={isAuthenticated() ? CONNECTIONS_SETTINGS_URL : "/auth/signup"}
-                  class="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-primary-foreground font-medium hover:opacity-90 transition"
-                >
-                  {isAuthenticated() ? "Create a key" : "Get started"}
-                  <ArrowRight class="w-4 h-4" />
-                </a>
-              </div>
+            <h1 class="text-4xl md:text-6xl font-bold text-foreground mb-4">
+              Connect Lugarly to your AI agent
+            </h1>
+            <p class="text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed">
+              Works with Claude, Codex, Gemini, Grok and any client that speaks the Model Context
+              Protocol (MCP). Your agent searches real places, plans itineraries and works with your
+              lists and saved trips.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href={isAuthenticated() ? CONNECTIONS_SETTINGS_URL : "/auth/signup"}
+                class="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-primary-foreground font-medium hover:opacity-90 transition"
+              >
+                {isAuthenticated() ? "Create a key" : "Get started"}
+                <ArrowRight class="w-4 h-4" />
+              </a>
             </div>
           </header>
 
@@ -206,10 +201,10 @@ Header:    Authorization: Bearer <your-api-key>`}</code>
 
           {/* Footer CTA */}
           <Show when={!isAuthenticated()}>
-            <section class="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-accent/10 p-8 text-center">
+            <section class="rounded-2xl border border-border bg-card p-8 text-center">
               <h2 class="text-2xl font-bold text-foreground">Ready to connect?</h2>
               <p class="text-muted-foreground mt-2">
-                Create a free account, mint an API key, and plug Lugarly into your agent.
+                Create a free account, make an API key, and add Lugarly to your agent.
               </p>
               <a
                 href="/auth/signup"

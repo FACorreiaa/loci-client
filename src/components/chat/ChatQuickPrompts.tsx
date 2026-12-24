@@ -1,5 +1,5 @@
 import { For, Component, type Component as SolidComponent } from "solid-js";
-import { Bed, Compass, Map, Sparkles, Utensils } from "~/ui/icons";
+import { Bed, Compass, Map, Ticket, Utensils } from "~/ui/icons";
 
 export interface QuickPrompt {
   id: string;
@@ -24,7 +24,7 @@ const domainIcon = (domain: QuickPrompt["domain"]): SolidComponent<{ class?: str
     case "itinerary":
       return Map;
     case "activities":
-      return Sparkles;
+      return Ticket;
     default:
       return Compass;
   }

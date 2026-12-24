@@ -107,11 +107,8 @@ const ForgotPassword: Component = () => {
         }
       >
         <div class="text-left mb-6 space-y-2">
-          <p class="text-xs uppercase tracking-[0.2em] text-primary">Reset access</p>
-          <h1 class="text-2xl font-bold text-foreground tracking-tight">Send a reset link</h1>
-          <p class="text-muted-foreground">
-            We only use your email to deliver the reset instructions.
-          </p>
+          <h1 class="text-2xl font-bold text-foreground tracking-tight">Reset your password</h1>
+          <p class="text-muted-foreground">We'll email you a link to set a new one.</p>
         </div>
 
         <form onSubmit={handleSubmit} class="space-y-4">

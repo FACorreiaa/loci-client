@@ -36,8 +36,7 @@ export default function Support() {
       <div class="min-h-screen bg-background text-foreground">
         <article class="mx-auto max-w-3xl space-y-10 px-4 py-12">
           <header class="space-y-3">
-            <p class="text-sm uppercase tracking-[0.2em] text-primary">Support</p>
-            <h1 class="text-4xl font-bold">Something not working?</h1>
+            <h1 class="text-4xl font-bold">Support</h1>
             <p class="leading-7 text-muted-foreground">
               Email{" "}
               <a class="text-primary underline underline-offset-4" href={`mailto:${CONTACT}`}>
