@@ -14,10 +14,12 @@
     "binding": "ASSETS",
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    // Browser navigations skip the Worker and go straight to the assets, which
-    // answer a POST with 405. Apple's sign-in reply is a POST navigation, so
-    // this path has to reach the Worker (src/lib/auth/oauth-form-post.ts).
-    "run_worker_first": ["/auth/oauth/*"]
+    // Every path worker.ts answers itself. Once this list exists, a path that is
+    // not on it is served from the assets and never reaches the Worker.
+    // - /auth/oauth/*: Apple's sign-in reply is a POST, which the assets answer
+    //   with 405 (src/lib/auth/oauth-form-post.ts).
+    // - /t/*, /r/*: the preview tags on shared trips and recaps.
+    "run_worker_first": ["/auth/oauth/*", "/t/*", "/r/*"]
   },
   "observability": {
     "enabled": true
