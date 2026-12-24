@@ -1,5 +1,14 @@
 import { createMemo, createSignal, Loading, Show, For } from "solid-js";
-import { ShieldCheck, ShieldOff, Copy, Check, Download, RefreshCw, KeyRound } from "~/ui/icons";
+import {
+  AlertTriangle,
+  ShieldCheck,
+  ShieldOff,
+  Copy,
+  Check,
+  Download,
+  RefreshCw,
+  KeyRound,
+} from "~/ui/icons";
 import { qrDataUrl as drawQr } from "~/lib/qr";
 import { Button } from "~/ui/button";
 import { errorMessage } from "~/lib/connect-error";
@@ -371,15 +380,16 @@ export default function TwoFactor(props: TwoFactorProps) {
 
             {/* Explain the missing "Turn off" button rather than just hiding it. */}
             <Show when={status()?.requiredByPolicy}>
-              <p class="text-sm text-muted-foreground border-l-2 border-border pl-3">
+              <p class="text-sm text-muted-foreground">
                 Your account role requires two-factor authentication, so it can't be turned off.
               </p>
             </Show>
 
             <Show when={(status()?.recoveryCodesRemaining ?? 0) <= LOW_RECOVERY_CODES}>
-              <p class="text-sm text-foreground border-l-2 border-primary pl-3">
-                You're running low on recovery codes. Generate a new set while you still have access
-                to your app — without them, a lost phone means a lost account.
+              <p class="flex items-start gap-2 text-sm text-foreground">
+                <AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-lantern" aria-hidden="true" />
+                You're running low on recovery codes. Generate a new set while you still have your
+                phone. Without the codes, losing it means losing your account.
               </p>
             </Show>
 

@@ -1,4 +1,4 @@
-import type { Component } from "solid-js";
+import { Show, type Component } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { ArrowRight, Lock } from "~/ui/icons";
 import type { JSX } from "@solidjs/web";
@@ -26,7 +26,9 @@ export default function RegisterBanner(props: RegisterBannerProps): JSX.Element 
           {/* Was text-blue-700/80 with a dark:slate override — a hardcoded pair that
               measured 4.45:1 once the card moved to a translucent background, just
               under the 4.5 minimum. The kicker token is theme-aware and passes. */}
-          <p class="kicker">{props.badge || "Preview mode"}</p>
+          <Show when={props.badge}>
+            <p class="kicker">{props.badge}</p>
+          </Show>
           <h3 class="text-lg font-semibold text-foreground">{props.title}</h3>
         </div>
       </div>
@@ -38,7 +40,7 @@ export default function RegisterBanner(props: RegisterBannerProps): JSX.Element 
           href={props.ctaHref || "/auth/signin"}
           class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
         >
-          {props.ctaLabel || "Register to unlock"}
+          {props.ctaLabel || "Sign in"}
           <ArrowRight class="w-4 h-4" />
         </a>
         {props.helper}

@@ -1,15 +1,5 @@
 import { For, Show, Component } from "solid-js";
-import {
-  MapPin,
-  Sparkles,
-  MessageCircle,
-  Loader2,
-  Plus,
-  X,
-  Backpack,
-  Smartphone,
-  Zap,
-} from "~/ui/icons";
+import { MapPin, MessageCircle, Loader2, Plus, X, Backpack, Smartphone } from "~/ui/icons";
 import type { JSX } from "@solidjs/web";
 
 export interface ChatSessionSummary {
@@ -17,22 +7,9 @@ export interface ChatSessionSummary {
   title: string;
   preview: string;
   timestamp: string;
-  messageCount: number;
   hasItinerary: boolean;
   cityName?: string;
   isLocal?: boolean;
-  performanceMetrics?: {
-    avg_response_time_ms: number;
-  };
-  contentMetrics?: {
-    total_pois: number;
-    total_hotels: number;
-    total_restaurants: number;
-    complexity_score: number;
-  };
-  engagementMetrics?: {
-    engagement_level: "low" | "medium" | "high";
-  };
 }
 
 export interface TravelProfile {
@@ -197,24 +174,9 @@ const ChatSidebar: Component<ChatSidebarProps> = (props) => {
                       <MessageCircle class="w-8 h-8 text-primary" />
                     </div>
                     <h3 class="text-sm font-medium text-foreground mb-2">No chat history yet</h3>
-                    <p class="text-xs text-muted-foreground mb-4 leading-relaxed">
-                      Start a conversation to explore destinations, get recommendations, and create
-                      personalized itineraries.
+                    <p class="text-xs text-muted-foreground leading-relaxed">
+                      Ask about a city and Lugarly can plan the days for you.
                     </p>
-                    <div class="space-y-2">
-                      <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                        <div class="w-2 h-2 bg-accent rounded-full" />
-                        <span>Ask about any destination</span>
-                      </div>
-                      <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                        <div class="w-2 h-2 bg-primary rounded-full" />
-                        <span>Get personalized recommendations</span>
-                      </div>
-                      <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                        <div class="w-2 h-2 bg-accent rounded-full" />
-                        <span>Create custom itineraries</span>
-                      </div>
-                    </div>
                   </div>
                 </Show>
 
@@ -253,53 +215,6 @@ const ChatSidebar: Component<ChatSidebarProps> = (props) => {
                               </span>
                             </div>
                           </Show>
-                          {/* Content metrics summary */}
-                          <Show when={session.contentMetrics}>
-                            <div class="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-                              <Show when={session.contentMetrics!.total_pois > 0}>
-                                <span class="bg-primary/10 text-primary px-1 py-0.5 rounded text-xs">
-                                  {session.contentMetrics!.total_pois} POIs
-                                </span>
-                              </Show>
-                              <Show when={session.contentMetrics!.total_hotels > 0}>
-                                <span class="bg-accent/10 text-accent px-1 py-0.5 rounded text-xs">
-                                  {session.contentMetrics!.total_hotels} Hotels
-                                </span>
-                              </Show>
-                              <Show when={session.contentMetrics!.total_restaurants > 0}>
-                                <span class="bg-primary/10 text-primary px-1 py-0.5 rounded text-xs">
-                                  {session.contentMetrics!.total_restaurants} Restaurants
-                                </span>
-                              </Show>
-                            </div>
-                          </Show>
-                        </div>
-                        <div class="flex items-center gap-1 flex-shrink-0 ml-1">
-                          <Show when={session.hasItinerary}>
-                            <Sparkles class="w-3 h-3 text-accent" />
-                          </Show>
-                          <Show when={session.engagementMetrics}>
-                            <div
-                              class={`w-2 h-2 rounded-full ${
-                                session.engagementMetrics!.engagement_level === "high"
-                                  ? "bg-accent"
-                                  : session.engagementMetrics!.engagement_level === "medium"
-                                    ? "bg-primary"
-                                    : "bg-muted-foreground"
-                              }`}
-                              title={`${session.engagementMetrics!.engagement_level} engagement`}
-                            />
-                          </Show>
-                          <Show
-                            when={
-                              session.contentMetrics && session.contentMetrics.complexity_score >= 7
-                            }
-                          >
-                            <div
-                              class="w-1.5 h-1.5 bg-primary rounded-full"
-                              title="Complex session"
-                            />
-                          </Show>
                         </div>
                       </div>
                       <p class="text-xs text-muted-foreground truncate mb-1 sm:mb-2 leading-relaxed">
@@ -307,29 +222,9 @@ const ChatSidebar: Component<ChatSidebarProps> = (props) => {
                       </p>
                       <div class="flex items-center justify-between text-xs text-muted-foreground">
                         <span class="text-xs">{formatTimestamp(session.timestamp)}</span>
-                        <div class="flex items-center gap-2">
-                          <Show
-                            when={
-                              session.performanceMetrics &&
-                              session.performanceMetrics.avg_response_time_ms > 0
-                            }
-                          >
-                            <span
-                              class="hidden items-center gap-1 text-xs sm:inline-flex"
-                              title={`Avg response: ${session.performanceMetrics!.avg_response_time_ms}ms`}
-                            >
-                              <Zap class="h-3 w-3" aria-hidden="true" />
-                              {Math.round(session.performanceMetrics!.avg_response_time_ms / 1000)}s
-                            </span>
-                          </Show>
-                          <span class="text-xs hidden sm:inline">
-                            {session.messageCount} messages
-                          </span>
-                          <span class="text-xs sm:hidden">{session.messageCount}m</span>
-                          <Show when={session.hasItinerary}>
-                            <span class="text-xs text-accent hidden sm:inline">• Itinerary</span>
-                          </Show>
-                        </div>
+                        <Show when={session.hasItinerary}>
+                          <span class="text-xs">Itinerary</span>
+                        </Show>
                       </div>
                     </button>
                   )}

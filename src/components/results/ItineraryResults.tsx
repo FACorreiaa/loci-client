@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Share2,
-  Sparkles,
 } from "~/ui/icons";
 import FavoriteButton from "~/components/shared/FavoriteButton";
 import AddToTripButton from "~/components/trip/AddToTripButton";
@@ -105,14 +104,9 @@ export default function ItineraryResults(props: ItineraryResultsProps) {
   return (
     <div class="space-y-3">
       <div class="mb-4">
-        <div class="flex items-center gap-2 mb-2">
-          <div class="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
-            <Sparkles class="h-3.5 w-3.5" aria-hidden="true" />
-          </div>
-          <h3 class="font-semibold text-foreground">
-            {itineraryName()} ({displayPOIs().length} stops)
-          </h3>
-        </div>
+        <h3 class="mb-2 font-semibold text-foreground">
+          {itineraryName()} ({displayPOIs().length} stops)
+        </h3>
 
         <Show when={description() && !props.compact}>
           <p class="text-sm text-muted-foreground leading-relaxed">{description()}</p>

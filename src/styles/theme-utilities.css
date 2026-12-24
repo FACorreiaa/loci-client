@@ -55,8 +55,4 @@
     mix-blend-mode: soft-light;
     pointer-events: none;
   }
-
-  .hero-glow {
-    background: var(--hero-glow);
-  }
 }

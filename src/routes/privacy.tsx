@@ -86,8 +86,7 @@ export default function Privacy() {
       <div class="min-h-screen bg-background text-foreground">
         <article class="mx-auto max-w-3xl space-y-10 px-4 py-12">
           <header class="space-y-3">
-            <p class="text-sm uppercase tracking-[0.2em] text-primary">Privacy policy</p>
-            <h1 class="text-4xl font-bold">Your trips are yours.</h1>
+            <h1 class="text-4xl font-bold">Privacy policy</h1>
             <p class="text-muted-foreground">Last updated {UPDATED}.</p>
             <p class="leading-7 text-muted-foreground">
               This covers the Lugarly website (lugarly.com and lociai.fyi) and the Lugarly iOS app.

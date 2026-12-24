@@ -1,4 +1,5 @@
-import { AlertTriangle, Home, Compass, RefreshCw } from "~/ui/icons";
+import { Home, RefreshCw } from "~/ui/icons";
+import { Mascot } from "~/components/brand/Mascot";
 import { Button } from "~/ui/button";
 
 const handleRefresh = () => {
@@ -9,71 +10,26 @@ export default function ServerError() {
   return (
     <div class="min-h-screen flex items-center justify-center px-4 py-8">
       <div class="text-center max-w-md mx-auto loci-card p-8">
-        {/* Animated Icon */}
-        <div class="mb-8 relative">
-          <div class="w-24 h-24 mx-auto bg-destructive rounded-full flex items-center justify-center animate-pulse shadow-lg ring-4 ring-border">
-            <AlertTriangle class="w-12 h-12 text-destructive-foreground" />
-          </div>
-          <div class="absolute -top-2 -right-2 w-6 h-6 bg-accent rounded-full flex items-center justify-center shadow-lg">
-            <span class="text-accent-foreground text-xs font-bold">!</span>
-          </div>
+        <div class="mb-6 flex justify-center">
+          <Mascot state="error" width={120} decorative idle />
         </div>
 
-        {/* Error Message */}
-        <h1 class="text-4xl sm:text-5xl font-bold text-foreground mb-4">500</h1>
-        <h2 class="text-xl sm:text-2xl font-semibold text-muted-foreground mb-4">Server Error</h2>
+        <h1 class="font-display text-3xl font-semibold text-foreground mb-4">
+          Something went wrong
+        </h1>
         <p class="text-muted-foreground mb-8 leading-relaxed">
-          Our travel servers are experiencing some turbulence. Don't worry - our team is working to
-          get everything back on track!
+          This page failed to load. Try again in a moment.
         </p>
 
-        {/* Action Buttons */}
         <div class="space-y-3 sm:space-y-0 sm:space-x-4 sm:flex sm:justify-center">
           <Button onClick={handleRefresh} class="w-full sm:w-auto gap-2">
             <RefreshCw class="w-4 h-4" />
-            Try Again
+            Try again
           </Button>
           <Button variant="outline" as="a" href="/" class="w-full sm:w-auto gap-2">
             <Home class="w-4 h-4" />
-            Back to Home
+            Go to home
           </Button>
-        </div>
-
-        {/* Quick Navigation */}
-        <div class="mt-12 pt-8 border-t border-border">
-          <p class="text-sm text-muted-foreground mb-4">While we fix things, try these features:</p>
-          <div class="flex flex-wrap justify-center gap-3">
-            <a
-              href="/hotels"
-              class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
-            >
-              🏨 Hotels
-            </a>
-            <a
-              href="/restaurants"
-              class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
-            >
-              🍽️ Restaurants
-            </a>
-            <a
-              href="/activities"
-              class="inline-flex items-center gap-1 px-3 py-2 text-xs bg-card text-muted-foreground rounded-full border border-border hover:bg-muted transition-colors"
-            >
-              🎯 Activities
-            </a>
-          </div>
-        </div>
-
-        {/* Fun Travel Tip */}
-        <div class="mt-8 p-4 loci-card text-left">
-          <div class="flex items-center justify-center gap-2 mb-2">
-            <Compass class="w-4 h-4 text-accent" />
-            <span class="text-sm font-medium text-foreground">Travel Tip</span>
-          </div>
-          <p class="text-xs text-muted-foreground">
-            Even the best travel plans hit unexpected delays. Sometimes the best stories come from
-            the unplanned moments!
-          </p>
         </div>
       </div>
     </div>

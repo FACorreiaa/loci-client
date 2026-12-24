@@ -1,5 +1,5 @@
 import { createSignal, For, Show, onFlush } from "solid-js";
-import { Plus, X, Save, Heart } from "~/ui/icons";
+import { Plus, X, Save } from "~/ui/icons";
 import { Switch } from "@/ui/switch";
 import type { Interest } from "~/lib/api/types";
 
@@ -48,11 +48,6 @@ export default function InterestsComponent(props: InterestsUIProps) {
 
   // Mobile UX: Track which interest is actively selected for actions
   const [activeInterestForActions, setActiveInterestForActions] = createSignal<string | null>(null);
-
-  // Get active interests
-  const activeInterests = () => props.interests.filter((interest) => interest.active ?? false);
-  const customInterests = () => props.interests.filter((interest) => interest.source === "custom");
-  const globalInterests = () => props.interests.filter((interest) => interest.source === "global");
 
   // Create interest
   const handleCreateInterest = async () => {
@@ -160,26 +155,8 @@ export default function InterestsComponent(props: InterestsUIProps) {
           <div>
             <h2 class="text-2xl font-bold text-foreground mb-2">Travel Interests</h2>
             <p class="text-muted-foreground">
-              Spotlight what you love so the AI leans into it. Mix platform interests with your own.
+              Lugarly favors places that match the interests you turn on.
             </p>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div class="rounded-2xl loci-card shadow-sm p-4">
-              <p class="text-xs uppercase tracking-wide text-muted-foreground">Active</p>
-              <div class="text-2xl font-bold text-foreground">{activeInterests().length}</div>
-              <p class="text-xs text-muted-foreground">Driving recommendations</p>
-            </div>
-            <div class="rounded-2xl loci-card shadow-sm p-4">
-              <p class="text-xs uppercase tracking-wide text-muted-foreground">Custom</p>
-              <div class="text-2xl font-bold text-foreground">{customInterests().length}</div>
-              <p class="text-xs text-muted-foreground">Your personal angles</p>
-            </div>
-            <div class="rounded-2xl loci-card shadow-sm p-4">
-              <p class="text-xs uppercase tracking-wide text-muted-foreground">Global</p>
-              <div class="text-2xl font-bold text-foreground">{globalInterests().length}</div>
-              <p class="text-xs text-muted-foreground">Ready-made options</p>
-            </div>
           </div>
 
           <div class="loci-card p-6">
@@ -188,9 +165,7 @@ export default function InterestsComponent(props: InterestsUIProps) {
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
                 <div>
                   <h4 class="font-semibold text-foreground">Manage Interests</h4>
-                  <p class="text-sm text-muted-foreground">
-                    Short, precise interests work best for recommendations.
-                  </p>
+                  <p class="text-sm text-muted-foreground">Short, specific interests work best.</p>
                 </div>
                 <Show
                   when={!showAddInterestForm()}
@@ -268,7 +243,6 @@ export default function InterestsComponent(props: InterestsUIProps) {
                     when={editingInterest()?.id === interest.id}
                     fallback={
                       <div class="group relative interest-action-container overflow-hidden loci-card hover:shadow-md transition-all duration-200">
-                        <div class="absolute inset-x-0 top-0 h-1 bg-primary" />
                         <div
                           onClick={() => {
                             if (interest.source === "custom" && window.innerWidth < 640) {
@@ -301,15 +275,6 @@ export default function InterestsComponent(props: InterestsUIProps) {
                                   Global
                                 </span>
                               </Show>
-                              <span
-                                class={`px-2 py-1 rounded-full text-xs font-semibold border ${
-                                  (interest.active ?? false)
-                                    ? "bg-accent/10 text-accent border-accent/20"
-                                    : "bg-muted text-muted-foreground border-border"
-                                }`}
-                              >
-                                {(interest.active ?? false) ? "Active" : "Inactive"}
-                              </span>
                             </div>
                           </div>
                         </div>
@@ -442,38 +407,6 @@ export default function InterestsComponent(props: InterestsUIProps) {
                 <p class="text-muted-foreground">
                   No interests found. Create your first interest above!
                 </p>
-              </div>
-            </Show>
-
-            {/* Active Interests Summary */}
-            <Show when={props.interests.length > 0}>
-              <div class="mt-8 pt-6 border-t border-border">
-                <h4 class="font-semibold text-foreground mb-4">
-                  Active Interests ({activeInterests().length})
-                </h4>
-                <Show when={activeInterests().length === 0}>
-                  <p class="text-muted-foreground text-sm">
-                    No active interests. Activate some interests above to see them here.
-                  </p>
-                </Show>
-                <Show when={activeInterests().length > 0}>
-                  <div class="flex flex-wrap gap-2">
-                    <For each={activeInterests()}>
-                      {(interest) => (
-                        <span
-                          class={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-sm font-medium ${
-                            interest.source === "global"
-                              ? "bg-primary/10 text-primary"
-                              : "bg-accent/10 text-accent"
-                          }`}
-                        >
-                          <Heart class="w-3 h-3 fill-current" />
-                          {interest.name}
-                        </span>
-                      )}
-                    </For>
-                  </div>
-                </Show>
               </div>
             </Show>
           </div>

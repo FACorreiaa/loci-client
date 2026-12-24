@@ -186,9 +186,8 @@ const SignIn: Component = () => {
   const MfaStep = () => (
     <AuthLayout>
       <div class="text-left mb-6 space-y-2">
-        <p class="text-xs uppercase tracking-[0.2em] text-primary">Two-factor authentication</p>
         <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-foreground">
-          Enter your code to finish signing in.
+          Enter your code
         </h1>
         <p class="text-muted-foreground text-sm sm:text-base">
           <Show
@@ -273,12 +272,11 @@ const SignIn: Component = () => {
     <Show when={!mfaChallenge()} fallback={<MfaStep />}>
       <AuthLayout>
         <div class="text-left mb-6 space-y-2">
-          <p class="text-xs uppercase tracking-[0.2em] text-primary">Sign back in</p>
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight leading-tight text-foreground">
-            Continue planning with your taste profile.
+            Sign in
           </h1>
           <p class="text-muted-foreground text-sm sm:text-base">
-            Search stays free. Chat, saves, and sync unlock here.
+            You can search without an account. Sign in to chat and save trips.
           </p>
         </div>
 

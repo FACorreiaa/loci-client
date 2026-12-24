@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { Sparkles, History } from "~/ui/icons";
+import { History } from "~/ui/icons";
 import { Button } from "~/ui/button";
 import { Skeleton } from "~/ui/skeleton";
 import type { ActivityDayGroup } from "~/lib/recents/day-buckets";
@@ -107,7 +107,6 @@ function FeedEmpty(props: { isFiltered: boolean }) {
           href="/discover"
           class="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-2 text-primary-foreground transition-colors hover:bg-primary/90"
         >
-          <Sparkles class="h-4 w-4" />
           Start exploring
         </a>
       </Show>

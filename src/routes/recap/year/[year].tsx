@@ -73,8 +73,7 @@ function YearRecapPage() {
 
       <Show when={recap() && !ready()}>
         <section class="loci-card mx-auto mt-12 max-w-lg p-8 text-center">
-          <p class="text-xs uppercase tracking-widest text-muted-foreground">{year()} in Lugarly</p>
-          <h1 class="mt-2 text-2xl">Not quite yet</h1>
+          <h1 class="text-2xl">Your {year()} in Lugarly isn't ready yet</h1>
           <p class="mt-2 text-muted-foreground">
             {recap()?.ineligibleReason || "Your year in review opens on 1 December."}
           </p>

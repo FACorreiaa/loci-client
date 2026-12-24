@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { ShieldCheck, Sparkles } from "~/ui/icons";
+import { Bot, ShieldCheck } from "~/ui/icons";
 
 /**
  * Says whether a recommendation came from Loci's own data or from the model.
@@ -23,7 +23,7 @@ export function GroundedBadge(props: { grounded?: boolean; class?: string }) {
             class={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-border text-muted-foreground ${props.class ?? ""}`}
             title="Suggested by AI. Lugarly could not match this to a place in its database, so the details are unverified."
           >
-            <Sparkles class="w-3 h-3" aria-hidden="true" />
+            <Bot class="w-3 h-3" aria-hidden="true" />
             AI suggestion
           </span>
         }

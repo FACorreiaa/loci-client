@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { AlertCircle, RefreshCw, Sparkles } from "~/ui/icons";
+import { AlertCircle, Clock, RefreshCw } from "~/ui/icons";
 import { parseStreamError } from "~/lib/errors";
 import { readsAsProse } from "~/lib/stream-error-prose";
 
@@ -42,7 +42,7 @@ export function StreamErrorCard(props: StreamErrorCardProps) {
       ]}
     >
       <Show when={isQuota()} fallback={<AlertCircle class="w-5 h-5 flex-shrink-0 mt-0.5" />}>
-        <Sparkles class="w-5 h-5 flex-shrink-0 mt-0.5" />
+        <Clock class="w-5 h-5 flex-shrink-0 mt-0.5" />
       </Show>
 
       <div class="min-w-0">

@@ -1,5 +1,4 @@
 import { For, Show, createSignal } from "solid-js";
-import { Sparkles } from "~/ui/icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "~/ui/dialog";
 import { matchLabel, type TasteMatchView } from "~/lib/taste/match";
 
@@ -23,7 +22,6 @@ export default function MatchChip(props: { match: TasteMatchView; name?: string 
         class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-semibold text-accent hover:bg-accent/25"
         aria-label={`${matchLabel(props.match)} — why it fits you`}
       >
-        <Sparkles class="h-3 w-3" aria-hidden="true" />
         {matchLabel(props.match)}
       </button>
       <Dialog open={open()} onOpenChange={setOpen}>
@@ -45,15 +43,8 @@ export default function MatchChip(props: { match: TasteMatchView; name?: string 
               </p>
             }
           >
-            <ul class="space-y-2 text-sm text-foreground">
-              <For each={props.match.reasons}>
-                {(reason) => (
-                  <li class="flex items-start gap-2">
-                    <Sparkles class="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-                    {reason}
-                  </li>
-                )}
-              </For>
+            <ul class="list-disc space-y-2 pl-5 text-sm text-foreground">
+              <For each={props.match.reasons}>{(reason) => <li>{reason}</li>}</For>
             </ul>
           </Show>
           <a
