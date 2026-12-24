@@ -310,6 +310,20 @@ export const useResetPasswordMutation = () => {
   }));
 };
 
+// Change Email - mails a confirmation link to the new address
+export const useChangeEmailMutation = () => {
+  return useMutation(() => ({
+    mutationFn: async ({ password, newEmail }: { password: string; newEmail: string }) => {
+      const { ChangeEmailRequestSchema } =
+        await import("@buf/loci_loci-proto.bufbuild_es/loci/auth/auth_pb.js");
+      const response = await authClient.changeEmail(
+        create(ChangeEmailRequestSchema, { password, newEmail }),
+      );
+      return { success: response.success, message: response.message };
+    },
+  }));
+};
+
 // Confirm Email Change - completes the change from the emailed link
 export const useConfirmEmailChangeMutation = () => {
   return useMutation(() => ({

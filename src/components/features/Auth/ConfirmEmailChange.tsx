@@ -68,7 +68,10 @@ const ConfirmEmailChange: Component = () => {
         <Show when={state() === "failed"}>
           <h1 class="text-2xl font-bold tracking-tight text-foreground">Could not confirm</h1>
           <p class="text-muted-foreground">{message()}</p>
-          <Button class="w-full py-3 font-semibold" onClick={() => navigate("/settings")}>
+          <Button
+            class="w-full py-3 font-semibold"
+            onClick={() => navigate("/settings?tab=security")}
+          >
             Back to Settings
           </Button>
         </Show>

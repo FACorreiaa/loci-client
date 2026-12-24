@@ -27,9 +27,9 @@ import { useAuth } from "~/contexts/AuthContext";
 const userClient = createClient(UserService, transport);
 
 // Helper type for RPC profile updates
+// No email: it only changes through ChangeEmail, which confirms the new address.
 export interface UpdateUserProfileParams {
   username?: string;
-  email?: string;
   displayName?: string;
   profileImageUrl?: string;
   firstname?: string;
@@ -238,13 +238,10 @@ export function buildUpdateProfileParams(params: UpdateUserProfileParams): Recor
     }
   }
 
-  // Username and email identify the account; blanking either is not an edit
-  // anyone means to make.
+  // Username identifies the account; blanking it is not an edit anyone means
+  // to make.
   if (params.username !== undefined && params.username !== "") {
     updateParamsData.username = params.username;
-  }
-  if (params.email !== undefined && params.email !== "") {
-    updateParamsData.email = params.email;
   }
   if (params.age !== undefined) {
     updateParamsData.age = params.age;

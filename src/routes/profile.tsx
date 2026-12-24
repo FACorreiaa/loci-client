@@ -2,6 +2,7 @@ import { createSignal, For, Show, Switch, Match, createMemo } from "solid-js";
 import { User, Mail, MapPin, Calendar, Camera, Edit3, Save, X, Tag, Heart } from "~/ui/icons";
 import { useAuth } from "~/contexts/AuthContext";
 import {
+  type UpdateUserProfileParams,
   useUpdateProfileMutation,
   useUserProfileQuery,
   useUploadAvatarMutation,
@@ -170,9 +171,9 @@ function ProfilePageContent() {
     try {
       const formData = editForm();
       // Map form fields to API expected fields and include location
-      const profileUpdateData = {
+      const profileUpdateData: UpdateUserProfileParams = {
         username: formData.username,
-        about_you: formData.bio,
+        aboutYou: formData.bio,
         location: formData.location,
       };
 
