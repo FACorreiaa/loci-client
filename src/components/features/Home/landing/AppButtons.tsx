@@ -6,7 +6,7 @@ import { Show } from "solid-js";
  * Android has no build, so the Play badge is muted and is not a link.
  */
 export const IOS_APP_STORE_URL: string | null =
-  "https://apps.apple.com/to/app/loci-city-trip-planner/id6814013376";
+  "https://apps.apple.com/pt/app/lugarly-city-trip-planner/id6814013376?l=en-GB";
 export const IOS_BETA_URL: string | null = null;
 export const ANDROID_PLAY_URL: string | null = null;
 
