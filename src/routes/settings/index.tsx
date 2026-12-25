@@ -57,6 +57,7 @@ import {
   ASSISTANT_SUBTITLE,
 } from "~/components/features/Settings/connections/copy";
 import TwoFactor from "~/components/features/Settings/TwoFactor";
+import ChangeEmail from "~/components/features/Settings/ChangeEmail";
 import ChangePassword from "~/components/features/Settings/ChangePassword";
 import LocaleSettings from "~/components/features/Settings/LocaleSettings";
 import TasteAndPrivacy from "~/components/features/Settings/TasteAndPrivacy";
@@ -219,7 +220,6 @@ function SettingsPageContent() {
         username: profileData.username,
         firstname: profileData.firstname,
         lastname: profileData.lastname,
-        email: profileData.email,
         // These two were sent as `phone` and `about_you`. UpdateUserProfileParams
         // spells them phoneNumber and aboutYou, and TypeScript does not apply
         // excess-property checking to a variable, so both were dropped on the
@@ -560,22 +560,29 @@ function SettingsPageContent() {
                   />
                 </div>
                 <div class="pb-2">
-                  <label
-                    for="settings-email"
-                    class="block text-xs sm:text-sm font-semibold text-foreground mb-2"
-                  >
-                    Email
-                  </label>
+                  <div class="flex items-center justify-between mb-2">
+                    <label
+                      for="settings-email"
+                      class="block text-xs sm:text-sm font-semibold text-foreground"
+                    >
+                      Email
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("security")}
+                      class="text-xs sm:text-sm text-primary underline underline-offset-4"
+                    >
+                      Change email
+                    </button>
+                  </div>
                   <div class="relative">
                     <Mail class="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
                     <input
                       id="settings-email"
                       type="email"
-                      autocomplete="email"
+                      readonly
                       value={userProfile().email}
-                      onInput={(e) => updateProfile("email", e.target.value)}
-                      class="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-ring focus:border-transparent text-sm sm:text-base bg-background text-foreground shadow-inner"
-                      placeholder="you@example.com"
+                      class="w-full pl-9 sm:pl-10 pr-3 sm:pr-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-ring focus:border-transparent text-sm sm:text-base bg-muted text-muted-foreground"
                     />
                   </div>
                 </div>
@@ -959,7 +966,10 @@ function SettingsPageContent() {
 
   const renderSecurity = () => (
     <div class="space-y-8">
-      <ChangePassword onNotification={(message, type) => setNotification({ message, type })} />
+      <ChangeEmail currentEmail={userProfile().email} />
+      <div class="border-t border-border pt-8">
+        <ChangePassword onNotification={(message, type) => setNotification({ message, type })} />
+      </div>
       <div class="border-t border-border pt-8">
         <TwoFactor onNotification={(message, type) => setNotification({ message, type })} />
       </div>
